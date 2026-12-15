@@ -1,5 +1,5 @@
-using Zurqen.Nucleo.Aplicacion.Multiempresa;
-using Zurqen.Nucleo.Infraestructura.Multiempresa;
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Infraestructura;
 
 namespace Zurqen.Api.Multiempresa;
 

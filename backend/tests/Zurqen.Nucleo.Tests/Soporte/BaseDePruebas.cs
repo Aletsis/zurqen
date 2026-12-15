@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Infraestructura.Datos;
-using Zurqen.Nucleo.Infraestructura.Multiempresa;
 
 namespace Zurqen.Nucleo.Tests.Soporte;
 
@@ -15,7 +15,7 @@ internal static class BaseDePruebas
         Environment.GetEnvironmentVariable("ZURQEN_TEST_CS")
         ?? "Host=localhost;Database=zurqen_test;Username=zurqen_app;Password=zurqen_app_dev";
 
-    public static ZurqenDbContext Contexto(Guid? empresaId)
+    public static NucleoDbContext Contexto(Guid? empresaId)
     {
         var empresa = new EmpresaActual();
         if (empresaId is { } id)
@@ -23,9 +23,9 @@ internal static class BaseDePruebas
             empresa.Establecer(id);
         }
 
-        var builder = new DbContextOptionsBuilder<ZurqenDbContext>();
-        builder.UsarZurqen(ConnectionString, empresa);
-        return new ZurqenDbContext(builder.Options);
+        var builder = new DbContextOptionsBuilder<NucleoDbContext>();
+        builder.UsarZurqen(ConnectionString, empresa, NucleoDbContext.Esquema);
+        return new NucleoDbContext(builder.Options);
     }
 
     /// <summary>Da de alta una empresa nueva dentro de su propio contexto (RLS exige que sea la activa).</summary>

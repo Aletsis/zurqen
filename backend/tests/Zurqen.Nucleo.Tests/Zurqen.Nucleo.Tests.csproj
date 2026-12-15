@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Zurqen.Nucleo\Zurqen.Nucleo.csproj" />
+    <ProjectReference Include="..\..\src\Modulos\Nucleo\Zurqen.Nucleo\Zurqen.Nucleo.csproj" />
   </ItemGroup>
 
 </Project>

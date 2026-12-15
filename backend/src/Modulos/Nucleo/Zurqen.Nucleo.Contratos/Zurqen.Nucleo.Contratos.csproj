@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Lo único del Núcleo que otros módulos pueden referenciar: interfaces de consulta y eventos de integración.
+       Sin dependencias de EF Core ni de la implementación del Núcleo. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Compartido\Zurqen.Compartido\Zurqen.Compartido.csproj" />
+  </ItemGroup>
+
+</Project>

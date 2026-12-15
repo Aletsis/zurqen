@@ -8,12 +8,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Zurqen.Api.Multiempresa;
-using Zurqen.Nucleo.Aplicacion.Comun;
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Aplicacion.Series;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Dominio.Series;
 using Zurqen.Nucleo.Infraestructura.Datos;
-using Zurqen.Nucleo.Infraestructura.Multiempresa;
 
 namespace Zurqen.Api.Tests;
 
@@ -45,9 +45,9 @@ public sealed class ApiTests(ZurqenApiFactory factory) : IClassFixture<ZurqenApi
             "API" + Guid.NewGuid().ToString("N")[..9].ToUpperInvariant(), "EMPRESA API", "626", "64000");
         var actual = new EmpresaActual();
         actual.Establecer(empresa.Id);
-        var builder = new DbContextOptionsBuilder<ZurqenDbContext>();
-        builder.UsarZurqen(ZurqenApiFactory.ConnectionString, actual);
-        await using var db = new ZurqenDbContext(builder.Options);
+        var builder = new DbContextOptionsBuilder<NucleoDbContext>();
+        builder.UsarZurqen(ZurqenApiFactory.ConnectionString, actual, NucleoDbContext.Esquema);
+        await using var db = new NucleoDbContext(builder.Options);
         db.Empresas.Add(empresa);
         await db.SaveChangesAsync();
         return empresa.Id;

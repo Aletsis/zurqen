@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using Zurqen.Api.Multiempresa;
+using Zurqen.Compartido.Composicion;
 using Zurqen.Nucleo;
-using Zurqen.Nucleo.Composicion;
 using Zurqen.Nucleo.Infraestructura.Datos;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -48,7 +48,7 @@ app.UseMiddleware<EmpresaActualMiddleware>();
 
 var version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
-app.MapGet("/health", async (ZurqenDbContext db, CancellationToken ct) =>
+app.MapGet("/health", async (NucleoDbContext db, CancellationToken ct) =>
     await db.Database.CanConnectAsync(ct)
         ? Results.Ok(new EstadoDeSalud("ok", version, "ok"))
         : Results.Json(new EstadoDeSalud("degradado", version, "sin conexión"), statusCode: 503))
