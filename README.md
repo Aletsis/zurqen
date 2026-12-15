@@ -64,6 +64,32 @@ CREATE DATABASE zurqen_test OWNER zurqen_owner;
 SQL
 ```
 
+## Secretos (una sola vez)
+
+Ninguna contraseña vive en el repositorio. La cadena de conexión de desarrollo se guarda con `dotnet user-secrets`
+(fuera del repositorio, en tu carpeta de usuario); la API y el Worker comparten el mismo almacén (`UserSecretsId`
+`zurqen`), así que basta con definirla una vez:
+
+```bash
+cd backend
+dotnet user-secrets set ConnectionStrings:Zurqen "Host=localhost;Database=zurqen;Username=zurqen_app;Password=zurqen_app_dev" --project src/Zurqen.Api
+dotnet user-secrets list --project src/Zurqen.Worker   # la misma cadena
+```
+
+Las llaves de Data Protection (cifran la cookie de sesión y los tokens de Identity) van en la carpeta de
+`Zurqen:Llaves:Carpeta`. En desarrollo es opcional: sin ella se usa `~/.aspnet/DataProtection-Keys`.
+
+### Fuera de desarrollo
+
+La configuración llega por variables de entorno del servicio, legibles solo por su usuario
+(`ConnectionStrings__Zurqen`, `Zurqen__Llaves__Carpeta`). La API no arranca, y dice por qué, si:
+
+- falta `Zurqen:Llaves:Carpeta`: sin ella las llaves se perderían al reiniciar y se cerrarían todas las sesiones.
+  La carpeta queda fuera del repositorio y solo la lee el usuario del servicio (`chmod 700`), porque en Linux las llaves
+  se guardan sin cifrar;
+- la cadena de conexión usa `postgres` o `zurqen_owner`, o no dice el usuario: la aplicación solo se conecta con
+  `zurqen_app`, que no puede saltarse el aislamiento entre empresas. El Worker hace la misma revisión del rol.
+
 ## Desarrollo
 
 ```bash

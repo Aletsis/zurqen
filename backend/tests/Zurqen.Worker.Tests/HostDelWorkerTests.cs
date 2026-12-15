@@ -35,6 +35,26 @@ public sealed class HostDelWorkerTests
             .ServiceProvider.GetRequiredService<IEmpresaActual>());
     }
 
+    [Theory]
+    [InlineData("postgres")]
+    [InlineData("zurqen_owner")]
+    public void Fuera_de_desarrollo_no_arranca_con_un_rol_que_se_salta_el_RLS(string rol)
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => HostDelWorker.Construir(
+            ["--environment", "Production", $"--ConnectionStrings:Zurqen=Host=db;Username={rol}"]));
+
+        Assert.StartsWith($"La cadena de conexión ConnectionStrings:Zurqen usa el rol {rol};", error.Message);
+    }
+
+    [Fact]
+    public void Fuera_de_desarrollo_arranca_con_zurqen_app()
+    {
+        using var host = HostDelWorker.Construir(
+            ["--environment", "Production", "--ConnectionStrings:Zurqen=Host=db;Username=zurqen_app"]);
+
+        Assert.Equal(Environments.Production, host.Services.GetRequiredService<IHostEnvironment>().EnvironmentName);
+    }
+
     [Fact]
     public async Task Un_comando_desconocido_termina_con_codigo_1_y_lo_explica()
     {

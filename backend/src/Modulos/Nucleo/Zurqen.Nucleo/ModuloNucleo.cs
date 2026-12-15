@@ -22,7 +22,8 @@ public sealed class ModuloNucleo : IModulo
         // La cadena se lee al crear el contexto: así el documento OpenAPI se genera en el build sin base de datos.
         servicios.AddDbContext<NucleoDbContext>((sp, options) => options.UsarZurqen(
             configuracion.GetConnectionString("Zurqen")
-                ?? throw new InvalidOperationException("Falta ConnectionStrings:Zurqen."),
+                ?? throw new InvalidOperationException(
+                    "Falta ConnectionStrings:Zurqen. En desarrollo, defínela con dotnet user-secrets (ver README)."),
             sp.GetRequiredService<IEmpresaActual>(),
             NucleoDbContext.Esquema));
         servicios.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajoEf>();

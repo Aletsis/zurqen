@@ -5,6 +5,8 @@
 
   <PropertyGroup>
     <Version>0.1.0</Version>
+    <!-- Api y Worker comparten los secretos de desarrollo (dotnet user-secrets): la cadena se define una vez. -->
+    <UserSecretsId>zurqen</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
