@@ -1,7 +1,8 @@
 # ZURQEN
 
 CRM/ERP para empresas mexicanas: cotización, facturación CFDI 4.0 y contabilidad electrónica SAT.
-Diseño, arquitectura, plan de sprints, PRD y SRS: https://claude.ai/artifact/Hxp2gAEYinXggmwRMQmxwh
+Diseño, arquitectura, plan de sprints, PRD y SRS en `docs/` (copia en el repositorio de
+https://claude.ai/artifact/Hxp2gAEYinXggmwRMQmxwh); un cambio de requisito actualiza `docs/` en el mismo PR.
 Los requisitos tienen ID (`HU-*` en el PRD, `RF-*` / `RNF-*` en el SRS); cítalos en PRs y pruebas.
 
 Todo el código, comentarios, mensajes de error y textos de interfaz van en español de México.

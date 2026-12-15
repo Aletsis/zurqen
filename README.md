@@ -1,7 +1,7 @@
 # ZURQEN
 
 CRM/ERP para empresas mexicanas: cotización, facturación CFDI 4.0 y contabilidad electrónica SAT.
-Diseño: https://claude.ai/artifact/Hxp2gAEYinXggmwRMQmxwh
+Diseño, arquitectura, plan de sprints, PRD y SRS: [`docs/`](docs/README.md).
 
 ## Estructura
 

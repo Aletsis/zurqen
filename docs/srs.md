@@ -1,0 +1,179 @@
+# SRS · Especificación de requisitos de software
+
+> Copia en Markdown del documento de diseño (15 de diciembre de 2026). Índice: [docs/](README.md).
+
+15 de diciembre de 2026 · Alexis Barron Luna
+
+## 1. Introducción
+
+Este SRS traduce el PRD (levantamiento del 15 de diciembre de 2026) a requisitos verificables. Cada requisito tiene ID, prioridad, la historia que lo origina y el sprint en que se entrega; lo que depende de una pregunta abierta del PRD lo indica en su texto. La estructura sigue ISO/IEC/IEEE 29148.
+
+**Alcance**: la V1 cubre Núcleo, Fiscal, Comercial (cotización simple), Facturación e Impuestos, en navegador web. La sección 3.6 adelanta la V2 (contabilidad y reportes), que se detallará cuando se defina el papel del despacho externo.
+
+**Prioridad**: *Debe*, obligatorio para liberar la versión; *Debería*, importante pero puede moverse un sprint; *Podría*, deseable si sobra capacidad.
+
+**Glosario**
+
+| Término | Significado |
+| --- | --- |
+| CFDI | Comprobante Fiscal Digital por Internet: la factura electrónica en XML, versión 4.0 |
+| PAC | Proveedor Autorizado de Certificación: valida y timbra el CFDI |
+| CSD | Certificado de Sello Digital (.cer y .key) con el que se sellan los CFDI |
+| e.firma (FIEL) | Firma electrónica avanzada del contribuyente; ZURQEN la usa para descargar CFDI del SAT |
+| UUID / folio fiscal | Identificador que asigna el timbrado a cada CFDI |
+| PUE / PPD | Pago en una sola exhibición (contado) / en parcialidades o diferido (crédito) |
+| Complemento de pagos | CFDI tipo P que acredita el cobro de una factura PPD |
+| RESICO | Régimen Simplificado de Confianza (clave 626 del SAT) |
+| Descarga masiva | Servicio del SAT para obtener los CFDI emitidos y recibidos de un periodo |
+| RLS | Row-Level Security de PostgreSQL: filtra las filas por empresa |
+
+**Referencias normativas** (verificar la versión vigente en sat.gob.mx antes de implementar)
+
+- Anexo 20 de la Resolución Miscelánea Fiscal: CFDI 4.0, complemento de pagos 2.0 y catálogos.
+- Ley del ISR, régimen RESICO de personas físicas, y Ley del IVA: base para los estimados mensuales.
+- Anexo 24 de la Resolución Miscelánea Fiscal: contabilidad electrónica (V2).
+- Código Fiscal de la Federación, artículos 29, 29-A y 30.
+- Ley Federal de Protección de Datos Personales en Posesión de los Particulares.
+
+## 2. Descripción general
+
+ZURQEN es una aplicación web: una API en .NET 10 con PostgreSQL y una interfaz React que se usa desde el navegador. En la V1 corre en un servidor propio de la empresa, accesible desde la oficina y desde internet; después se migrará a la nube.
+
+**Funciones y permisos** (un usuario puede tener varias funciones; los permisos son una propuesta a validar en el S1)
+
+| Función | Puede | No puede |
+| --- | --- | --- |
+| Ventas | Clientes, catálogo (consulta), cotizaciones | Timbrar, cancelar, ver impuestos |
+| Administración | Clientes, catálogo, cotizaciones, facturas, cancelaciones, cobros, gastos, registro de impuestos pagados | Configurar usuarios, CSD o e.firma |
+| Dirección | Todo lo anterior, más usuarios, CSD, e.firma y configuración de la empresa | — |
+| Despacho externo | Por definir (pregunta abierta del PRD) | — |
+
+**Entorno operativo**
+
+- Cliente: versiones actuales de Chrome, Edge, Firefox y Safari. Apps de escritorio y móviles quedan para después de la V2.
+- Servidor V1: equipo propio con .NET 10 y PostgreSQL 17 o posterior, publicado a internet con HTTPS.
+- Empresa inicial: persona física en RESICO (626), factura en pesos mexicanos, menos de 20 facturas al mes.
+
+**Restricciones**
+
+- Los CFDI cumplen el Anexo 20 vigente y se timbran con un PAC autorizado.
+- XML y comprobantes se conservan al menos 5 años (CFF art. 30).
+- El CSD y la e.firma nunca salen del servidor y se guardan cifrados.
+- Interfaz en español de México, con moneda y fechas en formato es-MX.
+- Aunque la V1 atiende a una sola empresa, los datos se aíslan por empresa desde el inicio para la futura venta como SaaS.
+
+## 3. Requisitos funcionales
+
+Cada requisito se verifica con una prueba automatizada o una demo con criterio escrito. Se omite “El sistema debe” al inicio de cada fila.
+
+### 3.1 Núcleo
+
+| ID | Requisito | Prioridad | Origen | Sprint |
+| --- | --- | --- | --- | --- |
+| RF-NUC-01 | Autenticar a cada usuario con correo y contraseña, por HTTPS | Debe | HU-NUC-01 | S1 |
+| RF-NUC-02 | Ofrecer segundo factor de autenticación, obligatorio para Dirección (recomendación técnica por el acceso desde internet y el resguardo de CSD y e.firma; por confirmar) | Debería | HU-NUC-01 | S1 |
+| RF-NUC-03 | Asignar a un usuario una o varias funciones (Ventas, Administración, Dirección) y autorizar cada acción según ellas, negando lo no permitido | Debe | HU-NUC-02 | S1 |
+| RF-NUC-04 | Aislar los datos por empresa en la base de datos; sin empresa activa ninguna consulta devuelve datos | Debe | HU-NUC-02 | S0 (hecho) |
+| RF-NUC-05 | Registrar en una bitácora inmutable quién timbró, canceló, cambió CSD o e.firma, cambió permisos o registró un pago de impuestos, con fecha e IP | Debe | HU-NUC-02 | S1 |
+| RF-NUC-06 | Registrar los datos fiscales de la empresa: RFC, nombre, régimen fiscal y código postal, validando el formato del RFC | Debe | HU-NUC-03 | S2 |
+| RF-NUC-07 | Recibir el CSD (.cer, .key y contraseña), comprobar que corresponde al RFC y está vigente, guardarlo cifrado y avisar 30 días antes de su vencimiento | Debe | HU-NUC-03 | S2 |
+| RF-NUC-08 | Recibir la e.firma (.cer, .key y contraseña), comprobar que corresponde al RFC y está vigente, guardarla cifrada y usarla solo para servicios del SAT | Debe | HU-NUC-03 | S2 |
+| RF-NUC-09 | Asignar folios consecutivos por serie sin huecos ni duplicados, aun con varios usuarios emitiendo a la vez | Debe | HU-FAC-02 | S2 |
+| RF-NUC-10 | Guardar el logotipo de la empresa para usarlo en cotizaciones y facturas | Debe | HU-COM-03 | S2 |
+
+### 3.2 Fiscal
+
+| ID | Requisito | Prioridad | Origen | Sprint |
+| --- | --- | --- | --- | --- |
+| RF-FIS-01 | Importar los catálogos del SAT que usa el CFDI 4.0 con su fecha de vigencia | Debe | HU-COM-02 | S2 |
+| RF-FIS-02 | Calcular por concepto el IVA trasladado con las tasas del catálogo del SAT y las reglas de redondeo del Anexo 20 | Debe | HU-FAC-02 | S3 |
+| RF-FIS-03 | Aplicar las retenciones de ISR e IVA que correspondan según el tipo de cliente, conforme a lo que confirme el despacho (pregunta abierta del PRD) | Debe | HU-FAC-02 | S3 |
+| RF-FIS-04 | Validar las combinaciones de catálogos que exige el SAT, como el uso de CFDI permitido para el régimen del receptor | Debe | HU-COM-01 | S3 |
+
+### 3.3 Comercial
+
+La cotización es simple a petición del negocio: sin envío por correo, autorizaciones ni seguimiento de estados.
+
+| ID | Requisito | Prioridad | Origen | Sprint |
+| --- | --- | --- | --- | --- |
+| RF-COM-01 | Registrar clientes con RFC, nombre fiscal, régimen fiscal, código postal y uso de CFDI por defecto, validando el formato del RFC | Debe | HU-COM-01 | S2 |
+| RF-COM-02 | Impedir dos clientes con el mismo RFC en la empresa | Debe | HU-COM-01 | S2 |
+| RF-COM-03 | Registrar productos y servicios con descripción, clave SAT de producto o servicio, clave de unidad, precio en pesos e impuestos por defecto | Debe | HU-COM-02 | S2 |
+| RF-COM-04 | Armar una cotización para un cliente con partidas del catálogo (cantidad, precio, impuestos) y totales calculados con el mismo motor que la factura | Debe | HU-COM-03 | S4 |
+| RF-COM-05 | Generar el PDF de la cotización con logotipo y datos de la empresa, listo para descargar | Debe | HU-COM-03 | S4 |
+| RF-COM-06 | Convertir una cotización en factura copiando cliente, partidas e impuestos, y guardar la referencia a la cotización | Debe | HU-FAC-01 | S4 |
+
+### 3.4 Facturación CFDI 4.0
+
+Toda la facturación es en pesos mexicanos. Factura global, anticipos, facturas recurrentes y notas de crédito quedan fuera de la V1.
+
+| ID | Requisito | Prioridad | Origen | Sprint |
+| --- | --- | --- | --- | --- |
+| RF-FAC-01 | Crear CFDI de ingreso de contado (PUE) o a crédito (PPD), desde cero o desde una cotización | Debe | HU-FAC-02 | S3 |
+| RF-FAC-02 | Generar el XML conforme al Anexo 20, validarlo contra el XSD del SAT y sellarlo con el CSD antes de enviarlo al PAC | Debe | HU-FAC-02 | S3 |
+| RF-FAC-03 | Timbrar con el PAC configurado y guardar UUID, sello del SAT, fecha de certificación y XML timbrado | Debe | HU-FAC-02 | S3 |
+| RF-FAC-04 | Reintentar el timbrado ante fallas de red sin generar dos CFDI para el mismo documento | Debe | HU-FAC-02 | S3 |
+| RF-FAC-05 | Impedir modificar un CFDI timbrado | Debe | HU-FAC-02 | S3 |
+| RF-FAC-06 | Generar el PDF del CFDI y permitir descargar XML y PDF | Debe | HU-FAC-02 | S3 |
+| RF-FAC-07 | Registrar cobros totales o parciales de facturas PPD, emitir el complemento de pagos 2.0 con parcialidad, saldo anterior y saldo insoluto, y mantener el saldo por cobrar de cada factura | Debe | HU-FAC-03 | S4 |
+| RF-FAC-08 | Cancelar un CFDI con motivo 01, 02, 03 o 04, exigir el UUID sustituto en el motivo 01 y dar seguimiento al estatus hasta que el SAT lo confirme | Debe | HU-FAC-05 | S5 |
+| RF-FAC-09 | Descargar del SAT, con la e.firma y de forma periódica, los CFDI recibidos, sin duplicar UUID, y registrarlos como gastos | Debe | HU-FAC-04 | S5 |
+
+### 3.5 Impuestos (V1)
+
+Los cálculos son estimados informativos para planear el pago; la declaración la sigue presentando quien corresponda.
+
+| ID | Requisito | Prioridad | Origen | Sprint |
+| --- | --- | --- | --- | --- |
+| RF-IMP-01 | Calcular el estimado mensual de ISR de RESICO persona física sobre los ingresos efectivamente cobrados en el mes (facturas PUE y cobros de PPD), con la tabla de tasas vigente y descontando las retenciones de ISR, si aplican | Debe | HU-IMP-03 | S6 |
+| RF-IMP-02 | Calcular el estimado mensual de IVA: IVA efectivamente cobrado menos IVA acreditable de gastos efectivamente pagados, considerando retenciones de IVA, si aplican | Debe | HU-IMP-03 | S6 |
+| RF-IMP-03 | Mostrar junto a cada estimado los CFDI y cobros que lo componen, y advertir que es informativo | Debe | HU-IMP-03 | S6 |
+| RF-IMP-04 | Mantener un calendario de obligaciones fiscales con fecha límite por periodo, precargado con las que confirme el despacho y editable | Debe | HU-IMP-04 | S6 |
+| RF-IMP-05 | Enviar recordatorios un número configurable de días antes de cada fecha límite, dentro de ZURQEN; otros canales (correo, etc.) por definir | Debería | HU-IMP-04 | S6 |
+| RF-IMP-06 | Registrar cada pago de impuestos con obligación, periodo, monto, fecha y comprobante en PDF, y marcar la obligación como cumplida | Debe | HU-IMP-01 | S5 |
+| RF-IMP-07 | Alertar de facturas PPD sin cobrar después de un plazo configurable y de cobros registrados sin complemento de pago emitido | Debe | HU-IMP-02 | S5 |
+| RF-IMP-08 | Alertar de gastos registrados sin XML, si se confirma que se registran gastos sin factura (pregunta abierta del PRD) | Podría | HU-IMP-02 | S5 |
+
+### 3.6 Contabilidad y reportes (V2)
+
+Estos requisitos se detallarán cuando se defina cómo trabajará el despacho externo con ZURQEN.
+
+| ID | Requisito | Prioridad | Origen | Sprint |
+| --- | --- | --- | --- | --- |
+| RF-CON-01 | Administrar un catálogo de cuentas con código agrupador del SAT | Debe | HU-CON-01 | S7 |
+| RF-CON-02 | Registrar pólizas de partida doble y rechazar las que no cuadran | Debe | HU-CON-01 | S7 |
+| RF-CON-03 | Generar pólizas automáticas de cada CFDI emitido, cancelado y recibido y de cada cobro, ligadas a su UUID | Debe | HU-CON-01 | S8 |
+| RF-CON-04 | Emitir balanza de comprobación, auxiliares y estados financieros, y generar los XML de contabilidad electrónica; cerrar periodos | Debe | HU-CON-01 | S10–S11 |
+| RF-REP-01 | Mostrar ingresos contra gastos por mes, con la utilidad | Debe | HU-CON-02 | S9 |
+| RF-REP-02 | Mostrar cuentas por cobrar por cliente y cuentas por pagar por proveedor, con antigüedad | Debe | HU-CON-03 | S9 |
+| RF-REP-03 | Mostrar el flujo de efectivo del periodo: dinero que entra y sale | Debe | HU-CON-04 | S9 |
+
+## 4. Interfaces externas
+
+Toda integración va detrás de una interfaz propia, para cambiar de proveedor, o pasar del servidor propio a la nube, sin tocar los módulos.
+
+| Sistema | Uso | Interfaz en ZURQEN | Si falla |
+| --- | --- | --- | --- |
+| PAC (por elegir antes de S3) | Timbrado, cancelación y consulta de estatus | `IProveedorTimbrado` | El CFDI queda pendiente de timbrar y se reintenta; nunca se duplica |
+| SAT: descarga masiva | Obtener CFDI recibidos con la e.firma | `IDescargaMasivaSat` | Se reintenta en la siguiente ejecución y se avisa si falla dos veces seguidas |
+| SAT: estatus de CFDI | Confirmar cancelaciones | `IConsultaEstatusSat` | Se muestra el último estatus conocido con su fecha |
+| Autenticación | Usuarios, contraseñas y segundo factor | ASP.NET Core Identity en la V1 (propuesta técnica: más simple de operar en servidor propio que un proveedor OIDC aparte) | Sin sesión no hay acceso |
+| Archivos | XML, PDF, logotipo, comprobantes de pago | `IAlmacenArchivos`: disco cifrado del servidor en la V1, almacenamiento S3 en la nube después | La operación que no pudo guardar su archivo se revierte |
+| Llave maestra | Cifrar CSD y e.firma | `IProveedorLlaves`: llave protegida en el servidor en la V1, gestor de secretos en la nube después | No se puede sellar ni descargar del SAT; alerta inmediata |
+
+## 5. Requisitos no funcionales
+
+Las metas de esta tabla son propuestas técnicas para validar con el negocio; consideran de 1 a 3 usuarios, menos de 20 facturas al mes y acceso desde internet a un servidor propio.
+
+| ID | Requisito | Meta propuesta | Prioridad |
+| --- | --- | --- | --- |
+| RNF-SEG-01 | Exposición a internet | Solo HTTPS (TLS 1.2 o superior) con certificado válido; únicamente el puerto 443 abierto; base de datos sin acceso desde fuera | Debe |
+| RNF-SEG-02 | Aislamiento entre empresas | Toda tabla de negocio con RLS y prueba de aislamiento en CI | Debe |
+| RNF-SEG-03 | Resguardo de CSD y e.firma | Cifrados con la llave maestra; nunca se envían al navegador ni aparecen en registros | Debe |
+| RNF-SEG-04 | Protección de acceso | Bloqueo temporal tras 5 intentos fallidos; cierre de sesión por inactividad a los 60 minutos | Debe |
+| RNF-SEG-05 | Dependencias | Cero vulnerabilidades altas o críticas conocidas al liberar | Debe |
+| RNF-DIS-01 | Respaldos | Copia diaria de base de datos y archivos fuera del servidor, con restauración probada cada mes (responsable: pregunta abierta del PRD) | Debe |
+| RNF-CUM-01 | Conservación | XML, PDF y bitácora conservados al menos 5 años, sin poder borrarse desde la aplicación | Debe |
+| RNF-EXA-01 | Exactitud de importes | Cero diferencias de centavos entre cotización y factura del mismo documento | Debe |
+| RNF-REN-01 | Tiempo de respuesta | Pantallas y guardados en menos de 1 segundo con la carga de la V1, sin contar el tiempo del PAC | Debería |
+| RNF-MAN-01 | Preparado para SaaS y nube | Reglas de dependencia entre módulos verificadas en CI; almacenamiento y llaves detrás de interfaces para cambiar de servidor propio a nube | Debe |
