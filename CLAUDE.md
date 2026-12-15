@@ -111,8 +111,10 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   corra. Solo se excluye código generado o de arranque, siempre con su razón: migraciones, `*DbContextFactory`,
   `Program.cs`/`main.tsx` y la configuración de EF (la cuidan `migraciones.sh verificar` y el contrato OpenAPI).
   No bajes los umbrales para que pase un PR.
-- Secretos: nunca en el repositorio. Las contraseñas de `appsettings.Development.json` son locales y
-  se mueven a `dotnet user-secrets` en el S1.
+- Secretos: nunca en el repositorio. En desarrollo, `dotnet user-secrets` (Api y Worker comparten el `UserSecretsId`
+  `zurqen`); fuera de desarrollo, variables de entorno del servicio. Las llaves de Data Protection van en
+  `Zurqen:Llaves:Carpeta`, obligatoria fuera de Development. Los hosts no arrancan fuera de Development con
+  `postgres` o `zurqen_owner` en la cadena (`SeguridadDelHost` en `Zurqen.Compartido`).
 
 ## Git
 

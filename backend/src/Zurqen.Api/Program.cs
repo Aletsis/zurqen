@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Serialization;
 using Zurqen.Api.Multiempresa;
 using Zurqen.Compartido.Composicion;
@@ -5,6 +6,14 @@ using Zurqen.Nucleo;
 using Zurqen.Nucleo.Infraestructura.Datos;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Fuera de desarrollo no arranca con un rol que se salta el RLS ni sin carpeta para las llaves (D9). El build
+// arranca la API como Production solo para escribir el OpenAPI (GetDocument.Insider): ahí no se cifra nada.
+builder.ExigirRolDeAplicacion();
+if (Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
+{
+    builder.AgregarLlavesDeProteccion();
+}
 
 // El host solo compone módulos; cada uno registra sus servicios y publica sus rutas.
 IModulo[] modulos = [new ModuloNucleo()];

@@ -5,16 +5,33 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Zurqen.Api.Multiempresa;
+using Zurqen.Compartido.Composicion;
 
 namespace Zurqen.Api.Tests;
 
-/// <summary>La API con un entorno y una cadena de conexión a elegir, para probar lo que cambia entre ellos.</summary>
-public sealed class FabricaDeApi(string entorno, string? cadena = null) : WebApplicationFactory<Program>
+/// <summary>
+/// La API con un entorno y una cadena de conexión a elegir, para probar lo que cambia entre ellos. Fuera de
+/// desarrollo guarda las llaves en una carpeta temporal, salvo que se pida probar sin ella.
+/// </summary>
+public sealed class FabricaDeApi(string entorno, string? cadena = null, bool conCarpetaDeLlaves = true)
+    : WebApplicationFactory<Program>
 {
+    private readonly DirectoryInfo _llaves = Directory.CreateTempSubdirectory("zurqen-llaves-");
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(entorno);
         builder.UseSetting("ConnectionStrings:Zurqen", cadena ?? ZurqenApiFactory.ConnectionString);
+        if (conCarpetaDeLlaves)
+        {
+            builder.UseSetting(SeguridadDelHost.ClaveCarpetaDeLlaves, _llaves.FullName);
+        }
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        _llaves.Delete(recursive: true);
     }
 }
 
@@ -43,6 +60,38 @@ public sealed class HostApiTests(ZurqenApiFactory desarrollo) : IClassFixture<Zu
         Assert.Equal(HttpStatusCode.ServiceUnavailable, res.StatusCode);
         Assert.Equal("degradado", salud.GetProperty("estado").GetString());
         Assert.Equal("sin conexión", salud.GetProperty("baseDeDatos").GetString());
+    }
+
+    [Theory]
+    [InlineData("Host=localhost;Database=zurqen_test;Username=zurqen_owner;Password=x", "zurqen_owner")]
+    [InlineData("Host=localhost;Database=zurqen_test;Username=postgres;Password=x", "postgres")]
+    public async Task Fuera_de_desarrollo_la_API_no_arranca_con_un_rol_que_se_salta_el_RLS(string cadena, string rol)
+    {
+        await using var produccion = new FabricaDeApi("Production", cadena);
+
+        var error = Assert.Throws<InvalidOperationException>(() => produccion.CreateClient());
+
+        Assert.StartsWith($"La cadena de conexión ConnectionStrings:Zurqen usa el rol {rol};", error.Message);
+    }
+
+    [Fact]
+    public async Task Fuera_de_desarrollo_la_API_no_arranca_sin_carpeta_de_llaves()
+    {
+        await using var produccion = new FabricaDeApi("Production", conCarpetaDeLlaves: false);
+
+        var error = Assert.Throws<InvalidOperationException>(() => produccion.CreateClient());
+
+        Assert.StartsWith("Falta Zurqen:Llaves:Carpeta:", error.Message);
+    }
+
+    [Fact]
+    public async Task En_desarrollo_arranca_sin_carpeta_de_llaves()
+    {
+        await using var sinLlaves = new FabricaDeApi("Development", conCarpetaDeLlaves: false);
+
+        var res = await sinLlaves.CreateClient().GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
     }
 
     [Fact]
