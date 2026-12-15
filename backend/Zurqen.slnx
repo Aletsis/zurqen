@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Zurqen.Api/Zurqen.Api.csproj" />
+    <Project Path="src/Zurqen.Nucleo/Zurqen.Nucleo.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Zurqen.Api.Tests/Zurqen.Api.Tests.csproj" />
+    <Project Path="tests/Zurqen.Nucleo.Tests/Zurqen.Nucleo.Tests.csproj" />
+  </Folder>
+</Solution>

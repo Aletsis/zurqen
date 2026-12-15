@@ -1,0 +1,11 @@
+# Backend .NET
+bin/
+obj/
+*.user
+.vs/
+
+# Secretos locales
+.env
+*.key
+*.pfx
+appsettings.*.local.json
