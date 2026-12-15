@@ -1,0 +1,44 @@
+import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it } from 'vitest'
+import type { DefinicionDeModulo } from '../modulos/definicion.ts'
+import Navegacion from './Navegacion.tsx'
+
+const modulos: DefinicionDeModulo[] = [
+  { ruta: '/ventas', nombre: 'Ventas', descripcion: '', version: 'V1', sprints: 'S2' },
+  { ruta: '/libros', nombre: 'Libros', descripcion: '', version: 'V2', sprints: 'S9' },
+]
+
+const renderEn = (ruta: string) =>
+  render(
+    <MemoryRouter initialEntries={[ruta]}>
+      <Navegacion modulos={modulos} />
+    </MemoryRouter>,
+  )
+
+describe('Navegacion', () => {
+  it('lista Inicio y cada módulo con su ruta', () => {
+    renderEn('/')
+
+    const menu = screen.getByRole('navigation', { name: 'Módulos' })
+    expect(within(menu).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Inicio', '/'],
+      ['Ventas', '/ventas'],
+      ['LibrosV2', '/libros'],
+    ])
+  })
+
+  it('marca con una etiqueta solo los módulos de la V2', () => {
+    renderEn('/')
+
+    expect(screen.getByText('V2').closest('a')).toHaveAttribute('href', '/libros')
+    expect(screen.getAllByText('V2')).toHaveLength(1)
+  })
+
+  it('Inicio solo está activo en la raíz; el módulo, en sus subrutas', () => {
+    renderEn('/ventas/clientes')
+
+    expect(screen.getByRole('link', { name: 'Inicio' })).not.toHaveClass('active')
+    expect(screen.getByRole('link', { name: 'Ventas' })).toHaveClass('active')
+  })
+})
