@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <!-- Host de tareas: outbox, timbrado, descarga SAT, recordatorios y comandos de consola.
+       Como la API, solo compone módulos; sin endpoints ni lógica de negocio. -->
+
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Modulos\Nucleo\Zurqen.Nucleo\Zurqen.Nucleo.csproj" />
+  </ItemGroup>
+
+</Project>

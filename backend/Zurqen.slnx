@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Zurqen.Api/Zurqen.Api.csproj" />
+    <Project Path="src/Zurqen.Worker/Zurqen.Worker.csproj" />
   </Folder>
   <Folder Name="/src/Compartido/">
     <Project Path="src/Compartido/Zurqen.Compartido/Zurqen.Compartido.csproj" />
