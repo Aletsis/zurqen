@@ -18,7 +18,7 @@ describe('Inicio', () => {
     render(<Inicio />)
 
     expect(screen.getByRole('heading', { name: 'Inicio' })).toBeInTheDocument()
-    expect(screen.getByText(/conectando…/)).toHaveTextContent('API: http://localhost:5080 — conectando…')
+    expect(screen.getByText(/conectando…/)).toHaveTextContent(`API: ${globalThis.location.origin} — conectando…`)
     expect(screen.queryByText(/sin conexión/)).not.toBeInTheDocument()
   })
 

@@ -4,11 +4,11 @@ namespace Zurqen.Nucleo.Dominio.Empresas;
 
 /// <summary>
 /// Contribuyente emisor. Cada empresa ve solo sus propios datos.
-/// La validación del RFC y los demás datos fiscales llega con RF-NUC-06 (S2).
+/// La validación completa del RFC y los demás datos fiscales llega con RF-NUC-06 (S2); aquí solo se revisa la forma.
 /// </summary>
 public sealed class Empresa : Entidad
 {
-    public Empresa(string rfc, string razonSocial, string regimenFiscal, string codigoPostal)
+    private Empresa(string rfc, string razonSocial, string regimenFiscal, string codigoPostal)
     {
         Rfc = rfc;
         RazonSocial = razonSocial;
@@ -27,4 +27,37 @@ public sealed class Empresa : Entidad
 
     /// <summary>Código postal del domicilio fiscal (lugar de expedición).</summary>
     public string CodigoPostal { get; private set; }
+
+    public static Resultado<Empresa> Crear(string? rfc, string? razonSocial, string? regimenFiscal, string? codigoPostal)
+    {
+        var errores = new Dictionary<string, string[]>();
+        var rfcLimpio = rfc?.Trim().ToUpperInvariant() ?? string.Empty;
+        var razon = razonSocial?.Trim() ?? string.Empty;
+        var regimen = regimenFiscal?.Trim() ?? string.Empty;
+        var cp = codigoPostal?.Trim() ?? string.Empty;
+
+        if (rfcLimpio.Length is not (12 or 13))
+        {
+            errores["rfc"] = ["El RFC debe tener 12 caracteres (persona moral) o 13 (persona física)."];
+        }
+
+        if (razon.Length is 0 or > 300)
+        {
+            errores["razonSocial"] = ["La razón social es obligatoria y admite hasta 300 caracteres."];
+        }
+
+        if (regimen.Length != 3 || !regimen.All(char.IsAsciiDigit))
+        {
+            errores["regimenFiscal"] = ["El régimen fiscal es la clave de 3 dígitos del catálogo del SAT, por ejemplo 601."];
+        }
+
+        if (cp.Length != 5 || !cp.All(char.IsAsciiDigit))
+        {
+            errores["codigoPostal"] = ["El código postal debe tener 5 dígitos."];
+        }
+
+        return errores.Count > 0
+            ? new ErrorDeValidacion(errores)
+            : new Empresa(rfcLimpio, razon, regimen, cp);
+    }
 }

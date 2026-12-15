@@ -1,0 +1,62 @@
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Dominio;
+using Zurqen.Nucleo.Aplicacion.Usuarios;
+
+namespace Zurqen.Nucleo.Aplicacion.Sesion;
+
+/// <summary>RF-NUC-01: iniciar sesión con correo y contraseña.</summary>
+public sealed record IniciarSesion(string? Correo, string? Contrasena);
+
+/// <summary>Sesión abierta: la empresa activa y si la persona debe cambiar su contraseña temporal.</summary>
+public sealed record SesionIniciada(Guid UsuarioId, Guid EmpresaId, bool DebeCambiarContrasena);
+
+public sealed class IniciarSesionManejador(IAutenticador autenticador, IMembresiasRepositorio membresias)
+    : IManejador<IniciarSesion, SesionIniciada>
+{
+    public async Task<Resultado<SesionIniciada>> ManejarAsync(IniciarSesion comando, CancellationToken ct)
+    {
+        var errores = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(comando.Correo))
+        {
+            errores["correo"] = ["Escribe tu correo."];
+        }
+
+        if (string.IsNullOrEmpty(comando.Contrasena))
+        {
+            errores["contrasena"] = ["Escribe tu contraseña."];
+        }
+
+        if (errores.Count > 0)
+        {
+            return new ErrorDeValidacion(errores);
+        }
+
+        var verificacion = await autenticador.VerificarAsync(comando.Correo!, comando.Contrasena!, ct);
+        if (verificacion is VerificacionDeCredenciales.Bloqueadas bloqueo)
+        {
+            return new ErrorDeBloqueo(MensajesDeSesion.CuentaBloqueada, bloqueo.Hasta);
+        }
+
+        if (verificacion is not VerificacionDeCredenciales.Correctas { Usuario: var usuario })
+        {
+            return new ErrorDeAutenticacion(MensajesDeSesion.CredencialesIncorrectas);
+        }
+
+        // La contraseña ya se verificó: decir por qué no puede entrar no revela nada a quien no la conoce.
+        if (!usuario.Activo)
+        {
+            return new ErrorDeAcceso(MensajesDeSesion.CuentaDesactivada);
+        }
+
+        // Una persona con varias empresas entra a la primera que se le dio; elegir empresa llega con el SaaS.
+        var activas = await membresias.ListarActivasAsync(usuario.Id, ct);
+        if (activas.Count == 0)
+        {
+            return new ErrorDeAcceso(MensajesDeSesion.SinEmpresa);
+        }
+
+        var empresaId = activas[0].EmpresaId;
+        await autenticador.AbrirSesionAsync(usuario, empresaId);
+        return new SesionIniciada(usuario.Id, empresaId, usuario.DebeCambiarContrasena);
+    }
+}

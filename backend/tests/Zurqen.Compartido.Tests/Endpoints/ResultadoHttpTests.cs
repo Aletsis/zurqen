@@ -35,12 +35,16 @@ public sealed class ResultadoHttpTests
     [InlineData(nameof(ErrorDeConflicto), StatusCodes.Status409Conflict, "Conflicto")]
     [InlineData(nameof(ErrorNoEncontrado), StatusCodes.Status404NotFound, "No encontrado")]
     [InlineData(nameof(ErrorDeRegla), StatusCodes.Status422UnprocessableEntity, "Regla de negocio")]
+    [InlineData(nameof(ErrorDeAutenticacion), StatusCodes.Status401Unauthorized, "Sesión no válida")]
+    [InlineData(nameof(ErrorDeAcceso), StatusCodes.Status403Forbidden, "Acceso denegado")]
     public void Cada_error_tiene_su_codigo_y_su_problem_details(string tipo, int estado, string titulo)
     {
         Error error = tipo switch
         {
             nameof(ErrorDeConflicto) => new ErrorDeConflicto("Ya existe."),
             nameof(ErrorNoEncontrado) => new ErrorNoEncontrado("No existe."),
+            nameof(ErrorDeAutenticacion) => new ErrorDeAutenticacion("Inicia sesión."),
+            nameof(ErrorDeAcceso) => new ErrorDeAcceso("No puedes."),
             _ => new ErrorDeRegla("No se puede."),
         };
 
@@ -49,6 +53,20 @@ public sealed class ResultadoHttpTests
         Assert.Equal(estado, problema.StatusCode);
         Assert.Equal(titulo, problema.ProblemDetails.Title);
         Assert.Equal(error.Mensaje, problema.ProblemDetails.Detail);
+    }
+
+    [Fact]
+    public void Una_cuenta_bloqueada_es_423_con_la_hora_de_desbloqueo()
+    {
+        var hasta = new DateTimeOffset(2027, 1, 7, 16, 15, 0, TimeSpan.Zero);
+
+        var problema = Assert.IsType<ProblemHttpResult>(new ErrorDeBloqueo("Bloqueada.", hasta).AHttp());
+
+        Assert.Equal(StatusCodes.Status423Locked, problema.StatusCode);
+        Assert.Equal("Cuenta bloqueada", problema.ProblemDetails.Title);
+        Assert.Equal("Bloqueada.", problema.ProblemDetails.Detail);
+        Assert.Equal(hasta, problema.ProblemDetails.Extensions[ResultadoHttp.CampoDeDesbloqueo]);
+        Assert.Equal("desbloqueoEn", ResultadoHttp.CampoDeDesbloqueo);
     }
 
     [Fact]

@@ -86,7 +86,17 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   esos roles ocultarían una fuga de datos.
 - Cada tabla nueva necesita una prueba de aislamiento entre dos empresas, como en
   `backend/tests/Zurqen.Nucleo.Tests/AislamientoMultiempresaTests.cs`.
-- El encabezado `X-Empresa-Id` solo se acepta en Development; en producción la empresa viene del claim `empresa_id`.
+- La empresa activa viene del claim `empresa_id` de la cookie de sesión (`zurqen_sesion`). El encabezado `X-Empresa-Id`
+  solo se acepta en Development y con sesión iniciada.
+
+## Sesión y seguridad de la API
+
+- Todo `/api/v1` exige sesión por la política de respaldo; lo público se marca con `AllowAnonymous` explícito.
+  Quien tiene contraseña temporal solo puede usar los endpoints con la política `Sesion` (D4 del S1).
+- Los métodos que cambian estado exigen el encabezado `X-Zurqen` (D8); el cliente del frontend lo agrega solo.
+- Comandos de consola del Worker: implementa `IComandoDeConsola` en `Endpoints/Consola/` del módulo y regístralo como
+  singleton (`dotnet run --project backend/src/Zurqen.Worker -- <comando> --clave valor`).
+- Los módulos registran autorización con `AddAuthorizationCore`; solo la API agrega `AddAuthorization()`.
 
 ## Convenciones
 

@@ -1,0 +1,100 @@
+namespace Zurqen.Worker.Tests;
+
+/// <summary>S1 D10: comandos de consola del Worker contra zurqen_test con el rol de la app.</summary>
+public sealed class ComandosTests
+{
+    private static readonly string Cadena =
+        Environment.GetEnvironmentVariable("ZURQEN_TEST_CS")
+        ?? "Host=localhost;Database=zurqen_test;Username=zurqen_app;Password=zurqen_app_dev";
+
+    private static async Task<(int Codigo, string Salida, string Errores)> Ejecutar(params string[] argumentos)
+    {
+        var salida = new StringWriter();
+        var errores = new StringWriter();
+        string[] args = ["--environment", "Development", $"--ConnectionStrings:Zurqen={Cadena}", .. argumentos];
+        var codigo = await HostDelWorker.EjecutarAsync(args, salida, errores, default);
+        return (codigo, salida.ToString(), errores.ToString());
+    }
+
+    private static string[] Lineas(string texto) => texto.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+
+    private static Task<(int Codigo, string Salida, string Errores)> CrearEmpresa(string correo) => Ejecutar(
+        "crear-empresa-inicial",
+        "--rfc", "WRK" + Guid.NewGuid().ToString("N")[..9],
+        "--razon-social", "EMPRESA DEL WORKER",
+        "--regimen-fiscal", "601",
+        "--codigo-postal", "64000",
+        "--correo", correo,
+        "--nombre", "Dirección del Worker");
+
+    [Fact]
+    public async Task Crear_empresa_inicial_imprime_la_contrasena_temporal()
+    {
+        var correo = $"worker-{Guid.NewGuid():N}@prueba.mx";
+
+        var (codigo, salida, errores) = await CrearEmpresa(correo);
+
+        Assert.Equal(0, codigo);
+        Assert.Empty(errores);
+        var lineas = Lineas(salida);
+        Assert.Matches("^Empresa creada: [0-9a-f-]{36}$", lineas[0]);
+        Assert.Equal($"Persona de Dirección: {correo}", lineas[1]);
+        Assert.Matches("^Contraseña temporal: [a-z2-9]{4}(-[a-z2-9]{4}){3}$", lineas[2]);
+        Assert.Equal("Entrégala por un medio seguro; ZURQEN pedirá cambiarla al entrar.", lineas[3]);
+    }
+
+    [Fact]
+    public async Task Crear_empresa_inicial_con_datos_invalidos_los_lista_como_argumentos()
+    {
+        var (codigo, salida, errores) = await Ejecutar(
+            "crear-empresa-inicial", "--rfc", "X", "--regimen-fiscal", "601", "--codigo-postal", "64000");
+
+        Assert.Equal(1, codigo);
+        Assert.Empty(salida);
+        var lineas = Lineas(errores);
+        Assert.Equal("Uno o más datos no son válidos.", lineas[0]);
+        Assert.Contains("  --rfc: El RFC debe tener 12 caracteres (persona moral) o 13 (persona física).", lineas);
+        Assert.Contains("  --razon-social: La razón social es obligatoria y admite hasta 300 caracteres.", lineas);
+        Assert.Contains("  --correo: Escribe un correo válido, por ejemplo ana@empresa.mx.", lineas);
+    }
+
+    [Fact]
+    public async Task Crear_empresa_inicial_con_un_correo_existente_lo_explica()
+    {
+        var correo = $"worker-{Guid.NewGuid():N}@prueba.mx";
+        await CrearEmpresa(correo);
+
+        var (codigo, _, errores) = await CrearEmpresa(correo);
+
+        Assert.Equal(1, codigo);
+        Assert.Equal($"Ya existe una persona con el correo {correo}.{Environment.NewLine}", errores);
+    }
+
+    [Fact]
+    public async Task Restablecer_contrasena_imprime_una_temporal_nueva()
+    {
+        var correo = $"worker-{Guid.NewGuid():N}@prueba.mx";
+        var (_, creada, _) = await CrearEmpresa(correo);
+
+        var (codigo, salida, errores) = await Ejecutar("restablecer-contrasena", "--correo", correo.ToUpperInvariant());
+
+        Assert.Equal(0, codigo);
+        Assert.Empty(errores);
+        var lineas = Lineas(salida);
+        Assert.Matches($"^Contraseña temporal de {correo}: [a-z2-9]{{4}}(-[a-z2-9]{{4}}){{3}}$", lineas[0]);
+        Assert.Equal("Entrégala por un medio seguro; ZURQEN pedirá cambiarla al entrar.", lineas[1]);
+        Assert.NotEqual(Lineas(creada)[2].Split(": ")[1], lineas[0].Split(": ")[1]);
+    }
+
+    [Fact]
+    public async Task Restablecer_contrasena_de_un_correo_que_no_existe_termina_con_1()
+    {
+        var correo = $"nadie-{Guid.NewGuid():N}@prueba.mx";
+
+        var (codigo, salida, errores) = await Ejecutar("restablecer-contrasena", "--correo", correo);
+
+        Assert.Equal(1, codigo);
+        Assert.Empty(salida);
+        Assert.Equal($"No existe una persona con el correo {correo}.{Environment.NewLine}", errores);
+    }
+}

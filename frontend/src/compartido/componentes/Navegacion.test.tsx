@@ -35,6 +35,17 @@ describe('Navegacion', () => {
     expect(screen.getAllByText('V2')).toHaveLength(1)
   })
 
+  it('pone el pie al final del menú', () => {
+    render(
+      <MemoryRouter>
+        <Navegacion modulos={modulos} pie={<p>pie del menú</p>} />
+      </MemoryRouter>,
+    )
+
+    const menu = screen.getByRole('navigation', { name: 'Módulos' })
+    expect(menu.lastElementChild).toHaveTextContent('pie del menú')
+  })
+
   it('Inicio solo está activo en la raíz; el módulo, en sus subrutas', () => {
     renderEn('/ventas/clientes')
 

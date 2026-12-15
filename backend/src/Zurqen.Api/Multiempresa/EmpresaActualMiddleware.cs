@@ -1,20 +1,25 @@
-using Zurqen.Compartido.Aplicacion;
+using System.Security.Claims;
 using Zurqen.Compartido.Infraestructura;
 
 namespace Zurqen.Api.Multiempresa;
 
 /// <summary>
-/// Resuelve la empresa activa de cada petición.
-/// Producción: el claim <c>empresa_id</c> de la sesión de ASP.NET Core Identity (llega en el S1).
-/// Desarrollo: además acepta el encabezado <c>X-Empresa-Id</c>, nunca fuera de Development.
+/// Resuelve la empresa activa y la persona de cada petición a partir de la cookie de sesión.
+/// Producción: el claim <c>empresa_id</c> de la sesión de ASP.NET Core Identity.
+/// Desarrollo: si no hay sesión, además acepta el encabezado <c>X-Empresa-Id</c>, nunca fuera de Development.
 /// </summary>
 public sealed class EmpresaActualMiddleware(RequestDelegate next, IHostEnvironment env)
 {
-    public const string Claim = "empresa_id";
+    public const string Claim = ClaimsDeSesion.Empresa;
     public const string EncabezadoDesarrollo = "X-Empresa-Id";
 
-    public async Task InvokeAsync(HttpContext context, EmpresaActual empresaActual)
+    public async Task InvokeAsync(HttpContext context, EmpresaActual empresaActual, UsuarioActual usuarioActual)
     {
+        if (Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioId))
+        {
+            usuarioActual.Establecer(usuarioId);
+        }
+
         var valor = context.User.FindFirst(Claim)?.Value;
 
         if (valor is null && env.IsDevelopment())
@@ -37,27 +42,5 @@ public sealed class EmpresaActualMiddleware(RequestDelegate next, IHostEnvironme
         }
 
         await next(context);
-    }
-}
-
-public static class RequerirEmpresaExtensions
-{
-    /// <summary>Rechaza con 400 las peticiones del grupo que no traen empresa activa.</summary>
-    public static RouteGroupBuilder RequerirEmpresa(this RouteGroupBuilder group)
-    {
-        group.AddEndpointFilter(async (ctx, next) =>
-        {
-            var empresa = ctx.HttpContext.RequestServices.GetRequiredService<IEmpresaActual>();
-            if (empresa.EmpresaId is null)
-            {
-                return Results.Problem(
-                    title: "Falta la empresa activa",
-                    detail: "Selecciona una empresa antes de continuar.",
-                    statusCode: StatusCodes.Status400BadRequest);
-            }
-
-            return await next(ctx);
-        });
-        return group;
     }
 }

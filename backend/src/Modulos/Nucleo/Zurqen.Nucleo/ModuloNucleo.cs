@@ -4,14 +4,21 @@ using Microsoft.Extensions.DependencyInjection;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.Series;
+using Zurqen.Nucleo.Aplicacion.Sesion;
+using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Endpoints;
+using Zurqen.Nucleo.Endpoints.Consola;
+using Zurqen.Nucleo.Infraestructura.Autenticacion;
 using Zurqen.Nucleo.Infraestructura.Datos;
+using Zurqen.Nucleo.Infraestructura.Empresas;
 using Zurqen.Nucleo.Infraestructura.Series;
+using Zurqen.Nucleo.Infraestructura.Usuarios;
 
 namespace Zurqen.Nucleo;
 
-/// <summary>Núcleo: empresas, series y multiempresa.</summary>
+/// <summary>Núcleo: empresas, series, multiempresa, usuarios y sesión.</summary>
 public sealed class ModuloNucleo : IModulo
 {
     public string Ruta => "nucleo";
@@ -25,14 +32,37 @@ public sealed class ModuloNucleo : IModulo
                 ?? throw new InvalidOperationException(
                     "Falta ConnectionStrings:Zurqen. En desarrollo, defínela con dotnet user-secrets (ver README)."),
             sp.GetRequiredService<IEmpresaActual>(),
-            NucleoDbContext.Esquema));
+            NucleoDbContext.Esquema,
+            sp.GetRequiredService<IUsuarioActual>()));
         servicios.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajoEf>();
 
         servicios.AddScoped<ISeriesRepositorio, SeriesRepositorioEf>();
         servicios.AddScoped<IManejador<CrearSerie, SerieDto>, CrearSerieManejador>();
         servicios.AddScoped<IManejador<ListarSeries, Pagina<SerieDto>>, ListarSeriesManejador>();
         servicios.AddScoped<IManejador<ObtenerSerie, SerieDto>, ObtenerSerieManejador>();
+
+        servicios.AgregarAutenticacion();
+        servicios.AddScoped<IEmpresasRepositorio, EmpresasRepositorioEf>();
+        servicios.AddScoped<IActivacionDeEmpresa, ActivacionDeEmpresa>();
+        servicios.AddScoped<IUsuariosRepositorio, UsuariosRepositorioEf>();
+        servicios.AddScoped<IMembresiasRepositorio, MembresiasRepositorioEf>();
+        servicios.AddScoped<IAutenticador, AutenticadorDeIdentity>();
+        servicios.AddScoped<IContrasenas, ContrasenasDeIdentity>();
+        servicios.AddSingleton<IGeneradorDeContrasenas, GeneradorDeContrasenas>();
+        servicios.AddScoped<IManejador<IniciarSesion, SesionIniciada>, IniciarSesionManejador>();
+        servicios.AddScoped<IManejador<ObtenerSesion, SesionDto>, ObtenerSesionManejador>();
+        servicios.AddScoped<IManejador<CerrarSesion, SinContenido>, CerrarSesionManejador>();
+        servicios.AddScoped<IManejador<CambiarContrasena, SinContenido>, CambiarContrasenaManejador>();
+        servicios.AddScoped<IManejador<CrearEmpresaInicial, EmpresaInicialCreada>, CrearEmpresaInicialManejador>();
+        servicios.AddScoped<IManejador<RestablecerContrasena, ContrasenaRestablecida>, RestablecerContrasenaManejador>();
+
+        servicios.AddSingleton<IComandoDeConsola, CrearEmpresaInicialComando>();
+        servicios.AddSingleton<IComandoDeConsola, RestablecerContrasenaComando>();
     }
 
-    public void MapearEndpoints(IEndpointRouteBuilder rutas) => rutas.MapearSeries();
+    public void MapearEndpoints(IEndpointRouteBuilder rutas)
+    {
+        rutas.MapearSesion();
+        rutas.MapearSeries();
+    }
 }

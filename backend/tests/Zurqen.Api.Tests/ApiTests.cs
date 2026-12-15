@@ -2,63 +2,21 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.EntityFrameworkCore;
-using Zurqen.Api.Multiempresa;
 using Zurqen.Compartido.Aplicacion;
-using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Aplicacion.Series;
-using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Dominio.Series;
-using Zurqen.Nucleo.Infraestructura.Datos;
 
 namespace Zurqen.Api.Tests;
-
-public sealed class ZurqenApiFactory : WebApplicationFactory<Program>
-{
-    public static readonly string ConnectionString =
-        Environment.GetEnvironmentVariable("ZURQEN_TEST_CS")
-        ?? "Host=localhost;Database=zurqen_test;Username=zurqen_app;Password=zurqen_app_dev";
-
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
-    {
-        builder.UseEnvironment("Development");
-        builder.UseSetting("ConnectionStrings:Zurqen", ConnectionString);
-    }
-}
 
 public sealed class ApiTests(ZurqenApiFactory factory) : IClassFixture<ZurqenApiFactory>
 {
     private const string Series = "/api/v1/nucleo/series";
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() },
-    };
+    private static readonly JsonSerializerOptions Json = Sesiones.Json;
 
-    private static async Task<Guid> CrearEmpresa()
-    {
-        var empresa = new Empresa(
-            "API" + Guid.NewGuid().ToString("N")[..9].ToUpperInvariant(), "EMPRESA API", "626", "64000");
-        var actual = new EmpresaActual();
-        actual.Establecer(empresa.Id);
-        var builder = new DbContextOptionsBuilder<NucleoDbContext>();
-        builder.UsarZurqen(ZurqenApiFactory.ConnectionString, actual, NucleoDbContext.Esquema);
-        await using var db = new NucleoDbContext(builder.Options);
-        db.Empresas.Add(empresa);
-        await db.SaveChangesAsync();
-        return empresa.Id;
-    }
-
-    private async Task<HttpClient> ClienteDeEmpresaNueva()
-    {
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Add(EmpresaActualMiddleware.EncabezadoDesarrollo, (await CrearEmpresa()).ToString());
-        return client;
-    }
+    private async Task<HttpClient> ClienteDeEmpresaNueva() => (await Sesiones.ConSesion(factory)).Cliente;
 
     [Fact]
     public async Task Health_responde_ok_con_base_de_datos()
@@ -70,12 +28,14 @@ public sealed class ApiTests(ZurqenApiFactory factory) : IClassFixture<ZurqenApi
     }
 
     [Fact]
-    public async Task Api_sin_empresa_activa_responde_400_con_problem_details()
+    public async Task Api_sin_sesion_responde_401_con_problem_details()
     {
         var res = await factory.CreateClient().GetAsync(Series);
 
-        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
         Assert.Equal("application/problem+json", res.Content.Headers.ContentType?.MediaType);
+        var problema = await res.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("Inicia sesión para continuar.", problema!.Detail);
     }
 
     [Fact]
@@ -170,7 +130,7 @@ public sealed class ApiTests(ZurqenApiFactory factory) : IClassFixture<ZurqenApi
     {
         var a = await ClienteDeEmpresaNueva();
 
-        var res = await a.PostAsJsonAsync(Series, new { tipoDocumento = 1, prefijo = "A" });
+        var res = await a.PostAsJsonAsync(Series, new { tipoDocumento = 1, prefijo = "A" }, Json);
 
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
     }

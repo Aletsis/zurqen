@@ -2,10 +2,18 @@
 export class ApiError extends Error {
   readonly status: number
 
-  constructor(status: number, message: string) {
+  /** Mensajes por campo de un 400 de validación (vacío en otros errores). */
+  readonly errores: Readonly<Record<string, readonly string[]>>
+
+  /** El ProblemDetails completo, con sus extensiones (por ejemplo `desbloqueoEn` en un 423). */
+  readonly problema: Readonly<Record<string, unknown>>
+
+  constructor(status: number, message: string, problema: Record<string, unknown> = {}) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.problema = problema
+    this.errores = (problema.errors as Record<string, string[]> | undefined) ?? {}
   }
 }
 
@@ -17,11 +25,20 @@ type Respuesta<T> = { data?: T; error?: unknown; response: Response }
 export async function exigir<T>(peticion: Promise<Respuesta<T>>): Promise<T> {
   const { data, error, response } = await peticion
   if (response.ok && data !== undefined) return data
-  throw new ApiError(response.status, mensajeDe(error) ?? `La API respondió ${response.status}.`)
+  throw fallo(response, error)
 }
 
-function mensajeDe(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null) return undefined
-  const problema = error as ProblemDetails
-  return problema.detail ?? problema.title ?? undefined
+/** Para respuestas sin cuerpo (204): termina si la API respondió bien, o lanza un ApiError. */
+export async function cumplir(peticion: Promise<Respuesta<unknown>>): Promise<void> {
+  const { error, response } = await peticion
+  if (!response.ok) throw fallo(response, error)
+}
+
+function fallo(response: Response, error: unknown): ApiError {
+  const problema = typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : undefined
+  return new ApiError(response.status, mensajeDe(problema) ?? `La API respondió ${response.status}.`, problema)
+}
+
+function mensajeDe(problema: ProblemDetails | undefined): string | undefined {
+  return problema?.detail ?? problema?.title ?? undefined
 }

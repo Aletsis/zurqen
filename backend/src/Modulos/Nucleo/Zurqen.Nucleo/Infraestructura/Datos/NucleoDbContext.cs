@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Dominio.Series;
+using Zurqen.Nucleo.Dominio.Usuarios;
 
 namespace Zurqen.Nucleo.Infraestructura.Datos;
 
@@ -16,6 +17,10 @@ public sealed class NucleoDbContext(DbContextOptions<NucleoDbContext> options) :
     public DbSet<Empresa> Empresas => Set<Empresa>();
 
     public DbSet<Serie> Series => Set<Serie>();
+
+    public DbSet<Usuario> Usuarios => Set<Usuario>();
+
+    public DbSet<Membresia> Membresias => Set<Membresia>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

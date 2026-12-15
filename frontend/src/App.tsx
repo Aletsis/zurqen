@@ -1,22 +1,42 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import ModuloPendiente from './compartido/componentes/ModuloPendiente.tsx'
 import Navegacion from './compartido/componentes/Navegacion.tsx'
+import CambiarContrasena from './compartido/sesion/CambiarContrasena.tsx'
+import IniciarSesion from './compartido/sesion/IniciarSesion.tsx'
+import MenuDeUsuario from './compartido/sesion/MenuDeUsuario.tsx'
+import ProveedorDeSesion from './compartido/sesion/ProveedorDeSesion.tsx'
+import RutaProtegida, { RUTA_CAMBIAR_CONTRASENA, RUTA_INICIAR_SESION } from './compartido/sesion/RutaProtegida.tsx'
 import { modulos } from './modulos/index.ts'
 import Inicio from './modulos/inicio/paginas/Inicio.tsx'
 
-export default function App() {
+/** Menú lateral y contenido: todo lo que se ve con una sesión. */
+function Principal() {
   return (
     <div className="app">
-      <Navegacion modulos={modulos} />
+      <Navegacion modulos={modulos} pie={<MenuDeUsuario />} />
       <main className="content">
-        <Routes>
-          <Route path="/" element={<Inicio />} />
-          {modulos.map(({ pagina: Pagina, ...m }) => (
-            <Route key={m.ruta} path={`${m.ruta}/*`} element={Pagina ? <Pagina /> : <ModuloPendiente {...m} />} />
-          ))}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Outlet />
       </main>
     </div>
+  )
+}
+
+export default function App() {
+  return (
+    <ProveedorDeSesion>
+      <Routes>
+        <Route path={RUTA_INICIAR_SESION} element={<IniciarSesion />} />
+        <Route element={<RutaProtegida />}>
+          <Route path={RUTA_CAMBIAR_CONTRASENA} element={<CambiarContrasena />} />
+          <Route element={<Principal />}>
+            <Route path="/" element={<Inicio />} />
+            {modulos.map(({ pagina: Pagina, ...m }) => (
+              <Route key={m.ruta} path={`${m.ruta}/*`} element={Pagina ? <Pagina /> : <ModuloPendiente {...m} />} />
+            ))}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Route>
+      </Routes>
+    </ProveedorDeSesion>
   )
 }
