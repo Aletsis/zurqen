@@ -1,9 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
@@ -19,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Zurqen.Nucleo\Zurqen.Nucleo.csproj" />
+    <ProjectReference Include="..\..\src\Modulos\Nucleo\Zurqen.Nucleo\Zurqen.Nucleo.csproj" />
   </ItemGroup>
 
 </Project>

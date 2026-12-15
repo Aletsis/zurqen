@@ -1,4 +1,4 @@
-using Zurqen.Nucleo.Dominio.Comun;
+using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Dominio.Series;
 
 namespace Zurqen.Nucleo.Tests.Dominio;

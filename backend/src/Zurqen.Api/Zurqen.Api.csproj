@@ -1,9 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <Version>0.1.0</Version>
     <!-- El documento OpenAPI se escribe en cada build; de él salen los tipos del frontend. -->
     <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../../openapi</OpenApiDocumentsDirectory>
@@ -19,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Zurqen.Nucleo\Zurqen.Nucleo.csproj" />
+    <ProjectReference Include="..\Modulos\Nucleo\Zurqen.Nucleo\Zurqen.Nucleo.csproj" />
   </ItemGroup>
 
 </Project>

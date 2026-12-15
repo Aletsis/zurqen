@@ -1,5 +1,6 @@
 # CI por PR y en main: build, pruebas contra PostgreSQL real, migraciones en una base vacía,
-# contrato OpenAPI al día, lint y auditoría de dependencias (RNF-SEG-02, RNF-SEG-05).
+# contrato OpenAPI al día, reglas de arquitectura, lint y auditoría de dependencias
+# (RNF-SEG-02, RNF-SEG-05, RNF-MAN-01).
 name: CI
 
 on:
@@ -67,11 +68,13 @@ jobs:
       - name: El contrato OpenAPI está al día
         run: git diff --exit-code -- openapi/ || (echo "::error::Compila el backend y versiona backend/openapi/v1.json." && exit 1)
 
-      - name: El modelo no tiene cambios sin migración
-        run: dotnet ef migrations has-pending-model-changes --project src/Zurqen.Nucleo --no-build
+      - name: El modelo de cada módulo no tiene cambios sin migración
+        run: herramientas/migraciones.sh verificar --no-build
 
-      - name: Migrar una base vacía
-        run: dotnet ef database update --project src/Zurqen.Nucleo --no-build
+      - name: Migrar una base vacía, módulo por módulo
+        run: herramientas/migraciones.sh aplicar --no-build
+
+      # Las pruebas de arquitectura (Zurqen.Arquitectura.Tests) corren aquí con las demás (RNF-MAN-01).
 
       - name: Pruebas
         run: dotnet test --no-build --logger "console;verbosity=normal"

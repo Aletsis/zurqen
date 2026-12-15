@@ -1,10 +1,18 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Zurqen.Api/Zurqen.Api.csproj" />
-    <Project Path="src/Zurqen.Nucleo/Zurqen.Nucleo.csproj" />
+    <Project Path="src/Zurqen.Worker/Zurqen.Worker.csproj" />
+  </Folder>
+  <Folder Name="/src/Compartido/">
+    <Project Path="src/Compartido/Zurqen.Compartido/Zurqen.Compartido.csproj" />
+  </Folder>
+  <Folder Name="/src/Modulos/Nucleo/">
+    <Project Path="src/Modulos/Nucleo/Zurqen.Nucleo/Zurqen.Nucleo.csproj" />
+    <Project Path="src/Modulos/Nucleo/Zurqen.Nucleo.Contratos/Zurqen.Nucleo.Contratos.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Zurqen.Api.Tests/Zurqen.Api.Tests.csproj" />
+    <Project Path="tests/Zurqen.Arquitectura.Tests/Zurqen.Arquitectura.Tests.csproj" />
     <Project Path="tests/Zurqen.Nucleo.Tests/Zurqen.Nucleo.Tests.csproj" />
   </Folder>
 </Solution>

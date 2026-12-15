@@ -19,8 +19,10 @@ Todo el código, comentarios, mensajes de error y textos de interfaz van en espa
 dotnet build backend
 dotnet test backend                                   # usa la base zurqen_test con el rol zurqen_app
 dotnet run --project backend/src/Zurqen.Api           # http://localhost:5080
-cd backend && dotnet ef migrations add <Nombre> --project src/Zurqen.Nucleo --output-dir Infraestructura/Datos/Migraciones
-cd backend && dotnet ef database update --project src/Zurqen.Nucleo
+dotnet run --project backend/src/Zurqen.Worker        # host de tareas y comandos de consola (sin endpoints)
+cd backend && dotnet ef migrations add <Nombre> --project src/Modulos/<Modulo>/Zurqen.<Modulo> --output-dir Infraestructura/Datos/Migraciones
+backend/herramientas/migraciones.sh aplicar           # dotnet ef database update de cada módulo, en orden
+backend/herramientas/migraciones.sh verificar         # falla si un modelo tiene cambios sin migración
 pnpm --dir frontend dev                               # http://localhost:5173
 pnpm --dir frontend api:tipos                         # tipos TS desde backend/openapi/v1.json (lo escribe dotnet build)
 pnpm --dir frontend build && pnpm --dir frontend lint
@@ -30,13 +32,18 @@ pnpm --dir frontend tauri dev                         # app de escritorio
 `dotnet ef` solo funciona desde `backend/`: es una herramienta local declarada en `backend/dotnet-tools.json`
 (la primera vez, `dotnet tool restore`).
 Para migrar `zurqen_test`, define `ZURQEN_MIGRACIONES_CS` con el rol `zurqen_owner` (ver README).
+Un módulo nuevo se agrega a `MODULOS` en `backend/herramientas/migraciones.sh` (el script falla si falta) y a los
+dos hosts.
 
 ## Arquitectura: monolito modular
 
 Módulos: Núcleo y Fiscal (base compartida), Comercial, Facturación, Impuestos (V1) y Contabilidad (V2).
-Hosts: `Zurqen.Api` (HTTP) y `Zurqen.Worker` (outbox, timbrado, descarga SAT, recordatorios; se crea en el S1).
+Hosts: `Zurqen.Api` (HTTP) y `Zurqen.Worker` (outbox, timbrado, descarga SAT, recordatorios y comandos de consola).
+`Zurqen.Compartido` (`backend/src/Compartido/`) lleva las clases base de todos los módulos; no es módulo: sin tablas,
+endpoints ni entidades de negocio, y no referencia ningún módulo.
 
-Reglas de dependencia, que deben verificar pruebas de arquitectura:
+Reglas de dependencia, verificadas en CI por `backend/tests/Zurqen.Arquitectura.Tests` (descubre los proyectos
+por carpeta: `src/Modulos/<Modulo>/Zurqen.<Modulo>[.Contratos]/`):
 
 1. Un módulo solo referencia el proyecto `Zurqen.<Modulo>.Contratos` de otro, nunca su implementación ni sus tablas.
 2. Consultas entre módulos: síncronas, por interfaces en `Contratos`.
@@ -45,12 +52,13 @@ Reglas de dependencia, que deben verificar pruebas de arquitectura:
 4. Núcleo y Fiscal no dependen de ningún otro módulo.
 5. Los hosts solo componen módulos; sin lógica de negocio.
 
-Dentro de un módulo: `Dominio/` (sin EF Core ni ASP.NET), `Aplicacion/`, `Infraestructura/`, `Endpoints/`.
-Cada módulo implementa `IModulo` (registra servicios y rutas bajo `/api/v1/<modulo>`); el host solo los recorre.
-Estado actual (S0): solo existe `backend/src/Zurqen.Nucleo` con tablas en el esquema `public`;
-en el S1 se mueve a `backend/src/Modulos/Nucleo/` y al esquema `nucleo`.
+Dentro de un módulo: `Dominio/` (sin EF Core ni ASP.NET), `Aplicacion/` (sin `Infraestructura` ni `Endpoints`),
+`Infraestructura/`, `Endpoints/`. Cada módulo implementa `IModulo` (registra servicios y rutas bajo
+`/api/v1/<modulo>`); los hosts solo los recorren.
+Estado actual (S1): existen el Núcleo (`backend/src/Modulos/Nucleo/`, esquema `nucleo`, `NucleoDbContext`) y
+`Zurqen.Nucleo.Contratos`; Fiscal y Comercial llegan en el S2.
 
-Patrones del Núcleo, a seguir en los demás módulos:
+Patrones del Núcleo, a seguir en los demás módulos (las clases base están en `Zurqen.Compartido`):
 
 - Entidades heredan de `Entidad` (UUID v7) o `EntidadDeEmpresa`; setters privados y fábricas que regresan
   `Resultado<T>`. Conceptos con reglas propias son objetos de valor (ej. `Prefijo`).
@@ -63,8 +71,12 @@ Patrones del Núcleo, a seguir en los demás módulos:
 ## Multiempresa (no romper)
 
 - Toda tabla de negocio lleva `empresa_id`, RLS habilitado **y** `FORCE ROW LEVEL SECURITY`, con la política
-  `empresa_id = app_empresa_actual()` en `USING` y `WITH CHECK`. Crea las políticas en la misma migración que la tabla
-  y otorga permisos a `zurqen_app`.
+  `empresa_id = public.app_empresa_actual()` en `USING` y `WITH CHECK`. Crea las políticas en la misma migración que
+  la tabla y otorga permisos a `zurqen_app` (incluido `USAGE` sobre el esquema del módulo).
+- Excepción (S1, D4): `nucleo.usuarios` es global (una persona, una contraseña para todas sus empresas) y su RLS no usa
+  `empresa_id`: cada quien ve su propia fila (`id = app_usuario_actual()`) y las de quienes tienen membresía en la
+  empresa activa. Antes de iniciar sesión, la búsqueda por correo solo pasa por la función `SECURITY DEFINER`
+  `nucleo.buscar_usuario_para_inicio_de_sesion(correo)`. No copies este patrón a otras tablas.
 - `EmpresaRlsInterceptor` fija `app.empresa_id` en cada conexión; sin empresa activa no se ve ninguna fila.
 - La API corre con `zurqen_app` (sin `BYPASSRLS`). Nunca uses `postgres` ni `zurqen_owner` en la API ni en las pruebas:
   esos roles ocultarían una fuga de datos.
@@ -79,7 +91,8 @@ Patrones del Núcleo, a seguir en los demás módulos:
 - Impuestos: un único motor de cálculo en el módulo Fiscal (reglas de redondeo del Anexo 20), usado por cotización y CFDI.
 - IDs: `Guid.CreateVersion7()`. Folios: tomados de la serie con bloqueo de fila, sin huecos ni duplicados.
 - Fechas: `timestamptz`/`DateTimeOffset` en UTC; la fecha del CFDI es la hora local del lugar de expedición.
-- Base de datos: nombres en snake_case (EFCore.NamingConventions), un esquema y un DbContext por módulo.
+- Base de datos: nombres en snake_case (EFCore.NamingConventions), un esquema, un DbContext y un historial de
+  migraciones (`<esquema>.__ef_migraciones`) por módulo; `app_empresa_actual()` vive en `public` y la crea el Núcleo.
   Un CFDI timbrado o una póliza contabilizada nunca se editan ni se borran.
 - API: `/api/v1/<modulo>/<recurso>`, errores con ProblemDetails, enums como texto, paginación por cursor.
   Timbrar y registrar pagos exigen el encabezado `Idempotency-Key`.

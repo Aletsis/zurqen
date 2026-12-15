@@ -1,5 +1,5 @@
-using Zurqen.Nucleo.Aplicacion.Comun;
-using Zurqen.Nucleo.Dominio.Comun;
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Dominio.Series;
 using Zurqen.Nucleo.Infraestructura.Datos;
 using Zurqen.Nucleo.Infraestructura.Series;

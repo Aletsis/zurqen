@@ -63,8 +63,11 @@ backend/
   src/
     Zurqen.Api/                  Host HTTP: composición, autenticación, middleware
     Zurqen.Worker/               Host de tareas: outbox, timbrado, descarga SAT, recordatorios
+    Compartido/Zurqen.Compartido/  Clases base (Entidad, Resultado, IManejador, Pagina, RLS); no es módulo
     Modulos/
-      Nucleo/Zurqen.Nucleo/      Empresas, usuarios, funciones, series, CSD, e.firma, bitácora
+      Nucleo/                    Empresas, usuarios, funciones, series, CSD, e.firma, bitácora
+        Zurqen.Nucleo/
+        Zurqen.Nucleo.Contratos/
       Fiscal/Zurqen.Fiscal/      Catálogos SAT y motor de cálculo de impuestos
       Comercial/                 Clientes, productos, cotizaciones
         Zurqen.Comercial/
@@ -101,7 +104,9 @@ frontend/src/
   App.tsx           Rutas y layout
 ```
 
-El código actual (Sprint 0) vive en `src/Zurqen.Nucleo` con las tablas en el esquema `public`; en el Sprint 1 se mueve a `Modulos/Nucleo` y al esquema `nucleo`.
+Desde el Sprint 1 el Núcleo vive en `Modulos/Nucleo`, con sus tablas en el esquema `nucleo` y su historial de migraciones en `nucleo.__ef_migraciones`; cada módulo nuevo tendrá su propio esquema e historial, y se migra con `backend/herramientas/migraciones.sh`. `Zurqen.Compartido` lleva las clases base que usan todos los módulos; las pruebas de arquitectura lo permiten a todos y le prohíben referenciar módulos.
+
+**Pendiente:** la tabla outbox y su entrega en el Worker se construyen con el primer evento que tenga consumidor (`EmpresaCreada` o `CfdiTimbrado` hacia Impuestos). Hasta entonces, el Worker solo compone módulos y ejecuta comandos de consola.
 
 ## Convenciones técnicas
 
