@@ -85,6 +85,17 @@ h1 {
   font-weight: 600;
 }
 
+/* Marca de los módulos que llegan después de la V1. */
+.etiqueta {
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+
 .content {
   padding: 1.5rem 2rem;
   max-width: 1200px;

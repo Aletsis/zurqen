@@ -1,0 +1,13 @@
+{
+  "name": "@zurqen/tipos-api",
+  "private": true,
+  "description": "Genera los tipos TypeScript de la API desde backend/openapi/v1.json, que escribe el build del backend.",
+  "type": "module",
+  "scripts": {
+    "generar": "openapi-typescript ../../../backend/openapi/v1.json -o ../../src/compartido/api/esquema.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

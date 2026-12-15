@@ -1,10 +1,11 @@
-using Zurqen.Nucleo.Multiempresa;
+using Zurqen.Nucleo.Aplicacion.Multiempresa;
+using Zurqen.Nucleo.Infraestructura.Multiempresa;
 
 namespace Zurqen.Api.Multiempresa;
 
 /// <summary>
 /// Resuelve la empresa activa de cada petición.
-/// Producción: el claim <c>empresa_id</c> del token OpenID Connect (pendiente de integrar).
+/// Producción: el claim <c>empresa_id</c> de la sesión de ASP.NET Core Identity (llega en el S1).
 /// Desarrollo: además acepta el encabezado <c>X-Empresa-Id</c>, nunca fuera de Development.
 /// </summary>
 public sealed class EmpresaActualMiddleware(RequestDelegate next, IHostEnvironment env)

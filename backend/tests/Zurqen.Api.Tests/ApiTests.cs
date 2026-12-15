@@ -3,14 +3,17 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Zurqen.Api.Multiempresa;
-using Zurqen.Api.Series;
-using Zurqen.Nucleo.Datos;
-using Zurqen.Nucleo.Empresas;
-using Zurqen.Nucleo.Multiempresa;
-using Zurqen.Nucleo.Series;
+using Zurqen.Nucleo.Aplicacion.Comun;
+using Zurqen.Nucleo.Aplicacion.Series;
+using Zurqen.Nucleo.Dominio.Empresas;
+using Zurqen.Nucleo.Dominio.Series;
+using Zurqen.Nucleo.Infraestructura.Datos;
+using Zurqen.Nucleo.Infraestructura.Multiempresa;
 
 namespace Zurqen.Api.Tests;
 
@@ -29,6 +32,8 @@ public sealed class ZurqenApiFactory : WebApplicationFactory<Program>
 
 public sealed class ApiTests(ZurqenApiFactory factory) : IClassFixture<ZurqenApiFactory>
 {
+    private const string Series = "/api/v1/nucleo/series";
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() },
@@ -36,27 +41,22 @@ public sealed class ApiTests(ZurqenApiFactory factory) : IClassFixture<ZurqenApi
 
     private static async Task<Guid> CrearEmpresa()
     {
-        var empresa = new Empresa
-        {
-            Rfc = "API" + Guid.NewGuid().ToString("N")[..9].ToUpperInvariant(),
-            RazonSocial = "EMPRESA API",
-            RegimenFiscal = "601",
-            CodigoPostal = "64000",
-        };
+        var empresa = new Empresa(
+            "API" + Guid.NewGuid().ToString("N")[..9].ToUpperInvariant(), "EMPRESA API", "626", "64000");
         var actual = new EmpresaActual();
         actual.Establecer(empresa.Id);
         var builder = new DbContextOptionsBuilder<ZurqenDbContext>();
         builder.UsarZurqen(ZurqenApiFactory.ConnectionString, actual);
-        await using var db = new ZurqenDbContext(builder.Options, actual);
+        await using var db = new ZurqenDbContext(builder.Options);
         db.Empresas.Add(empresa);
         await db.SaveChangesAsync();
         return empresa.Id;
     }
 
-    private HttpClient ClienteDe(Guid empresaId)
+    private async Task<HttpClient> ClienteDeEmpresaNueva()
     {
         var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Add(EmpresaActualMiddleware.EncabezadoDesarrollo, empresaId.ToString());
+        client.DefaultRequestHeaders.Add(EmpresaActualMiddleware.EncabezadoDesarrollo, (await CrearEmpresa()).ToString());
         return client;
     }
 
@@ -70,11 +70,12 @@ public sealed class ApiTests(ZurqenApiFactory factory) : IClassFixture<ZurqenApi
     }
 
     [Fact]
-    public async Task Api_sin_empresa_activa_responde_400()
+    public async Task Api_sin_empresa_activa_responde_400_con_problem_details()
     {
-        var res = await factory.CreateClient().GetAsync("/api/v1/series");
+        var res = await factory.CreateClient().GetAsync(Series);
 
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        Assert.Equal("application/problem+json", res.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]
@@ -83,7 +84,7 @@ public sealed class ApiTests(ZurqenApiFactory factory) : IClassFixture<ZurqenApi
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add(EmpresaActualMiddleware.EncabezadoDesarrollo, "no-es-uuid");
 
-        var res = await client.GetAsync("/api/v1/series");
+        var res = await client.GetAsync(Series);
 
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
     }
@@ -91,38 +92,96 @@ public sealed class ApiTests(ZurqenApiFactory factory) : IClassFixture<ZurqenApi
     [Fact]
     public async Task Cada_empresa_lista_solo_sus_series()
     {
-        var a = ClienteDe(await CrearEmpresa());
-        var b = ClienteDe(await CrearEmpresa());
+        var a = await ClienteDeEmpresaNueva();
+        var b = await ClienteDeEmpresaNueva();
 
-        var creada = await a.PostAsJsonAsync("/api/v1/series", new CrearSerie(TipoDocumento.Factura, "a"), Json);
+        var creada = await a.PostAsJsonAsync(Series, new CrearSerie(TipoDocumento.Factura, "a"), Json);
         Assert.Equal(HttpStatusCode.Created, creada.StatusCode);
-        await b.PostAsJsonAsync("/api/v1/series", new CrearSerie(TipoDocumento.Factura, "B"), Json);
+        await b.PostAsJsonAsync(Series, new CrearSerie(TipoDocumento.Factura, "B"), Json);
 
-        var seriesA = await a.GetFromJsonAsync<List<SerieDto>>("/api/v1/series", Json);
+        var pagina = await a.GetFromJsonAsync<Pagina<SerieDto>>(Series, Json);
 
-        var serie = Assert.Single(seriesA!);
+        var serie = Assert.Single(pagina!.Elementos);
         Assert.Equal("A", serie.Prefijo);
         Assert.Equal(1, serie.SiguienteFolio);
+        Assert.Null(pagina.SiguienteCursor);
     }
 
     [Fact]
-    public async Task Serie_duplicada_responde_409()
+    public async Task Crear_regresa_la_ubicacion_de_la_serie_creada()
     {
-        var a = ClienteDe(await CrearEmpresa());
+        var a = await ClienteDeEmpresaNueva();
+
+        var creada = await a.PostAsJsonAsync(Series, new CrearSerie(TipoDocumento.Pago, "P"), Json);
+        var serie = await creada.Content.ReadFromJsonAsync<SerieDto>(Json);
+        var leida = await a.GetFromJsonAsync<SerieDto>(creada.Headers.Location, Json);
+
+        Assert.Equal($"{Series}/{serie!.Id}", creada.Headers.Location?.ToString());
+        Assert.Equal(serie, leida);
+    }
+
+    [Fact]
+    public async Task Serie_de_otra_empresa_responde_404()
+    {
+        var a = await ClienteDeEmpresaNueva();
+        var b = await ClienteDeEmpresaNueva();
+        var creada = await a.PostAsJsonAsync(Series, new CrearSerie(TipoDocumento.Factura, "A"), Json);
+
+        var res = await b.GetAsync(creada.Headers.Location);
+
+        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task Serie_duplicada_responde_409_con_problem_details()
+    {
+        var a = await ClienteDeEmpresaNueva();
         var cmd = new CrearSerie(TipoDocumento.Cotizacion, "COT");
 
-        await a.PostAsJsonAsync("/api/v1/series", cmd, Json);
-        var dup = await a.PostAsJsonAsync("/api/v1/series", cmd, Json);
+        await a.PostAsJsonAsync(Series, cmd, Json);
+        var dup = await a.PostAsJsonAsync(Series, cmd, Json);
 
         Assert.Equal(HttpStatusCode.Conflict, dup.StatusCode);
+        var problema = await dup.Content.ReadFromJsonAsync<ProblemDetails>(Json);
+        Assert.Equal("Ya existe la serie COT para Cotizacion.", problema!.Detail);
     }
 
     [Fact]
-    public async Task Prefijo_vacio_responde_400()
+    public async Task Prefijo_vacio_responde_400_con_el_campo_en_error()
     {
-        var a = ClienteDe(await CrearEmpresa());
+        var a = await ClienteDeEmpresaNueva();
 
-        var res = await a.PostAsJsonAsync("/api/v1/series", new CrearSerie(TipoDocumento.Pago, "  "), Json);
+        var res = await a.PostAsJsonAsync(Series, new CrearSerie(TipoDocumento.Pago, "  "), Json);
+
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        var problema = await res.Content.ReadFromJsonAsync<HttpValidationProblemDetails>(Json);
+        Assert.Contains("prefijo", problema!.Errors.Keys);
+    }
+
+    [Fact]
+    public async Task Listar_pagina_con_cursor()
+    {
+        var a = await ClienteDeEmpresaNueva();
+        foreach (var prefijo in new[] { "A", "B", "C" })
+        {
+            await a.PostAsJsonAsync(Series, new CrearSerie(TipoDocumento.Factura, prefijo), Json);
+        }
+
+        var primera = await a.GetFromJsonAsync<Pagina<SerieDto>>($"{Series}?limite=2", Json);
+        var segunda = await a.GetFromJsonAsync<Pagina<SerieDto>>(
+            $"{Series}?limite=2&cursor={primera!.SiguienteCursor}", Json);
+
+        Assert.Equal(2, primera.Elementos.Count);
+        Assert.Single(segunda!.Elementos);
+        Assert.Null(segunda.SiguienteCursor);
+    }
+
+    [Fact]
+    public async Task Tipo_de_documento_como_numero_se_rechaza()
+    {
+        var a = await ClienteDeEmpresaNueva();
+
+        var res = await a.PostAsJsonAsync(Series, new { tipoDocumento = 1, prefijo = "A" });
 
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
     }

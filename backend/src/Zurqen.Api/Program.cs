@@ -1,23 +1,22 @@
 using System.Text.Json.Serialization;
 using Zurqen.Api.Multiempresa;
-using Zurqen.Api.Series;
-using Zurqen.Nucleo.Datos;
-using Zurqen.Nucleo.Multiempresa;
+using Zurqen.Nucleo;
+using Zurqen.Nucleo.Composicion;
+using Zurqen.Nucleo.Infraestructura.Datos;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("Zurqen")
-    ?? throw new InvalidOperationException("Falta ConnectionStrings:Zurqen.");
+// El host solo compone módulos; cada uno registra sus servicios y publica sus rutas.
+IModulo[] modulos = [new ModuloNucleo()];
+foreach (var modulo in modulos)
+{
+    modulo.RegistrarServicios(builder.Services, builder.Configuration);
+}
 
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(o =>
-    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-
-builder.Services.AddScoped<EmpresaActual>();
-builder.Services.AddScoped<IEmpresaActual>(sp => sp.GetRequiredService<EmpresaActual>());
-builder.Services.AddDbContext<ZurqenDbContext>((sp, options) =>
-    options.UsarZurqen(connectionString, sp.GetRequiredService<IEmpresaActual>()));
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 
 var origenes = builder.Configuration.GetSection("Cors:Origenes").Get<string[]>() ?? [];
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
@@ -36,6 +35,14 @@ else
     app.UseHttpsRedirection();
 }
 
+// Las peticiones mal formadas (JSON inválido, parámetros) conservan su 400; lo demás es 500.
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = e => e is BadHttpRequestException malFormada
+        ? malFormada.StatusCode
+        : StatusCodes.Status500InternalServerError,
+});
+app.UseStatusCodePages();
 app.UseCors();
 app.UseMiddleware<EmpresaActualMiddleware>();
 
@@ -43,14 +50,22 @@ var version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.0.0"
 
 app.MapGet("/health", async (ZurqenDbContext db, CancellationToken ct) =>
     await db.Database.CanConnectAsync(ct)
-        ? Results.Ok(new { estado = "ok", version, baseDeDatos = "ok" })
-        : Results.Json(new { estado = "degradado", version, baseDeDatos = "sin conexión" }, statusCode: 503))
-    .WithName("Salud");
+        ? Results.Ok(new EstadoDeSalud("ok", version, "ok"))
+        : Results.Json(new EstadoDeSalud("degradado", version, "sin conexión"), statusCode: 503))
+    .WithName("Salud")
+    .Produces<EstadoDeSalud>()
+    .Produces<EstadoDeSalud>(StatusCodes.Status503ServiceUnavailable);
 
 var v1 = app.MapGroup("/api/v1").RequerirEmpresa();
-v1.MapSeries();
+foreach (var modulo in modulos)
+{
+    modulo.MapearEndpoints(v1.MapGroup($"/{modulo.Ruta}"));
+}
 
 app.Run();
+
+/// <summary>Estado de la API y de su conexión a la base de datos.</summary>
+public sealed record EstadoDeSalud(string Estado, string Version, string BaseDeDatos);
 
 /// <summary>Visible para las pruebas de integración (WebApplicationFactory).</summary>
 public partial class Program;
