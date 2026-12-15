@@ -1,0 +1,111 @@
+# CI por PR y en main: build, pruebas contra PostgreSQL real, migraciones en una base vacía,
+# contrato OpenAPI al día, lint y auditoría de dependencias (RNF-SEG-02, RNF-SEG-05).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      ZURQEN_MIGRACIONES_CS: Host=localhost;Database=zurqen_test;Username=zurqen_owner;Password=zurqen_owner_dev
+      ZURQEN_TEST_CS: Host=localhost;Database=zurqen_test;Username=zurqen_app;Password=zurqen_app_dev
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Crear roles y base de pruebas
+        # Mismos roles que en desarrollo: las pruebas corren con zurqen_app, sin BYPASSRLS.
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE zurqen_owner LOGIN PASSWORD 'zurqen_owner_dev';
+          CREATE ROLE zurqen_app LOGIN PASSWORD 'zurqen_app_dev' NOSUPERUSER NOBYPASSRLS;
+          CREATE DATABASE zurqen_test OWNER zurqen_owner;
+          SQL
+
+      - name: Restaurar herramientas y paquetes
+        # Una vulnerabilidad alta o crítica conocida detiene el CI (RNF-SEG-05).
+        run: |
+          dotnet tool restore
+          dotnet restore -p:NuGetAuditLevel=high -p:TreatWarningsAsErrors=true
+
+      - name: Compilar
+        run: dotnet build --no-restore -warnaserror
+
+      - name: El contrato OpenAPI está al día
+        run: git diff --exit-code -- openapi/ || (echo "::error::Compila el backend y versiona backend/openapi/v1.json." && exit 1)
+
+      - name: El modelo no tiene cambios sin migración
+        run: dotnet ef migrations has-pending-model-changes --project src/Zurqen.Nucleo --no-build
+
+      - name: Migrar una base vacía
+        run: dotnet ef database update --project src/Zurqen.Nucleo --no-build
+
+      - name: Pruebas
+        run: dotnet test --no-build --logger "console;verbosity=normal"
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Compilar (regenera los tipos de la API)
+        run: pnpm build
+
+      - name: Los tipos de la API están al día
+        run: git diff --exit-code -- src/compartido/api/esquema.ts || (echo "::error::Corre pnpm api:tipos y versiona el resultado." && exit 1)
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Auditoría de dependencias
+        run: pnpm audit --audit-level high

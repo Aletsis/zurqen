@@ -1,0 +1,12 @@
+# Finales de línea LF en el repositorio, sin importar el sistema de quien hace commit.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+
+# Archivos generados: se versionan, pero se ocultan en los diffs de GitHub.
+backend/openapi/*.json linguist-generated=true
+frontend/src/compartido/api/esquema.ts linguist-generated=true
+backend/src/**/Migraciones/*.Designer.cs linguist-generated=true
+backend/src/**/Migraciones/*ModelSnapshot.cs linguist-generated=true

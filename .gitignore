@@ -9,3 +9,9 @@ obj/
 *.key
 *.pfx
 appsettings.*.local.json
+TestResults/
+
+# Configuración local de herramientas
+.claude/settings.local.json
+.idea/
+.vscode/

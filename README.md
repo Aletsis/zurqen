@@ -70,3 +70,10 @@ En desarrollo, la empresa activa se envía con el encabezado `X-Empresa-Id`; fue
 solo se acepta el claim `empresa_id` del token.
 
 Para móvil: `pnpm tauri android init` / `pnpm tauri ios init` (iOS requiere macOS con Xcode).
+
+## Integración continua
+
+Cada PR y cada push a `main` corren `.github/workflows/ci.yml`: build sin advertencias, migraciones en una base
+vacía, pruebas contra PostgreSQL 17 con el rol `zurqen_app`, contrato OpenAPI y tipos del frontend al día, lint
+y auditoría de dependencias. Dependabot propone actualizaciones cada semana; la plantilla de PR trae la lista
+de autorrevisión de la Definition of Done.
