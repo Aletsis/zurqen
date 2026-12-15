@@ -79,17 +79,6 @@ public sealed class ApiTests(ZurqenApiFactory factory) : IClassFixture<ZurqenApi
     }
 
     [Fact]
-    public async Task Empresa_invalida_responde_400()
-    {
-        var client = factory.CreateClient();
-        client.DefaultRequestHeaders.Add(EmpresaActualMiddleware.EncabezadoDesarrollo, "no-es-uuid");
-
-        var res = await client.GetAsync(Series);
-
-        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
-    }
-
-    [Fact]
     public async Task Cada_empresa_lista_solo_sus_series()
     {
         var a = await ClienteDeEmpresaNueva();

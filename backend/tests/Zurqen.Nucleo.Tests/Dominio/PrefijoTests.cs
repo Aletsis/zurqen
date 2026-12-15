@@ -19,11 +19,23 @@ public sealed class PrefijoTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("ABCDEFGHIJKLMNOPQRSTUVWXYZ")]
-    [InlineData("A|B")]
-    public void Rechaza_prefijos_invalidos(string? texto)
+    public void Rechaza_prefijos_vacios_o_largos(string? texto)
     {
         var error = Assert.IsType<ErrorDeValidacion>(Prefijo.Crear(texto).Error);
-        Assert.Contains("prefijo", error.Errores.Keys);
+        Assert.Equal(["El prefijo es obligatorio y admite hasta 25 caracteres."], error.Errores["prefijo"]);
+    }
+
+    [Fact]
+    public void Rechaza_la_barra_vertical_que_separa_campos_en_la_cadena_original_del_CFDI()
+    {
+        var error = Assert.IsType<ErrorDeValidacion>(Prefijo.Crear("A|B").Error);
+        Assert.Equal(["El prefijo no puede contener el carácter |."], error.Errores["prefijo"]);
+    }
+
+    [Fact]
+    public void Se_muestra_como_su_valor()
+    {
+        Assert.Equal("COT", Prefijo.Crear("cot").Valor.ToString());
     }
 
     [Fact]

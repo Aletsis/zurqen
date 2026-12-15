@@ -37,6 +37,31 @@ public sealed class CrearSerieManejadorTests
     }
 
     [Fact]
+    public async Task Tipo_de_documento_inexistente_no_guarda_nada()
+    {
+        var unidad = new UnidadDeTrabajoFalsa();
+
+        var resultado = await new CrearSerieManejador(series, unidad)
+            .ManejarAsync(new CrearSerie((TipoDocumento)99, "A"), default);
+
+        var error = Assert.IsType<ErrorDeValidacion>(resultado.Error);
+        Assert.Contains("tipoDocumento", error.Errores.Keys);
+        Assert.Empty(series.Guardadas);
+        Assert.Equal(0, unidad.Guardados);
+    }
+
+    [Fact]
+    public async Task Otro_error_al_guardar_se_propaga_sin_cambios()
+    {
+        var falla = new ErrorDeRegla("La base rechazó el cambio.");
+
+        var resultado = await new CrearSerieManejador(series, new UnidadDeTrabajoFalsa(falla))
+            .ManejarAsync(new CrearSerie(TipoDocumento.Factura, "A"), default);
+
+        Assert.Same(falla, resultado.Error);
+    }
+
+    [Fact]
     public async Task Serie_existente_es_conflicto()
     {
         series.Agregar(Crear.Serie("COT", TipoDocumento.Cotizacion));
