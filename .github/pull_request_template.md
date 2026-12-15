@@ -5,6 +5,7 @@
 ## Lista de autorrevisión (Definition of Done)
 
 - [ ] Pruebas de la regla nueva: dominio con unitarias, persistencia contra PostgreSQL real.
+- [ ] Cobertura y puntaje de mutación de al menos 80 % en backend y frontend (RNF-MAN-02), sin bajar umbrales ni excluir código escrito a mano.
 - [ ] Cada tabla nueva tiene `empresa_id`, RLS con `FORCE`, permisos a `zurqen_app` y prueba de aislamiento.
 - [ ] Migraciones creadas y aplicadas; ninguna edita un CFDI timbrado ni una póliza contabilizada.
 - [ ] Endpoints en `/api/v1/<modulo>/...` con `Produces*`; `backend/openapi/v1.json` y los tipos del frontend regenerados.

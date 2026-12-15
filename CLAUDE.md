@@ -18,6 +18,8 @@ Todo el código, comentarios, mensajes de error y textos de interfaz van en espa
 ```bash
 dotnet build backend
 dotnet test backend                                   # usa la base zurqen_test con el rol zurqen_app
+backend/herramientas/cobertura.sh                     # pruebas + cobertura; falla bajo 80 % de líneas o ramas
+cd backend && dotnet stryker                          # pruebas de mutación; falla bajo 80 % (stryker-config.json)
 dotnet run --project backend/src/Zurqen.Api           # http://localhost:5080
 dotnet run --project backend/src/Zurqen.Worker        # host de tareas y comandos de consola (sin endpoints)
 cd backend && dotnet ef migrations add <Nombre> --project src/Modulos/<Modulo>/Zurqen.<Modulo> --output-dir Infraestructura/Datos/Migraciones
@@ -26,6 +28,8 @@ backend/herramientas/migraciones.sh verificar         # falla si un modelo tiene
 pnpm --dir frontend dev                               # http://localhost:5173
 pnpm --dir frontend api:tipos                         # tipos TS desde backend/openapi/v1.json (lo escribe dotnet build)
 pnpm --dir frontend build && pnpm --dir frontend lint
+pnpm --dir frontend test:cobertura                    # Vitest + cobertura; falla bajo 80 %
+pnpm --dir frontend test:mutaciones                   # StrykerJS; falla bajo 80 %
 pnpm --dir frontend tauri dev                         # app de escritorio
 ```
 
@@ -100,7 +104,13 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Frontend: los tipos de la API se generan desde `/openapi/v1.json`; no escribas tipos de la API a mano.
   Código por módulo en `frontend/src/modulos/<modulo>/`, lo compartido en `frontend/src/compartido/`.
 - Pruebas: dominio con pruebas unitarias; persistencia y RLS contra PostgreSQL real (sin bases en memoria);
-  CFDI validado contra el XSD del SAT y el sandbox del PAC.
+  CFDI validado contra el XSD del SAT y el sandbox del PAC. Frontend con Vitest y Testing Library, junto al
+  archivo que prueban (`*.test.ts(x)`).
+- Calidad de las pruebas (RNF-MAN-02): CI exige 80 % de cobertura de líneas y ramas y 80 % de mutantes detectados,
+  en backend y frontend. Las pruebas verifican comportamiento y los mensajes que ve el usuario, no solo que el código
+  corra. Solo se excluye código generado o de arranque, siempre con su razón: migraciones, `*DbContextFactory`,
+  `Program.cs`/`main.tsx` y la configuración de EF (la cuidan `migraciones.sh verificar` y el contrato OpenAPI).
+  No bajes los umbrales para que pase un PR.
 - Secretos: nunca en el repositorio. Las contraseñas de `appsettings.Development.json` son locales y
   se mueven a `dotnet user-secrets` en el S1.
 
@@ -111,6 +121,6 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 
 ## Definition of Done
 
-Revisado en PR, CI en verde, pruebas de la regla nueva, migraciones aplicadas, endpoint en OpenAPI
+Revisado en PR, CI en verde, pruebas de la regla nueva (cobertura y mutación de al menos 80 %), migraciones aplicadas, endpoint en OpenAPI
 (con `Produces*`) y tipos del frontend regenerados, probado en el navegador (la V1 es solo web),
 RLS y prueba de aislamiento en cada tabla nueva.

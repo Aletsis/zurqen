@@ -122,7 +122,7 @@ Estas reglas aplican a todo módulo desde el Sprint 1; una regla que se rompe se
 | API | REST en `/api/v1/<modulo>/<recurso>`, errores con ProblemDetails (RFC 9457), paginación por cursor, enums como texto. Las operaciones que no deben repetirse (timbrar, registrar pago) exigen el encabezado `Idempotency-Key`. |
 | Contrato frontend | El cliente TypeScript se genera desde `/openapi/v1.json` en cada build; nadie escribe tipos de la API a mano. |
 | Validación | Errores de entrada y de reglas de negocio regresan como resultado (400/409/422), no como excepción. Las excepciones son para fallas inesperadas. |
-| Pruebas | Dominio: unitarias. Persistencia y RLS: integración con PostgreSQL real. Arquitectura: NetArchTest. CFDI: validación contra XSD del SAT y sandbox del PAC. Flujos críticos de punta a punta: Playwright. |
+| Pruebas | Dominio: unitarias. Persistencia y RLS: integración con PostgreSQL real. Arquitectura: NetArchTest. CFDI: validación contra XSD del SAT y sandbox del PAC. Flujos críticos de punta a punta: Playwright. Mínimo en CI (RNF-MAN-02): 80 % de cobertura de líneas y ramas, y 80 % de mutantes detectados (Stryker.NET y StrykerJS). |
 | Git | Trunk-based: ramas cortas `feat/<modulo>-<tema>` o `fix/...`, PR con autorrevisión y CI en verde para entrar a `main`. Mensajes de commit en español, en imperativo. |
 | CI | Por PR: build, pruebas, lint y migraciones contra una base vacía. En `main`: despliegue al servidor propio tras aprobar el sprint. |
 | Secretos | Nunca en el repositorio. Local: `dotnet user-secrets`. Servidor propio: variables de entorno del servicio, legibles solo por su usuario. Nube: gestor de secretos. |
@@ -153,6 +153,7 @@ Un desarrollador de tiempo completo trabaja en sprints de 2 semanas; cada sprint
 
 - PR con CI en verde y autorrevisión con lista de verificación (no hay segundo desarrollador que revise).
 - Pruebas de dominio e integración para la regla nueva; RLS y prueba de aislamiento en cada tabla nueva.
+- Cobertura y puntaje de mutación de al menos 80 % (RNF-MAN-02).
 - Probado en el navegador; endpoints documentados en OpenAPI.
 - Demostrado en la revisión y aceptado por Dirección.
 
