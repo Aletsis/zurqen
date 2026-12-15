@@ -1,0 +1,63 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Nucleo;
+
+namespace Zurqen.Worker.Tests;
+
+public sealed class HostDelWorkerTests
+{
+    [Theory]
+    [InlineData(new string[0], null)]
+    [InlineData(new[] { "crear-empresa-inicial" }, "crear-empresa-inicial")]
+    [InlineData(new[] { "--environment", "Development" }, null)]
+    [InlineData(new[] { "--environment", "Development", "restablecer-contrasena" }, "restablecer-contrasena")]
+    [InlineData(new[] { "--ConnectionStrings:Zurqen=Host=x", "crear-empresa-inicial" }, "crear-empresa-inicial")]
+    [InlineData(new[] { "/environment", "Production", "crear-empresa-inicial", "otro" }, "crear-empresa-inicial")]
+    public void El_comando_es_el_primer_argumento_que_no_es_configuracion(string[] args, string? comando)
+    {
+        Assert.Equal(comando, HostDelWorker.Comando(args));
+    }
+
+    [Fact]
+    public void Compone_los_mismos_modulos_que_la_API()
+    {
+        Assert.Collection(HostDelWorker.Modulos(), m => Assert.IsType<ModuloNucleo>(m));
+    }
+
+    [Fact]
+    public void En_desarrollo_el_host_valida_que_todos_los_servicios_se_puedan_construir()
+    {
+        using var host = HostDelWorker.Construir(["--environment", "Development"]);
+
+        Assert.Equal(Environments.Development, host.Services.GetRequiredService<IHostEnvironment>().EnvironmentName);
+        Assert.NotNull(host.Services.GetRequiredService<IServiceScopeFactory>().CreateScope()
+            .ServiceProvider.GetRequiredService<IEmpresaActual>());
+    }
+
+    [Fact]
+    public async Task Un_comando_desconocido_termina_con_codigo_1_y_lo_explica()
+    {
+        var errores = new StringWriter();
+
+        var codigo = await HostDelWorker.EjecutarAsync(["--environment", "Development", "foo"], errores, default);
+
+        Assert.Equal(1, codigo);
+        Assert.Equal($"Comando desconocido: foo.{Environment.NewLine}", errores.ToString());
+    }
+
+    [Fact]
+    public async Task Sin_comando_corre_hasta_que_se_detiene_y_termina_con_codigo_0()
+    {
+        var errores = new StringWriter();
+        var espera = TimeSpan.FromMilliseconds(300);
+        using var detener = new CancellationTokenSource(espera);
+        var reloj = System.Diagnostics.Stopwatch.StartNew();
+
+        var codigo = await HostDelWorker.EjecutarAsync(["--environment", "Development"], errores, detener.Token);
+
+        Assert.Equal(0, codigo);
+        Assert.Empty(errores.ToString());
+        Assert.True(reloj.Elapsed >= espera * 0.9, $"El host terminó en {reloj.Elapsed} sin esperar a que lo detuvieran.");
+    }
+}
