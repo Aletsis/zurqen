@@ -1,6 +1,6 @@
 # CI por PR y en main: build, pruebas contra PostgreSQL real, migraciones en una base vacía,
-# contrato OpenAPI al día, reglas de arquitectura, lint y auditoría de dependencias
-# (RNF-SEG-02, RNF-SEG-05, RNF-MAN-01).
+# contrato OpenAPI al día, reglas de arquitectura, cobertura mínima y pruebas de mutación, lint y auditoría
+# de dependencias (RNF-SEG-02, RNF-SEG-05, RNF-MAN-01, RNF-MAN-02).
 name: CI
 
 on:
@@ -75,9 +75,82 @@ jobs:
         run: herramientas/migraciones.sh aplicar --no-build
 
       # Las pruebas de arquitectura (Zurqen.Arquitectura.Tests) corren aquí con las demás (RNF-MAN-01).
+      - name: Pruebas y cobertura mínima (80 % de líneas y de ramas, RNF-MAN-02)
+        run: herramientas/cobertura.sh --no-build --logger "console;verbosity=normal"
 
-      - name: Pruebas
-        run: dotnet test --no-build --logger "console;verbosity=normal"
+      - name: Resumen de cobertura
+        if: ${{ !cancelled() && hashFiles('backend/TestResults/cobertura/resumen.md') != '' }}
+        run: cat TestResults/cobertura/resumen.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar el reporte de cobertura
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: cobertura-backend
+          path: backend/TestResults/cobertura/
+          if-no-files-found: ignore
+
+  mutaciones-backend:
+    # Stryker.NET muta el código y exige que las pruebas maten al menos el 80 % de los mutantes (RNF-MAN-02).
+    # Corre aparte para no alargar el job principal; necesita la misma base que las pruebas.
+    name: Mutaciones (backend)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      ZURQEN_MIGRACIONES_CS: Host=localhost;Database=zurqen_test;Username=zurqen_owner;Password=zurqen_owner_dev
+      ZURQEN_TEST_CS: Host=localhost;Database=zurqen_test;Username=zurqen_app;Password=zurqen_app_dev
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Crear roles y base de pruebas
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE zurqen_owner LOGIN PASSWORD 'zurqen_owner_dev';
+          CREATE ROLE zurqen_app LOGIN PASSWORD 'zurqen_app_dev' NOSUPERUSER NOBYPASSRLS;
+          CREATE DATABASE zurqen_test OWNER zurqen_owner;
+          SQL
+
+      - name: Restaurar herramientas, compilar y migrar
+        run: |
+          dotnet tool restore
+          dotnet build
+          herramientas/migraciones.sh aplicar --no-build
+
+      - name: Pruebas de mutación (mínimo 80 %)
+        run: dotnet stryker --output StrykerOutput
+
+      - name: Resumen de mutaciones
+        if: ${{ !cancelled() && hashFiles('backend/StrykerOutput/reports/mutation-report.md') != '' }}
+        run: cat StrykerOutput/reports/mutation-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar el reporte de mutaciones
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutaciones-backend
+          path: backend/StrykerOutput/reports/
+          if-no-files-found: ignore
 
   frontend:
     name: Frontend
@@ -109,6 +182,22 @@ jobs:
 
       - name: Lint
         run: pnpm lint
+
+      - name: Pruebas y cobertura mínima (80 %, RNF-MAN-02)
+        run: pnpm test:cobertura
+
+      - name: Pruebas de mutación (mínimo 80 %)
+        run: pnpm test:mutaciones
+
+      - name: Publicar los reportes de cobertura y mutaciones
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pruebas-frontend
+          path: |
+            frontend/coverage/
+            frontend/reports/
+          if-no-files-found: ignore
 
       - name: Auditoría de dependencias
         run: pnpm audit --audit-level high
