@@ -1,16 +1,30 @@
 # Actualizaciones semanales de dependencias, agrupadas para no saturar de PRs a un solo desarrollador.
+# El grupo junta solo parches y versiones menores; cada versión mayor llega en su propio PR para revisarla aparte.
 version: 2
 updates:
   - package-ecosystem: nuget
     directory: /backend
     schedule: { interval: weekly, day: monday }
     groups:
-      nuget: { patterns: ["*"] }
+      nuget:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # El proyecto va en .NET 10: los paquetes de Microsoft 11.x se suben junto con el cambio de framework.
+      - dependency-name: "Microsoft.*"
+        versions: [">= 11"]
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: weekly, day: monday }
     groups:
-      npm: { patterns: ["*"] }
+      npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # herramientas/tipos-api fija TypeScript 5: openapi-typescript usa la API de JavaScript
+      # del compilador, que TypeScript 7 ya no incluye (ver frontend/pnpm-workspace.yaml).
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
