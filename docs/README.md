@@ -8,6 +8,8 @@ Documento de diseño del 15 de diciembre de 2026, en Markdown para leerlo y revi
 | [Arquitectura y sprints](arquitectura-y-sprints.md) | Monolito modular, reglas de dependencia, eventos, estructura de la solución, convenciones, proceso de trabajo y plan de sprints |
 | [PRD](prd.md) | Requisitos de producto: problema, usuarios, objetivos, alcance por versión e historias de usuario (`HU-*`) |
 | [SRS](srs.md) | Requisitos de software verificables (ISO/IEC/IEEE 29148): funcionales (`RF-*`), interfaces externas y no funcionales (`RNF-*`) |
+| [S1 · Acceso seguro](sprints/s1-acceso-seguro.md) | Plan de trabajo del sprint 1 (4–15 de enero de 2027): decisiones, plan por día, PRs y demo |
+| [S2 · Datos para facturar](sprints/s2-datos-para-facturar.md) | Plan de trabajo del sprint 2 (18–29 de enero de 2027): decisiones, plan por día, PRs y demo |
 
 Los requisitos se citan por su ID en PRs, commits y pruebas (por ejemplo `RF-NUC-04` o `RNF-SEG-02`).
 
