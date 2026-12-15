@@ -13,6 +13,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Zurqen.Api.Tests/Zurqen.Api.Tests.csproj" />
     <Project Path="tests/Zurqen.Arquitectura.Tests/Zurqen.Arquitectura.Tests.csproj" />
+    <Project Path="tests/Zurqen.Compartido.Tests/Zurqen.Compartido.Tests.csproj" />
     <Project Path="tests/Zurqen.Nucleo.Tests/Zurqen.Nucleo.Tests.csproj" />
   </Folder>
 </Solution>
