@@ -1,0 +1,224 @@
+# Arquitectura y plan de sprints
+
+> Copia en Markdown del documento de diseño (15 de diciembre de 2026). Índice: [docs/](README.md).
+
+15 de diciembre de 2026 · Alexis Barron Luna
+
+## Arquitectura
+
+ZURQEN es un monolito modular: un solo despliegue con seis módulos que no comparten tablas ni código interno. Si un módulo necesita escalar aparte, se separa como servicio sin reescribir a los demás.
+
+```mermaid
+flowchart TB
+    subgraph hosts [Hosts: solo componen módulos]
+        api["Zurqen.Api"]
+        worker["Zurqen.Worker"]
+    end
+    subgraph negocio [Módulos de negocio]
+        comercial["Comercial"]
+        facturacion["Facturación"]
+        impuestos["Impuestos"]
+        contabilidad["Contabilidad (V2)"]
+    end
+    subgraph base [Base compartida]
+        nucleo["Núcleo"]
+        fiscal["Fiscal"]
+    end
+    hosts -->|componen| negocio
+    facturacion -->|"lee por Contratos"| comercial
+    facturacion -.->|"eventos (outbox)"| impuestos
+    facturacion -.->|"eventos (outbox)"| contabilidad
+    nucleo -.->|EmpresaCreada| impuestos
+    negocio --> base
+```
+
+*Los módulos solo se hablan por contratos y eventos. Líneas continuas: dependencias y consultas síncronas; punteadas: eventos de integración.*
+
+Facturación lee clientes, productos y cotizaciones por contrato, y avisa con eventos a Impuestos y, en la V2, a Contabilidad. Si un consumidor falla, la factura ya timbrada no se pierde y el evento se reintenta. Impuestos es un módulo propio porque sus reglas (RESICO, IVA, calendario de obligaciones) cambian con la ley y no con la forma de facturar.
+
+**Reglas de dependencia** (se verifican con pruebas de arquitectura en CI)
+
+1. Un módulo solo puede referenciar el proyecto `Contratos` de otro módulo, nunca su implementación ni sus tablas.
+2. Consultas entre módulos: síncronas, por interfaces publicadas en `Contratos`.
+3. Efectos en otro módulo: eventos de integración guardados en una tabla outbox en la misma transacción del cambio; el Worker los entrega con reintentos y cada consumidor es idempotente.
+4. Fiscal y Núcleo forman la base compartida: cualquier módulo los usa y ellos no dependen de ninguno.
+5. Los hosts (Api y Worker) solo componen módulos; no tienen lógica de negocio.
+
+**Eventos de integración**
+
+| Evento | Publica | Consume | Efecto |
+| --- | --- | --- | --- |
+| `CfdiTimbrado` | Facturación | Impuestos; Contabilidad (V2) | Un PUE suma al ingreso cobrado del mes; en la V2, póliza de venta |
+| `CfdiCancelado` | Facturación | Impuestos; Contabilidad (V2) | Se recalcula el estimado del mes; en la V2, póliza de reversa |
+| `PagoRegistrado` | Facturación | Impuestos; Contabilidad (V2) | El cobro de un PPD suma al ingreso e IVA cobrados; en la V2, póliza de cobro |
+| `CfdiRecibidoDescargado` | Facturación | Impuestos; Contabilidad (V2) | El IVA del gasto se considera acreditable al pagarse; en la V2, póliza de gasto |
+| `EmpresaCreada` | Núcleo | Impuestos; Contabilidad (V2) | Carga el calendario de obligaciones; en la V2, el catálogo de cuentas base |
+
+## Estructura de la solución
+
+Cada módulo es un solo proyecto .NET con carpetas por capa, más un proyecto `Contratos` pequeño que es lo único que otros módulos pueden referenciar. Para un equipo chico, cuatro proyectos por módulo serían burocracia; las capas se hacen cumplir con pruebas de arquitectura.
+
+```
+backend/
+  src/
+    Zurqen.Api/                  Host HTTP: composición, autenticación, middleware
+    Zurqen.Worker/               Host de tareas: outbox, timbrado, descarga SAT, recordatorios
+    Modulos/
+      Nucleo/Zurqen.Nucleo/      Empresas, usuarios, funciones, series, CSD, e.firma, bitácora
+      Fiscal/Zurqen.Fiscal/      Catálogos SAT y motor de cálculo de impuestos
+      Comercial/                 Clientes, productos, cotizaciones
+        Zurqen.Comercial/
+        Zurqen.Comercial.Contratos/
+      Facturacion/               CFDI 4.0, timbrado, cancelación, pagos, CFDI recibidos
+        Zurqen.Facturacion/
+        Zurqen.Facturacion.Contratos/
+      Impuestos/                 Estimados ISR/IVA, obligaciones, recordatorios, pagos, alertas
+        Zurqen.Impuestos/
+        Zurqen.Impuestos.Contratos/
+      Contabilidad/              (V2) Cuentas, pólizas, reportes, XML SAT
+        Zurqen.Contabilidad/
+        Zurqen.Contabilidad.Contratos/
+  tests/
+    Zurqen.<Modulo>.Tests/       Unitarias de dominio + integración con PostgreSQL real
+    Zurqen.Arquitectura.Tests/   Reglas de dependencia entre módulos y capas
+
+Dentro de cada módulo:
+  Dominio/          Entidades, reglas e invariantes. Sin EF Core ni ASP.NET.
+  Aplicacion/       Casos de uso (comandos y consultas), validación, eventos que publica
+  Infraestructura/  DbContext del módulo, configuración EF, migraciones, clientes externos
+  Endpoints/        Rutas Minimal API del módulo (/api/v1/<modulo>/...)
+```
+
+```
+frontend/src/
+  compartido/       Componentes UI, cliente API generado desde OpenAPI, autenticación, formato es-MX
+  modulos/
+    comercial/      paginas/, componentes/, api/ (consultas de TanStack Query)
+    facturacion/
+    impuestos/
+    contabilidad/   (V2)
+    configuracion/  Empresa, usuarios, series, CSD, e.firma
+  App.tsx           Rutas y layout
+```
+
+El código actual (Sprint 0) vive en `src/Zurqen.Nucleo` con las tablas en el esquema `public`; en el Sprint 1 se mueve a `Modulos/Nucleo` y al esquema `nucleo`.
+
+## Convenciones técnicas
+
+Estas reglas aplican a todo módulo desde el Sprint 1; una regla que se rompe se discute en la retro, no se ignora en silencio.
+
+| Tema | Regla |
+| --- | --- |
+| Dinero | `decimal` en C#; `numeric(18,6)` para precios unitarios y `numeric(18,2)` para importes. En JSON los montos viajan como texto (`"1234.50"`) para que JavaScript no los redondee. Solo el servidor calcula totales; la interfaz muestra una vista previa. |
+| Impuestos | Un solo motor de cálculo en `Zurqen.Fiscal`, usado por cotización y por CFDI, con las reglas de redondeo del Anexo 20. Cada regla tiene pruebas con casos reales. |
+| Fechas | `timestamptz` en UTC para auditoría. La fecha del CFDI es la hora local del lugar de expedición, calculada desde el código postal de la empresa. |
+| Identificadores | UUID v7 en todas las tablas. Los folios se toman de la serie con bloqueo de fila (`FOR UPDATE`), sin huecos ni duplicados. |
+| Datos | Una base, un esquema por módulo (`nucleo`, `comercial`, `facturacion`, `impuestos`, `contabilidad`), un DbContext y sus propias migraciones por módulo. Toda tabla de negocio con `empresa_id` y RLS. Un módulo nunca consulta tablas de otro. |
+| API | REST en `/api/v1/<modulo>/<recurso>`, errores con ProblemDetails (RFC 9457), paginación por cursor, enums como texto. Las operaciones que no deben repetirse (timbrar, registrar pago) exigen el encabezado `Idempotency-Key`. |
+| Contrato frontend | El cliente TypeScript se genera desde `/openapi/v1.json` en cada build; nadie escribe tipos de la API a mano. |
+| Validación | Errores de entrada y de reglas de negocio regresan como resultado (400/409/422), no como excepción. Las excepciones son para fallas inesperadas. |
+| Pruebas | Dominio: unitarias. Persistencia y RLS: integración con PostgreSQL real. Arquitectura: NetArchTest. CFDI: validación contra XSD del SAT y sandbox del PAC. Flujos críticos de punta a punta: Playwright. |
+| Git | Trunk-based: ramas cortas `feat/<modulo>-<tema>` o `fix/...`, PR con autorrevisión y CI en verde para entrar a `main`. Mensajes de commit en español, en imperativo. |
+| CI | Por PR: build, pruebas, lint y migraciones contra una base vacía. En `main`: despliegue al servidor propio tras aprobar el sprint. |
+| Secretos | Nunca en el repositorio. Local: `dotnet user-secrets`. Servidor propio: variables de entorno del servicio, legibles solo por su usuario. Nube: gestor de secretos. |
+
+## Proceso de trabajo
+
+Un desarrollador de tiempo completo trabaja en sprints de 2 semanas; cada sprint termina con algo que la empresa puede usar en el navegador.
+
+**Ceremonias**
+
+- Planeación: lunes de inicio, 45 minutos con Dirección, para elegir del backlog lo que cumple la Definition of Ready.
+- Revisión con demo: viernes de cierre, con Dirección. En los sprints de facturación e impuestos se consulta al despacho sobre las reglas fiscales.
+- Retrospectiva: 15 minutos después de la revisión.
+
+**Roles**
+
+- Dirección (Product Owner): prioriza el backlog y acepta o rechaza lo entregado.
+- Desarrollador: entrega cada historia de la base de datos a la pantalla.
+- Despacho externo: consulta para reglas fiscales (retenciones, obligaciones y estimados); su papel dentro de ZURQEN está por definir.
+
+**Definition of Ready**
+
+- Historia con criterio de aceptación verificable.
+- Reglas fiscales confirmadas por el despacho cuando aplica, con un ejemplo numérico.
+- Preguntas abiertas que la bloquean, resueltas.
+
+**Definition of Done**
+
+- PR con CI en verde y autorrevisión con lista de verificación (no hay segundo desarrollador que revise).
+- Pruebas de dominio e integración para la regla nueva; RLS y prueba de aislamiento en cada tabla nueva.
+- Probado en el navegador; endpoints documentados en OpenAPI.
+- Demostrado en la revisión y aceptado por Dirección.
+
+## Calendario
+
+Un solo desarrollador avanza un módulo a la vez, en el orden que pidió el negocio: primero facturar e impuestos, después contabilidad.
+
+```mermaid
+gantt
+    title Calendario de sprints 2027
+    dateFormat YYYY-MM-DD
+    axisFormat %d %b
+    section V1 · Facturar e impuestos
+    S1 Acceso seguro              :2027-01-04, 2027-01-15
+    S2 Datos para facturar        :2027-01-18, 2027-01-29
+    S3 Primera factura timbrada   :2027-02-01, 2027-02-12
+    S4 Crédito y cotización       :2027-02-15, 2027-02-26
+    S5 Cancelación, gastos, pagos :2027-03-01, 2027-03-12
+    S6 Estimados y salida         :2027-03-15, 2027-03-26
+    Salida de la V1               :milestone, 2027-03-26, 0d
+    section V2 · Contabilidad y reportes
+    S7 Base contable              :2027-03-29, 2027-04-09
+    S8 Contabilidad automática    :2027-04-12, 2027-04-23
+    S9 Cómo va el negocio         :2027-04-26, 2027-05-07
+    S10 Reportes contables        :2027-05-10, 2027-05-21
+    S11 SAT y cierres             :2027-05-24, 2027-06-04
+    S12 Estabilización            :2027-06-07, 2027-06-18
+    Salida de la V2               :milestone, 2027-06-18, 0d
+```
+
+*Facturar en marzo de 2027; contabilidad en junio.*
+
+La V1 sale el 26 de marzo de 2027, dentro de la meta de facturar en 1 a 3 meses; la V2 sale el 18 de junio. Factura global, anticipos, facturas recurrentes, apps de escritorio y móviles, nube y SaaS se planean después de la V2.
+
+## Sprints
+
+Cada sprint cita las historias (HU) y los requisitos (RF) que entrega. El S0 (base técnica, RLS multiempresa, API e interfaz) se terminó en diciembre de 2026.
+
+### V1 · Facturar y controlar impuestos
+
+| Sprint | Fechas | Objetivo | Entrega |
+| --- | --- | --- | --- |
+| S1 | 4–15 ene | Acceso seguro | Reestructura a módulos, usuarios con varias funciones, segundo factor, bitácora, secretos fuera del repositorio, CI (RF-NUC-01 a 05) |
+| S2 | 18–29 ene | Datos para facturar | Empresa con CSD y e.firma cifrados, logotipo, series, catálogos del SAT, clientes y productos (RF-NUC-06 a 10, RF-FIS-01, RF-COM-01 a 03) |
+| S3 | 1–12 feb | Primera factura timbrada | Motor de impuestos, CFDI de ingreso PUE y PPD, sellado, timbrado en el sandbox del PAC, PDF (RF-FIS-02 a 04, RF-FAC-01 a 06) |
+| S4 | 15–26 feb | Crédito y cotización | Cobros con complemento de pagos, cotización en PDF que se convierte en factura (RF-FAC-07, RF-COM-04 a 06) |
+| S5 | 1–12 mar | Cancelación, gastos y pagos | Cancelación con motivo, descarga del SAT de facturas de proveedores, registro de impuestos pagados, alertas (RF-FAC-08 y 09, RF-IMP-06 a 08) |
+| S6 | 15–26 mar | Estimados y salida | Estimado de ISR RESICO e IVA, calendario de obligaciones y recordatorios, publicación en el servidor propio con HTTPS y respaldos (RF-IMP-01 a 05) |
+
+### V2 · Contabilidad y reportes
+
+Se detalla cuando se defina el papel del despacho externo (antes de S7).
+
+| Sprint | Fechas | Objetivo | Entrega |
+| --- | --- | --- | --- |
+| S7 | 29 mar–9 abr | Base contable | Catálogo de cuentas y pólizas manuales (RF-CON-01 y 02) |
+| S8 | 12–23 abr | Contabilidad automática | Pólizas de cada CFDI y cobro (RF-CON-03) |
+| S9 | 26 abr–7 may | Cómo va el negocio | Ingresos contra gastos, cuentas por cobrar y por pagar, flujo de efectivo (RF-REP-01 a 03) |
+| S10 | 10–21 may | Reportes contables | Balanza, auxiliares y estados financieros (RF-CON-04) |
+| S11 | 24 may–4 jun | SAT y cierres | XML de contabilidad electrónica y cierre de periodos (RF-CON-04) |
+| S12 | 7–18 jun | Estabilización | Conciliación con el despacho y correcciones |
+
+## Riesgos y supuestos
+
+El calendario supone un desarrollador de tiempo completo sin otras tareas; cualquier ausencia recorre las fechas.
+
+| Riesgo | Efecto | Mitigación |
+| --- | --- | --- |
+| Una sola persona desarrolla | Sin respaldo ante ausencias; nadie revisa el código | Pruebas automatizadas, CI obligatorio, documentación en el repositorio, autorrevisión con lista |
+| Reglas fiscales mal interpretadas (retenciones, RESICO) | Facturas o estimados incorrectos | Confirmar con el despacho antes de S3 y S6; ejemplos numéricos como pruebas |
+| Elegir PAC tarde | Se atrasa S3 | Elegir y contratar sandbox antes del 1 de febrero |
+| Servidor propio expuesto a internet | Robo de CSD, e.firma o datos | Solo HTTPS, base sin acceso externo, segundo factor, llaves cifradas, respaldos fuera del servidor |
+| Cambios del SAT (Anexo 20, descarga masiva) | Rechazos de timbrado o descarga | Integraciones detrás de interfaces; revisar avisos del SAT cada mes |
+| Papel del despacho sin definir | La V2 se diseña sin su forma de trabajo | Definirlo antes de S7 |

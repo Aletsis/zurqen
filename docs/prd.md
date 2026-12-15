@@ -1,0 +1,109 @@
+# PRD · Documento de requisitos de producto
+
+> Copia en Markdown del documento de diseño (15 de diciembre de 2026). Índice: [docs/](README.md).
+
+15 de diciembre de 2026 · Alexis Barron Luna
+
+Este PRD resume el levantamiento de requerimientos del 15 de diciembre de 2026. Lo que no se respondió aparece como pregunta abierta al final, no como supuesto.
+
+## Contexto y problema
+
+ZURQEN se construye primero para uso propio y después se ofrecerá a otras empresas como SaaS. La primera empresa es una persona física en RESICO que vende productos y servicios.
+
+**Situación actual**
+
+- Cotizan en Excel o Word.
+- Facturan en el portal del SAT.
+- No llevan una contabilidad controlada; la contabilidad la lleva un despacho externo.
+
+**Problemas a resolver**
+
+1. Facturar ellos mismos, con su propio sistema.
+2. Controlar los impuestos por pagar, con recordatorios.
+3. Saber cómo va el negocio.
+
+Para las cotizaciones basta algo simple: un PDF con logo que se pueda convertir en factura.
+
+## Usuarios
+
+Al inicio usarán ZURQEN de 1 a 3 personas, con tres funciones; una misma persona puede tener varias. Lo usarán desde la oficina y también desde fuera, por internet. El despacho contable externo todavía no tiene un papel definido dentro del sistema.
+
+| Función | Qué hace en ZURQEN |
+| --- | --- |
+| Ventas | Registra clientes y arma cotizaciones con productos y servicios del catálogo |
+| Administración | Factura, registra cobros y revisa los gastos descargados del SAT y los impuestos |
+| Dirección / dueño | Consulta el estimado de impuestos, recibe recordatorios y ve cómo va el negocio |
+| Despacho contable externo | Por definir: puede trabajar dentro de ZURQEN o recibir información exportada |
+
+## Objetivos
+
+Cada objetivo sale de los problemas que señaló el levantamiento. Las metas numéricas (por ejemplo, tiempos o porcentajes) siguen pendientes de definir.
+
+| Objetivo | Se cumple cuando | Versión |
+| --- | --- | --- |
+| Facturar con sistema propio | Las facturas de contado y a crédito del mes se emiten en ZURQEN y ya no en el portal del SAT | V1 |
+| Controlar los impuestos por pagar | Antes de cada fecha límite hay un estimado de ISR e IVA y un recordatorio, y cada pago queda registrado | V1 |
+| Tener los gastos sin capturarlos | Las facturas de proveedores del mes se descargan solas del SAT | V1 |
+| Saber cómo va el negocio | Se consultan ingresos contra gastos, cuentas por cobrar y por pagar, y flujo de efectivo | V2 |
+| Contabilidad propia | ZURQEN lleva la contabilidad formal completa de la empresa | V2 |
+
+## Alcance por versión
+
+Con un desarrollador de tiempo completo y la meta de facturar en 1 a 3 meses, el producto se entrega en dos versiones. La V1 funciona solo en navegador web y se instala en un servidor propio.
+
+| Versión | Incluye |
+| --- | --- |
+| V1 (meta: 1 a 3 meses) | Acceso por usuario y función; empresa con CSD y e.firma guardados cifrados; clientes y catálogo de productos y servicios; cotización en PDF con logo y conversión a factura; CFDI de ingreso de contado (PUE) y a crédito (PPD) con complemento de pago, todo en pesos mexicanos; cancelación con el motivo del SAT; descarga automática del SAT de facturas de proveedores; control de impuestos (estimado de ISR e IVA, recordatorios, registro de pagos y alertas de faltantes) |
+| V2 | Contabilidad formal completa (catálogo de cuentas, pólizas, balanza, XML del SAT); reportes de ingresos contra gastos, cuentas por cobrar y por pagar, y flujo de efectivo |
+| Posterior | Factura global para público en general, anticipos, facturas recurrentes, apps de escritorio y móviles, migración a la nube, venta como SaaS |
+| No requerido | Envío de cotizaciones por correo, autorización de cotizaciones, seguimiento de estados de cotización, oportunidades de venta |
+
+Las notas de crédito no tienen versión asignada: casi no se hacen correcciones después de facturar.
+
+## Historias de usuario
+
+Cada historia tiene un ID que el SRS usa para rastrear sus requisitos. El sprint corresponde al plan de [Arquitectura y sprints](arquitectura-y-sprints.md).
+
+| ID | Historia | Versión | Sprint |
+| --- | --- | --- | --- |
+| HU-NUC-01 | Como usuario quiero iniciar sesión de forma segura para proteger la información de la empresa | V1 | S1 |
+| HU-NUC-02 | Como dirección quiero dar acceso a cada persona según sus funciones (ventas, administración, dirección), sabiendo que una persona puede tener varias | V1 | S1 |
+| HU-NUC-03 | Como administración quiero registrar la empresa con su CSD y su e.firma para facturar y descargar del SAT | V1 | S2 |
+| HU-COM-01 | Como ventas quiero registrar clientes con sus datos fiscales para facturarles sin errores | V1 | S2 |
+| HU-COM-02 | Como ventas quiero un catálogo de productos y servicios con claves SAT para no recapturarlos al cotizar y facturar | V1 | S2 |
+| HU-COM-03 | Como ventas quiero generar una cotización en PDF con el logo de la empresa para entregarla al cliente | V1 | S4 |
+| HU-FAC-01 | Como administración quiero convertir una cotización en factura para no recapturar | V1 | S4 |
+| HU-FAC-02 | Como administración quiero emitir facturas de contado (PUE) y a crédito (PPD) para dejar de usar el portal del SAT | V1 | S3 |
+| HU-FAC-03 | Como administración quiero registrar los cobros de facturas a crédito y emitir su complemento de pago | V1 | S4 |
+| HU-FAC-04 | Como administración quiero que ZURQEN descargue del SAT las facturas de mis proveedores para tener mis gastos sin capturarlos | V1 | S5 |
+| HU-FAC-05 | Como administración quiero cancelar una factura con el motivo del SAT, y sustituirla cuando aplique, para corregir errores sin ir al portal | V1 | S5 |
+| HU-IMP-01 | Como administración quiero registrar los impuestos pagados con su comprobante para saber qué se pagó y cuándo | V1 | S5 |
+| HU-IMP-02 | Como administración quiero alertas de facturas sin cobrar, pagos sin complemento y gastos sin XML para no dejar huecos | V1 | S5 |
+| HU-IMP-03 | Como dirección quiero ver el estimado de ISR e IVA del mes para saber cuánto voy a pagar | V1 | S6 |
+| HU-IMP-04 | Como dirección quiero recordatorios antes de cada fecha límite de pago o declaración para no pagar tarde | V1 | S6 |
+| HU-CON-01 | Como dirección quiero llevar la contabilidad formal dentro de ZURQEN (catálogo, pólizas, balanza, XML del SAT) para tener control propio | V2 | S7–S11 |
+| HU-CON-02 | Como dirección quiero ver ingresos contra gastos por mes, con la utilidad | V2 | S9 |
+| HU-CON-03 | Como dirección quiero ver cuentas por cobrar y por pagar | V2 | S9 |
+| HU-CON-04 | Como dirección quiero ver el flujo de efectivo del periodo | V2 | S9 |
+
+## Criterios de lanzamiento y preguntas abiertas
+
+La V1 se considera lista cuando la empresa deja de usar el portal del SAT para facturar.
+
+**La V1 está lista cuando**
+
+- [ ] Las facturas de contado y a crédito de un mes completo se emitieron en ZURQEN.
+- [ ] Cada cobro de una factura a crédito tiene su complemento de pago.
+- [ ] Las facturas de proveedores del mes se descargaron del SAT sin intervención.
+- [ ] El estimado de ISR e IVA del mes coincide con el cálculo del despacho.
+- [ ] Llegó un recordatorio antes de la fecha límite de pago.
+
+**Decisiones tomadas en el levantamiento complementario**: la cancelación entra en la V1; se factura solo en pesos mexicanos; una persona puede tener varias funciones; ZURQEN se usará también desde fuera de la oficina, por internet.
+
+**Preguntas abiertas** (se resuelven antes del sprint indicado)
+
+- [ ] Retenciones: ¿qué retenciones de ISR e IVA aplican al facturar a personas morales? Confirmar con el despacho antes de S3.
+- [ ] Gastos sin factura: ¿se registran gastos que no tienen XML? Define la alerta de gastos sin XML. Antes de S5.
+- [ ] Servidor propio: ¿quién se encarga de los respaldos y qué equipo se usará? Antes de S6.
+- [ ] Despacho externo: ¿trabajará dentro de ZURQEN o recibirá información exportada? Define el alcance de la V2. Antes de S7.
+- [ ] Metas numéricas de éxito (tiempos, porcentajes): por definir.
