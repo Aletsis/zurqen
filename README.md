@@ -79,8 +79,19 @@ pnpm tauri dev    # app de escritorio
 ```
 
 ```bash
-dotnet test backend   # pruebas (usan la base zurqen_test) y reglas de arquitectura
+dotnet test backend                      # pruebas (usan la base zurqen_test) y reglas de arquitectura
+backend/herramientas/cobertura.sh        # además une la cobertura y falla bajo 80 %; reporte en backend/TestResults/cobertura/
+cd backend && dotnet stryker             # pruebas de mutación; reporte en backend/StrykerOutput/
 ```
+
+```bash
+cd frontend
+pnpm test                # pruebas con Vitest
+pnpm test:cobertura      # cobertura; falla bajo 80 %; reporte en frontend/coverage/
+pnpm test:mutaciones     # StrykerJS; falla bajo 80 %; reporte en frontend/reports/mutaciones/
+```
+
+El mínimo de cobertura y de mutantes detectados es 80 % en backend y frontend (RNF-MAN-02).
 
 Al cambiar un endpoint: `dotnet build backend` regenera `backend/openapi/v1.json` y `pnpm --dir frontend api:tipos`
 (también incluido en `pnpm build`) regenera los tipos del frontend. Ambos archivos se versionan.
@@ -95,5 +106,6 @@ Para móvil: `pnpm tauri android init` / `pnpm tauri ios init` (iOS requiere mac
 
 Cada PR y cada push a `main` corren `.github/workflows/ci.yml`: build sin advertencias, migraciones de cada módulo en
 una base vacía, pruebas contra PostgreSQL 17 con el rol `zurqen_app`, reglas de dependencia entre módulos y capas,
-contrato OpenAPI y tipos del frontend al día, lint y auditoría de dependencias. Dependabot propone actualizaciones cada semana; la plantilla de PR trae la lista
+cobertura y pruebas de mutación con mínimo de 80 % (los reportes quedan como artefactos de la ejecución), contrato
+OpenAPI y tipos del frontend al día, lint y auditoría de dependencias. Dependabot propone actualizaciones cada semana; la plantilla de PR trae la lista
 de autorrevisión de la Definition of Done.

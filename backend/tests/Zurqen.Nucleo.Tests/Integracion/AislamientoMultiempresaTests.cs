@@ -86,6 +86,25 @@ public sealed class AislamientoMultiempresaTests
     }
 
     [Fact]
+    public async Task Las_operaciones_sincronas_tambien_respetan_la_empresa_activa()
+    {
+        var a = await BaseDePruebas.CrearEmpresa();
+        var b = await BaseDePruebas.CrearEmpresa();
+        var serie = Crear.Serie("SYNC");
+
+        using (var db = BaseDePruebas.Contexto(a))
+        {
+            db.Series.Add(serie);
+            db.SaveChanges();
+        }
+
+        using var dbA = BaseDePruebas.Contexto(a);
+        using var dbB = BaseDePruebas.Contexto(b);
+        Assert.Equal(a, dbA.Series.Single(s => s.Id == serie.Id).EmpresaId);
+        Assert.False(dbB.Series.Any(s => s.Id == serie.Id));
+    }
+
+    [Fact]
     public async Task Guardar_sin_empresa_activa_falla_antes_de_llegar_a_la_base()
     {
         await using var db = BaseDePruebas.Contexto(null);

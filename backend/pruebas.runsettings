@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Configuración de dotnet test para todo el backend (se toma de Directory.Build.props).
+     Mide la cobertura en cada corrida; el umbral lo revisa herramientas/cobertura.sh. -->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat Code Coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <!-- Solo el código de ZURQEN, no el de las pruebas ni el de terceros. -->
+          <Include>[Zurqen.*]*</Include>
+          <Exclude>[Zurqen.*.Tests]*</Exclude>
+          <!-- Código generado: migraciones de EF Core y generadores de código fuente (OpenAPI, regex). -->
+          <ExcludeByFile>**/Migraciones/**,**/obj/**</ExcludeByFile>
+          <ExcludeByAttribute>GeneratedCodeAttribute,ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>
+          <SkipAutoProps>true</SkipAutoProps>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

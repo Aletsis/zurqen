@@ -15,3 +15,9 @@ TestResults/
 .claude/settings.local.json
 .idea/
 .vscode/
+
+# Reportes de pruebas (cobertura y mutaciones)
+StrykerOutput/
+frontend/coverage/
+frontend/reports/
+.stryker-tmp/

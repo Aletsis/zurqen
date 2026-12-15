@@ -22,7 +22,14 @@ public sealed class SerieTests
     {
         var resultado = Serie.Crear((TipoDocumento)99, Crear.Prefijo("A"));
 
-        Assert.IsType<ErrorDeValidacion>(resultado.Error);
+        var error = Assert.IsType<ErrorDeValidacion>(resultado.Error);
+        Assert.Equal(["El tipo de documento no existe."], error.Errores["tipoDocumento"]);
+    }
+
+    [Fact]
+    public void Sin_prefijo_es_un_error_de_programacion()
+    {
+        Assert.Throws<ArgumentNullException>(() => Serie.Crear(TipoDocumento.Factura, null!));
     }
 
     [Fact]

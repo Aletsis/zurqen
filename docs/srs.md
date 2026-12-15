@@ -177,3 +177,4 @@ Las metas de esta tabla son propuestas técnicas para validar con el negocio; co
 | RNF-EXA-01 | Exactitud de importes | Cero diferencias de centavos entre cotización y factura del mismo documento | Debe |
 | RNF-REN-01 | Tiempo de respuesta | Pantallas y guardados en menos de 1 segundo con la carga de la V1, sin contar el tiempo del PAC | Debería |
 | RNF-MAN-01 | Preparado para SaaS y nube | Reglas de dependencia entre módulos verificadas en CI; almacenamiento y llaves detrás de interfaces para cambiar de servidor propio a nube | Debe |
+| RNF-MAN-02 | Calidad de las pruebas | Backend y frontend con al menos 80 % de cobertura de líneas y de ramas del código escrito a mano, y al menos 80 % de mutantes detectados por las pruebas; CI rechaza el PR que baje de ese mínimo | Debe |

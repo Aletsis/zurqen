@@ -1,0 +1,29 @@
+{
+  "stryker-config": {
+    "solution": "Zurqen.slnx",
+    "coverage-analysis": "all",
+    "mutate": [
+      "!**/Migraciones/**",
+      "!**/*DbContextFactory.cs",
+      "!**/Infraestructura/Datos/Configuraciones/**",
+      "!**/Program.cs"
+    ],
+    "ignore-methods": [
+      "*Exception.ctor",
+      "MapGroup",
+      "MapGet",
+      "MapPost",
+      "MapPut",
+      "MapPatch",
+      "MapDelete",
+      "WithName",
+      "WithTags"
+    ],
+    "reporters": ["progress", "html", "json", "markdown"],
+    "thresholds": {
+      "high": 90,
+      "low": 80,
+      "break": 80
+    }
+  }
+}

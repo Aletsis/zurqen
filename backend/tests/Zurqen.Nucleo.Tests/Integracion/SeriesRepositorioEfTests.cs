@@ -58,6 +58,25 @@ public sealed class SeriesRepositorioEfTests
 
         var resultado = await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(default);
 
-        Assert.IsType<ErrorDeConflicto>(resultado.Error);
+        var error = Assert.IsType<ErrorDeConflicto>(resultado.Error);
+        Assert.Equal("El registro ya existe.", error.Mensaje);
+    }
+
+    [Fact]
+    public async Task Obtener_regresa_la_serie_guardada_o_null()
+    {
+        var empresaId = await BaseDePruebas.CrearEmpresa();
+        var serie = Crear.Serie("OBT");
+        await using (var db = BaseDePruebas.Contexto(empresaId))
+        {
+            db.Series.Add(serie);
+            await db.SaveChangesAsync();
+        }
+
+        await using var lectura = BaseDePruebas.Contexto(empresaId);
+        var repositorio = new SeriesRepositorioEf(lectura);
+
+        Assert.Equal("OBT", (await repositorio.ObtenerAsync(serie.Id, default))!.Prefijo.Valor);
+        Assert.Null(await repositorio.ObtenerAsync(Guid.CreateVersion7(), default));
     }
 }

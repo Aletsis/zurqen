@@ -1,0 +1,118 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Zurqen.Api.Multiempresa;
+
+namespace Zurqen.Api.Tests;
+
+/// <summary>La API con un entorno y una cadena de conexión a elegir, para probar lo que cambia entre ellos.</summary>
+public sealed class FabricaDeApi(string entorno, string? cadena = null) : WebApplicationFactory<Program>
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment(entorno);
+        builder.UseSetting("ConnectionStrings:Zurqen", cadena ?? ZurqenApiFactory.ConnectionString);
+    }
+}
+
+/// <summary>Composición del host: entornos, CORS, OpenAPI, salud y errores genéricos.</summary>
+public sealed class HostApiTests(ZurqenApiFactory desarrollo) : IClassFixture<ZurqenApiFactory>
+{
+    private const string Series = "/api/v1/nucleo/series";
+
+    [Fact]
+    public async Task Salud_reporta_la_version_de_la_API()
+    {
+        var salud = await desarrollo.CreateClient().GetFromJsonAsync<JsonElement>("/health");
+
+        Assert.Equal("0.1.0", salud.GetProperty("version").GetString());
+    }
+
+    [Fact]
+    public async Task Sin_base_de_datos_la_salud_es_503_degradado()
+    {
+        await using var sinBase = new FabricaDeApi(
+            "Development", "Host=localhost;Port=1;Database=x;Username=x;Password=x;Timeout=1");
+
+        var res = await sinBase.CreateClient().GetAsync("/health");
+        var salud = await res.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, res.StatusCode);
+        Assert.Equal("degradado", salud.GetProperty("estado").GetString());
+        Assert.Equal("sin conexión", salud.GetProperty("baseDeDatos").GetString());
+    }
+
+    [Fact]
+    public async Task Fuera_de_desarrollo_se_ignora_el_encabezado_X_Empresa_Id()
+    {
+        await using var produccion = new FabricaDeApi("Production");
+        var cliente = produccion.CreateClient();
+        cliente.DefaultRequestHeaders.Add(EmpresaActualMiddleware.EncabezadoDesarrollo, Guid.CreateVersion7().ToString());
+
+        var res = await cliente.GetAsync(Series);
+
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        var problema = await res.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("Falta la empresa activa", problema!.Title);
+        Assert.Equal("Selecciona una empresa antes de continuar.", problema.Detail);
+    }
+
+    [Theory]
+    [InlineData("no-es-uuid")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    public async Task Una_empresa_que_no_es_UUID_valido_responde_400(string empresa)
+    {
+        var cliente = desarrollo.CreateClient();
+        cliente.DefaultRequestHeaders.Add(EmpresaActualMiddleware.EncabezadoDesarrollo, empresa);
+
+        var res = await cliente.GetAsync(Series);
+
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        var problema = await res.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("Empresa inválida", problema!.Title);
+        Assert.Equal("El identificador de empresa no es un UUID válido.", problema.Detail);
+    }
+
+    [Fact]
+    public async Task El_documento_OpenAPI_solo_se_publica_en_desarrollo()
+    {
+        await using var produccion = new FabricaDeApi("Production");
+
+        var enDesarrollo = await desarrollo.CreateClient().GetAsync("/openapi/v1.json");
+        var enProduccion = await produccion.CreateClient().GetAsync("/openapi/v1.json");
+
+        Assert.Equal(HttpStatusCode.OK, enDesarrollo.StatusCode);
+        Assert.Contains("\"/api/v1/nucleo/series\"", await enDesarrollo.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.NotFound, enProduccion.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("http://localhost:5173", true)]
+    [InlineData("tauri://localhost", true)]
+    [InlineData("https://sitio-ajeno.example", false)]
+    public async Task CORS_solo_admite_los_origenes_configurados(string origen, bool admitido)
+    {
+        var peticion = new HttpRequestMessage(HttpMethod.Get, "/health");
+        peticion.Headers.Add("Origin", origen);
+
+        var res = await desarrollo.CreateClient().SendAsync(peticion);
+
+        Assert.Equal(admitido, res.Headers.TryGetValues("Access-Control-Allow-Origin", out var valores));
+        if (admitido)
+        {
+            Assert.Equal([origen], valores!);
+        }
+    }
+
+    [Fact]
+    public async Task Una_ruta_inexistente_responde_404_con_problem_details()
+    {
+        var res = await desarrollo.CreateClient().GetAsync("/no-existe");
+
+        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+        Assert.Equal("application/problem+json", res.Content.Headers.ContentType?.MediaType);
+    }
+}

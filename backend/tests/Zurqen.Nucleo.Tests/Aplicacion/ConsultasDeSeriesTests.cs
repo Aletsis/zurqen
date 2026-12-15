@@ -1,5 +1,6 @@
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Series;
+using Zurqen.Nucleo.Dominio.Series;
 using Zurqen.Nucleo.Tests.Soporte;
 
 namespace Zurqen.Nucleo.Tests.Aplicacion;
@@ -13,7 +14,19 @@ public sealed class ConsultasDeSeriesTests
     {
         var resultado = await new ObtenerSerieManejador(series).ManejarAsync(new ObtenerSerie(Guid.NewGuid()), default);
 
-        Assert.IsType<ErrorNoEncontrado>(resultado.Error);
+        var error = Assert.IsType<ErrorNoEncontrado>(resultado.Error);
+        Assert.Equal("La serie no existe.", error.Mensaje);
+    }
+
+    [Fact]
+    public async Task Obtener_una_serie_existente_regresa_sus_datos()
+    {
+        var serie = Crear.Serie("NC", TipoDocumento.NotaCredito);
+        series.Agregar(serie);
+
+        var dto = (await new ObtenerSerieManejador(series).ManejarAsync(new ObtenerSerie(serie.Id), default)).Valor;
+
+        Assert.Equal(new SerieDto(serie.Id, TipoDocumento.NotaCredito, "NC", 1), dto);
     }
 
     [Fact]
