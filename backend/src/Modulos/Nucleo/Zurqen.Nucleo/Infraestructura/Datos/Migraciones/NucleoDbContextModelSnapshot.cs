@@ -17,7 +17,8 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasDefaultSchema("nucleo")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -65,7 +66,7 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .IsUnique()
                         .HasDatabaseName("ix_empresas_rfc");
 
-                    b.ToTable("empresas", (string)null);
+                    b.ToTable("empresas", "nucleo");
                 });
 
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Series.Serie", b =>
@@ -106,7 +107,7 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .IsUnique()
                         .HasDatabaseName("ix_series_empresa_id_tipo_documento_prefijo");
 
-                    b.ToTable("series", (string)null);
+                    b.ToTable("series", "nucleo");
                 });
 
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Series.Serie", b =>
