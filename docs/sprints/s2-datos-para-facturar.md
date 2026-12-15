@@ -25,10 +25,11 @@ El código actual es del S0. El S2 supone que el S1 entregó:
 
 - [ ] Núcleo movido a `backend/src/Modulos/Nucleo/` y al esquema `nucleo`; `Zurqen.Worker` creado.
 - [ ] Proyecto de pruebas de arquitectura (`Zurqen.Arquitectura.Tests`) con las reglas de dependencia.
-- [ ] Inicio de sesión con funciones (Ventas, Administración, Dirección) y autorización por acción (RF-NUC-01 a 03).
+- [ ] Inicio de sesión con funciones (Ventas, Administración, Dirección) y autorización por acción configurable por
+  función (RF-NUC-01 a 03), con los permisos `ConfigurarEmpresa` y `ConfigurarCertificados` ya declarados.
 - [ ] Bitácora inmutable (RF-NUC-05): el S2 la usa al cambiar CSD o e.firma.
 - [ ] Secretos con `dotnet user-secrets`: la llave maestra del S2 se guarda igual.
-- [ ] **Núcleo compartido** (ver decisión D1): `Entidad`, `Resultado`, `Error`, `IManejador`, `Pagina` e `IModulo`
+- [ ] **Núcleo compartido** (decisión D1, cerrada en el [S1](s1-acceso-seguro.md)): `Entidad`, `Resultado`, `Error`, `IManejador`, `Pagina` e `IModulo`
   fuera de `Zurqen.Nucleo`, para que Fiscal y Comercial los usen sin depender de la implementación del Núcleo.
 
 Si algo de esta lista se mueve al S2, sale del alcance la misma cantidad de trabajo (ver "Qué se recorta").
@@ -37,7 +38,7 @@ Si algo de esta lista se mueve al S2, sale del alcance la misma cantidad de trab
 
 | # | Decisión | Propuesta |
 | --- | --- | --- |
-| D1 | Regla 4: Núcleo y Fiscal no dependen de ningún módulo, pero ambos necesitan las clases base y el RFC | Proyecto `Zurqen.Compartido` (no es un módulo: sin tablas ni endpoints) con las clases base y el objeto de valor `Rfc`; la prueba de arquitectura lo permite a todos |
+| D1 | Regla 4: Núcleo y Fiscal no dependen de ningún módulo, pero ambos necesitan las clases base y el RFC | **Cerrada en el S1**: `Zurqen.Compartido` ya existe con las clases base. En el S2 solo se le agrega el objeto de valor `Rfc` |
 | D2 | Núcleo debe validar el régimen fiscal y el código postal de la empresa contra los catálogos de Fiscal sin depender de Fiscal | Puerto `ICatalogosSat` en `Zurqen.Compartido`, implementado por Fiscal; el host lo compone. Núcleo y Comercial validan por ese puerto |
 | D3 | Los catálogos del SAT son iguales para todas las empresas | Tablas globales en el esquema `fiscal`, **sin** `empresa_id` ni RLS, con `GRANT SELECT` a `zurqen_app` (sin escritura). Se documenta como excepción en `CLAUDE.md` y en Arquitectura |
 | D4 | Folios sin huecos: la serie (Núcleo) y el documento (Facturación, Comercial) viven en DbContexts distintos y deben confirmarse en la misma transacción | Una conexión y una transacción por solicitud, compartidas por los DbContexts de los módulos. `IFoliador` en `Zurqen.Nucleo.Contratos` toma el folio con `UPDATE … SET siguiente_folio = siguiente_folio + 1 … RETURNING`, que bloquea la fila hasta el commit; si el documento se revierte, el folio no se consume |
@@ -62,7 +63,7 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 
 | Día | Fecha | Trabajo | PR |
 | --- | --- | --- | --- |
-| 1 | lun 18 | Planeación con Dirección (45 min). Cerrar D1–D7. Crear el módulo Fiscal (`Modulos/Fiscal/Zurqen.Fiscal`, esquema `fiscal`, `IModulo`), `Zurqen.Compartido` con `Rfc`, pruebas de arquitectura para Fiscal | 1 |
+| 1 | lun 18 | Planeación con Dirección (45 min). Cerrar D2–D7. Crear el módulo Fiscal (`Modulos/Fiscal/Zurqen.Fiscal`, esquema `fiscal`, `IModulo`), `Rfc` en `Zurqen.Compartido`, pruebas de arquitectura para Fiscal | 1 |
 | 2 | mar 19 | Importador de catálogos del SAT y consulta con búsqueda | 1 |
 | 3 | mié 20 | Base del frontend (TanStack Query, tabla con cursor, selector de catálogo, errores de campo). Datos fiscales de la empresa | 2 |
 | 4 | jue 21 | Logotipo con `IAlmacenArchivos`, pantalla de Configuración › Empresa | 2 |
@@ -71,7 +72,7 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 | 7 | mar 26 | `IFoliador` con transacción compartida, prueba de concurrencia, pantalla de series | 4 |
 | 8 | mié 27 | Módulo Comercial y clientes | 5 |
 | 9 | jue 28 | Productos y servicios | 6 |
-| 10 | vie 29 | Prueba de punta a punta en el navegador, colchón para lo atrasado, revisión con demo y retrospectiva | — |
+| 10 | vie 29 | Prueba de punta a punta en el navegador; colchón: pantalla de Bitácora y restablecer segundo factor desde Usuarios (pasaron del S1); revisión con demo y retrospectiva | 7 |
 
 ## Detalle por PR
 
@@ -96,7 +97,7 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
   reconoce los genéricos `XAXX010101000` y `XEXX010101000`. Pruebas con casos válidos e inválidos.
 - `Empresa.ActualizarDatosFiscales` regresa `Resultado`: régimen fiscal vigente y compatible con el tipo de persona del RFC,
   código postal existente en `c_CodigoPostal`, nombre tal como en la constancia (sin "S.A. de C.V." para CFDI 4.0: se avisa en la interfaz).
-- `GET/PUT /api/v1/nucleo/empresa`, `PUT/GET /api/v1/nucleo/empresa/logotipo` (solo Dirección para escribir).
+- `GET/PUT /api/v1/nucleo/empresa`, `PUT/GET /api/v1/nucleo/empresa/logotipo` (escribir exige `ConfigurarEmpresa`).
 - Frontend: base compartida (D7) y Configuración › Empresa con vista previa del logotipo.
 - Pruebas: dominio, manejadores con dobles, endpoint de logotipo (tipo y tamaño), almacén en disco con carpeta temporal.
 
@@ -111,7 +112,7 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 - Tabla `nucleo.certificados` (`empresa_id`, tipo, número, RFC, vigencia, `.cer`, `.key` y contraseña cifrados (D5),
   versión de llave, activo). Uno activo por tipo; el anterior queda inactivo para auditoría. RLS, `FORCE`, permisos y
   prueba de aislamiento.
-- `POST /api/v1/nucleo/certificados/{csd|efirma}` (multipart, solo Dirección) y `GET` con datos públicos
+- `POST /api/v1/nucleo/certificados/{csd|efirma}` (multipart, exige `ConfigurarCertificados`) y `GET` con datos públicos
   (número, vigencia, días para vencer). Nunca regresa el `.key` ni la contraseña.
 - Bitácora: alta y reemplazo de CSD y e.firma (RF-NUC-05).
 - Aviso de vencimiento: los días para vencer se calculan al consultar; la pantalla y el inicio muestran un aviso desde
@@ -150,6 +151,12 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 - Prueba de aislamiento de `productos`.
 - Frontend: Comercial › Productos y servicios, con selector de clave SAT con búsqueda y montos en formato es-MX.
 
+### PR 7 · `feat/nucleo-bitacora-pantallas` — RF-NUC-05, RF-NUC-02 (pasa del S1)
+
+- Configuración › Bitácora sobre la consulta paginada que dejó el S1, con filtros por usuario, acción y fechas.
+- Restablecer el segundo factor de otra persona desde Configuración › Usuarios (exige `AdministrarUsuarios`, va a la bitácora).
+- Si no alcanza, se queda el comando del Worker y la consulta por API, y pasa al colchón del S3.
+
 ## Lista de verificación de cada PR
 
 - [ ] Requisitos citados en el PR y en los nombres o comentarios de las pruebas.
@@ -158,7 +165,7 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 - [ ] Endpoints con `Produces*` en OpenAPI y tipos del frontend regenerados (`pnpm --dir frontend api:tipos`).
 - [ ] Probado en el navegador con un usuario de cada función que aplique.
 - [ ] Textos y errores en español de México; ningún secreto en el repositorio.
-- [ ] `docs/` actualizado si cambió una decisión (D1–D7 al menos una vez).
+- [ ] `docs/` actualizado si cambió una decisión (D2–D7 al menos una vez).
 
 ## Demo del viernes 29
 
@@ -176,7 +183,7 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 
 | Riesgo | Mitigación |
 | --- | --- |
-| El S1 deja pendientes (sobre todo D1 o la autorización) | Se resuelven el día 1 y se recorta en el orden de abajo |
+| El S1 deja pendientes (sobre todo `Zurqen.Compartido` o la autorización) | Se resuelven el día 1 y se recorta en el orden de abajo |
 | Formatos de llave del SAT que .NET no descifra | Probar el día 5 con los certificados de prueba del SAT y uno real en el servidor; si falla, BouncyCastle detrás de la misma interfaz |
 | El archivo de catálogos del SAT cambia de formato | El importador valida encabezados y falla con un mensaje claro; los catálogos se revisan cada mes |
 | Transacción compartida entre DbContexts más compleja de lo previsto | Es base del S3 y del S4: no se recorta; si consume el día 7, se recorta lo de abajo |
