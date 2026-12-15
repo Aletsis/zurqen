@@ -11,9 +11,13 @@ Diseño, arquitectura, plan de sprints, PRD y SRS: [`docs/`](docs/README.md).
 | `frontend/herramientas/tipos-api` | Genera `src/compartido/api/esquema.ts` desde el OpenAPI del backend |
 | `frontend/src-tauri/` | Shell Tauri 2: Windows, macOS, Linux, Android, iOS |
 | `backend/src/Zurqen.Api` | Host HTTP (puerto 5080): solo compone módulos |
+| `backend/src/Zurqen.Worker` | Host de tareas y comandos de consola: solo compone módulos, sin endpoints |
 | `backend/openapi/v1.json` | Documento OpenAPI que escribe cada `dotnet build` |
-| `backend/src/Zurqen.Nucleo` | Módulo Núcleo en capas (`Dominio`, `Aplicacion`, `Infraestructura`, `Endpoints`): empresas, series, multiempresa con RLS |
-| `backend/tests/` | Unitarias de dominio y casos de uso; integración (RLS, repositorios, API) contra PostgreSQL real |
+| `backend/src/Compartido/Zurqen.Compartido` | Clases base de todos los módulos (`Entidad`, `Resultado`, `IManejador`, `Pagina`, RLS); no es módulo |
+| `backend/src/Modulos/Nucleo/Zurqen.Nucleo` | Módulo Núcleo en capas (`Dominio`, `Aplicacion`, `Infraestructura`, `Endpoints`), esquema `nucleo`: empresas, series, multiempresa con RLS |
+| `backend/src/Modulos/Nucleo/Zurqen.Nucleo.Contratos` | Lo único del Núcleo que otros módulos pueden referenciar |
+| `backend/herramientas/migraciones.sh` | Aplica o verifica las migraciones de cada módulo, en orden |
+| `backend/tests/` | Unitarias de dominio y casos de uso; integración (RLS, repositorios, API) contra PostgreSQL real; reglas de arquitectura |
 
 ## Requisitos
 
@@ -39,16 +43,32 @@ SQL
 ```bash
 cd backend
 dotnet tool restore
-dotnet ef database update --project src/Zurqen.Nucleo
-ZURQEN_MIGRACIONES_CS="Host=localhost;Database=zurqen_test;Username=zurqen_owner;Password=zurqen_owner_dev" dotnet ef database update --project src/Zurqen.Nucleo
+herramientas/migraciones.sh aplicar
+ZURQEN_MIGRACIONES_CS="Host=localhost;Database=zurqen_test;Username=zurqen_owner;Password=zurqen_owner_dev" herramientas/migraciones.sh aplicar
 ```
 
-Las contraseñas anteriores son solo para desarrollo local.
+Cada módulo tiene su esquema y su historial de migraciones (`<esquema>.__ef_migraciones`); el script los migra en
+orden, empezando por el Núcleo. Las contraseñas anteriores son solo para desarrollo local.
+
+### Recrear las bases locales (una vez, al pasar al S1)
+
+En el S1 el Núcleo pasó del esquema `public` a `nucleo` con una migración `Inicial` regenerada. Las bases creadas en el
+S0 no se pueden migrar: bórralas y créalas de nuevo (no hay datos que conservar), y luego corre los comandos de arriba.
+
+```bash
+psql -U postgres -h localhost <<'SQL'
+DROP DATABASE IF EXISTS zurqen;
+DROP DATABASE IF EXISTS zurqen_test;
+CREATE DATABASE zurqen OWNER zurqen_owner;
+CREATE DATABASE zurqen_test OWNER zurqen_owner;
+SQL
+```
 
 ## Desarrollo
 
 ```bash
-dotnet run --project backend/src/Zurqen.Api   # API en http://localhost:5080
+dotnet run --project backend/src/Zurqen.Api      # API en http://localhost:5080
+dotnet run --project backend/src/Zurqen.Worker   # tareas en segundo plano y comandos de consola
 ```
 
 ```bash
@@ -59,7 +79,7 @@ pnpm tauri dev    # app de escritorio
 ```
 
 ```bash
-dotnet test backend   # pruebas (usan la base zurqen_test)
+dotnet test backend   # pruebas (usan la base zurqen_test) y reglas de arquitectura
 ```
 
 Al cambiar un endpoint: `dotnet build backend` regenera `backend/openapi/v1.json` y `pnpm --dir frontend api:tipos`
@@ -73,7 +93,7 @@ Para móvil: `pnpm tauri android init` / `pnpm tauri ios init` (iOS requiere mac
 
 ## Integración continua
 
-Cada PR y cada push a `main` corren `.github/workflows/ci.yml`: build sin advertencias, migraciones en una base
-vacía, pruebas contra PostgreSQL 17 con el rol `zurqen_app`, contrato OpenAPI y tipos del frontend al día, lint
-y auditoría de dependencias. Dependabot propone actualizaciones cada semana; la plantilla de PR trae la lista
+Cada PR y cada push a `main` corren `.github/workflows/ci.yml`: build sin advertencias, migraciones de cada módulo en
+una base vacía, pruebas contra PostgreSQL 17 con el rol `zurqen_app`, reglas de dependencia entre módulos y capas,
+contrato OpenAPI y tipos del frontend al día, lint y auditoría de dependencias. Dependabot propone actualizaciones cada semana; la plantilla de PR trae la lista
 de autorrevisión de la Definition of Done.
