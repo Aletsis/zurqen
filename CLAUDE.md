@@ -10,6 +10,7 @@ Todo el código, comentarios, mensajes de error y textos de interfaz van en espa
 
 - Backend: .NET 10 (ASP.NET Core, Minimal APIs), EF Core 10 + Npgsql, PostgreSQL 17+.
 - Frontend: React + TypeScript + Vite en `frontend/`; apps nativas con Tauri 2 en `frontend/src-tauri/`.
+- La V1 (marzo de 2027) es solo web, en servidor propio accesible desde internet; las apps nativas llegan después de la V2.
 
 ## Comandos
 
@@ -30,8 +31,8 @@ Para migrar `zurqen_test`, define `ZURQEN_MIGRACIONES_CS` con el rol `zurqen_own
 
 ## Arquitectura: monolito modular
 
-Módulos: Núcleo y Fiscal (base compartida), Comercial, Facturación y Contabilidad.
-Hosts: `Zurqen.Api` (HTTP) y `Zurqen.Worker` (outbox, timbrado, correos; se crea en el S1).
+Módulos: Núcleo y Fiscal (base compartida), Comercial, Facturación, Impuestos (V1) y Contabilidad (V2).
+Hosts: `Zurqen.Api` (HTTP) y `Zurqen.Worker` (outbox, timbrado, descarga SAT, recordatorios; se crea en el S1).
 
 Reglas de dependencia, que deben verificar pruebas de arquitectura:
 
