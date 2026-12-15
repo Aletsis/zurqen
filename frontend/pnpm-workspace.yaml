@@ -1,0 +1,4 @@
+# herramientas/tipos-api va aparte porque openapi-typescript usa la API de JavaScript
+# del compilador, que TypeScript 7 (nativo) ya no incluye: ahí se fija TypeScript 5.
+packages:
+  - herramientas/*
