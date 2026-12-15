@@ -7,11 +7,13 @@ Diseño: https://claude.ai/artifact/Hxp2gAEYinXggmwRMQmxwh
 
 | Carpeta | Contenido |
 | --- | --- |
-| `frontend/` | Interfaz React + TypeScript + Vite (web) |
+| `frontend/` | Interfaz React + TypeScript + Vite (web): `src/compartido/` y `src/modulos/<modulo>/` |
+| `frontend/herramientas/tipos-api` | Genera `src/compartido/api/esquema.ts` desde el OpenAPI del backend |
 | `frontend/src-tauri/` | Shell Tauri 2: Windows, macOS, Linux, Android, iOS |
-| `backend/src/Zurqen.Api` | API ASP.NET Core 10 (puerto 5080) |
-| `backend/src/Zurqen.Nucleo` | Módulo núcleo: empresas, series, multiempresa con RLS, EF Core y migraciones |
-| `backend/tests/` | Pruebas de aislamiento multiempresa y de la API contra PostgreSQL real |
+| `backend/src/Zurqen.Api` | Host HTTP (puerto 5080): solo compone módulos |
+| `backend/openapi/v1.json` | Documento OpenAPI que escribe cada `dotnet build` |
+| `backend/src/Zurqen.Nucleo` | Módulo Núcleo en capas (`Dominio`, `Aplicacion`, `Infraestructura`, `Endpoints`): empresas, series, multiempresa con RLS |
+| `backend/tests/` | Unitarias de dominio y casos de uso; integración (RLS, repositorios, API) contra PostgreSQL real |
 
 ## Requisitos
 
@@ -59,6 +61,9 @@ pnpm tauri dev    # app de escritorio
 ```bash
 dotnet test backend   # pruebas (usan la base zurqen_test)
 ```
+
+Al cambiar un endpoint: `dotnet build backend` regenera `backend/openapi/v1.json` y `pnpm --dir frontend api:tipos`
+(también incluido en `pnpm build`) regenera los tipos del frontend. Ambos archivos se versionan.
 
 La URL de la API se configura con `VITE_API_URL` (por defecto `http://localhost:5080`).
 En desarrollo, la empresa activa se envía con el encabezado `X-Empresa-Id`; fuera de Development

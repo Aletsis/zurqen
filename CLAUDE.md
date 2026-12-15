@@ -18,9 +18,10 @@ Todo el código, comentarios, mensajes de error y textos de interfaz van en espa
 dotnet build backend
 dotnet test backend                                   # usa la base zurqen_test con el rol zurqen_app
 dotnet run --project backend/src/Zurqen.Api           # http://localhost:5080
-cd backend && dotnet ef migrations add <Nombre> --project src/Zurqen.Nucleo --output-dir Datos/Migraciones
+cd backend && dotnet ef migrations add <Nombre> --project src/Zurqen.Nucleo --output-dir Infraestructura/Datos/Migraciones
 cd backend && dotnet ef database update --project src/Zurqen.Nucleo
 pnpm --dir frontend dev                               # http://localhost:5173
+pnpm --dir frontend api:tipos                         # tipos TS desde backend/openapi/v1.json (lo escribe dotnet build)
 pnpm --dir frontend build && pnpm --dir frontend lint
 pnpm --dir frontend tauri dev                         # app de escritorio
 ```
@@ -44,8 +45,19 @@ Reglas de dependencia, que deben verificar pruebas de arquitectura:
 5. Los hosts solo componen módulos; sin lógica de negocio.
 
 Dentro de un módulo: `Dominio/` (sin EF Core ni ASP.NET), `Aplicacion/`, `Infraestructura/`, `Endpoints/`.
+Cada módulo implementa `IModulo` (registra servicios y rutas bajo `/api/v1/<modulo>`); el host solo los recorre.
 Estado actual (S0): solo existe `backend/src/Zurqen.Nucleo` con tablas en el esquema `public`;
 en el S1 se mueve a `backend/src/Modulos/Nucleo/` y al esquema `nucleo`.
+
+Patrones del Núcleo, a seguir en los demás módulos:
+
+- Entidades heredan de `Entidad` (UUID v7) o `EntidadDeEmpresa`; setters privados y fábricas que regresan
+  `Resultado<T>`. Conceptos con reglas propias son objetos de valor (ej. `Prefijo`).
+- Errores esperados: `ErrorDeValidacion` (400), `ErrorNoEncontrado` (404), `ErrorDeConflicto` (409),
+  `ErrorDeRegla` (422). Solo `ResultadoHttp` los traduce a ProblemDetails.
+- Un caso de uso = un `IManejador<TSolicitud, TRespuesta>` que depende de interfaces (repositorio,
+  `IUnidadDeTrabajo`); se prueba con dobles en memoria. Los endpoints solo traducen HTTP ↔ caso de uso.
+- Listados con `SolicitudDePagina` / `Pagina<T>` (cursor opaco sobre el id).
 
 ## Multiempresa (no romper)
 
@@ -85,5 +97,6 @@ en el S1 se mueve a `backend/src/Modulos/Nucleo/` y al esquema `nucleo`.
 
 ## Definition of Done
 
-Revisado en PR, CI en verde, pruebas de la regla nueva, migraciones aplicadas, endpoint en OpenAPI,
-probado en web y escritorio, RLS y prueba de aislamiento en cada tabla nueva.
+Revisado en PR, CI en verde, pruebas de la regla nueva, migraciones aplicadas, endpoint en OpenAPI
+(con `Produces*`) y tipos del frontend regenerados, probado en el navegador (la V1 es solo web),
+RLS y prueba de aislamiento en cada tabla nueva.
