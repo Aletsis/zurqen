@@ -31,18 +31,57 @@ public sealed class MultiempresaTests
     }
 
     [Fact]
-    public void Varios_modulos_comparten_la_misma_empresa_activa_por_peticion()
+    public void Sin_establecer_no_hay_usuario_actual()
+    {
+        Assert.Null(new UsuarioActual().UsuarioId);
+    }
+
+    [Fact]
+    public void El_usuario_actual_se_establece_una_sola_vez_por_alcance()
+    {
+        var actual = new UsuarioActual();
+        var usuario = Guid.CreateVersion7();
+
+        actual.Establecer(usuario);
+        actual.Establecer(usuario);
+
+        Assert.Equal(usuario, actual.UsuarioId);
+        var error = Assert.Throws<InvalidOperationException>(() => actual.Establecer(Guid.CreateVersion7()));
+        Assert.Equal("El usuario actual ya fue establecido para este alcance.", error.Message);
+        Assert.Equal(usuario, actual.UsuarioId);
+        Assert.Throws<ArgumentException>(() => new UsuarioActual().Establecer(Guid.Empty));
+    }
+
+    [Fact]
+    public void Olvidar_al_usuario_deja_establecer_otro()
+    {
+        var actual = new UsuarioActual();
+        actual.Establecer(Guid.CreateVersion7());
+        var otro = Guid.CreateVersion7();
+
+        actual.Olvidar();
+        Assert.Null(actual.UsuarioId);
+        actual.Establecer(otro);
+
+        Assert.Equal(otro, actual.UsuarioId);
+    }
+
+    [Fact]
+    public void Varios_modulos_comparten_la_misma_empresa_y_el_mismo_usuario_por_peticion()
     {
         var servicios = new ServiceCollection().AgregarMultiempresa().AgregarMultiempresa();
         using var proveedor = servicios.BuildServiceProvider();
         using var alcance = proveedor.CreateScope();
 
         var actual = alcance.ServiceProvider.GetRequiredService<EmpresaActual>();
+        var usuario = alcance.ServiceProvider.GetRequiredService<UsuarioActual>();
 
         Assert.Same(actual, alcance.ServiceProvider.GetRequiredService<IEmpresaActual>());
-        Assert.Equal(2, servicios.Count);
+        Assert.Same(usuario, alcance.ServiceProvider.GetRequiredService<IUsuarioActual>());
+        Assert.Equal(4, servicios.Count);
         using var otro = proveedor.CreateScope();
         Assert.NotSame(actual, otro.ServiceProvider.GetRequiredService<EmpresaActual>());
+        Assert.NotSame(usuario, otro.ServiceProvider.GetRequiredService<UsuarioActual>());
     }
 
     [Fact]

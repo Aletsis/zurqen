@@ -122,9 +122,21 @@ El mínimo de cobertura y de mutantes detectados es 80 % en backend y frontend (
 Al cambiar un endpoint: `dotnet build backend` regenera `backend/openapi/v1.json` y `pnpm --dir frontend api:tipos`
 (también incluido en `pnpm build`) regenera los tipos del frontend. Ambos archivos se versionan.
 
-La URL de la API se configura con `VITE_API_URL` (por defecto `http://localhost:5080`).
-En desarrollo, la empresa activa se envía con el encabezado `X-Empresa-Id`; fuera de Development
-solo se acepta el claim `empresa_id` del token.
+En desarrollo, Vite hace proxy de `/api` y `/health` a la API (`ZURQEN_API`, por defecto `http://localhost:5080`), así
+navegador y API comparten origen y la cookie de sesión funciona. `VITE_API_URL` solo hace falta para las apps de Tauri.
+
+### Primera empresa y contraseñas
+
+Para entrar hace falta una empresa con una persona de Dirección. El Worker la crea y muestra una contraseña temporal
+que ZURQEN pide cambiar al entrar:
+
+```bash
+dotnet run --project backend/src/Zurqen.Worker -- crear-empresa-inicial --rfc ABC010101AB1 --razon-social "ABC SA DE CV" \
+  --regimen-fiscal 601 --codigo-postal 64000 --correo ana@empresa.mx --nombre "Ana López"
+dotnet run --project backend/src/Zurqen.Worker -- restablecer-contrasena --correo ana@empresa.mx
+```
+
+Con un comando desconocido, el Worker lista los disponibles; sin comando, corre como host de tareas.
 
 Para móvil: `pnpm tauri android init` / `pnpm tauri ios init` (iOS requiere macOS con Xcode).
 

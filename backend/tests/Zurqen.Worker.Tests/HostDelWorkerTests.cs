@@ -60,10 +60,15 @@ public sealed class HostDelWorkerTests
     {
         var errores = new StringWriter();
 
-        var codigo = await HostDelWorker.EjecutarAsync(["--environment", "Development", "foo"], errores, default);
+        var codigo = await HostDelWorker.EjecutarAsync(
+            ["--environment", "Development", "foo"], TextWriter.Null, errores, default);
 
         Assert.Equal(1, codigo);
-        Assert.Equal($"Comando desconocido: foo.{Environment.NewLine}", errores.ToString());
+        var lineas = errores.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal("Comando desconocido: foo. Comandos disponibles:", lineas[0]);
+        Assert.StartsWith("  crear-empresa-inicial: Da de alta una empresa", lineas[1]);
+        Assert.StartsWith("  restablecer-contrasena: Genera una contraseña temporal", lineas[2]);
+        Assert.Equal(3, lineas.Length);
     }
 
     [Fact]
@@ -74,7 +79,8 @@ public sealed class HostDelWorkerTests
         using var detener = new CancellationTokenSource(espera);
         var reloj = System.Diagnostics.Stopwatch.StartNew();
 
-        var codigo = await HostDelWorker.EjecutarAsync(["--environment", "Development"], errores, detener.Token);
+        var codigo = await HostDelWorker.EjecutarAsync(
+            ["--environment", "Development"], TextWriter.Null, errores, detener.Token);
 
         Assert.Equal(0, codigo);
         Assert.Empty(errores.ToString());

@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
 using Zurqen.Api.Multiempresa;
+using Zurqen.Api.Seguridad;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Nucleo;
 using Zurqen.Nucleo.Infraestructura.Datos;
@@ -22,6 +23,8 @@ foreach (var modulo in modulos)
     modulo.RegistrarServicios(builder.Services, builder.Configuration);
 }
 
+// Evaluador de políticas por endpoint; las políticas las declara cada módulo.
+builder.Services.AddAuthorization();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -37,7 +40,7 @@ var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 else
 {
@@ -53,7 +56,11 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
 });
 app.UseStatusCodePages();
 app.UseCors();
+app.UseMiddleware<EncabezadoAntiCsrfMiddleware>();
+app.UseAuthentication();
 app.UseMiddleware<EmpresaActualMiddleware>();
+app.UseAuthorization();
+app.UseRateLimiter();
 
 var version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
@@ -61,11 +68,13 @@ app.MapGet("/health", async (NucleoDbContext db, CancellationToken ct) =>
     await db.Database.CanConnectAsync(ct)
         ? Results.Ok(new EstadoDeSalud("ok", version, "ok"))
         : Results.Json(new EstadoDeSalud("degradado", version, "sin conexión"), statusCode: 503))
+    .AllowAnonymous()
     .WithName("Salud")
     .Produces<EstadoDeSalud>()
     .Produces<EstadoDeSalud>(StatusCodes.Status503ServiceUnavailable);
 
-var v1 = app.MapGroup("/api/v1").RequerirEmpresa();
+// Todo exige sesión salvo lo marcado con AllowAnonymous (política de respaldo del Núcleo, S1 D5).
+var v1 = app.MapGroup("/api/v1");
 foreach (var modulo in modulos)
 {
     modulo.MapearEndpoints(v1.MapGroup($"/{modulo.Ruta}"));

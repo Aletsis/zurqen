@@ -110,6 +110,106 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                     b.ToTable("series", "nucleo");
                 });
 
+            modelBuilder.Entity("Zurqen.Nucleo.Dominio.Usuarios.Membresia", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activa");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("empresa_id");
+
+                    b.PrimitiveCollection<string[]>("Funciones")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("funciones");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_membresias");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_membresias_usuario_id");
+
+                    b.HasIndex("EmpresaId", "UsuarioId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_membresias_empresa_id_usuario_id");
+
+                    b.ToTable("membresias", "nucleo");
+                });
+
+            modelBuilder.Entity("Zurqen.Nucleo.Dominio.Usuarios.Usuario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<DateTimeOffset?>("BloqueadoHasta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bloqueado_hasta");
+
+                    b.Property<string>("Correo")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("correo");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<bool>("DebeCambiarContrasena")
+                        .HasColumnType("boolean")
+                        .HasColumnName("debe_cambiar_contrasena");
+
+                    b.Property<string>("HashDeContrasena")
+                        .HasColumnType("text")
+                        .HasColumnName("hash_de_contrasena");
+
+                    b.Property<int>("IntentosFallidos")
+                        .HasColumnType("integer")
+                        .HasColumnName("intentos_fallidos");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("SelloDeSeguridad")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sello_de_seguridad");
+
+                    b.HasKey("Id")
+                        .HasName("pk_usuarios");
+
+                    b.HasIndex("Correo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_usuarios_correo");
+
+                    b.ToTable("usuarios", "nucleo");
+                });
+
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Series.Serie", b =>
                 {
                     b.HasOne("Zurqen.Nucleo.Dominio.Empresas.Empresa", null)
@@ -118,6 +218,23 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_series_empresas_empresa_id");
+                });
+
+            modelBuilder.Entity("Zurqen.Nucleo.Dominio.Usuarios.Membresia", b =>
+                {
+                    b.HasOne("Zurqen.Nucleo.Dominio.Empresas.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_membresias_empresas_empresa_id");
+
+                    b.HasOne("Zurqen.Nucleo.Dominio.Usuarios.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_membresias_usuarios_usuario_id");
                 });
 #pragma warning restore 612, 618
         }

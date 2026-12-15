@@ -20,6 +20,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nucleo/sesion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ObtenerSesion"];
+        put?: never;
+        post: operations["IniciarSesion"];
+        delete: operations["CerrarSesion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nucleo/sesion/contrasena": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["CambiarContrasena"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/nucleo/series": {
         parameters: {
             query?: never;
@@ -56,15 +88,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CambiarContrasena: {
+            contrasenaActual: null | string;
+            contrasenaNueva: null | string;
+        };
         CrearSerie: {
             tipoDocumento: components["schemas"]["TipoDocumento"];
             prefijo: string;
+        };
+        EmpresaDeSesionDto: {
+            /** Format: uuid */
+            id: string;
+            rfc: string;
+            razonSocial: string;
         };
         EstadoDeSalud: {
             estado: string;
             version: string;
             baseDeDatos: string;
         };
+        /** @enum {unknown} */
+        Funcion: "Ventas" | "Administracion" | "Direccion";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -75,6 +119,10 @@ export interface components {
             errors?: {
                 [key: string]: string[];
             };
+        };
+        IniciarSesion: {
+            correo: null | string;
+            contrasena: null | string;
         };
         PaginaOfSerieDto: {
             elementos: components["schemas"]["SerieDto"][];
@@ -96,8 +144,20 @@ export interface components {
             /** Format: int64 */
             siguienteFolio: number | string;
         };
+        SesionDto: {
+            usuario: components["schemas"]["UsuarioDeSesionDto"];
+            empresa: components["schemas"]["EmpresaDeSesionDto"];
+            funciones: components["schemas"]["Funcion"][];
+            debeCambiarContrasena: boolean;
+        };
         /** @enum {unknown} */
         TipoDocumento: "Cotizacion" | "Factura" | "NotaCredito" | "Pago";
+        UsuarioDeSesionDto: {
+            /** Format: uuid */
+            id: string;
+            correo: string;
+            nombre: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -132,6 +192,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EstadoDeSalud"];
+                };
+            };
+        };
+    };
+    ObtenerSesion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SesionDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    IniciarSesion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IniciarSesion"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Locked */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CerrarSesion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CambiarContrasena: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambiarContrasena"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

@@ -130,9 +130,12 @@ cualquier atraso se cubre con los recortes de abajo.
   `app_usuario_actual()` en `public`; `buscar_usuario_para_inicio_de_sesion(correo)` con `SECURITY DEFINER`,
   `search_path` fijo y `EXECUTE` solo para `zurqen_app`.
 - Almacén de usuarios de Identity propio: la búsqueda por correo usa la función; lo demás pasa por EF con RLS.
+  Como `FORCE` también aplica al dueño, `usuarios` lleva una política `FOR SELECT TO` el rol dueño (con el que corre la
+  función `SECURITY DEFINER`); `zurqen_app` no la hereda.
 - `POST /api/v1/nucleo/sesion` (correo y contraseña), `DELETE /api/v1/nucleo/sesion`, `GET /api/v1/nucleo/sesion`
   (usuario, empresa, funciones, permisos, si debe activar el segundo factor o cambiar la contraseña),
-  `PUT /api/v1/nucleo/sesion/contrasena`. El grupo `/api/v1` exige sesión salvo `POST sesion`.
+  `PUT /api/v1/nucleo/sesion/contrasena`. El grupo `/api/v1` exige sesión salvo `POST sesion`. Los campos de
+  permisos y de segundo factor de `GET sesion` llegan con los PR 6 y 4, que los implementan.
 - Mensaje único para correo o contraseña incorrectos (sin revelar si el correo existe); 423 con la hora de desbloqueo.
   Contraseñas de al menos 12 caracteres, sin reglas de composición. Límite de peticiones por IP en `POST sesion`.
 - `EmpresaActualMiddleware`: la empresa sale del claim; `X-Empresa-Id` sigue solo en Development para las pruebas.

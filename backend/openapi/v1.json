@@ -35,6 +35,171 @@
         }
       }
     },
+    "/api/v1/nucleo/sesion": {
+      "post": {
+        "tags": [
+          "Sesión"
+        ],
+        "operationId": "IniciarSesion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IniciarSesion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "Locked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Sesión"
+        ],
+        "operationId": "ObtenerSesion",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SesionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Sesión"
+        ],
+        "operationId": "CerrarSesion",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/nucleo/sesion/contrasena": {
+      "put": {
+        "tags": [
+          "Sesión"
+        ],
+        "operationId": "CambiarContrasena",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiarContrasena"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/nucleo/series": {
       "get": {
         "tags": [
@@ -178,6 +343,27 @@
   },
   "components": {
     "schemas": {
+      "CambiarContrasena": {
+        "required": [
+          "contrasenaActual",
+          "contrasenaNueva"
+        ],
+        "type": "object",
+        "properties": {
+          "contrasenaActual": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contrasenaNueva": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CrearSerie": {
         "required": [
           "tipoDocumento",
@@ -189,6 +375,26 @@
             "$ref": "#/components/schemas/TipoDocumento"
           },
           "prefijo": {
+            "type": "string"
+          }
+        }
+      },
+      "EmpresaDeSesionDto": {
+        "required": [
+          "id",
+          "rfc",
+          "razonSocial"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rfc": {
+            "type": "string"
+          },
+          "razonSocial": {
             "type": "string"
           }
         }
@@ -211,6 +417,13 @@
             "type": "string"
           }
         }
+      },
+      "Funcion": {
+        "enum": [
+          "Ventas",
+          "Administracion",
+          "Direccion"
+        ]
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -256,6 +469,27 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "IniciarSesion": {
+        "required": [
+          "correo",
+          "contrasena"
+        ],
+        "type": "object",
+        "properties": {
+          "correo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contrasena": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -347,6 +581,32 @@
           }
         }
       },
+      "SesionDto": {
+        "required": [
+          "usuario",
+          "empresa",
+          "funciones",
+          "debeCambiarContrasena"
+        ],
+        "type": "object",
+        "properties": {
+          "usuario": {
+            "$ref": "#/components/schemas/UsuarioDeSesionDto"
+          },
+          "empresa": {
+            "$ref": "#/components/schemas/EmpresaDeSesionDto"
+          },
+          "funciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Funcion"
+            }
+          },
+          "debeCambiarContrasena": {
+            "type": "boolean"
+          }
+        }
+      },
       "TipoDocumento": {
         "enum": [
           "Cotizacion",
@@ -354,12 +614,35 @@
           "NotaCredito",
           "Pago"
         ]
+      },
+      "UsuarioDeSesionDto": {
+        "required": [
+          "id",
+          "correo",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "correo": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        }
       }
     }
   },
   "tags": [
     {
       "name": "Zurqen.Api"
+    },
+    {
+      "name": "Sesión"
     },
     {
       "name": "Series"

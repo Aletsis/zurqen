@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Zurqen.Api.Multiempresa;
 using Zurqen.Compartido.Composicion;
+using Zurqen.Nucleo.Infraestructura.Autenticacion;
 
 namespace Zurqen.Api.Tests;
 
@@ -13,7 +14,8 @@ namespace Zurqen.Api.Tests;
 /// La API con un entorno y una cadena de conexión a elegir, para probar lo que cambia entre ellos. Fuera de
 /// desarrollo guarda las llaves en una carpeta temporal, salvo que se pida probar sin ella.
 /// </summary>
-public sealed class FabricaDeApi(string entorno, string? cadena = null, bool conCarpetaDeLlaves = true)
+public sealed class FabricaDeApi(
+    string entorno, string? cadena = null, bool conCarpetaDeLlaves = true, int intentosPorMinuto = 10000)
     : WebApplicationFactory<Program>
 {
     private readonly DirectoryInfo _llaves = Directory.CreateTempSubdirectory("zurqen-llaves-");
@@ -22,6 +24,7 @@ public sealed class FabricaDeApi(string entorno, string? cadena = null, bool con
     {
         builder.UseEnvironment(entorno);
         builder.UseSetting("ConnectionStrings:Zurqen", cadena ?? ZurqenApiFactory.ConnectionString);
+        builder.UseSetting(RegistroDeAutenticacion.ClaveDeLimitePorMinuto, intentosPorMinuto.ToString());
         if (conCarpetaDeLlaves)
         {
             builder.UseSetting(SeguridadDelHost.ClaveCarpetaDeLlaves, _llaves.FullName);
@@ -95,18 +98,18 @@ public sealed class HostApiTests(ZurqenApiFactory desarrollo) : IClassFixture<Zu
     }
 
     [Fact]
-    public async Task Fuera_de_desarrollo_se_ignora_el_encabezado_X_Empresa_Id()
+    public async Task El_encabezado_X_Empresa_Id_no_reemplaza_a_la_sesion()
     {
         await using var produccion = new FabricaDeApi("Production");
-        var cliente = produccion.CreateClient();
+        var cliente = produccion.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
         cliente.DefaultRequestHeaders.Add(EmpresaActualMiddleware.EncabezadoDesarrollo, Guid.CreateVersion7().ToString());
 
         var res = await cliente.GetAsync(Series);
 
-        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
         var problema = await res.Content.ReadFromJsonAsync<ProblemDetails>();
-        Assert.Equal("Falta la empresa activa", problema!.Title);
-        Assert.Equal("Selecciona una empresa antes de continuar.", problema.Detail);
+        Assert.Equal("Sesión requerida", problema!.Title);
+        Assert.Equal("Inicia sesión para continuar.", problema.Detail);
     }
 
     [Theory]

@@ -1,0 +1,27 @@
+import { vi } from 'vitest'
+import type { Sesion } from '../compartido/sesion/api.ts'
+import { type ContextoDeSesion, type EstadoDeSesion } from '../compartido/sesion/contexto.ts'
+
+export const sesionDePrueba = (cambios: Partial<Sesion> = {}): Sesion => ({
+  usuario: { id: 'u1', correo: 'ana@empresa.mx', nombre: 'Ana López' },
+  empresa: { id: 'e1', rfc: 'ABC010101AB1', razonSocial: 'ABC SA DE CV' },
+  funciones: ['Direccion'],
+  debeCambiarContrasena: false,
+  ...cambios,
+})
+
+export const conSesion = (cambios: Partial<Sesion> = {}): EstadoDeSesion => ({
+  tipo: 'con-sesion',
+  sesion: sesionDePrueba(cambios),
+})
+
+/** Contexto de sesión falso: el estado que se indique y funciones espía. */
+export function contextoFalso(estado: EstadoDeSesion, cambios: Partial<ContextoDeSesion> = {}): ContextoDeSesion {
+  return {
+    estado,
+    iniciar: vi.fn().mockResolvedValue(undefined),
+    cerrar: vi.fn().mockResolvedValue(undefined),
+    cambiarContrasena: vi.fn().mockResolvedValue(undefined),
+    ...cambios,
+  }
+}

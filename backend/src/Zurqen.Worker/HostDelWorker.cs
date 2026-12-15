@@ -46,17 +46,31 @@ public static class HostDelWorker
     }
 
     /// <summary>
-    /// Sin comando, corre las tareas en segundo plano hasta que se detenga el proceso; con un comando, lo ejecuta y
-    /// termina. Los comandos (crear-empresa-inicial, restablecer-contrasena) llegan en el PR 3 del S1.
+    /// Sin comando, corre las tareas en segundo plano hasta que se detenga el proceso; con un comando, lo ejecuta en
+    /// su propio alcance y termina. Los comandos los registra cada módulo (<see cref="IComandoDeConsola"/>).
     /// </summary>
-    public static async Task<int> EjecutarAsync(string[] args, TextWriter errores, CancellationToken ct)
+    public static async Task<int> EjecutarAsync(
+        string[] args, TextWriter salida, TextWriter errores, CancellationToken ct)
     {
         using var host = Construir(args);
 
-        if (Comando(args) is { } comando)
+        if (Comando(args) is { } nombre)
         {
-            await errores.WriteLineAsync($"Comando desconocido: {comando}.");
-            return 1;
+            var comandos = host.Services.GetServices<IComandoDeConsola>().ToList();
+            if (comandos.SingleOrDefault(c => c.Nombre == nombre) is not { } comando)
+            {
+                await errores.WriteLineAsync($"Comando desconocido: {nombre}. Comandos disponibles:");
+                foreach (var disponible in comandos.OrderBy(c => c.Nombre))
+                {
+                    await errores.WriteLineAsync($"  {disponible.Nombre}: {disponible.Descripcion}");
+                }
+
+                return 1;
+            }
+
+            await using var alcance = host.Services.CreateAsyncScope();
+            return await comando.EjecutarAsync(
+                alcance.ServiceProvider, host.Services.GetRequiredService<IConfiguration>(), salida, errores, ct);
         }
 
         await host.RunAsync(ct);

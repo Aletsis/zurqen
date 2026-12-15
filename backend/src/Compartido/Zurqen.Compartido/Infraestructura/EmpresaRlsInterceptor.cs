@@ -5,12 +5,15 @@ using Zurqen.Compartido.Aplicacion;
 namespace Zurqen.Compartido.Infraestructura;
 
 /// <summary>
-/// Fija <c>app.empresa_id</c> en cada conexión que abre EF Core. Las políticas RLS de PostgreSQL
-/// leen ese valor; si no hay empresa activa se fija vacío y las tablas protegidas no devuelven filas.
+/// Fija <c>app.empresa_id</c> y <c>app.usuario_id</c> en cada conexión que abre EF Core. Las políticas RLS de
+/// PostgreSQL leen esos valores; si no hay empresa activa se fija vacío y las tablas de empresa no devuelven filas.
 /// </summary>
-public sealed class EmpresaRlsInterceptor(IEmpresaActual empresaActual) : DbConnectionInterceptor
+public sealed class EmpresaRlsInterceptor(IEmpresaActual empresaActual, IUsuarioActual? usuarioActual = null)
+    : DbConnectionInterceptor
 {
     public const string Parametro = "app.empresa_id";
+
+    public const string ParametroDeUsuario = "app.usuario_id";
 
     public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
     {
@@ -30,11 +33,18 @@ public sealed class EmpresaRlsInterceptor(IEmpresaActual empresaActual) : DbConn
     private DbCommand CrearComando(DbConnection connection)
     {
         var cmd = connection.CreateCommand();
-        cmd.CommandText = $"SELECT set_config('{Parametro}', @empresa, false)";
-        var p = cmd.CreateParameter();
-        p.ParameterName = "empresa";
-        p.Value = empresaActual.EmpresaId?.ToString() ?? string.Empty;
-        cmd.Parameters.Add(p);
+        cmd.CommandText =
+            $"SELECT set_config('{Parametro}', @empresa, false), set_config('{ParametroDeUsuario}', @usuario, false)";
+        Agregar(cmd, "empresa", empresaActual.EmpresaId);
+        Agregar(cmd, "usuario", usuarioActual?.UsuarioId);
         return cmd;
+    }
+
+    private static void Agregar(DbCommand cmd, string nombre, Guid? valor)
+    {
+        var p = cmd.CreateParameter();
+        p.ParameterName = nombre;
+        p.Value = valor?.ToString() ?? string.Empty;
+        cmd.Parameters.Add(p);
     }
 }

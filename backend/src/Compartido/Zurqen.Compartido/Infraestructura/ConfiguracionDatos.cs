@@ -18,22 +18,26 @@ public static class ConfiguracionDatos
         this DbContextOptionsBuilder options,
         string connectionString,
         IEmpresaActual empresaActual,
-        string esquema) =>
+        string esquema,
+        IUsuarioActual? usuarioActual = null) =>
         options
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable(TablaDeMigraciones, esquema))
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(
-                new EmpresaRlsInterceptor(empresaActual),
+                new EmpresaRlsInterceptor(empresaActual, usuarioActual),
                 new AsignarEmpresaInterceptor(empresaActual));
 
     /// <summary>
-    /// Servicios multiempresa que comparten todos los módulos: la empresa activa, con alcance por petición.
+    /// Servicios multiempresa que comparten todos los módulos: la empresa activa y el usuario actual, con alcance
+    /// por petición.
     /// Cada módulo puede llamarlo; solo se registran una vez.
     /// </summary>
     public static IServiceCollection AgregarMultiempresa(this IServiceCollection servicios)
     {
         servicios.TryAddScoped<EmpresaActual>();
         servicios.TryAddScoped<IEmpresaActual>(sp => sp.GetRequiredService<EmpresaActual>());
+        servicios.TryAddScoped<UsuarioActual>();
+        servicios.TryAddScoped<IUsuarioActual>(sp => sp.GetRequiredService<UsuarioActual>());
         return servicios;
     }
 }

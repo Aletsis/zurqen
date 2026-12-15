@@ -5,6 +5,10 @@ import { defineConfig } from 'vitest/config'
 // para que el dispositivo pueda alcanzar el servidor de Vite.
 const host = process.env.TAURI_DEV_HOST
 
+// S1, D8: en desarrollo el navegador habla con la API por el mismo origen que la página, así la cookie de sesión
+// (SameSite=Strict) viaja sin CORS. En producción el backend sirve la SPA (S6).
+const api = process.env.ZURQEN_API ?? 'http://localhost:5080'
+
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
@@ -15,6 +19,7 @@ export default defineConfig({
     host: host || false,
     hmr: host ? { protocol: 'ws', host, port: 5174 } : undefined,
     watch: { ignored: ['**/src-tauri/**'] },
+    proxy: { '/api': api, '/health': api },
   },
   build: {
     target: process.env.TAURI_ENV_PLATFORM === 'windows' ? 'chrome105' : 'safari15',

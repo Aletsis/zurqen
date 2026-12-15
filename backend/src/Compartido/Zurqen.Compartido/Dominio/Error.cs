@@ -22,3 +22,12 @@ public sealed record ErrorNoEncontrado(string Mensaje) : Error(Mensaje);
 
 /// <summary>Los datos son válidos pero una regla de negocio impide la operación.</summary>
 public sealed record ErrorDeRegla(string Mensaje) : Error(Mensaje);
+
+/// <summary>No hay una sesión válida o las credenciales no son correctas.</summary>
+public sealed record ErrorDeAutenticacion(string Mensaje) : Error(Mensaje);
+
+/// <summary>Hay sesión, pero la persona no puede hacer esta operación.</summary>
+public sealed record ErrorDeAcceso(string Mensaje) : Error(Mensaje);
+
+/// <summary>La cuenta está bloqueada temporalmente; <paramref name="Hasta"/> es la hora de desbloqueo en UTC.</summary>
+public sealed record ErrorDeBloqueo(string Mensaje, DateTimeOffset Hasta) : Error(Mensaje);
