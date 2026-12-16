@@ -1,0 +1,20 @@
+namespace Zurqen.Nucleo.Dominio.Bitacora;
+
+/// <summary>
+/// Acciones que el Núcleo registra en la bitácora (RF-NUC-05). Las de otros módulos (CSD y e.firma en el S2, timbrado
+/// en el S3, cancelación y pago de impuestos en el S5) las define cada módulo con el mismo formato.
+/// </summary>
+public static class AccionesDelNucleo
+{
+    public const string SesionIniciada = "sesion.iniciada";
+
+    /// <summary>La cuenta quedó bloqueada por intentos fallidos de contraseña o de código (RNF-SEG-04).</summary>
+    public const string CuentaBloqueada = "sesion.cuenta-bloqueada";
+
+    public const string SegundoFactorActivado = "segundo-factor.activado";
+
+    public const string SegundoFactorRestablecido = "segundo-factor.restablecido";
+
+    /// <summary>Entidad de las acciones de sesión y segundo factor: la persona.</summary>
+    public const string EntidadUsuario = "usuario";
+}
