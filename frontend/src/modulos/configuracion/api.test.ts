@@ -11,6 +11,7 @@ import {
   listarUsuarios,
   obtenerPermisos,
   restablecerContrasena,
+  restablecerSegundoFactor,
 } from './api.ts'
 
 let fetch: MockInstance<typeof globalThis.fetch>
@@ -129,6 +130,14 @@ describe('API de usuarios (RF-NUC-03)', () => {
     await expect(restablecerContrasena('u2')).resolves.toBe('otra-temporal')
     expect(peticion().method).toBe('POST')
     expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/usuarios/u2/restablecer-contrasena')
+  })
+
+  it('restablece el segundo factor y regresa a la persona (RF-NUC-02)', async () => {
+    fetch.mockResolvedValue(Response.json({ ...usuario, segundoFactorActivo: false }))
+
+    await expect(restablecerSegundoFactor('u2')).resolves.toEqual({ ...usuario, segundoFactorActivo: false })
+    expect(peticion().method).toBe('POST')
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/usuarios/u2/restablecer-segundo-factor')
   })
 
   it('una regla de Dirección (422) se lanza con el mensaje del servidor', async () => {

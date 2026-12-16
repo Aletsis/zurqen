@@ -44,3 +44,7 @@ export const restablecerContrasena = (id: string): Promise<string> =>
   exigir(api.POST('/api/v1/nucleo/usuarios/{id}/restablecer-contrasena', { params: { path: { id } } })).then(
     (r) => r.contrasenaTemporal,
   )
+
+/** Quita el segundo factor de otra persona y cierra sus sesiones (RF-NUC-02). */
+export const restablecerSegundoFactor = (id: string): Promise<UsuarioDeEmpresa> =>
+  exigir(api.POST('/api/v1/nucleo/usuarios/{id}/restablecer-segundo-factor', { params: { path: { id } } }))

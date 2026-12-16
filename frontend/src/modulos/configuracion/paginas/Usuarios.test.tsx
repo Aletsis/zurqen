@@ -14,6 +14,7 @@ import {
   listarFuncionesAsignables,
   listarUsuarios,
   restablecerContrasena,
+  restablecerSegundoFactor,
 } from '../api.ts'
 import Usuarios from './Usuarios.tsx'
 
@@ -24,6 +25,7 @@ vi.mock('../api.ts', () => ({
   cambiarFunciones: vi.fn(),
   desactivarUsuario: vi.fn(),
   restablecerContrasena: vi.fn(),
+  restablecerSegundoFactor: vi.fn(),
 }))
 
 const listar = vi.mocked(listarUsuarios)
@@ -32,6 +34,7 @@ const crear = vi.mocked(crearUsuario)
 const cambiar = vi.mocked(cambiarFunciones)
 const desactivarApi = vi.mocked(desactivarUsuario)
 const restablecer = vi.mocked(restablecerContrasena)
+const quitarSegundoFactor = vi.mocked(restablecerSegundoFactor)
 
 const FUNCIONES_ASIGNABLES: FuncionAsignable[] = [
   { ...FUNCIONES.Ventas, esDireccion: false },
@@ -99,6 +102,7 @@ describe('Usuarios (RF-NUC-03)', () => {
     cambiar.mockReset()
     desactivarApi.mockReset()
     restablecer.mockReset()
+    quitarSegundoFactor.mockReset()
   })
 
   it('lista a las personas con sus funciones y su estado, y se marca a sí misma', async () => {
@@ -456,6 +460,72 @@ describe('Usuarios (RF-NUC-03)', () => {
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Solo alguien con la función de Dirección puede hacerlo.')
       expect(boton('Sí, desactivar', confirmacion)).toBeEnabled()
+    })
+  })
+
+  describe('segundo factor (RF-NUC-02)', () => {
+    const CON_SEGUNDO_FACTOR = persona({ segundoFactorActivo: true })
+
+    async function confirmar() {
+      listar.mockResolvedValue({ elementos: [ANA, CON_SEGUNDO_FACTOR, CARLA], siguienteCursor: null })
+      renderCon()
+      await cargada()
+      fireEvent.click(boton('Restablecer segundo factor', tarjeta('Beto Ruiz')))
+      return within(tarjeta('Beto Ruiz')).getByRole('group', { name: 'Confirmar restablecer el segundo factor' })
+    }
+
+    it('solo se ofrece para otra persona que lo tiene activo', async () => {
+      listar.mockResolvedValue({ elementos: [ANA, BETO, CARLA], siguienteCursor: null })
+      renderCon()
+      await cargada()
+
+      expect(within(tarjeta('Ana López')).queryByRole('button', { name: 'Restablecer segundo factor' })).toBeNull()
+      expect(within(tarjeta('Beto Ruiz')).queryByRole('button', { name: 'Restablecer segundo factor' })).toBeNull()
+    })
+
+    it('pide confirmar, lo quita y avisa que tendrá que activarlo de nuevo', async () => {
+      quitarSegundoFactor.mockResolvedValue(BETO)
+      const confirmacion = await confirmar()
+      expect(confirmacion).toHaveTextContent(
+        'Beto Ruiz ya no podrá entrar con su app ni con sus códigos de recuperación y se cerrarán sus sesiones.',
+      )
+
+      fireEvent.click(boton('Sí, restablecer', confirmacion))
+
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Se quitó el segundo factor de Beto Ruiz y se cerraron sus sesiones. Si su función lo exige, tendrá que ' +
+          'activarlo de nuevo al entrar.',
+      )
+      expect(quitarSegundoFactor).toHaveBeenCalledWith('u2')
+      const beto = tarjeta('Beto Ruiz')
+      expect(within(beto).queryByText('Segundo factor activo')).not.toBeInTheDocument()
+      expect(within(beto).getAllByRole('button').map((b) => b.textContent)).toEqual([
+        'Cambiar funciones',
+        'Restablecer contraseña',
+        'Desactivar',
+      ])
+    })
+
+    it('cancelar no lo quita', async () => {
+      const confirmacion = await confirmar()
+
+      fireEvent.click(boton('Cancelar', confirmacion))
+
+      expect(boton('Restablecer segundo factor', tarjeta('Beto Ruiz'))).toBeInTheDocument()
+      expect(quitarSegundoFactor).not.toHaveBeenCalled()
+    })
+
+    it('un rechazo del servidor se muestra y deja la confirmación abierta', async () => {
+      quitarSegundoFactor.mockRejectedValue(
+        new ApiError(422, 'Esa persona también pertenece a otra empresa: su segundo factor solo se puede restablecer.'),
+      )
+      const confirmacion = await confirmar()
+
+      fireEvent.click(boton('Sí, restablecer', confirmacion))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Esa persona también pertenece a otra empresa')
+      expect(boton('Sí, restablecer', confirmacion)).toBeEnabled()
+      expect(within(tarjeta('Beto Ruiz')).getByText('Segundo factor activo')).toBeInTheDocument()
     })
   })
 
