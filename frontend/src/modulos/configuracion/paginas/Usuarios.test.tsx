@@ -506,6 +506,23 @@ describe('Usuarios (RF-NUC-03)', () => {
       ])
     })
 
+    it('un aviso anterior se borra al pedir restablecerlo', async () => {
+      desactivarApi.mockResolvedValue(persona({ id: 'u3', nombre: 'Carla Díaz', activo: false }))
+      listar.mockResolvedValue({
+        elementos: [ANA, CON_SEGUNDO_FACTOR, { ...CARLA, activo: true, funciones: [FUNCIONES.Ventas] }],
+        siguienteCursor: null,
+      })
+      renderCon()
+      await cargada()
+      fireEvent.click(boton('Desactivar', tarjeta('Carla Díaz')))
+      fireEvent.click(boton('Sí, desactivar'))
+      await screen.findByText(/ya no tiene acceso/)
+
+      fireEvent.click(boton('Restablecer segundo factor', tarjeta('Beto Ruiz')))
+
+      expect(screen.queryByText(/ya no tiene acceso/)).not.toBeInTheDocument()
+    })
+
     it('cancelar no lo quita', async () => {
       const confirmacion = await confirmar()
 

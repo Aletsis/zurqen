@@ -134,7 +134,7 @@ export default function Bitacora() {
   const deOtrosCampos = Object.entries(errores)
     .filter(([campo]) => campo !== 'desde' && campo !== 'hasta')
     .flatMap(([, mensajes]) => mensajes)
-  const general = error ?? (deOtrosCampos.length > 0 ? deOtrosCampos.join(' ') : null)
+  const general = error ?? (deOtrosCampos.join(' ') || null)
 
   const campoDeFecha = (campo: 'desde' | 'hasta', etiqueta: string) => (
     <div className="campo">

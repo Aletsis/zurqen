@@ -46,8 +46,21 @@ describe('bitácora (RF-NUC-05)', () => {
     )
   })
 
-  it('nombra las acciones conocidas y deja la clave de las demás', () => {
-    expect(nombreDeAccion('segundo-factor.restablecido')).toBe('Segundo factor restablecido')
+  it.each([
+    ['sesion.iniciada', 'Inicio de sesión'],
+    ['sesion.cuenta-bloqueada', 'Cuenta bloqueada'],
+    ['segundo-factor.activado', 'Segundo factor activado'],
+    ['segundo-factor.restablecido', 'Segundo factor restablecido'],
+    ['permisos.cambiados', 'Permisos cambiados'],
+    ['usuario.creado', 'Persona dada de alta'],
+    ['usuario.funciones-cambiadas', 'Funciones cambiadas'],
+    ['usuario.desactivado', 'Persona desactivada'],
+    ['usuario.contrasena-restablecida', 'Contraseña restablecida'],
+  ])('nombra la acción %s como "%s"', (accion, nombre) => {
+    expect(nombreDeAccion(accion)).toBe(nombre)
+  })
+
+  it('una acción desconocida se muestra con su clave', () => {
     expect(nombreDeAccion('csd.cargado')).toBe('csd.cargado')
   })
 })

@@ -107,6 +107,17 @@ describe('Bitácora (RF-NUC-05)', () => {
     expect(opciones('Acción')).toEqual(['Todas', 'Segundo factor restablecido', 'Inicio de sesión'])
   })
 
+  it('un registro con solo el antes también se puede abrir', async () => {
+    const soloAntes = registro({ antes: { activo: true }, despues: null })
+    listar.mockResolvedValue({ elementos: [soloAntes], siguienteCursor: null })
+    render(<Bitacora />)
+    const item = within(await registros()).getByRole('listitem')
+
+    expect(within(item).getByText('Ver el cambio')).toBeInTheDocument()
+    expect(within(item).getByRole('heading', { name: 'Antes' }).nextElementSibling).toHaveTextContent('"activo": true')
+    expect(within(item).getByRole('heading', { name: 'Después' }).nextElementSibling).toHaveTextContent('Nada')
+  })
+
   it('sin registros lo dice', async () => {
     listar.mockResolvedValue({ elementos: [], siguienteCursor: null })
     render(<Bitacora />)
@@ -168,15 +179,38 @@ describe('Bitácora (RF-NUC-05)', () => {
       )
     })
 
-    it('sin resultados lo dice', async () => {
+    it('sin resultados lo dice, y sin filtros dice que la bitácora está vacía', async () => {
       render(<Bitacora />)
       await registros()
       listar.mockResolvedValue({ elementos: [], siguienteCursor: null })
 
+      elegir('Persona', 'u1')
       elegir('Acción', 'sesion.iniciada')
+      elegir('Desde el día', '2026-12-01')
+      elegir('Hasta el día', '2026-12-02')
+      fireEvent.click(boton('Filtrar'))
+      expect(await screen.findByText('No hay registros con estos filtros.')).toBeInTheDocument()
+
+      fireEvent.click(boton('Quitar filtros'))
+      expect(await screen.findByText('La bitácora aún no tiene registros.')).toBeInTheDocument()
+    })
+
+    it('filtrar sin elegir nada cuenta como sin filtros', async () => {
+      render(<Bitacora />)
+      await registros()
+      listar.mockResolvedValue({ elementos: [], siguienteCursor: null })
+
       fireEvent.click(boton('Filtrar'))
 
-      expect(await screen.findByText('No hay registros con estos filtros.')).toBeInTheDocument()
+      expect(await screen.findByText('La bitácora aún no tiene registros.')).toBeInTheDocument()
+    })
+
+    it('filtrar no recarga la página', async () => {
+      render(<Bitacora />)
+      await registros()
+
+      expect(fireEvent.submit(formulario())).toBe(false)
+      await waitFor(() => expect(listar).toHaveBeenCalledTimes(2))
     })
 
     it('mientras busca deshabilita el formulario', async () => {
@@ -214,16 +248,40 @@ describe('Bitácora (RF-NUC-05)', () => {
       expect(within(formulario()).getByLabelText('Desde el día')).not.toHaveAttribute('aria-invalid')
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(3)
+
+      listar.mockResolvedValue({ elementos: [], siguienteCursor: null })
+      elegir('Hasta el día', '2026-12-31')
+      fireEvent.click(boton('Filtrar'))
+      await waitFor(() => expect(hasta).not.toHaveAttribute('aria-invalid'))
+    })
+
+    it('un error en la fecha inicial se muestra en su campo, no como error general', async () => {
+      render(<Bitacora />)
+      await registros()
+      listar.mockRejectedValue(
+        new ApiError(400, 'Hay datos inválidos.', { errors: { desde: ['Fecha inválida.', 'Usa otro día.'] } }),
+      )
+
+      fireEvent.click(boton('Filtrar'))
+
+      const desde = within(formulario()).getByLabelText('Desde el día')
+      await waitFor(() => expect(desde).toHaveAttribute('aria-invalid', 'true'))
+      expect(desde).toHaveAccessibleDescription('Fecha inválida. Usa otro día.')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
     it('un error de otro campo se muestra como error general', async () => {
       render(<Bitacora />)
       await registros()
-      listar.mockRejectedValue(new ApiError(400, 'Hay datos inválidos.', { errors: { cursor: ['Cursor inválido.'] } }))
+      listar.mockRejectedValue(
+        new ApiError(400, 'Hay datos inválidos.', {
+          errors: { cursor: ['Cursor inválido.'], limite: ['Límite fuera de rango.'] },
+        }),
+      )
 
       fireEvent.click(boton('Filtrar'))
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('Cursor inválido.')
+      expect((await screen.findByRole('alert')).textContent).toBe('Cursor inválido. Límite fuera de rango.')
     })
 
     it('una falla al filtrar se muestra y se borra al volver a intentar', async () => {
