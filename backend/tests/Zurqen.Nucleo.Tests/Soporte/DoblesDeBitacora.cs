@@ -1,4 +1,5 @@
 using Zurqen.Compartido.Aplicacion;
+using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Contratos.Bitacora;
 using Zurqen.Nucleo.Infraestructura.Bitacora;
@@ -35,5 +36,20 @@ internal sealed class DoblesDeBitacora(MembresiasEnMemoria membresias, IUnidadDe
     {
         Bitacora = new BitacoraEnMemoria(Empresas);
         return new BitacoraDeSesion(Bitacora, Empresas, membresias, unidadDeTrabajo);
+    }
+}
+
+/// <summary>Repositorio de lectura que regresa lo indicado y recuerda con qué se llamó.</summary>
+internal sealed class BitacoraRepositorioFalso : IBitacoraRepositorio
+{
+    public List<RegistroConUsuario> Registros { get; } = [];
+
+    public (FiltroDeBitacora Filtro, SolicitudDePagina Pagina)? Consultado { get; private set; }
+
+    public Task<IReadOnlyList<RegistroConUsuario>> ListarAsync(
+        FiltroDeBitacora filtro, SolicitudDePagina pagina, CancellationToken ct)
+    {
+        Consultado = (filtro, pagina);
+        return Task.FromResult<IReadOnlyList<RegistroConUsuario>>(Registros.Take(pagina.CantidadALeer).ToList());
     }
 }

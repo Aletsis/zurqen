@@ -15,11 +15,23 @@ public static class Pagina
         IReadOnlyList<TEntidad> leidos,
         SolicitudDePagina solicitud,
         Func<TEntidad, TDto> convertir)
-        where TEntidad : Entidad
+        where TEntidad : Entidad =>
+        Crear(leidos, solicitud, e => e.Id, convertir);
+
+    /// <summary>
+    /// Igual que <see cref="Crear{TEntidad, TDto}(IReadOnlyList{TEntidad}, SolicitudDePagina, Func{TEntidad, TDto})"/>,
+    /// para lecturas que no son entidades (por ejemplo, una entidad con datos de otra tabla): <paramref name="id"/>
+    /// indica el id por el que se pagina.
+    /// </summary>
+    public static Pagina<TDto> Crear<TLeido, TDto>(
+        IReadOnlyList<TLeido> leidos,
+        SolicitudDePagina solicitud,
+        Func<TLeido, Guid> id,
+        Func<TLeido, TDto> convertir)
     {
         var hayMas = leidos.Count > solicitud.Limite;
         var entregados = hayMas ? leidos.Take(solicitud.Limite).ToList() : leidos;
-        var cursor = hayMas ? CursorDePagina.Codificar(entregados[^1].Id) : null;
+        var cursor = hayMas ? CursorDePagina.Codificar(id(entregados[^1])) : null;
         return new Pagina<TDto>(entregados.Select(convertir).ToList(), cursor);
     }
 }

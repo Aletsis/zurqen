@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Series;
@@ -47,7 +48,9 @@ public sealed class ModuloNucleo : IModulo
         // Sin petición HTTP (Worker), HttpContext es null y la bitácora registra el origen como consola.
         servicios.AddHttpContextAccessor();
         servicios.AddScoped<IBitacora, BitacoraEf>();
+        servicios.AddScoped<IBitacoraRepositorio, BitacoraRepositorioEf>();
         servicios.AddScoped<BitacoraDeSesion>();
+        servicios.AddScoped<IManejador<ListarBitacora, Pagina<RegistroDeBitacoraDto>>, ListarBitacoraManejador>();
 
         servicios.AgregarAutenticacion();
         servicios.AddScoped<IEmpresasRepositorio, EmpresasRepositorioEf>();
@@ -83,5 +86,6 @@ public sealed class ModuloNucleo : IModulo
     {
         rutas.MapearSesion();
         rutas.MapearSeries();
+        rutas.MapearBitacora();
     }
 }

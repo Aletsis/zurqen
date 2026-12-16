@@ -81,4 +81,18 @@ public sealed class PaginacionTests
         Assert.Equal(leidos.Take(2).Select(e => e.Id), pagina.Elementos);
         Assert.Equal(CursorDePagina.Codificar(leidos[1].Id), pagina.SiguienteCursor);
     }
+
+    private sealed record Leido(Guid Id, string Nombre);
+
+    [Fact]
+    public void Tambien_pagina_lecturas_que_no_son_entidades_con_el_id_que_se_indique()
+    {
+        var solicitud = SolicitudDePagina.Crear(null, 1).Valor;
+        Leido[] leidos = [new(Guid.CreateVersion7(), "primero"), new(Guid.CreateVersion7(), "segundo")];
+
+        var pagina = Pagina.Crear(leidos, solicitud, l => l.Id, l => l.Nombre);
+
+        Assert.Equal(["primero"], pagina.Elementos);
+        Assert.Equal(CursorDePagina.Codificar(leidos[0].Id), pagina.SiguienteCursor);
+    }
 }

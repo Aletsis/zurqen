@@ -3,6 +3,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Infraestructura.Bitacora;
 using Zurqen.Nucleo.Infraestructura.Datos;
@@ -233,5 +235,54 @@ public sealed class BitacoraTests
 
         await using var lectura = BaseDePruebas.Contexto(empresa);
         Assert.Equal(0, await lectura.Bitacora.CountAsync());
+    }
+
+    [Fact]
+    public async Task La_consulta_va_del_mas_reciente_al_mas_antiguo_con_el_nombre_de_quien_lo_hizo()
+    {
+        var empresa = await BaseDePruebas.CrearEmpresa();
+        var persona = await BaseDePruebas.CrearPersona(empresa);
+        var primero = await Registrar(empresa, persona.Id);
+        var segundo = await Registrar(empresa, http: new HttpContextAccessor());
+        var tercero = await Registrar(empresa, persona.Id);
+
+        await using var db = BaseDePruebas.Contexto(empresa);
+        var repositorio = new BitacoraRepositorioEf(db);
+        var todo = new FiltroDeBitacora(null, null, null, null);
+        var pagina1 = await repositorio.ListarAsync(todo, SolicitudDePagina.Crear(null, 2).Valor, default);
+        var pagina2 = await repositorio.ListarAsync(
+            todo, SolicitudDePagina.Crear(CursorDePagina.Codificar(segundo.Id), 2).Valor, default);
+
+        Assert.Equal([tercero.Id, segundo.Id, primero.Id], pagina1.Select(l => l.Registro.Id));
+        Assert.Equal(("Persona de prueba", persona.Correo.Valor), (pagina1[0].Nombre, pagina1[0].Correo));
+        Assert.Equal((null, null), (pagina1[1].Nombre, pagina1[1].Correo));
+        Assert.Equal([primero.Id], pagina2.Select(l => l.Registro.Id));
+    }
+
+    [Fact]
+    public async Task La_consulta_filtra_por_persona_accion_y_fechas()
+    {
+        var empresa = await BaseDePruebas.CrearEmpresa();
+        var ana = await BaseDePruebas.CrearPersona(empresa);
+        var beto = await BaseDePruebas.CrearPersona(empresa);
+        var r1 = await Registrar(empresa, ana.Id, "sesion.iniciada");
+        var r2 = await Registrar(empresa, beto.Id, "sesion.iniciada");
+        var r3 = await Registrar(empresa, ana.Id, "segundo-factor.activado");
+        var r4 = await Registrar(empresa, ana.Id, "sesion.iniciada");
+
+        await using var db = BaseDePruebas.Contexto(empresa);
+        var repositorio = new BitacoraRepositorioEf(db);
+        var pagina = SolicitudDePagina.Crear(null, 50).Valor;
+        async Task<IEnumerable<Guid>> Ids(FiltroDeBitacora filtro) =>
+            (await repositorio.ListarAsync(filtro, pagina, default)).Select(l => l.Registro.Id);
+
+        Assert.Equal([r4.Id, r3.Id, r1.Id], await Ids(new(ana.Id, null, null, null)));
+        Assert.Equal([r4.Id, r2.Id, r1.Id], await Ids(new(null, "sesion.iniciada", null, null)));
+        Assert.Equal([r4.Id, r1.Id], await Ids(new(ana.Id, "sesion.iniciada", null, null)));
+        // desde se incluye y hasta no: con las fechas guardadas (PostgreSQL redondea a microsegundos).
+        Assert.Equal([r3.Id, r2.Id], await Ids(new(null, null, r2.CreadoEn, r4.CreadoEn)));
+        Assert.Equal([r4.Id], await Ids(new(null, null, r4.CreadoEn, null)));
+        Assert.Equal([r1.Id], await Ids(new(null, null, null, r2.CreadoEn)));
+        Assert.Empty(await Ids(new(null, "no.existe", null, null)));
     }
 }
