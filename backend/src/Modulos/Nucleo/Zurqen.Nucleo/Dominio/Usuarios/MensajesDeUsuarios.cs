@@ -1,0 +1,27 @@
+namespace Zurqen.Nucleo.Dominio.Usuarios;
+
+/// <summary>Mensajes de Configuración › Usuarios que ve la persona (RF-NUC-03); las pruebas los verifican tal cual.</summary>
+public static class MensajesDeUsuarios
+{
+    public const string NoExiste = "Esa persona no existe en la empresa.";
+
+    public const string CorreoRegistrado =
+        "Ya existe una persona con ese correo. Por ahora cada persona puede pertenecer a una sola empresa.";
+
+    public const string SoloDireccion = "Solo alguien con la función de Dirección puede dar, quitar o cambiar a Dirección.";
+
+    public const string NoPuedesQuitarteDireccion =
+        "No puedes quitarte la función de Dirección. Pídeselo a otra persona de Dirección.";
+
+    public const string NoPuedesDesactivarte = "No puedes desactivar tu propio acceso.";
+
+    public const string NoPuedesRestablecerTuContrasena =
+        "No puedes restablecer tu propia contraseña desde aquí. Cámbiala desde tu sesión.";
+
+    public const string Desactivada = "Esa persona está desactivada.";
+
+    public const string DeOtraEmpresa =
+        "Esa persona también pertenece a otra empresa: su contraseña solo se puede restablecer desde la consola.";
+
+    public const string CambioSimultaneo = "Alguien más cambió a esta persona al mismo tiempo. Vuelve a intentarlo.";
+}

@@ -49,6 +49,35 @@ internal sealed class MembresiasEnMemoria : IMembresiasRepositorio
         Task.FromResult<IReadOnlyList<Membresia>>(
             Guardadas.Where(m => m.UsuarioId == usuarioId && m.Activa).OrderBy(m => m.Id).ToList());
 
+    /// <summary>Personas que se listan con <see cref="ListarPersonasAsync"/>; sin ellas no se lista nadie.</summary>
+    public UsuariosEnMemoria? Usuarios { get; set; }
+
+    /// <summary>Funciones bloqueadas con <see cref="BloquearDireccionAsync"/>, en orden.</summary>
+    public List<Guid> Bloqueos { get; } = [];
+
+    /// <summary>Personas que también pertenecen a otra empresa.</summary>
+    public HashSet<Guid> ConOtrasEmpresas { get; } = [];
+
+    public Task<IReadOnlyList<PersonaDeLaEmpresa>> ListarPersonasAsync(
+        Guid empresaId, SolicitudDePagina pagina, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<PersonaDeLaEmpresa>>((
+            from m in Guardadas
+            where m.EmpresaId == empresaId
+            join u in Usuarios?.Guardados ?? [] on m.UsuarioId equals u.Id
+            where pagina.DespuesDe is not { } d || u.Id.CompareTo(d) > 0
+            orderby u.Id
+            select new PersonaDeLaEmpresa(u, m)).Take(pagina.CantidadALeer).ToList());
+
+    public Task<IReadOnlySet<Guid>> BloquearDireccionAsync(Guid funcionId, CancellationToken ct)
+    {
+        Bloqueos.Add(funcionId);
+        return Task.FromResult<IReadOnlySet<Guid>>(
+            Guardadas.Where(m => m.Activa && m.Tiene(funcionId)).Select(m => m.UsuarioId).ToHashSet());
+    }
+
+    public Task<bool> TieneOtrasEmpresasAsync(Guid usuarioId, CancellationToken ct) =>
+        Task.FromResult(ConOtrasEmpresas.Contains(usuarioId));
+
     public void Agregar(Membresia membresia) => Guardadas.Add(membresia);
 
     public Membresia Agregar(Guid empresaId, Guid usuarioId, params Plantilla[] funciones)

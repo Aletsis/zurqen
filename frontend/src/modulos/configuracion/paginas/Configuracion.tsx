@@ -4,6 +4,7 @@ import { useSesion } from '../../../compartido/sesion/contexto.ts'
 import { type Permiso, tieneAlguno } from '../../../compartido/sesion/permisos.ts'
 import { CONFIGURACION } from '../textos.ts'
 import FuncionesYPermisos from './FuncionesYPermisos.tsx'
+import Usuarios from './Usuarios.tsx'
 
 type Seccion = {
   ruta: string
@@ -13,8 +14,15 @@ type Seccion = {
   pagina: ComponentType
 }
 
-/** Secciones disponibles; datos de la empresa, usuarios, series, CSD, e.firma y logotipo llegan después. */
+/** Secciones disponibles; datos de la empresa, series, CSD, e.firma y logotipo llegan después. */
 const SECCIONES: readonly Seccion[] = [
+  {
+    ruta: 'usuarios',
+    nombre: 'Usuarios',
+    descripcion: 'Quién entra a la empresa, con qué funciones, y sus contraseñas temporales.',
+    permisos: ['AdministrarUsuarios'],
+    pagina: Usuarios,
+  },
   {
     ruta: 'permisos',
     nombre: 'Funciones y permisos',
@@ -47,7 +55,7 @@ function Secciones() {
           </li>
         ))}
         <li className="card pendiente">
-          Datos de la empresa, usuarios, series de folios, CSD, e.firma y logotipo llegan en los sprints{' '}
+          Datos de la empresa, series de folios, CSD, e.firma y logotipo llegan en los sprints{' '}
           {CONFIGURACION.sprints}.
         </li>
       </ul>

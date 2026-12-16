@@ -12,3 +12,35 @@ export const obtenerPermisos = (signal?: AbortSignal): Promise<MatrizDePermisos>
 /** Cada función indicada (por id) queda con exactamente esos permisos; regresa la matriz resultante. */
 export const cambiarPermisos = (funciones: PermisosDeFuncion[]): Promise<MatrizDePermisos> =>
   exigir(api.PUT('/api/v1/nucleo/permisos', { body: { funciones } }))
+
+export type UsuarioDeEmpresa = components['schemas']['UsuarioDeEmpresaDto']
+export type FuncionAsignable = components['schemas']['FuncionAsignableDto']
+export type PaginaDeUsuarios = components['schemas']['PaginaOfUsuarioDeEmpresaDto']
+export type UsuarioCreado = components['schemas']['UsuarioCreadoDto']
+export type NuevoUsuario = { correo: string; nombre: string; funciones: string[] }
+
+/** Personas de la empresa activa, activas o no, en orden de alta (RF-NUC-03); exige AdministrarUsuarios. */
+export const listarUsuarios = (cursor?: string, signal?: AbortSignal): Promise<PaginaDeUsuarios> =>
+  exigir(api.GET('/api/v1/nucleo/usuarios', { params: { query: { cursor } }, signal }))
+
+/** Funciones de la empresa que se pueden asignar, sin exigir ConfigurarPermisos. */
+export const listarFuncionesAsignables = (signal?: AbortSignal): Promise<FuncionAsignable[]> =>
+  exigir(api.GET('/api/v1/nucleo/usuarios/funciones', { signal }))
+
+/** Alta con contraseña temporal: la respuesta es la única vez que se puede ver. */
+export const crearUsuario = (nuevo: NuevoUsuario): Promise<UsuarioCreado> =>
+  exigir(api.POST('/api/v1/nucleo/usuarios', { body: nuevo }))
+
+/** La persona queda con exactamente estas funciones. */
+export const cambiarFunciones = (id: string, funciones: string[]): Promise<UsuarioDeEmpresa> =>
+  exigir(api.PUT('/api/v1/nucleo/usuarios/{id}/funciones', { params: { path: { id } }, body: { funciones } }))
+
+/** Le quita el acceso a la empresa y cierra sus sesiones. */
+export const desactivarUsuario = (id: string): Promise<UsuarioDeEmpresa> =>
+  exigir(api.POST('/api/v1/nucleo/usuarios/{id}/desactivar', { params: { path: { id } } }))
+
+/** Genera una contraseña temporal; la anterior deja de servir. */
+export const restablecerContrasena = (id: string): Promise<string> =>
+  exigir(api.POST('/api/v1/nucleo/usuarios/{id}/restablecer-contrasena', { params: { path: { id } } })).then(
+    (r) => r.contrasenaTemporal,
+  )

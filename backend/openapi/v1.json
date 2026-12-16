@@ -918,6 +918,532 @@
           }
         }
       }
+    },
+    "/api/v1/nucleo/usuarios": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Personas de la empresa activa, activas o no, en orden de alta.",
+        "operationId": "ListarUsuarios",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaOfUsuarioDeEmpresaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Da de alta a una persona en la empresa activa con una contraseña temporal.",
+        "description": "La contraseña temporal solo se regresa en esta respuesta; al entrar, la persona debe cambiarla. Las funciones se indican por id y deben ser de la empresa (400 si no). Un correo que ya existe responde 409. Solo alguien de Dirección da, quita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Queda en la bitácora.",
+        "operationId": "CrearUsuario",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrearUsuario"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioCreadoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nucleo/usuarios/funciones": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Funciones de la empresa activa que se pueden asignar a una persona.",
+        "operationId": "ListarFuncionesAsignables",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FuncionAsignableDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nucleo/usuarios/{id}": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "operationId": "ObtenerUsuario",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioDeEmpresaDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nucleo/usuarios/{id}/funciones": {
+      "put": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Deja a la persona con exactamente estas funciones.",
+        "description": "Aplica en la siguiente petición de la persona, sin cerrar su sesión. Solo alguien de Dirección da, quita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Queda en la bitácora con antes y después.",
+        "operationId": "CambiarFuncionesDeUsuario",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FuncionesDeUsuario"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioDeEmpresaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nucleo/usuarios/{id}/desactivar": {
+      "post": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Quita a la persona el acceso a la empresa activa y cierra sus sesiones.",
+        "description": "Conserva sus otras empresas. Desactivar a alguien ya desactivado no cambia nada. Solo alguien de Dirección da, quita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Queda en la bitácora con antes y después.",
+        "operationId": "DesactivarUsuario",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioDeEmpresaDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nucleo/usuarios/{id}/restablecer-contrasena": {
+      "post": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Genera una contraseña temporal para la persona, la desbloquea y cierra sus sesiones.",
+        "description": "La contraseña temporal solo se regresa en esta respuesta. Responde 422 si la persona está desactivada, si es quien la pide, si es de Dirección y quien la pide no, o si también pertenece a otra empresa (se restablece desde la consola). Queda en la bitácora sin la contraseña.",
+        "operationId": "RestablecerContrasenaDeUsuario",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContrasenaTemporalDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1003,6 +1529,17 @@
           }
         }
       },
+      "ContrasenaTemporalDto": {
+        "required": [
+          "contrasenaTemporal"
+        ],
+        "type": "object",
+        "properties": {
+          "contrasenaTemporal": {
+            "type": "string"
+          }
+        }
+      },
       "CrearSerie": {
         "required": [
           "tipoDocumento",
@@ -1015,6 +1552,38 @@
           },
           "prefijo": {
             "type": "string"
+          }
+        }
+      },
+      "CrearUsuario": {
+        "required": [
+          "correo",
+          "nombre",
+          "funciones"
+        ],
+        "type": "object",
+        "properties": {
+          "correo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "funciones": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -1053,6 +1622,42 @@
             "type": "string"
           },
           "baseDeDatos": {
+            "type": "string"
+          }
+        }
+      },
+      "FuncionAsignableDto": {
+        "required": [
+          "id",
+          "nombre",
+          "esDireccion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "esDireccion": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FuncionAsignadaDto": {
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
             "type": "string"
           }
         }
@@ -1108,6 +1713,24 @@
           },
           "nombre": {
             "type": "string"
+          }
+        }
+      },
+      "FuncionesDeUsuario": {
+        "required": [
+          "funciones"
+        ],
+        "type": "object",
+        "properties": {
+          "funciones": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -1250,6 +1873,27 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SerieDto"
+            }
+          },
+          "siguienteCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PaginaOfUsuarioDeEmpresaDto": {
+        "required": [
+          "elementos",
+          "siguienteCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "elementos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsuarioDeEmpresaDto"
             }
           },
           "siguienteCursor": {
@@ -1599,6 +2243,21 @@
           }
         }
       },
+      "UsuarioCreadoDto": {
+        "required": [
+          "usuario",
+          "contrasenaTemporal"
+        ],
+        "type": "object",
+        "properties": {
+          "usuario": {
+            "$ref": "#/components/schemas/UsuarioDeEmpresaDto"
+          },
+          "contrasenaTemporal": {
+            "type": "string"
+          }
+        }
+      },
       "UsuarioDeBitacoraDto": {
         "required": [
           "id",
@@ -1622,6 +2281,45 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "UsuarioDeEmpresaDto": {
+        "required": [
+          "id",
+          "nombre",
+          "correo",
+          "activo",
+          "funciones",
+          "segundoFactorActivo",
+          "debeCambiarContrasena"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "correo": {
+            "type": "string"
+          },
+          "activo": {
+            "type": "boolean"
+          },
+          "funciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuncionAsignadaDto"
+            }
+          },
+          "segundoFactorActivo": {
+            "type": "boolean"
+          },
+          "debeCambiarContrasena": {
+            "type": "boolean"
           }
         }
       },
@@ -1676,6 +2374,9 @@
     },
     {
       "name": "Permisos"
+    },
+    {
+      "name": "Usuarios"
     }
   ]
 }

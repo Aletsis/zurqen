@@ -285,6 +285,36 @@ Decisiones al implementarlo:
 - Frontend: Configuración › Usuarios (lista, alta, funciones, desactivar, contraseña temporal que se muestra una vez).
 - Pruebas: 403 para Ventas, reglas de la última persona de Dirección, que una persona desactivada pierda la sesión.
 
+Decisiones al implementarlo:
+
+- **Solo Dirección toca a Dirección** (cambio de requisito del 16 de diciembre, aplicado en RF-NUC-03). Dirección puede
+  conceder `AdministrarUsuarios` a otra función; sin esta regla, esa persona podría darse Dirección. Dar, quitar o
+  cambiar las funciones de alguien de Dirección, desactivarlo o restablecer su contraseña exige tener Dirección (422).
+- **La última persona de Dirección** no necesita una regla propia: nadie se quita Dirección ni desactiva su propio
+  acceso, y quien se la quita o desactiva a otra persona de Dirección debe tenerla y seguir activo. Para que dos
+  personas de Dirección no se la quiten una a otra al mismo tiempo, cada cambio bloquea la fila de la función de
+  Dirección (`SELECT … FOR UPDATE`) antes de leer quién la tiene; `UnidadDeTrabajoEf` confirma esa transacción al
+  guardar.
+- **Desactivar apaga la membresía, no a la persona**: conserva sus otras empresas. Se renueva su sello, así que su
+  cookie deja de valer en la siguiente revisión (5 min); mientras tanto, cada endpoint con permiso ya responde 403 y
+  `GET sesion` responde 401 y borra la cookie. Desactivar a alguien ya desactivado no cambia nada. Volver a activar a
+  una persona queda para después: hoy su correo responde 409 en un alta nueva.
+- **Una persona, una empresa en la V1**. El alta con un correo que ya existe responde 409 sin decir en qué empresa
+  está. Como la contraseña es una para todas las empresas de la persona, restablecerla desde la pantalla responde 422
+  si también pertenece a otra; ahí se usa el comando `restablecer-contrasena`. Lo responde la función `SECURITY
+  DEFINER` `nucleo.tiene_membresias_en_otras_empresas`, que solo dice sí o no y solo por personas de la empresa
+  activa. Nadie restablece su propia contraseña desde Usuarios.
+- `GET /usuarios/funciones` regresa id, nombre y si es Dirección: quien administra usuarios puede no tener
+  `ConfigurarPermisos` para leer `GET /permisos`.
+- RLS de `membresias` también deja ver las membresías propias en otras empresas (`lectura_propia`), así que el listado
+  filtra por la empresa activa explícitamente.
+- La bitácora registra `usuario.creado`, `usuario.funciones-cambiadas`, `usuario.desactivado` (persona con nombre,
+  correo, si está activa y sus funciones) y `usuario.contrasena-restablecida` (si era temporal y hasta cuándo estaba
+  bloqueada), nunca la contraseña.
+- La pantalla muestra la contraseña temporal una sola vez, tras el alta o el restablecimiento. No ofrece marcar
+  Dirección a quien no la tiene, quitársela a uno mismo ni acciones sobre uno mismo o sobre alguien de Dirección si no
+  se es de Dirección; el servidor revisa las reglas de todos modos.
+
 ### PR 8 · `feat/nucleo-bitacora-pantallas` — RF-NUC-05, RF-NUC-02 (regresa del S2)
 
 - Configuración › Bitácora sobre la consulta paginada del PR 5, con filtros por usuario, acción y fechas. Solo con

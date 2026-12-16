@@ -84,6 +84,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   `empresa_id`: cada quien ve su propia fila (`id = app_usuario_actual()`) y las de quienes tienen membresía en la
   empresa activa. Antes de iniciar sesión, la búsqueda por correo solo pasa por la función `SECURITY DEFINER`
   `nucleo.buscar_usuario_para_inicio_de_sesion(correo)`. No copies este patrón a otras tablas.
+- `nucleo.membresias` también deja leer las membresías propias en otras empresas: al listar las de la empresa activa,
+  filtra por `empresa_id`.
 - `EmpresaRlsInterceptor` fija `app.empresa_id` en cada conexión; sin empresa activa no se ve ninguna fila.
 - La API corre con `zurqen_app` (sin `BYPASSRLS`). Nunca uses `postgres` ni `zurqen_owner` en la API ni en las pruebas:
   esos roles ocultarían una fuga de datos.

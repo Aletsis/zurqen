@@ -1,0 +1,169 @@
+using Microsoft.EntityFrameworkCore;
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Nucleo.Dominio.Funciones;
+using Zurqen.Nucleo.Infraestructura.Datos;
+using Zurqen.Nucleo.Infraestructura.Usuarios;
+using Zurqen.Nucleo.Tests.Soporte;
+
+namespace Zurqen.Nucleo.Tests.Integracion;
+
+/// <summary>
+/// RF-NUC-03 y RNF-SEG-02 (S1, PR 7): lo que Configuración › Usuarios lee de PostgreSQL con el rol de la app.
+/// </summary>
+public sealed class PersonasDeLaEmpresaTests
+{
+    private static async Task<Guid> DireccionDe(NucleoDbContext db) =>
+        await db.Funciones.Where(f => f.Plantilla == Plantilla.Direccion).Select(f => f.Id).SingleAsync();
+
+    [Fact]
+    public async Task Lista_solo_las_personas_de_la_empresa_activa_por_paginas()
+    {
+        var a = await BaseDePruebas.CrearEmpresa();
+        var b = await BaseDePruebas.CrearEmpresa();
+        var ana = await BaseDePruebas.CrearPersona(a, Plantilla.Direccion);
+        var beto = await BaseDePruebas.CrearPersona(a);
+        var deB = await BaseDePruebas.CrearPersona(b);
+        await BaseDePruebas.AgregarMembresia(b, ana.Id);
+
+        await using var db = BaseDePruebas.Contexto(a, ana.Id);
+        var repositorio = new MembresiasRepositorioEf(db);
+        var primera = await repositorio.ListarPersonasAsync(a, SolicitudDePagina.Crear(null, 1).Valor, default);
+        var todas = await repositorio.ListarPersonasAsync(a, SolicitudDePagina.Crear(null, 10).Valor, default);
+        var despues = await repositorio.ListarPersonasAsync(
+            a,
+            SolicitudDePagina.Crear(CursorDePagina.Codificar(todas[0].Usuario.Id), 10).Valor, default);
+
+        var enOrden = new[] { ana.Id, beto.Id }.Order().ToList();
+        Assert.Equal(2, primera.Count); // uno de más para saber si hay otra página
+        Assert.Equal(enOrden, todas.Select(p => p.Usuario.Id));
+        Assert.All(todas, p => Assert.Equal((a, p.Usuario.Id), (p.Membresia.EmpresaId, p.Membresia.UsuarioId)));
+        Assert.DoesNotContain(deB.Id, todas.Select(p => p.Usuario.Id));
+        Assert.Equal([enOrden[1]], despues.Select(p => p.Usuario.Id));
+        Assert.Equal(EntityState.Detached, db.Entry(todas[0].Membresia).State);
+    }
+
+    [Fact]
+    public async Task Cambiar_las_funciones_de_una_membresia_guardada_inserta_las_nuevas_y_borra_las_que_sobran()
+    {
+        var a = await BaseDePruebas.CrearEmpresa();
+        var beto = await BaseDePruebas.CrearPersona(a, Plantilla.Ventas);
+        List<Guid> nuevas;
+
+        await using (var db = BaseDePruebas.Contexto(a))
+        {
+            nuevas = await BaseDePruebas.FuncionIds(db, Plantilla.Administracion, Plantilla.Direccion);
+            var membresia = await new MembresiasRepositorioEf(db).ObtenerAsync(a, beto.Id, default);
+            membresia!.CambiarFunciones(nuevas);
+            Assert.True((await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(default)).EsExito);
+        }
+
+        await using var lectura = BaseDePruebas.Contexto(a);
+        var guardada = await lectura.Membresias.SingleAsync(m => m.UsuarioId == beto.Id);
+        Assert.Equal(nuevas.Order(), guardada.FuncionIds);
+    }
+
+    [Fact]
+    public async Task Sabe_si_una_persona_de_la_empresa_tambien_pertenece_a_otra()
+    {
+        var a = await BaseDePruebas.CrearEmpresa();
+        var b = await BaseDePruebas.CrearEmpresa();
+        var ana = await BaseDePruebas.CrearPersona(a, Plantilla.Direccion);
+        var soloDeA = await BaseDePruebas.CrearPersona(a);
+        var enAmbas = await BaseDePruebas.CrearPersona(a);
+        await BaseDePruebas.AgregarMembresia(b, enAmbas.Id);
+        var soloDeB = await BaseDePruebas.CrearPersona(b);
+        await BaseDePruebas.AgregarMembresia(await BaseDePruebas.CrearEmpresa(), soloDeB.Id);
+
+        await using var db = BaseDePruebas.Contexto(a, ana.Id);
+        var repositorio = new MembresiasRepositorioEf(db);
+
+        Assert.True(await repositorio.TieneOtrasEmpresasAsync(enAmbas.Id, default));
+        Assert.False(await repositorio.TieneOtrasEmpresasAsync(soloDeA.Id, default));
+        // De quien no es de la empresa activa no responde nada, aunque tenga varias empresas.
+        Assert.False(await repositorio.TieneOtrasEmpresasAsync(soloDeB.Id, default));
+    }
+
+    [Fact]
+    public async Task Sin_empresa_activa_la_funcion_no_responde_por_nadie()
+    {
+        var a = await BaseDePruebas.CrearEmpresa();
+        var b = await BaseDePruebas.CrearEmpresa();
+        var enAmbas = await BaseDePruebas.CrearPersona(a);
+        await BaseDePruebas.AgregarMembresia(b, enAmbas.Id);
+
+        await using var db = BaseDePruebas.Contexto(null, enAmbas.Id);
+
+        Assert.False(await new MembresiasRepositorioEf(db).TieneOtrasEmpresasAsync(enAmbas.Id, default));
+    }
+
+    [Fact]
+    public async Task Direccion_activa_excluye_membresias_desactivadas_y_otras_funciones()
+    {
+        var a = await BaseDePruebas.CrearEmpresa();
+        var ana = await BaseDePruebas.CrearPersona(a, Plantilla.Direccion);
+        var carla = await BaseDePruebas.CrearPersona(a, Plantilla.Direccion, Plantilla.Ventas);
+        var desactivada = await BaseDePruebas.CrearPersona(a, Plantilla.Direccion);
+        await BaseDePruebas.CrearPersona(a, Plantilla.Administracion);
+        await using (var cambio = BaseDePruebas.Contexto(a))
+        {
+            (await cambio.Membresias.SingleAsync(m => m.UsuarioId == desactivada.Id)).Desactivar();
+            await cambio.SaveChangesAsync();
+        }
+
+        await using var db = BaseDePruebas.Contexto(a, ana.Id);
+        var activas = await new MembresiasRepositorioEf(db).BloquearDireccionAsync(await DireccionDe(db), default);
+
+        Assert.Equal(new[] { ana.Id, carla.Id }.Order(), activas.Order());
+        Assert.NotNull(db.Database.CurrentTransaction);
+    }
+
+    [Fact]
+    public async Task El_bloqueo_hace_esperar_a_otro_cambio_hasta_guardar_y_este_lee_lo_guardado()
+    {
+        var a = await BaseDePruebas.CrearEmpresa();
+        var ana = await BaseDePruebas.CrearPersona(a, Plantilla.Direccion);
+        var beto = await BaseDePruebas.CrearPersona(a, Plantilla.Direccion);
+
+        await using var primero = BaseDePruebas.Contexto(a, ana.Id);
+        await using var segundo = BaseDePruebas.Contexto(a, beto.Id);
+        var direccion = await DireccionDe(primero);
+        await new MembresiasRepositorioEf(primero).BloquearDireccionAsync(direccion, default);
+
+        var espera = new MembresiasRepositorioEf(segundo).BloquearDireccionAsync(direccion, default);
+        await Task.Delay(500);
+        Assert.False(espera.IsCompleted);
+
+        (await primero.Membresias.SingleAsync(m => m.UsuarioId == beto.Id)).Desactivar();
+        Assert.True((await new UnidadDeTrabajoEf(primero).GuardarCambiosAsync(default)).EsExito);
+        Assert.Null(primero.Database.CurrentTransaction);
+
+        Assert.Equal([ana.Id], await espera.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public async Task Sin_guardar_el_bloqueo_se_revierte_al_liberar_el_contexto()
+    {
+        var a = await BaseDePruebas.CrearEmpresa();
+        var ana = await BaseDePruebas.CrearPersona(a, Plantilla.Direccion);
+        var beto = await BaseDePruebas.CrearPersona(a, Plantilla.Ventas);
+        Guid direccion;
+
+        await using (var abandonado = BaseDePruebas.Contexto(a, ana.Id))
+        {
+            direccion = await DireccionDe(abandonado);
+            var repositorio = new MembresiasRepositorioEf(abandonado);
+            await repositorio.BloquearDireccionAsync(direccion, default);
+            // Una segunda llamada en el mismo contexto reutiliza la transacción.
+            await repositorio.BloquearDireccionAsync(direccion, default);
+            (await abandonado.Membresias.SingleAsync(m => m.UsuarioId == beto.Id)).Desactivar();
+            await abandonado.SaveChangesAsync();
+        }
+
+        await using var db = BaseDePruebas.Contexto(a, ana.Id);
+        var activas = await new MembresiasRepositorioEf(db)
+            .BloquearDireccionAsync(direccion, default).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal([ana.Id], activas);
+        Assert.True((await db.Membresias.SingleAsync(m => m.UsuarioId == beto.Id)).Activa);
+    }
+}

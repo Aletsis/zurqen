@@ -1,6 +1,17 @@
 import { type MockInstance, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FUNCIONES, matrizDePrueba } from '../../pruebas/permisos.ts'
-import { type PermisosDeFuncion, cambiarPermisos, obtenerPermisos } from './api.ts'
+import {
+  type PermisosDeFuncion,
+  type UsuarioDeEmpresa,
+  cambiarFunciones,
+  cambiarPermisos,
+  crearUsuario,
+  desactivarUsuario,
+  listarFuncionesAsignables,
+  listarUsuarios,
+  obtenerPermisos,
+  restablecerContrasena,
+} from './api.ts'
 
 let fetch: MockInstance<typeof globalThis.fetch>
 const peticion = () => fetch.mock.calls[0][0] as Request
@@ -38,5 +49,91 @@ describe('API de permisos (RF-NUC-03)', () => {
     )
 
     await expect(cambiarPermisos([])).rejects.toThrow('El segundo factor siempre es obligatorio para Dirección.')
+  })
+})
+
+const usuario: UsuarioDeEmpresa = {
+  id: 'u2',
+  nombre: 'Beto Ruiz',
+  correo: 'beto@empresa.mx',
+  activo: true,
+  funciones: [{ id: FUNCIONES.Ventas.id, nombre: 'Ventas' }],
+  segundoFactorActivo: false,
+  debeCambiarContrasena: true,
+}
+
+describe('API de usuarios (RF-NUC-03)', () => {
+  beforeEach(() => {
+    fetch = vi.spyOn(globalThis, 'fetch')
+  })
+
+  it('lista las personas y pide la página siguiente con el cursor', async () => {
+    const pagina = { elementos: [usuario], siguienteCursor: null }
+    fetch.mockResolvedValue(Response.json(pagina))
+
+    await expect(listarUsuarios('abc')).resolves.toEqual(pagina)
+    const url = new URL(peticion().url)
+    expect(peticion().method).toBe('GET')
+    expect(url.pathname).toBe('/api/v1/nucleo/usuarios')
+    expect(url.searchParams.get('cursor')).toBe('abc')
+  })
+
+  it('la primera página va sin cursor', async () => {
+    fetch.mockResolvedValue(Response.json({ elementos: [], siguienteCursor: null }))
+
+    await listarUsuarios()
+
+    expect(new URL(peticion().url).searchParams.has('cursor')).toBe(false)
+  })
+
+  it('lista las funciones asignables', async () => {
+    const funciones = [{ id: FUNCIONES.Direccion.id, nombre: 'Dirección', esDireccion: true }]
+    fetch.mockResolvedValue(Response.json(funciones))
+
+    await expect(listarFuncionesAsignables()).resolves.toEqual(funciones)
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/usuarios/funciones')
+  })
+
+  it('da de alta y regresa la contraseña temporal', async () => {
+    const creado = { usuario, contrasenaTemporal: 'temp-oral' }
+    fetch.mockResolvedValue(Response.json(creado, { status: 201 }))
+    const nuevo = { nombre: 'Beto Ruiz', correo: 'beto@empresa.mx', funciones: [FUNCIONES.Ventas.id] }
+
+    await expect(crearUsuario(nuevo)).resolves.toEqual(creado)
+    expect(peticion().method).toBe('POST')
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/usuarios')
+    expect(peticion().headers.get('X-Zurqen')).toBe('1')
+    expect(await peticion().json()).toEqual(nuevo)
+  })
+
+  it('cambia las funciones de una persona', async () => {
+    fetch.mockResolvedValue(Response.json(usuario))
+
+    await expect(cambiarFunciones('u2', [FUNCIONES.Ventas.id])).resolves.toEqual(usuario)
+    expect(peticion().method).toBe('PUT')
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/usuarios/u2/funciones')
+    expect(await peticion().json()).toEqual({ funciones: [FUNCIONES.Ventas.id] })
+  })
+
+  it('desactiva a una persona', async () => {
+    fetch.mockResolvedValue(Response.json({ ...usuario, activo: false }))
+
+    await expect(desactivarUsuario('u2')).resolves.toEqual({ ...usuario, activo: false })
+    expect(peticion().method).toBe('POST')
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/usuarios/u2/desactivar')
+  })
+
+  it('restablece la contraseña y regresa solo la temporal', async () => {
+    fetch.mockResolvedValue(Response.json({ contrasenaTemporal: 'otra-temporal' }))
+
+    await expect(restablecerContrasena('u2')).resolves.toBe('otra-temporal')
+    expect(peticion().method).toBe('POST')
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/usuarios/u2/restablecer-contrasena')
+  })
+
+  it('una regla de Dirección (422) se lanza con el mensaje del servidor', async () => {
+    fetch.mockResolvedValue(Response.json({ detail: 'No puedes quitarte la función de Dirección.' }, { status: 422 }))
+
+    await expect(cambiarFunciones('u1', [])).rejects.toThrow('No puedes quitarte la función de Dirección.')
   })
 })
