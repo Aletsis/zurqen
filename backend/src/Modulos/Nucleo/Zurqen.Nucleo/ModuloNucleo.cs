@@ -63,6 +63,7 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IMembresiasRepositorio, MembresiasRepositorioEf>();
         servicios.AddScoped<IFuncionesRepositorio, FuncionesRepositorioEf>();
         servicios.AddScoped<IAjustesDePermisoRepositorio, AjustesDePermisoRepositorioEf>();
+        servicios.AddScoped<IAccesoActual, AccesoActual>();
         servicios.AddScoped<IAutenticador, AutenticadorDeIdentity>();
         servicios.AddScoped<IContrasenas, ContrasenasDeIdentity>();
         servicios.AddSingleton<IGeneradorDeContrasenas, GeneradorDeContrasenas>();

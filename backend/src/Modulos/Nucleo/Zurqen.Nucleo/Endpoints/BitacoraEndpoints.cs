@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Endpoints;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
+using Zurqen.Nucleo.Contratos.Permisos;
 
 namespace Zurqen.Nucleo.Endpoints;
 
@@ -29,8 +30,8 @@ internal static class BitacoraEndpoints
             .WithSummary("Bitácora de la empresa activa, del registro más reciente al más antiguo.")
             .WithDescription(
                 "Filtros opcionales: usuario (id), accion (exacta, por ejemplo sesion.iniciada), desde (incluida) y "
-                + "hasta (no incluida), en ISO 8601. Mientras llega el permiso VerBitacora, solo para Dirección y "
-                + "Administración.")
+                + "hasta (no incluida), en ISO 8601. Requiere el permiso VerBitacora.")
+            .RequerirPermiso(Permiso.VerBitacora)
             .Produces<Pagina<RegistroDeBitacoraDto>>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)

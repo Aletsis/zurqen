@@ -1,11 +1,7 @@
 using System.Text.Json;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
-using Zurqen.Nucleo.Aplicacion.Funciones;
-using Zurqen.Nucleo.Aplicacion.Sesion;
-using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Dominio.Bitacora;
-using Zurqen.Nucleo.Dominio.Funciones;
 
 namespace Zurqen.Nucleo.Aplicacion.Bitacora;
 
@@ -57,35 +53,13 @@ public sealed record RegistroDeBitacoraDto(
         texto is null ? null : JsonDocument.Parse(texto).RootElement.Clone();
 }
 
-public sealed class ListarBitacoraManejador(
-    IUsuarioActual usuarioActual,
-    IEmpresaActual empresaActual,
-    IMembresiasRepositorio membresias,
-    IFuncionesRepositorio funciones,
-    IBitacoraRepositorio bitacora)
+/// <summary>El permiso <c>VerBitacora</c> lo exige el endpoint (RF-NUC-03); RLS limita a la empresa activa.</summary>
+public sealed class ListarBitacoraManejador(IBitacoraRepositorio bitacora)
     : IManejador<ListarBitacora, Pagina<RegistroDeBitacoraDto>>
 {
-    /// <summary>
-    /// Mientras llega el permiso <c>VerBitacora</c> (RF-NUC-03, PR 6), las funciones que lo tienen en la matriz
-    /// predeterminada.
-    /// </summary>
-    private static readonly Plantilla[] FuncionesQueLaVen = [Plantilla.Direccion, Plantilla.Administracion];
-
     public async Task<Resultado<Pagina<RegistroDeBitacoraDto>>> ManejarAsync(
         ListarBitacora consulta, CancellationToken ct)
     {
-        if (usuarioActual.UsuarioId is not { } usuarioId
-            || empresaActual.EmpresaId is not { } empresaId
-            || await membresias.ObtenerAsync(empresaId, usuarioId, ct) is not { Activa: true } membresia)
-        {
-            return new ErrorDeAutenticacion(MensajesDeSesion.SesionNoValida);
-        }
-
-        if (!(await funciones.DeAsync(membresia, ct)).Any(f => f.Plantilla is { } p && FuncionesQueLaVen.Contains(p)))
-        {
-            return new ErrorDeAcceso(MensajesDeBitacora.SinPermiso);
-        }
-
         var solicitud = SolicitudDePagina.Crear(consulta.Cursor, consulta.Limite);
         if (solicitud.Error is { } error)
         {
@@ -107,7 +81,5 @@ public sealed class ListarBitacoraManejador(
 /// <summary>Mensajes de la bitácora que ve la persona; las pruebas los verifican tal cual.</summary>
 public static class MensajesDeBitacora
 {
-    public const string SinPermiso = "Tu función no permite ver la bitácora.";
-
     public const string RangoDeFechas = "La fecha final debe ser posterior a la inicial.";
 }

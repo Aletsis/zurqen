@@ -1,11 +1,13 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.Funciones;
+using Zurqen.Nucleo.Aplicacion.Permisos;
 using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Dominio.Funciones;
+using Zurqen.Nucleo.Dominio.Permisos;
 using Zurqen.Nucleo.Dominio.Usuarios;
 
 namespace Zurqen.Nucleo.Tests.Soporte;
@@ -99,6 +101,23 @@ internal sealed class FuncionesEnMemoria : IFuncionesRepositorio
     /// <summary>Ids de las funciones de sistema con esas plantillas (Ventas si no se indica ninguna).</summary>
     public List<Guid> Ids(Guid empresaId, params Plantilla[] plantillas) =>
         (plantillas.Length > 0 ? plantillas : [Plantilla.Ventas]).Select(p => De(empresaId, p).Id).ToList();
+}
+
+internal sealed class AjustesEnMemoria : IAjustesDePermisoRepositorio
+{
+    public List<AjusteDePermiso> Guardados { get; } = [];
+
+    public int Lecturas { get; private set; }
+
+    public Task<IReadOnlyList<AjusteDePermiso>> ListarAsync(CancellationToken ct)
+    {
+        Lecturas++;
+        return Task.FromResult<IReadOnlyList<AjusteDePermiso>>(Guardados.ToList());
+    }
+
+    public void Agregar(AjusteDePermiso ajuste) => Guardados.Add(ajuste);
+
+    public void Quitar(AjusteDePermiso ajuste) => Guardados.Remove(ajuste);
 }
 
 internal sealed class EmpresasEnMemoria : IEmpresasRepositorio, IActivacionDeEmpresa

@@ -1,8 +1,9 @@
-using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
+using System.Net;
 using System.Text.Json.Serialization;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,9 +13,11 @@ using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
+using Zurqen.Nucleo.Dominio.Funciones;
+using Zurqen.Nucleo.Dominio.Usuarios;
+using Zurqen.Nucleo.Endpoints;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
 using Zurqen.Nucleo.Infraestructura.Datos;
-using Zurqen.Nucleo.Endpoints;
 using Zurqen.Nucleo.Tests.Soporte;
 
 namespace Zurqen.Api.Tests;
@@ -174,6 +177,23 @@ internal static class Sesiones
         Exigir(await CambiarContrasena(cliente, persona.ContrasenaTemporal, ContrasenaDefinitiva), HttpStatusCode.NoContent);
         var app = await ActivarSegundoFactor(fabrica, cliente);
         return (cliente, persona with { SegundoFactor = app });
+    }
+
+    /// <summary>
+    /// Persona con membresía en la empresa y contraseña definitiva; regresa su correo. Si alguna de sus funciones exige
+    /// segundo factor, tendrá que activarlo al entrar.
+    /// </summary>
+    public static async Task<string> AgregarPersona(Guid empresaId, string contrasena, params Plantilla[] funciones)
+    {
+        var usuario = Usuario.Crear($"persona-{Guid.NewGuid():N}@prueba.mx", "Beto Pruebas").Valor;
+        usuario.CambiarContrasena(new ContrasenasDeIdentity(new PasswordHasher<UsuarioDeIdentidad>())
+            .Cifrar(usuario, contrasena));
+        await using var db = Contexto(empresaId);
+        db.Usuarios.Add(usuario);
+        var ids = await db.Funciones.Where(f => funciones.Contains(f.Plantilla!.Value)).Select(f => f.Id).ToListAsync();
+        db.Membresias.Add(Membresia.Crear(usuario.Id, ids).Valor);
+        await db.SaveChangesAsync();
+        return usuario.Correo.Valor;
     }
 
     /// <summary>Contexto de EF con el rol de la app y la empresa indicada, para preparar datos.</summary>

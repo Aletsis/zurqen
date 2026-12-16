@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Endpoints;
 using Zurqen.Nucleo.Aplicacion.Series;
+using Zurqen.Nucleo.Contratos.Permisos;
 
 namespace Zurqen.Nucleo.Endpoints;
 
@@ -12,7 +13,8 @@ internal static class SeriesEndpoints
 {
     public static void MapearSeries(this IEndpointRouteBuilder rutas)
     {
-        var g = rutas.MapGroup("/series").WithTags("Series");
+        // RF-NUC-03: todas las rutas de series exigen AdministrarSeries.
+        var g = rutas.MapGroup("/series").WithTags("Series").RequerirPermiso(Permiso.AdministrarSeries);
 
         g.MapGet("/", async (
                 string? cursor,
@@ -22,7 +24,9 @@ internal static class SeriesEndpoints
             (await manejador.ManejarAsync(new ListarSeries(cursor, limite), ct)).AHttp(TypedResults.Ok))
             .WithName("ListarSeries")
             .Produces<Pagina<SerieDto>>()
-            .ProducesValidationProblem();
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
 
         g.MapGet("/{id:guid}", async (
                 Guid id,
@@ -31,6 +35,8 @@ internal static class SeriesEndpoints
             (await manejador.ManejarAsync(new ObtenerSerie(id), ct)).AHttp(TypedResults.Ok))
             .WithName("ObtenerSerie")
             .Produces<SerieDto>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         g.MapPost("/", async (
@@ -43,6 +49,8 @@ internal static class SeriesEndpoints
             .WithName("CrearSerie")
             .Produces<SerieDto>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 }

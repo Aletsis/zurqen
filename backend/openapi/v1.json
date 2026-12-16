@@ -540,6 +540,26 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -575,6 +595,26 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -620,6 +660,26 @@
               }
             }
           },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -639,7 +699,7 @@
           "Bitácora"
         ],
         "summary": "Bitácora de la empresa activa, del registro más reciente al más antiguo.",
-        "description": "Filtros opcionales: usuario (id), accion (exacta, por ejemplo sesion.iniciada), desde (incluida) y hasta (no incluida), en ISO 8601. Mientras llega el permiso VerBitacora, solo para Dirección y Administración.",
+        "description": "Filtros opcionales: usuario (id), accion (exacta, por ejemplo sesion.iniciada), desde (incluida) y hasta (no incluida), en ISO 8601. Requiere el permiso VerBitacora.",
         "operationId": "ListarBitacora",
         "parameters": [
           {
@@ -1002,6 +1062,19 @@
           }
         }
       },
+      "Permiso": {
+        "enum": [
+          "ConfigurarEmpresa",
+          "ConfigurarCertificados",
+          "AdministrarUsuarios",
+          "ConfigurarPermisos",
+          "VerBitacora",
+          "AdministrarSeries",
+          "VerFacturas",
+          "Timbrar",
+          "Cancelar"
+        ]
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -1179,6 +1252,7 @@
           "usuario",
           "empresa",
           "funciones",
+          "permisos",
           "debeCambiarContrasena",
           "segundoFactor"
         ],
@@ -1194,6 +1268,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FuncionDeSesionDto"
+            }
+          },
+          "permisos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permiso"
             }
           },
           "debeCambiarContrasena": {

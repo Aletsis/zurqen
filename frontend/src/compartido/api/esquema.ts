@@ -157,7 +157,7 @@ export interface paths {
         };
         /**
          * Bitácora de la empresa activa, del registro más reciente al más antiguo.
-         * @description Filtros opcionales: usuario (id), accion (exacta, por ejemplo sesion.iniciada), desde (incluida) y hasta (no incluida), en ISO 8601. Mientras llega el permiso VerBitacora, solo para Dirección y Administración.
+         * @description Filtros opcionales: usuario (id), accion (exacta, por ejemplo sesion.iniciada), desde (incluida) y hasta (no incluida), en ISO 8601. Requiere el permiso VerBitacora.
          */
         get: operations["ListarBitacora"];
         put?: never;
@@ -235,6 +235,8 @@ export interface components {
             elementos: components["schemas"]["SerieDto"][];
             siguienteCursor: null | string;
         };
+        /** @enum {unknown} */
+        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarUsuarios" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar";
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -277,6 +279,7 @@ export interface components {
             usuario: components["schemas"]["UsuarioDeSesionDto"];
             empresa: components["schemas"]["EmpresaDeSesionDto"];
             funciones: components["schemas"]["FuncionDeSesionDto"][];
+            permisos: components["schemas"]["Permiso"][];
             debeCambiarContrasena: boolean;
             segundoFactor: components["schemas"]["SegundoFactorDeSesionDto"];
         };
@@ -792,6 +795,24 @@ export interface operations {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     CrearSerie: {
@@ -825,6 +846,24 @@ export interface operations {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Conflict */
             409: {
                 headers: {
@@ -854,6 +893,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SerieDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Not Found */

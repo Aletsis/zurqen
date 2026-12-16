@@ -1,7 +1,10 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Nucleo.Aplicacion.Permisos;
 using Zurqen.Nucleo.Aplicacion.Sesion;
+using Zurqen.Nucleo.Contratos.Permisos;
 using Zurqen.Nucleo.Dominio.Funciones;
+using Zurqen.Nucleo.Dominio.Permisos;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Tests.Soporte;
 
@@ -237,13 +240,14 @@ public sealed class ObtenerSesionManejadorTests
     private readonly UsuariosEnMemoria usuarios = new();
     private readonly MembresiasEnMemoria membresias = new();
     private readonly EmpresasEnMemoria empresas = new();
+    private readonly AjustesEnMemoria ajustes = new();
     private readonly AutenticadorFalso autenticador = new();
 
     private ObtenerSesionManejador Manejador(Guid? empresaId, Guid? usuarioId)
     {
         var contexto = new ContextoFijo(empresaId, usuarioId);
-        return new ObtenerSesionManejador(
-            contexto, contexto, usuarios, membresias, membresias.Funciones, empresas, autenticador);
+        var acceso = new AccesoActual(contexto, contexto, usuarios, membresias, membresias.Funciones, ajustes);
+        return new ObtenerSesionManejador(contexto, contexto, acceso, empresas, autenticador);
     }
 
     private (Usuario Usuario, Guid EmpresaId, Membresia Membresia) PersonaConEmpresa()
@@ -272,6 +276,7 @@ public sealed class ObtenerSesionManejadorTests
                 new FuncionDeSesionDto(membresias.Funciones.De(empresaId, Plantilla.Direccion).Id, "Dirección"),
             ],
             sesion.Funciones);
+        Assert.Equal(Enum.GetValues<Permiso>(), sesion.Permisos);
         Assert.True(sesion.DebeCambiarContrasena);
         Assert.Equal(new SegundoFactorDeSesionDto(false, true, true, 0), sesion.SegundoFactor);
         Assert.Equal(0, autenticador.Cerradas);
@@ -304,6 +309,26 @@ public sealed class ObtenerSesionManejadorTests
         var sesion = (await Manejador(empresa.Id, usuario.Id).ManejarAsync(new ObtenerSesion(), default)).Valor;
 
         Assert.Equal(new SegundoFactorDeSesionDto(false, false, false, 0), sesion.SegundoFactor);
+        Assert.Empty(sesion.Permisos);
+    }
+
+    [Fact]
+    public async Task Los_ajustes_de_la_empresa_cambian_los_permisos_y_el_segundo_factor_de_la_sesion()
+    {
+        var usuario = Crear.Usuario();
+        usuarios.Agregar(usuario);
+        var empresa = Crear.Empresa();
+        empresas.Agregar(empresa);
+        membresias.Agregar(empresa.Id, usuario.Id, Plantilla.Ventas);
+        var ventas = membresias.Funciones.De(empresa.Id, Plantilla.Ventas);
+        ajustes.Agregar(AjusteDePermiso.Crear(ventas.Id, Permiso.VerFacturas, true));
+        ajustes.Agregar(AjusteDePermiso.Crear(ventas.Id, Permiso.VerBitacora, true));
+        ventas.ExigirSegundoFactor(true);
+
+        var sesion = (await Manejador(empresa.Id, usuario.Id).ManejarAsync(new ObtenerSesion(), default)).Valor;
+
+        Assert.Equal([Permiso.VerBitacora, Permiso.VerFacturas], sesion.Permisos);
+        Assert.Equal(new SegundoFactorDeSesionDto(false, true, true, 0), sesion.SegundoFactor);
     }
 
     [Theory]
