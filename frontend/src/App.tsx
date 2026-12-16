@@ -1,11 +1,16 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import ModuloPendiente from './compartido/componentes/ModuloPendiente.tsx'
 import Navegacion from './compartido/componentes/Navegacion.tsx'
+import ActivarSegundoFactor from './compartido/sesion/ActivarSegundoFactor.tsx'
 import CambiarContrasena from './compartido/sesion/CambiarContrasena.tsx'
 import IniciarSesion from './compartido/sesion/IniciarSesion.tsx'
 import MenuDeUsuario from './compartido/sesion/MenuDeUsuario.tsx'
 import ProveedorDeSesion from './compartido/sesion/ProveedorDeSesion.tsx'
-import RutaProtegida, { RUTA_CAMBIAR_CONTRASENA, RUTA_INICIAR_SESION } from './compartido/sesion/RutaProtegida.tsx'
+import RutaProtegida, {
+  RUTA_CAMBIAR_CONTRASENA,
+  RUTA_INICIAR_SESION,
+  RUTA_SEGUNDO_FACTOR,
+} from './compartido/sesion/RutaProtegida.tsx'
 import { modulos } from './modulos/index.ts'
 import Inicio from './modulos/inicio/paginas/Inicio.tsx'
 
@@ -28,6 +33,7 @@ export default function App() {
         <Route path={RUTA_INICIAR_SESION} element={<IniciarSesion />} />
         <Route element={<RutaProtegida />}>
           <Route path={RUTA_CAMBIAR_CONTRASENA} element={<CambiarContrasena />} />
+          <Route path={RUTA_SEGUNDO_FACTOR} element={<ActivarSegundoFactor />} />
           <Route element={<Principal />}>
             <Route path="/" element={<Inicio />} />
             {modulos.map(({ pagina: Pagina, ...m }) => (

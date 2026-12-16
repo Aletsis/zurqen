@@ -2,8 +2,9 @@ import { type FormEvent, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useSesion } from './contexto.ts'
 import { mensajeDeInicio } from './mensajes.ts'
+import VerificarSegundoFactor from './VerificarSegundoFactor.tsx'
 
-/** RF-NUC-01: iniciar sesión con correo y contraseña. */
+/** RF-NUC-01: iniciar sesión con correo y contraseña; con segundo factor, después pide el código (RF-NUC-02). */
 export default function IniciarSesion() {
   const { estado, iniciar } = useSesion()
   const { state } = useLocation()
@@ -16,6 +17,8 @@ export default function IniciarSesion() {
     const desde = (state as { desde?: string } | null)?.desde
     return <Navigate to={desde ?? '/'} replace />
   }
+
+  if (estado.tipo === 'segundo-factor') return <VerificarSegundoFactor />
 
   async function enviar(evento: FormEvent) {
     evento.preventDefault()

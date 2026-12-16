@@ -3,7 +3,14 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { sesionDePrueba } from '../../pruebas/sesion.ts'
 import { escucharSesionVencida } from '../api/cliente.ts'
-import { cambiarContrasena, cerrarSesion, iniciarSesion, obtenerSesion } from './api.ts'
+import {
+  cambiarContrasena,
+  cerrarSesion,
+  iniciarSesion,
+  obtenerSesion,
+  usarCodigoDeRecuperacion,
+  verificarSegundoFactor,
+} from './api.ts'
 import { useSesion } from './contexto.ts'
 import ProveedorDeSesion from './ProveedorDeSesion.tsx'
 
@@ -12,6 +19,8 @@ vi.mock('./api.ts', () => ({
   iniciarSesion: vi.fn(),
   cerrarSesion: vi.fn(),
   cambiarContrasena: vi.fn(),
+  verificarSegundoFactor: vi.fn(),
+  usarCodigoDeRecuperacion: vi.fn(),
 }))
 vi.mock('../api/cliente.ts', () => ({ escucharSesionVencida: vi.fn() }))
 
@@ -24,9 +33,11 @@ const usar = () => renderHook(() => useSesion(), { wrapper: envoltura })
 
 describe('ProveedorDeSesion', () => {
   beforeEach(() => {
-    vi.mocked(iniciarSesion).mockReset().mockResolvedValue(undefined)
+    vi.mocked(iniciarSesion).mockReset().mockResolvedValue({ requiereSegundoFactor: false })
     vi.mocked(cerrarSesion).mockReset().mockResolvedValue(undefined)
     vi.mocked(cambiarContrasena).mockReset().mockResolvedValue(undefined)
+    vi.mocked(verificarSegundoFactor).mockReset().mockResolvedValue(undefined)
+    vi.mocked(usarCodigoDeRecuperacion).mockReset().mockResolvedValue(undefined)
     obtener.mockReset()
     escuchar.mockReset().mockReturnValue(dejarDeEscuchar)
     dejarDeEscuchar.mockReset()
@@ -82,6 +93,59 @@ describe('ProveedorDeSesion', () => {
 
     expect(iniciarSesion).toHaveBeenCalledWith('ana@empresa.mx', 'una frase larga')
     expect(result.current.estado).toEqual({ tipo: 'con-sesion', sesion: sesionDePrueba() })
+  })
+
+  it('con segundo factor, la contraseña deja el estado esperando el código sin leer la sesión', async () => {
+    obtener.mockResolvedValue(null)
+    vi.mocked(iniciarSesion).mockResolvedValue({ requiereSegundoFactor: true })
+    const { result } = usar()
+    await waitFor(() => expect(result.current.estado.tipo).toBe('sin-sesion'))
+
+    await act(() => result.current.iniciar('ana@empresa.mx', 'una frase larga'))
+
+    expect(result.current.estado).toEqual({ tipo: 'segundo-factor' })
+    expect(obtener).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['el código de la app', 'verificar', verificarSegundoFactor],
+    ['un código de recuperación', 'recuperar', usarCodigoDeRecuperacion],
+  ] as const)('con %s termina de entrar y lee la sesión', async (_, metodo, llamada) => {
+    obtener.mockResolvedValueOnce(null).mockResolvedValueOnce(sesionDePrueba())
+    const { result } = usar()
+    await waitFor(() => expect(result.current.estado.tipo).toBe('sin-sesion'))
+
+    await act(() => result.current[metodo]('123456'))
+
+    expect(llamada).toHaveBeenCalledWith('123456')
+    expect(result.current.estado).toEqual({ tipo: 'con-sesion', sesion: sesionDePrueba() })
+  })
+
+  it('un código rechazado deja el estado esperando el código', async () => {
+    obtener.mockResolvedValue(null)
+    vi.mocked(iniciarSesion).mockResolvedValue({ requiereSegundoFactor: true })
+    vi.mocked(verificarSegundoFactor).mockRejectedValue(new Error('El código no es correcto.'))
+    const { result } = usar()
+    await waitFor(() => expect(result.current.estado.tipo).toBe('sin-sesion'))
+    await act(() => result.current.iniciar('ana@empresa.mx', 'una frase larga'))
+
+    await expect(act(() => result.current.verificar('000000'))).rejects.toThrow('no es correcto')
+
+    expect(result.current.estado).toEqual({ tipo: 'segundo-factor' })
+  })
+
+  it('recargar vuelve a leer la sesión', async () => {
+    const activo = { activo: true, obligatorio: true, debeActivar: false, codigosDeRecuperacionRestantes: 10 }
+    const pendiente = { ...activo, activo: false, debeActivar: true, codigosDeRecuperacionRestantes: 0 }
+    obtener
+      .mockResolvedValueOnce(sesionDePrueba({ segundoFactor: pendiente }))
+      .mockResolvedValueOnce(sesionDePrueba({ segundoFactor: activo }))
+    const { result } = usar()
+    await waitFor(() => expect(result.current.estado.tipo).toBe('con-sesion'))
+
+    await act(() => result.current.recargar())
+
+    expect(result.current.estado).toEqual({ tipo: 'con-sesion', sesion: sesionDePrueba({ segundoFactor: activo }) })
   })
 
   it('un inicio rechazado deja el estado como estaba', async () => {

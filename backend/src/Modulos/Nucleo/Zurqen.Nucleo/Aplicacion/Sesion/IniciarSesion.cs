@@ -7,8 +7,11 @@ namespace Zurqen.Nucleo.Aplicacion.Sesion;
 /// <summary>RF-NUC-01: iniciar sesión con correo y contraseña.</summary>
 public sealed record IniciarSesion(string? Correo, string? Contrasena);
 
-/// <summary>Sesión abierta: la empresa activa y si la persona debe cambiar su contraseña temporal.</summary>
-public sealed record SesionIniciada(Guid UsuarioId, Guid EmpresaId, bool DebeCambiarContrasena);
+/// <summary>
+/// Contraseña correcta: la empresa activa y si falta el segundo factor (RF-NUC-02). Con
+/// <paramref name="RequiereSegundoFactor"/> todavía no hay sesión: llega al verificar el código.
+/// </summary>
+public sealed record SesionIniciada(Guid UsuarioId, Guid EmpresaId, bool RequiereSegundoFactor);
 
 public sealed class IniciarSesionManejador(IAutenticador autenticador, IMembresiasRepositorio membresias)
     : IManejador<IniciarSesion, SesionIniciada>
@@ -56,7 +59,13 @@ public sealed class IniciarSesionManejador(IAutenticador autenticador, IMembresi
         }
 
         var empresaId = activas[0].EmpresaId;
+        if (usuario.SegundoFactorActivo)
+        {
+            await autenticador.AbrirInicioPendienteAsync(usuario, empresaId);
+            return new SesionIniciada(usuario.Id, empresaId, RequiereSegundoFactor: true);
+        }
+
         await autenticador.AbrirSesionAsync(usuario, empresaId);
-        return new SesionIniciada(usuario.Id, empresaId, usuario.DebeCambiarContrasena);
+        return new SesionIniciada(usuario.Id, empresaId, RequiereSegundoFactor: false);
     }
 }

@@ -7,6 +7,7 @@ export const sesionDePrueba = (cambios: Partial<Sesion> = {}): Sesion => ({
   empresa: { id: 'e1', rfc: 'ABC010101AB1', razonSocial: 'ABC SA DE CV' },
   funciones: ['Direccion'],
   debeCambiarContrasena: false,
+  segundoFactor: { activo: true, obligatorio: true, debeActivar: false, codigosDeRecuperacionRestantes: 10 },
   ...cambios,
 })
 
@@ -20,8 +21,11 @@ export function contextoFalso(estado: EstadoDeSesion, cambios: Partial<ContextoD
   return {
     estado,
     iniciar: vi.fn().mockResolvedValue(undefined),
+    verificar: vi.fn().mockResolvedValue(undefined),
+    recuperar: vi.fn().mockResolvedValue(undefined),
     cerrar: vi.fn().mockResolvedValue(undefined),
     cambiarContrasena: vi.fn().mockResolvedValue(undefined),
+    recargar: vi.fn().mockResolvedValue(undefined),
     ...cambios,
   }
 }

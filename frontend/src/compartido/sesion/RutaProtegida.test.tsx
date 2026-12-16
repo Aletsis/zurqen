@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { ConContexto } from '../../pruebas/ConContexto.tsx'
 import { conSesion, contextoFalso } from '../../pruebas/sesion.ts'
 import type { EstadoDeSesion } from './contexto.ts'
-import RutaProtegida, { RUTA_CAMBIAR_CONTRASENA, RUTA_INICIAR_SESION } from './RutaProtegida.tsx'
+import RutaProtegida, { RUTA_CAMBIAR_CONTRASENA, RUTA_INICIAR_SESION, RUTA_SEGUNDO_FACTOR } from './RutaProtegida.tsx'
 
 function Destino({ nombre }: { nombre: string }) {
   const { state } = useLocation()
@@ -23,6 +23,7 @@ const renderEn = (ruta: string, estado: EstadoDeSesion) =>
           <Route path="/iniciar-sesion" element={<Destino nombre="inicio de sesión" />} />
           <Route element={<RutaProtegida />}>
             <Route path="/cambiar-contrasena" element={<Destino nombre="cambio de contraseña" />} />
+            <Route path="/segundo-factor" element={<Destino nombre="activación" />} />
             <Route path="/ventas" element={<Destino nombre="ventas" />} />
           </Route>
         </Routes>
@@ -61,7 +62,43 @@ describe('RutaProtegida', () => {
     expect(screen.getByText('cambio de contraseña null')).toBeInTheDocument()
   })
 
+  const pendiente = { activo: false, obligatorio: true, debeActivar: true, codigosDeRecuperacionRestantes: 0 }
+
+  it('si su función exige el segundo factor y no lo tiene, solo deja activarlo', () => {
+    renderEn('/ventas', conSesion({ segundoFactor: pendiente }))
+
+    expect(screen.getByText('activación null')).toBeInTheDocument()
+  })
+
+  it('si debe activarlo, sí muestra la pantalla para activarlo', () => {
+    renderEn('/segundo-factor', conSesion({ segundoFactor: pendiente }))
+
+    expect(screen.getByText('activación null')).toBeInTheDocument()
+  })
+
+  it('la contraseña temporal va antes que el segundo factor', () => {
+    renderEn('/segundo-factor', conSesion({ debeCambiarContrasena: true, segundoFactor: pendiente }))
+
+    expect(screen.getByText('cambio de contraseña null')).toBeInTheDocument()
+  })
+
+  it('con la contraseña cambiada no deja volver a la pantalla de contraseña temporal por la fuerza', () => {
+    renderEn('/cambiar-contrasena', conSesion())
+
+    expect(screen.getByText('cambio de contraseña null')).toBeInTheDocument()
+  })
+
+  it('mientras espera el código del segundo factor no hay sesión', () => {
+    renderEn('/ventas', { tipo: 'segundo-factor' })
+
+    expect(screen.getByText('inicio de sesión {"desde":"/ventas"}')).toBeInTheDocument()
+  })
+
   it('las rutas de sesión son fijas', () => {
-    expect([RUTA_INICIAR_SESION, RUTA_CAMBIAR_CONTRASENA]).toEqual(['/iniciar-sesion', '/cambiar-contrasena'])
+    expect([RUTA_INICIAR_SESION, RUTA_CAMBIAR_CONTRASENA, RUTA_SEGUNDO_FACTOR]).toEqual([
+      '/iniciar-sesion',
+      '/cambiar-contrasena',
+      '/segundo-factor',
+    ])
   })
 })

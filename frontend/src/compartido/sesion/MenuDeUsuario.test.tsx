@@ -23,6 +23,14 @@ describe('MenuDeUsuario', () => {
     expect(menu).toHaveTextContent('Ana López')
     expect(menu).toHaveTextContent('ABC SA DE CV')
     expect(screen.getByRole('link', { name: 'Cambiar contraseña' })).toHaveAttribute('href', '/cambiar-contrasena')
+    expect(screen.queryByRole('link', { name: 'Activar segundo factor' })).not.toBeInTheDocument()
+  })
+
+  it('sin segundo factor ofrece activarlo', () => {
+    const segundoFactor = { activo: false, obligatorio: false, debeActivar: false, codigosDeRecuperacionRestantes: 0 }
+    renderCon(contextoFalso(conSesion({ segundoFactor })))
+
+    expect(screen.getByRole('link', { name: 'Activar segundo factor' })).toHaveAttribute('href', '/segundo-factor')
   })
 
   it('cierra la sesión', () => {

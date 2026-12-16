@@ -14,6 +14,11 @@ internal sealed class UsuarioConfiguracion : IEntityTypeConfiguration<Usuario>
             .HasMaxLength(CorreoElectronico.LongitudMaxima);
         e.Property(x => x.Nombre).HasMaxLength(Usuario.LongitudMaximaDelNombre);
         e.Property(x => x.SelloDeSeguridad).HasMaxLength(64);
+        // Cifrados con Data Protection (la clave) y con SHA-256 (los códigos): la base nunca los tiene en claro.
+        e.Property(x => x.ClaveDelAutenticador);
+        e.PrimitiveCollection(x => x.CodigosDeRecuperacion)
+            .HasField("codigosDeRecuperacion")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
         e.HasIndex(x => x.Correo).IsUnique();
     }
 }

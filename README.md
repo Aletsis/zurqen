@@ -128,12 +128,14 @@ navegador y API comparten origen y la cookie de sesión funciona. `VITE_API_URL`
 ### Primera empresa y contraseñas
 
 Para entrar hace falta una empresa con una persona de Dirección. El Worker la crea y muestra una contraseña temporal
-que ZURQEN pide cambiar al entrar:
+que ZURQEN pide cambiar al entrar; después pide activar el segundo factor con una app de autenticación (Dirección no
+puede usar ZURQEN sin él, RF-NUC-02). Si alguien pierde su contraseña, o su teléfono y sus códigos de recuperación:
 
 ```bash
 dotnet run --project backend/src/Zurqen.Worker -- crear-empresa-inicial --rfc ABC010101AB1 --razon-social "ABC SA DE CV" \
   --regimen-fiscal 601 --codigo-postal 64000 --correo ana@empresa.mx --nombre "Ana López"
 dotnet run --project backend/src/Zurqen.Worker -- restablecer-contrasena --correo ana@empresa.mx
+dotnet run --project backend/src/Zurqen.Worker -- restablecer-segundo-factor --correo ana@empresa.mx
 ```
 
 Con un comando desconocido, el Worker lista los disponibles; sin comando, corre como host de tareas.

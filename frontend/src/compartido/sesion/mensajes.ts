@@ -13,3 +13,9 @@ export function mensajeDeInicio(error: unknown): string {
   }
   return error.message
 }
+
+/** Mensaje de un código del segundo factor rechazado: el del campo, o el de la cuenta (bloqueo, inicio vencido). */
+export function mensajeDeCodigo(error: unknown): string {
+  const delCampo = error instanceof ApiError ? error.errores.codigo?.[0] : undefined
+  return delCampo ?? mensajeDeInicio(error)
+}

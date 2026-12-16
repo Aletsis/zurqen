@@ -97,4 +97,40 @@ public sealed class ComandosTests
         Assert.Empty(salida);
         Assert.Equal($"No existe una persona con el correo {correo}.{Environment.NewLine}", errores);
     }
+
+    [Fact]
+    public async Task Restablecer_segundo_factor_lo_confirma()
+    {
+        var correo = $"worker-{Guid.NewGuid():N}@prueba.mx";
+        await CrearEmpresa(correo);
+
+        var (codigo, salida, errores) = await Ejecutar("restablecer-segundo-factor", "--correo", correo.ToUpperInvariant());
+
+        Assert.Equal(0, codigo);
+        Assert.Empty(errores);
+        Assert.Equal(
+            [$"Se quitó el segundo factor de {correo}.", "Si su función lo exige, ZURQEN le pedirá activarlo de nuevo al entrar."],
+            Lineas(salida));
+    }
+
+    [Fact]
+    public async Task Restablecer_segundo_factor_de_un_correo_que_no_existe_termina_con_1()
+    {
+        var correo = $"nadie-{Guid.NewGuid():N}@prueba.mx";
+
+        var (codigo, salida, errores) = await Ejecutar("restablecer-segundo-factor", "--correo", correo);
+
+        Assert.Equal(1, codigo);
+        Assert.Empty(salida);
+        Assert.Equal($"No existe una persona con el correo {correo}.{Environment.NewLine}", errores);
+    }
+
+    [Fact]
+    public async Task Restablecer_segundo_factor_sin_correo_lo_pide_como_argumento()
+    {
+        var (codigo, _, errores) = await Ejecutar("restablecer-segundo-factor");
+
+        Assert.Equal(1, codigo);
+        Assert.Contains("  --correo: Escribe un correo válido, por ejemplo ana@empresa.mx.", Lineas(errores));
+    }
 }

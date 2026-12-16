@@ -166,6 +166,15 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("bloqueado_hasta");
 
+                    b.Property<string>("ClaveDelAutenticador")
+                        .HasColumnType("text")
+                        .HasColumnName("clave_del_autenticador");
+
+                    b.PrimitiveCollection<string[]>("CodigosDeRecuperacion")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("codigos_de_recuperacion");
+
                     b.Property<string>("Correo")
                         .IsRequired()
                         .HasMaxLength(254)
@@ -194,11 +203,19 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .HasColumnType("character varying(200)")
                         .HasColumnName("nombre");
 
+                    b.Property<bool>("SegundoFactorActivo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("segundo_factor_activo");
+
                     b.Property<string>("SelloDeSeguridad")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("sello_de_seguridad");
+
+                    b.Property<long?>("UltimoPasoDelAutenticador")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ultimo_paso_del_autenticador");
 
                     b.HasKey("Id")
                         .HasName("pk_usuarios");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../api/errores.ts'
-import { mensajeDeInicio, SIN_CONEXION } from './mensajes.ts'
+import { mensajeDeCodigo, mensajeDeInicio, SIN_CONEXION } from './mensajes.ts'
 
 describe('mensajeDeInicio', () => {
   it('usa el mensaje del servidor', () => {
@@ -33,5 +33,18 @@ describe('mensajeDeInicio', () => {
   it('sin respuesta de la API pide revisar la conexión', () => {
     expect(mensajeDeInicio(new TypeError('Failed to fetch'))).toBe(SIN_CONEXION)
     expect(SIN_CONEXION).toBe('No se pudo conectar con ZURQEN. Revisa tu conexión e intenta de nuevo.')
+  })
+})
+
+describe('mensajeDeCodigo', () => {
+  it('usa el mensaje del campo del código', () => {
+    const error = new ApiError(400, 'Uno o más datos no son válidos.', { errors: { codigo: ['El código no es correcto.'] } })
+
+    expect(mensajeDeCodigo(error)).toBe('El código no es correcto.')
+  })
+
+  it('sin mensaje del campo usa el de la cuenta', () => {
+    expect(mensajeDeCodigo(new ApiError(401, 'Inicia sesión de nuevo.'))).toBe('Inicia sesión de nuevo.')
+    expect(mensajeDeCodigo(new TypeError('Failed to fetch'))).toBe(SIN_CONEXION)
   })
 })
