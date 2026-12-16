@@ -89,6 +89,7 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
             await CambiarFunciones(ventas, persona.UsuarioId, ventasId),
             await ventas.PostAsync($"{Usuarios}/{persona.UsuarioId}/desactivar", null),
             await ventas.PostAsync($"{Usuarios}/{persona.UsuarioId}/restablecer-contrasena", null),
+            await ventas.PostAsync($"{Usuarios}/{persona.UsuarioId}/restablecer-segundo-factor", null),
         };
 
         foreach (var respuesta in respuestas)
@@ -215,6 +216,9 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         Assert.Equal(MensajesDeUsuarios.SoloDireccion, await Problema(
             await administracion.PostAsync($"{Usuarios}/{persona.UsuarioId}/restablecer-contrasena", null),
             HttpStatusCode.UnprocessableEntity));
+        Assert.Equal(MensajesDeUsuarios.SoloDireccion, await Problema(
+            await administracion.PostAsync($"{Usuarios}/{persona.UsuarioId}/restablecer-segundo-factor", null),
+            HttpStatusCode.UnprocessableEntity));
         Assert.Equal(HttpStatusCode.Created, (await Alta(administracion, CorreoNuevo(), administracionId)).StatusCode);
     }
 
@@ -292,6 +296,73 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         Assert.Equal(MensajesDeUsuarios.DeOtraEmpresa, await Problema(
             await direccion.PostAsync($"{Usuarios}/{usuario.Id}/restablecer-contrasena", null),
             HttpStatusCode.UnprocessableEntity));
+    }
+
+    // ---- Restablecer el segundo factor (RF-NUC-02; S1, PR 8) ----
+
+    /// <summary>Otra persona de Dirección que ya entró y activó su segundo factor, como la empresa se lo exige.</summary>
+    private async Task<(HttpClient Cliente, string Correo)> OtraDeDireccionConSegundoFactor(Guid empresaId)
+    {
+        var correo = await AgregarPersona(empresaId, Contrasena, Plantilla.Direccion);
+        var cliente = Cliente(fabrica);
+        await LeerInicio(await IniciarSesion(cliente, correo, Contrasena));
+        await ActivarSegundoFactor(fabrica, cliente);
+        return (cliente, correo);
+    }
+
+    [Fact]
+    public async Task Restablecer_el_segundo_factor_cierra_sus_sesiones_y_lo_obliga_a_activarlo_de_nuevo()
+    {
+        var (direccion, persona) = await Direccion();
+        var (anterior, correo) = await OtraDeDireccionConSegundoFactor(persona.EmpresaId);
+        var usuario = await Buscar(direccion, correo);
+        Assert.True(usuario.SegundoFactorActivo);
+
+        var resultado = await Leer<UsuarioDeEmpresaDto>(
+            await direccion.PostAsync($"{Usuarios}/{usuario.Id}/restablecer-segundo-factor", null));
+
+        Assert.False(resultado.SegundoFactorActivo);
+        Assert.True(resultado.Activo);
+        fabrica.Reloj.Avanzar(RegistroDeAutenticacion.RevisionDelSello + TimeSpan.FromSeconds(1));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anterior.GetAsync(Series)).StatusCode);
+
+        var nueva = Cliente(fabrica);
+        Assert.False((await LeerInicio(await IniciarSesion(nueva, correo, Contrasena))).RequiereSegundoFactor);
+        Assert.Equal(MensajesDeSegundoFactor.Obligatorio,
+            await Problema(await nueva.GetAsync(Series), HttpStatusCode.Forbidden));
+        await ActivarSegundoFactor(fabrica, nueva);
+        Assert.Equal(HttpStatusCode.OK, (await nueva.GetAsync(Series)).StatusCode);
+
+        var registro = await UltimoRegistro(direccion, AccionesDelNucleo.SegundoFactorActivado);
+        Assert.Equal(usuario.Id, registro.EntidadId);
+        registro = (await Leer<Pagina<RegistroDeBitacoraDto>>(await direccion.GetAsync(
+            $"{Bitacora}?accion={AccionesDelNucleo.SegundoFactorRestablecido}&usuario={persona.UsuarioId}"))).Elementos[0];
+        Assert.Equal((usuario.Id, OrigenDeRegistro.Web), (registro.EntidadId!.Value, registro.Origen));
+        Assert.Equal(persona.UsuarioId, registro.Usuario!.Id);
+        Assert.True(registro.Antes!.Value.GetProperty("activo").GetBoolean());
+        Assert.False(registro.Despues!.Value.GetProperty("activo").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Nadie_restablece_su_propio_segundo_factor_ni_el_de_quien_tambien_es_de_otra_empresa()
+    {
+        var (direccion, persona) = await Direccion();
+        var (_, otra) = await Direccion();
+        var (_, correo) = await OtraDeDireccionConSegundoFactor(persona.EmpresaId);
+        var usuario = await Buscar(direccion, correo);
+        await using (var db = Contexto(otra.EmpresaId))
+        {
+            db.Membresias.Add(Membresia.Crear(usuario.Id, [await FuncionId(otra.EmpresaId, Plantilla.Ventas)]).Valor);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(MensajesDeUsuarios.NoPuedesRestablecerTuSegundoFactor, await Problema(
+            await direccion.PostAsync($"{Usuarios}/{persona.UsuarioId}/restablecer-segundo-factor", null),
+            HttpStatusCode.UnprocessableEntity));
+        Assert.Equal(MensajesDeUsuarios.SegundoFactorDeOtraEmpresa, await Problema(
+            await direccion.PostAsync($"{Usuarios}/{usuario.Id}/restablecer-segundo-factor", null),
+            HttpStatusCode.UnprocessableEntity));
+        Assert.True((await Buscar(direccion, correo)).SegundoFactorActivo);
     }
 
     [Fact]

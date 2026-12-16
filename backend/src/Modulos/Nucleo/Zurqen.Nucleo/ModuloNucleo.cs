@@ -87,6 +87,8 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IManejador<DesactivarUsuario, UsuarioDeEmpresaDto>, DesactivarUsuarioManejador>();
         servicios.AddScoped<IManejador<RestablecerContrasenaDeUsuario, ContrasenaTemporalDto>,
             RestablecerContrasenaDeUsuarioManejador>();
+        servicios.AddScoped<IManejador<RestablecerSegundoFactorDeUsuario, UsuarioDeEmpresaDto>,
+            RestablecerSegundoFactorDeUsuarioManejador>();
 
         servicios.AddScoped<IAutenticadorTotp, AutenticadorTotp>();
         servicios.AddSingleton<ICodigosDeRecuperacion, CodigosDeRecuperacionAleatorios>();

@@ -6,7 +6,7 @@ using Zurqen.Nucleo.Aplicacion.Usuarios;
 
 namespace Zurqen.Nucleo.Endpoints.Consola;
 
-/// <summary><c>restablecer-segundo-factor --correo …</c> (RF-NUC-02; la pantalla llega en el S2).</summary>
+/// <summary><c>restablecer-segundo-factor --correo …</c> (RF-NUC-02; desde la pantalla, Configuración › Usuarios).</summary>
 internal sealed class RestablecerSegundoFactorComando : IComandoDeConsola
 {
     public string Nombre => "restablecer-segundo-factor";

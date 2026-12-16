@@ -1444,6 +1444,89 @@
           }
         }
       }
+    },
+    "/api/v1/nucleo/usuarios/{id}/restablecer-segundo-factor": {
+      "post": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Quita el segundo factor de la persona y cierra sus sesiones.",
+        "description": "Para quien perdió el teléfono y sus códigos de recuperación. Si su función lo exige, al entrar tendrá que activarlo de nuevo. Sin segundo factor activo no cambia nada. Responde 422 si la persona está desactivada, si es quien lo pide, si es de Dirección y quien lo pide no, o si también pertenece a otra empresa (se restablece desde la consola). Queda en la bitácora.",
+        "operationId": "RestablecerSegundoFactorDeUsuario",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioDeEmpresaDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

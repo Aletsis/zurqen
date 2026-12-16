@@ -16,6 +16,9 @@ public sealed record DesactivarUsuario(Guid UsuarioId);
 /// <summary>Genera una contraseña temporal para la persona (RF-NUC-03).</summary>
 public sealed record RestablecerContrasenaDeUsuario(Guid UsuarioId);
 
+/// <summary>Quita el segundo factor de otra persona y cierra sus sesiones (RF-NUC-02; S1, PR 8).</summary>
+public sealed record RestablecerSegundoFactorDeUsuario(Guid UsuarioId);
+
 /// <summary>La contraseña temporal se muestra una sola vez.</summary>
 public sealed record ContrasenaTemporalDto(string ContrasenaTemporal);
 
@@ -162,6 +165,51 @@ public sealed class RestablecerContrasenaDeUsuarioManejador(
             antes,
             new ContrasenaEnBitacora(Temporal: true, BloqueadaHasta: null));
         return await Guardar.Y(unidadDeTrabajo, new ContrasenaTemporalDto(contrasenaTemporal), ct);
+    }
+}
+
+/// <summary>
+/// Para quien perdió el teléfono y sus códigos de recuperación: el mismo caso de uso que el comando
+/// <c>restablecer-segundo-factor</c> (<see cref="QuitarSegundoFactor"/>), con las reglas de la contraseña: nadie se lo
+/// restablece a sí mismo, ni a alguien desactivado, y a Dirección solo Dirección. Como el segundo factor es uno para
+/// todas las empresas de la persona, a quien también pertenece a otra solo se le restablece desde la consola. Si su
+/// función lo exige, al entrar tendrá que activarlo de nuevo. Sin segundo factor activo no cambia nada.
+/// </summary>
+public sealed class RestablecerSegundoFactorDeUsuarioManejador(
+    PersonasDeLaEmpresa personas,
+    IMembresiasRepositorio membresias,
+    IBitacora bitacora,
+    IUnidadDeTrabajo unidadDeTrabajo)
+    : IManejador<RestablecerSegundoFactorDeUsuario, UsuarioDeEmpresaDto>
+{
+    public async Task<Resultado<UsuarioDeEmpresaDto>> ManejarAsync(
+        RestablecerSegundoFactorDeUsuario comando, CancellationToken ct)
+    {
+        var funciones = await personas.FuncionesAsync(ct);
+        var direccion = await personas.BloquearDireccionAsync(funciones, ct);
+        if (await personas.ObtenerAsync(comando.UsuarioId, ct) is not { } persona)
+        {
+            return new ErrorNoEncontrado(MensajesDeUsuarios.NoExiste);
+        }
+
+        var regla = ReglasDeDireccion.PuedeRestablecerSegundoFactor(direccion, personas.QuienId, persona.Membresia);
+        if (regla.Error is { } rechazo)
+        {
+            return rechazo;
+        }
+
+        if (!persona.Usuario.SegundoFactorActivo)
+        {
+            return UsuarioDeEmpresaDto.Desde(persona, funciones);
+        }
+
+        if (await membresias.TieneOtrasEmpresasAsync(persona.Usuario.Id, ct))
+        {
+            return new ErrorDeRegla(MensajesDeUsuarios.SegundoFactorDeOtraEmpresa);
+        }
+
+        QuitarSegundoFactor.YRegistrar(persona.Usuario, bitacora);
+        return await Guardar.Y(unidadDeTrabajo, UsuarioDeEmpresaDto.Desde(persona, funciones), ct);
     }
 }
 

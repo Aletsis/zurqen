@@ -540,6 +540,120 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
         NadaCambio();
     }
 
+    // ---- Restablecer el segundo factor (RF-NUC-02; S1, PR 8) ----
+
+    private RestablecerSegundoFactorDeUsuarioManejador RestablecerSegundoFactor() =>
+        new(Personas(), membresias, bitacora, unidad);
+
+    private static void ConSegundoFactor(Usuario usuario)
+    {
+        usuario.PrepararSegundoFactor("clave-cifrada");
+        usuario.ActivarSegundoFactor(1000, ["c1", "c2", "c3"]);
+    }
+
+    [Fact]
+    public async Task Restablece_el_segundo_factor_cierra_sus_sesiones_y_lo_registra()
+    {
+        ConSegundoFactor(beto);
+        var sello = beto.SelloDeSeguridad;
+
+        var resultado = (await RestablecerSegundoFactor()
+            .ManejarAsync(new RestablecerSegundoFactorDeUsuario(beto.Id), default)).Valor;
+
+        Assert.Equal((beto.Id, false, true), (resultado.Id, resultado.SegundoFactorActivo, resultado.Activo));
+        Assert.Equal(["Ventas"], resultado.Funciones.Select(f => f.Nombre));
+        Assert.False(beto.SegundoFactorActivo);
+        Assert.Empty(beto.CodigosDeRecuperacion);
+        Assert.NotEqual(sello, beto.SelloDeSeguridad);
+        Assert.Equal(1, unidad.Guardados);
+        var registro = Assert.Single(bitacora.Registros);
+        Assert.Equal(
+            ("segundo-factor.restablecido", "usuario", (Guid?)beto.Id),
+            (registro.Accion, registro.Entidad, registro.EntidadId));
+        Assert.Equal("""{"activo":true,"codigosDeRecuperacionRestantes":3}""", registro.Antes);
+        Assert.Equal("""{"activo":false,"codigosDeRecuperacionRestantes":0}""", registro.Despues);
+    }
+
+    [Fact]
+    public async Task Sin_segundo_factor_activo_no_cambia_nada()
+    {
+        var sello = beto.SelloDeSeguridad;
+
+        var resultado = (await RestablecerSegundoFactor()
+            .ManejarAsync(new RestablecerSegundoFactorDeUsuario(beto.Id), default)).Valor;
+
+        Assert.Equal((beto.Id, false), (resultado.Id, resultado.SegundoFactorActivo));
+        Assert.Equal(sello, beto.SelloDeSeguridad);
+        NadaCambio();
+    }
+
+    [Fact]
+    public async Task Nadie_restablece_su_propio_segundo_factor_desde_usuarios()
+    {
+        ConSegundoFactor(ana);
+
+        EsRegla(MensajesDeUsuarios.NoPuedesRestablecerTuSegundoFactor,
+            await RestablecerSegundoFactor().ManejarAsync(new RestablecerSegundoFactorDeUsuario(ana.Id), default));
+        Assert.True(ana.SegundoFactorActivo);
+        NadaCambio();
+    }
+
+    [Fact]
+    public async Task Sin_Direccion_no_se_restablece_el_segundo_factor_de_Direccion()
+    {
+        ConSegundoFactor(ana);
+        Quien = beto.Id;
+
+        EsRegla(MensajesDeUsuarios.SoloDireccion,
+            await RestablecerSegundoFactor().ManejarAsync(new RestablecerSegundoFactorDeUsuario(ana.Id), default));
+        Assert.True(ana.SegundoFactorActivo);
+        NadaCambio();
+    }
+
+    [Fact]
+    public async Task No_se_restablece_el_segundo_factor_de_una_persona_desactivada()
+    {
+        ConSegundoFactor(beto);
+        MembresiaDe(beto).Desactivar();
+
+        EsRegla(MensajesDeUsuarios.Desactivada,
+            await RestablecerSegundoFactor().ManejarAsync(new RestablecerSegundoFactorDeUsuario(beto.Id), default));
+        Assert.True(beto.SegundoFactorActivo);
+        NadaCambio();
+    }
+
+    [Fact]
+    public async Task A_quien_pertenece_a_otra_empresa_su_segundo_factor_solo_se_restablece_desde_la_consola()
+    {
+        ConSegundoFactor(beto);
+        membresias.ConOtrasEmpresas.Add(beto.Id);
+
+        EsRegla(MensajesDeUsuarios.SegundoFactorDeOtraEmpresa,
+            await RestablecerSegundoFactor().ManejarAsync(new RestablecerSegundoFactorDeUsuario(beto.Id), default));
+        Assert.True(beto.SegundoFactorActivo);
+        NadaCambio();
+    }
+
+    [Fact]
+    public async Task Restablecer_el_segundo_factor_de_alguien_que_no_es_de_la_empresa_no_lo_encuentra()
+    {
+        Assert.Equal(MensajesDeUsuarios.NoExiste, Assert.IsType<ErrorNoEncontrado>((await RestablecerSegundoFactor()
+            .ManejarAsync(new RestablecerSegundoFactorDeUsuario(Guid.CreateVersion7()), default)).Error).Mensaje);
+        NadaCambio();
+    }
+
+    [Fact]
+    public async Task Un_conflicto_al_restablecer_el_segundo_factor_es_un_cambio_simultaneo()
+    {
+        ConSegundoFactor(beto);
+        unidad = new UnidadDeTrabajoFalsa(new ErrorDeConflicto("El registro cambió."));
+
+        var resultado = await RestablecerSegundoFactor()
+            .ManejarAsync(new RestablecerSegundoFactorDeUsuario(beto.Id), default);
+
+        Assert.Equal(MensajesDeUsuarios.CambioSimultaneo, Assert.IsType<ErrorDeConflicto>(resultado.Error).Mensaje);
+    }
+
     // ---- Contexto ----
 
     [Fact]

@@ -18,10 +18,17 @@ public static class MensajesDeUsuarios
     public const string NoPuedesRestablecerTuContrasena =
         "No puedes restablecer tu propia contraseña desde aquí. Cámbiala desde tu sesión.";
 
+    public const string NoPuedesRestablecerTuSegundoFactor =
+        "No puedes restablecer tu propio segundo factor. Si perdiste tu teléfono, usa un código de recuperación o "
+        + "pídeselo a otra persona que administre usuarios.";
+
     public const string Desactivada = "Esa persona está desactivada.";
 
     public const string DeOtraEmpresa =
         "Esa persona también pertenece a otra empresa: su contraseña solo se puede restablecer desde la consola.";
+
+    public const string SegundoFactorDeOtraEmpresa =
+        "Esa persona también pertenece a otra empresa: su segundo factor solo se puede restablecer desde la consola.";
 
     public const string CambioSimultaneo = "Alguien más cambió a esta persona al mismo tiempo. Vuelve a intentarlo.";
 }

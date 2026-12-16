@@ -148,4 +148,21 @@ public sealed class ReglasDeDireccionTests
         Assert.True(ReglasDeDireccion.PuedeRestablecerContrasena(
             Situacion(quien, otra), quien, De(otra, Direccion)).EsExito);
     }
+
+    [Fact]
+    public void Restablecer_el_segundo_factor_sigue_las_reglas_de_la_contrasena()
+    {
+        EsRegla(MensajesDeUsuarios.NoPuedesRestablecerTuSegundoFactor,
+            ReglasDeDireccion.PuedeRestablecerSegundoFactor(Situacion(quien), quien, De(quien, Direccion)));
+        var desactivada = De(otra, Ventas);
+        desactivada.Desactivar();
+        EsRegla(MensajesDeUsuarios.Desactivada,
+            ReglasDeDireccion.PuedeRestablecerSegundoFactor(Situacion(quien), quien, desactivada));
+        EsRegla(MensajesDeUsuarios.SoloDireccion,
+            ReglasDeDireccion.PuedeRestablecerSegundoFactor(Situacion(otra), quien, De(otra, Direccion)));
+        Assert.True(ReglasDeDireccion.PuedeRestablecerSegundoFactor(
+            Situacion(otra), quien, De(Guid.CreateVersion7(), Ventas)).EsExito);
+        Assert.True(ReglasDeDireccion.PuedeRestablecerSegundoFactor(
+            Situacion(quien, otra), quien, De(otra, Direccion)).EsExito);
+    }
 }
