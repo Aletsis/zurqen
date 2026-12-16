@@ -7,6 +7,7 @@ using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.Funciones;
+using Zurqen.Nucleo.Aplicacion.Permisos;
 using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Series;
 using Zurqen.Nucleo.Aplicacion.Sesion;
@@ -19,6 +20,7 @@ using Zurqen.Nucleo.Infraestructura.Bitacora;
 using Zurqen.Nucleo.Infraestructura.Datos;
 using Zurqen.Nucleo.Infraestructura.Empresas;
 using Zurqen.Nucleo.Infraestructura.Funciones;
+using Zurqen.Nucleo.Infraestructura.Permisos;
 using Zurqen.Nucleo.Infraestructura.Series;
 using Zurqen.Nucleo.Infraestructura.Usuarios;
 
@@ -60,6 +62,7 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IUsuariosRepositorio, UsuariosRepositorioEf>();
         servicios.AddScoped<IMembresiasRepositorio, MembresiasRepositorioEf>();
         servicios.AddScoped<IFuncionesRepositorio, FuncionesRepositorioEf>();
+        servicios.AddScoped<IAjustesDePermisoRepositorio, AjustesDePermisoRepositorioEf>();
         servicios.AddScoped<IAutenticador, AutenticadorDeIdentity>();
         servicios.AddScoped<IContrasenas, ContrasenasDeIdentity>();
         servicios.AddSingleton<IGeneradorDeContrasenas, GeneradorDeContrasenas>();

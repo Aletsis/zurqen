@@ -3,6 +3,7 @@ using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Dominio.Funciones;
+using Zurqen.Nucleo.Dominio.Permisos;
 using Zurqen.Nucleo.Dominio.Series;
 using Zurqen.Nucleo.Dominio.Usuarios;
 
@@ -27,6 +28,8 @@ public sealed class NucleoDbContext(DbContextOptions<NucleoDbContext> options) :
     public DbSet<Membresia> Membresias => Set<Membresia>();
 
     public DbSet<FuncionDeMembresia> FuncionesDeMembresia => Set<FuncionDeMembresia>();
+
+    public DbSet<AjusteDePermiso> PermisosDeFuncion => Set<AjusteDePermiso>();
 
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
 

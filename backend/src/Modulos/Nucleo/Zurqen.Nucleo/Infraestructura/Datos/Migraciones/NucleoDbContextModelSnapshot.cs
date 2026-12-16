@@ -189,6 +189,48 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                     b.ToTable("funciones", "nucleo");
                 });
 
+            modelBuilder.Entity("Zurqen.Nucleo.Dominio.Permisos.AjusteDePermiso", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Concedido")
+                        .HasColumnType("boolean")
+                        .HasColumnName("concedido");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<Guid>("FuncionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("funcion_id");
+
+                    b.Property<string>("Permiso")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("permiso");
+
+                    b.HasKey("Id")
+                        .HasName("pk_permisos_de_funcion");
+
+                    b.HasIndex("EmpresaId", "FuncionId")
+                        .HasDatabaseName("ix_permisos_de_funcion_empresa_id_funcion_id");
+
+                    b.HasIndex("FuncionId", "Permiso")
+                        .IsUnique()
+                        .HasDatabaseName("ix_permisos_de_funcion_funcion_id_permiso");
+
+                    b.ToTable("permisos_de_funcion", "nucleo");
+                });
+
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Series.Serie", b =>
                 {
                     b.Property<Guid>("Id")
@@ -402,6 +444,17 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_funciones_empresas_empresa_id");
+                });
+
+            modelBuilder.Entity("Zurqen.Nucleo.Dominio.Permisos.AjusteDePermiso", b =>
+                {
+                    b.HasOne("Zurqen.Nucleo.Dominio.Funciones.Funcion", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId", "FuncionId")
+                        .HasPrincipalKey("EmpresaId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_permisos_de_funcion_funciones_empresa_id_funcion_id");
                 });
 
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Series.Serie", b =>
