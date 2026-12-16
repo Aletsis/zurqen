@@ -9,7 +9,7 @@
 
 Al cerrar el S1, cada persona de la empresa entra a ZURQEN desde el navegador con su correo, su contraseña y, si su
 función lo exige, un segundo factor. Solo ve y hace lo que permiten sus funciones, y Dirección puede ajustar qué permite
-cada función. Las acciones sensibles quedan en una bitácora que nadie puede editar. Por dentro, el código queda
+cada función. Todo movimiento queda en una bitácora que nadie puede editar. Por dentro, el código queda
 organizado como monolito modular, con las reglas de dependencia verificadas en CI y sin secretos en el repositorio:
 la base que el S2 pide en sus "Entradas del S1".
 
@@ -340,6 +340,14 @@ Decisiones al implementarlo:
 - **`GET /bitacora/filtros`** regresa las personas de la empresa (activas o no, por nombre) y las acciones que ya hay
   en la bitácora. Exige `VerBitacora` y no `AdministrarUsuarios`: Administración revisa la bitácora sin administrar
   personas. Las acciones salen de los registros, así que las de otros módulos aparecen sin que el Núcleo las conozca.
+- **Todo movimiento va a la bitácora** (cambio de requisito del 16 de diciembre, aplicado en RF-NUC-05): antes solo se
+  registraban las acciones sensibles. Se agregan `empresa.creada` (comando `crear-empresa-inicial`, con los datos de la
+  empresa y su persona de Dirección), `serie.creada`, `segundo-factor.activacion-iniciada` (sin la clave),
+  `usuario.contrasena-cambiada` (la persona cambió la suya, incluida la temporal), `sesion.cerrada` y
+  `usuario.contrasena-restablecida` también desde el comando `restablecer-contrasena`, que ahora, como
+  `restablecer-segundo-factor`, exige una membresía activa para tener dónde registrarlo. Las consultas no se
+  registran. `sesion.cerrada` solo se registra con la sesión completa (persona y empresa); si no se pudo guardar, la
+  sesión se cierra de todos modos. Los intentos fallidos que no llegan a bloquear la cuenta siguen sin registrarse.
 - La pantalla nombra en español las acciones que conoce (`ACCIONES_DE_BITACORA` en `textos.ts`) y muestra la clave de
   las demás; cada módulo agrega las suyas al llegar. Las fechas se eligen por día completo en la hora local: "hasta"
   incluye ese día, así que se manda la medianoche del día siguiente (el API no la incluye). El antes y el después se

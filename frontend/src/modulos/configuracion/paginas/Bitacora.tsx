@@ -160,7 +160,7 @@ export default function Bitacora() {
     <>
       <h1>Bitácora</h1>
       <p className="subtitle">
-        Inicios de sesión, cambios de usuarios, permisos y segundo factor de la empresa, del más reciente al más antiguo.
+        Todo lo que se hizo en la empresa: entradas, salidas y cada cambio de datos, del más reciente al más antiguo.
         Nadie puede cambiar ni borrar un registro.
       </p>
 

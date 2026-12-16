@@ -48,7 +48,9 @@ describe('bitácora (RF-NUC-05)', () => {
 
   it.each([
     ['sesion.iniciada', 'Inicio de sesión'],
+    ['sesion.cerrada', 'Cierre de sesión'],
     ['sesion.cuenta-bloqueada', 'Cuenta bloqueada'],
+    ['segundo-factor.activacion-iniciada', 'Activación del segundo factor iniciada'],
     ['segundo-factor.activado', 'Segundo factor activado'],
     ['segundo-factor.restablecido', 'Segundo factor restablecido'],
     ['permisos.cambiados', 'Permisos cambiados'],
@@ -56,6 +58,9 @@ describe('bitácora (RF-NUC-05)', () => {
     ['usuario.funciones-cambiadas', 'Funciones cambiadas'],
     ['usuario.desactivado', 'Persona desactivada'],
     ['usuario.contrasena-restablecida', 'Contraseña restablecida'],
+    ['usuario.contrasena-cambiada', 'Contraseña cambiada'],
+    ['empresa.creada', 'Empresa dada de alta'],
+    ['serie.creada', 'Serie de folios creada'],
   ])('nombra la acción %s como "%s"', (accion, nombre) => {
     expect(nombreDeAccion(accion)).toBe(nombre)
   })

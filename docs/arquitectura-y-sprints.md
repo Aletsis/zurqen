@@ -108,7 +108,7 @@ Desde el Sprint 1 el Núcleo vive en `Modulos/Nucleo`, con sus tablas en el esqu
 
 **Pendiente:** la tabla outbox y su entrega en el Worker se construyen con el primer evento que tenga consumidor (`EmpresaCreada` o `CfdiTimbrado` hacia Impuestos). Hasta entonces, el Worker solo compone módulos y ejecuta comandos de consola.
 
-**Bitácora (S1, PR 5):** los módulos registran acciones sensibles con `IBitacora.Registrar` de `Zurqen.Nucleo.Contratos`, antes de guardar el cambio; quién, desde qué IP y cuándo salen del contexto de la petición. El registro se agrega al `NucleoDbContext`, así que en el Núcleo se guarda en la misma transacción que el cambio. Los datos de `antes` y `despues` que lleven secretos se pasan como tipos con nombre y esas propiedades se marcan con `[Secreto]`.
+**Bitácora (S1, PR 5; todo movimiento desde el PR 8):** cada caso de uso que cambia datos registra el movimiento con `IBitacora.Registrar` de `Zurqen.Nucleo.Contratos`, antes de guardar el cambio; quién, desde qué IP y cuándo salen del contexto de la petición. El registro se agrega al `NucleoDbContext`, así que en el Núcleo se guarda en la misma transacción que el cambio. Los datos de `antes` y `despues` que lleven secretos se pasan como tipos con nombre y esas propiedades se marcan con `[Secreto]`.
 
 **Pendiente para el S2:** el primer módulo con DbContext propio que registre en la bitácora (Fiscal, con el alta de CSD y e.firma) necesita que su cambio y el registro compartan transacción: el `NucleoDbContext` de la petición debe usar la conexión y la transacción del contexto de ese módulo (`Database.UseTransaction`), detrás de una unidad de trabajo común. Se diseña en ese PR, con una prueba de que una transacción revertida en Fiscal no deja registro.
 

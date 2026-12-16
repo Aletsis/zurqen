@@ -34,7 +34,7 @@ const SECCIONES: readonly Seccion[] = [
   {
     ruta: 'bitacora',
     nombre: 'Bitácora',
-    descripcion: 'Quién hizo qué y cuándo: inicios de sesión y cambios de usuarios, permisos y segundo factor.',
+    descripcion: 'Quién hizo qué y cuándo: cada entrada, salida y cambio de datos de la empresa.',
     permisos: ['VerBitacora'],
     pagina: Bitacora,
   },

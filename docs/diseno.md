@@ -201,7 +201,8 @@ ZURQEN usa una sola base de datos con aislamiento por fila: cada registro lleva 
 - Segundo factor de autenticación, obligatorio para Dirección, porque ZURQEN se usará desde internet.
 - El CSD y la e.firma, con sus contraseñas, se guardan cifrados con una llave maestra protegida en el servidor (gestor de secretos al pasar a la nube); nunca viajan al navegador.
 - Servidor propio expuesto solo por HTTPS; la base de datos no acepta conexiones de fuera; respaldos diarios fuera del servidor con prueba de restauración mensual.
-- Bitácora inmutable de acciones sensibles: timbrado, cancelación, cambios de catálogo y pólizas.
+- Bitácora inmutable de todo movimiento (RF-NUC-05): inicios y cierres de sesión y cada cambio de datos, como timbrado,
+  cancelación, cambios de catálogo y pólizas.
 
 **Cumplimiento**
 
