@@ -168,7 +168,7 @@ Toda tabla de negocio lleva `empresa_id`, llaves UUID v7, campos de auditoría (
 | Entidad | Módulo | Campos clave |
 | --- | --- | --- |
 | Empresa | Núcleo | RFC, nombre, régimen fiscal, CP, logotipo, CSD y e.firma cifrados, PAC configurado |
-| Usuario, Función | Núcleo | Un usuario con una o varias funciones (Ventas, Administración, Dirección) por empresa |
+| Usuario, Función | Núcleo | Un usuario con una o varias de las funciones que define cada empresa; toda empresa nace con Ventas, Administración y Dirección |
 | Serie | Núcleo | Tipo de documento, prefijo, siguiente folio |
 | Bitácora | Núcleo | Usuario, acción, entidad, antes/después, IP, fecha |
 | Catálogo SAT | Fiscal | Nombre, clave, descripción, vigencia desde/hasta |

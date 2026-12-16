@@ -26,7 +26,8 @@ RNF-MAN-01 (reglas de dependencia en CI).
 **Cambios a requisitos que deja este plan** (se aplican en `docs/` dentro del PR que los implementa):
 
 - RF-NUC-02 deja de estar "por confirmar": segundo factor obligatorio para Dirección y configurable por función para las demás.
-- RF-NUC-03 agrega que Dirección puede ajustar los permisos de cada función en su empresa.
+- RF-NUC-03 agrega que Dirección puede ajustar los permisos de cada función en su empresa, y que cada empresa define
+  sus funciones (nace con Ventas, Administración y Dirección). Aplicado en el PR 6.
 - Nuevo requisito para el S6 o después: recuperar la contraseña por correo cuando se defina ese canal (RF-IMP-05).
 
 ## Punto de partida (S0)
@@ -46,9 +47,9 @@ Núcleo (`Entidad`, `Resultado<T>`, `IManejador`, `Pagina<T>`, `IModulo`). Lo qu
 | D1 | Clases base que necesitan todos los módulos (es la D1 del plan del S2, adelantada) | Proyecto `backend/src/Compartido/Zurqen.Compartido`, creado en el PR 1 (que ya mueve el Núcleo, así los archivos se mueven una sola vez). No es módulo: sin tablas, endpoints ni entidades de negocio. Lleva las mismas carpetas por capa: `Entidad`, `EntidadDeEmpresa`, `Resultado`, `Error`, `IManejador`, `IUnidadDeTrabajo`, `Pagina`, `SolicitudDePagina`, `IEmpresaActual`, `IModulo`, `ResultadoHttp` y `EmpresaRlsInterceptor`. Las pruebas de arquitectura lo permiten a todos y le prohíben referenciar módulos |
 | D2 | Mover el Núcleo al esquema `nucleo` | Se regenera una sola migración `Inicial` en `nucleo`, con su historial en `nucleo.__ef_migraciones`; las bases locales `zurqen` y `zurqen_test` se borran y se recrean (no hay datos que conservar: el servidor llega en el S6). `app_empresa_actual()` queda en `public` porque la usan todos los esquemas. Cada módulo tendrá su propio historial de migraciones |
 | D3 | Mecanismo de autenticación | ASP.NET Core Identity (`UserManager`, `SignInManager`) con cookie `HttpOnly`, `Secure` fuera de desarrollo y `SameSite=Strict`, expiración deslizante de 60 min y bloqueo de 15 min tras 5 intentos (RNF-SEG-04). Endpoints propios en `/api/v1/nucleo/sesion`, no `MapIdentityApi` (trae registro abierto y mensajes en inglés). Sin registro público. Los tokens Bearer para las apps Tauri se agregan después de la V2 |
-| D4 | Usuarios y RLS: al iniciar sesión todavía no hay empresa activa, y en SaaS una persona tendrá varias empresas | `nucleo.usuarios` es global (una persona, una contraseña para todas sus empresas) **con RLS propio**: cada quien ve su propia fila (`id = app_usuario_actual()`) y las de quienes tienen membresía en la empresa activa. `nucleo.membresias` (`empresa_id`, `usuario_id`, `funciones`, `activa`) lleva la política normal de empresa más `usuario_id = app_usuario_actual()`. Antes de iniciar sesión no hay usuario ni empresa: la búsqueda por correo pasa por la función `nucleo.buscar_usuario_para_inicio_de_sesion(correo)`, `SECURITY DEFINER`, que regresa una sola fila con lo que Identity necesita para verificar. Se implementa un almacén de usuarios de Identity propio que usa esa función; `app_usuario_actual()` la fija el mismo interceptor que fija la empresa. La excepción (tabla global con RLS distinto de `empresa_id`) se documenta en `CLAUDE.md` |
-| D5 | Autorización por acción, configurable | Enum `Permiso` (por ejemplo `ConfigurarEmpresa`, `ConfigurarCertificados`, `AdministrarUsuarios`, `ConfigurarPermisos`, `VerBitacora`, `AdministrarSeries`, `VerFacturas`, `Timbrar`, `Cancelar`) y **matriz predeterminada** función → permisos en `Dominio` del Núcleo. Cada empresa guarda solo sus **ajustes** a esa matriz en `nucleo.permisos_de_funcion` (`empresa_id`, función, permiso, concedido) con RLS: un permiso nuevo de un sprint futuro toma su valor predeterminado sin migrar datos. **Candados** fijos en el dominio: Dirección siempre conserva `AdministrarUsuarios`, `ConfigurarPermisos` y `ConfigurarCertificados`, para que nadie quede fuera. Filtro `.RequerirPermiso(Permiso.X)` en cada endpoint y política de respaldo que exige sesión: lo no marcado se niega. Funciones y permisos se leen por petición (no viajan en la cookie), así que un cambio aplica en el siguiente clic. Una prueba recorre todos los endpoints y falla si alguno no declara permiso o `AllowAnonymous` explícito |
-| D6 | Segundo factor | TOTP (RFC 6238, apps como Google Authenticator) con el soporte de Identity y 10 códigos de recuperación de un solo uso; el QR se dibuja en el navegador a partir de la URI `otpauth://`. **Obligatorio para Dirección**, sin poder quitarlo; para Ventas y Administración, Dirección lo vuelve obligatorio o no por función, en la misma pantalla de permisos (se guarda como un ajuste más de D5). Cualquier persona puede activarlo aunque su función no lo exija. Quien debe tenerlo y no lo ha activado solo puede llegar a la pantalla para activarlo |
+| D4 | Usuarios y RLS: al iniciar sesión todavía no hay empresa activa, y en SaaS una persona tendrá varias empresas | `nucleo.usuarios` es global (una persona, una contraseña para todas sus empresas) **con RLS propio**: cada quien ve su propia fila (`id = app_usuario_actual()`) y las de quienes tienen membresía en la empresa activa. `nucleo.membresias` (`empresa_id`, `usuario_id`, `activa`) lleva la política normal de empresa más `usuario_id = app_usuario_actual()`; sus funciones van en `nucleo.funciones_de_membresia` (PR 6). Antes de iniciar sesión no hay usuario ni empresa: la búsqueda por correo pasa por la función `nucleo.buscar_usuario_para_inicio_de_sesion(correo)`, `SECURITY DEFINER`, que regresa una sola fila con lo que Identity necesita para verificar. Se implementa un almacén de usuarios de Identity propio que usa esa función; `app_usuario_actual()` la fija el mismo interceptor que fija la empresa. La excepción (tabla global con RLS distinto de `empresa_id`) se documenta en `CLAUDE.md` |
+| D5 | Autorización por acción, configurable | Enum `Permiso` (por ejemplo `ConfigurarEmpresa`, `ConfigurarCertificados`, `AdministrarUsuarios`, `ConfigurarPermisos`, `VerBitacora`, `AdministrarSeries`, `VerFacturas`, `Timbrar`, `Cancelar`) y **matriz predeterminada** función → permisos en `Dominio` del Núcleo. Cada empresa guarda solo sus **ajustes** a esa matriz en `nucleo.permisos_de_funcion` (`empresa_id`, función, permiso, concedido) con RLS: un permiso nuevo de un sprint futuro toma su valor predeterminado sin migrar datos. **Candados** fijos en el dominio: Dirección siempre conserva `ConfigurarEmpresa`, `ConfigurarCertificados`, `AdministrarUsuarios` y `ConfigurarPermisos`, para que nadie quede fuera. Desde el PR 6 las funciones son datos de cada empresa: la matriz predeterminada es una plantilla por función y los ajustes se guardan por id de función (ver "Decisiones al implementarlo" del PR 6). Filtro `.RequerirPermiso(Permiso.X)` en cada endpoint y política de respaldo que exige sesión: lo no marcado se niega. Funciones y permisos se leen por petición (no viajan en la cookie), así que un cambio aplica en el siguiente clic. Una prueba recorre todos los endpoints y falla si alguno no declara permiso o `AllowAnonymous` explícito |
+| D6 | Segundo factor | TOTP (RFC 6238, apps como Google Authenticator) con el soporte de Identity y 10 códigos de recuperación de un solo uso; el QR se dibuja en el navegador a partir de la URI `otpauth://`. **Obligatorio para Dirección**, sin poder quitarlo; para las demás funciones, Dirección lo vuelve obligatorio o no por función, en la misma pantalla de permisos (columna `segundo_factor_obligatorio` de `nucleo.funciones`). Cualquier persona puede activarlo aunque su función no lo exija. Quien debe tenerlo y no lo ha activado solo puede llegar a la pantalla para activarlo |
 | D7 | Bitácora inmutable | `nucleo.bitacora` (`empresa_id`, usuario, acción, entidad, id, antes/después en `jsonb` sin secretos, IP, fecha) con RLS. `zurqen_app` solo tiene `INSERT` y `SELECT`, y un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE` incluso para el dueño. Se escribe en la misma transacción que el cambio con `IBitacora` publicada en `Zurqen.Nucleo.Contratos`. La IP sale de `ForwardedHeaders` con la lista de proxies de confianza configurada (el proxy HTTPS llega en el S6). Los intentos fallidos con un correo desconocido no tienen empresa: van al registro estructurado, nunca con la contraseña |
 | D8 | Mismo origen y CSRF | En desarrollo, Vite hace proxy de `/api` y `/health` a `:5080`, así navegador y API comparten origen y la cookie `SameSite=Strict` basta; en producción el backend sirve la SPA (S6). Además, los métodos que cambian estado exigen un encabezado propio (`X-Zurqen`), que obliga a una petición previa CORS desde otro origen. `VITE_API_URL` queda para Tauri |
 | D9 | Secretos y llaves | `dotnet user-secrets` en `Zurqen.Api` y `Zurqen.Worker` para la cadena de conexión; `appsettings.Development.json` queda sin contraseñas. Las llaves de Data Protection (cifran la cookie y los tokens de Identity) se guardan en una carpeta configurable fuera del repositorio, legible solo por el usuario del servicio en el servidor. CI sigue con variables de entorno |
@@ -193,23 +194,67 @@ Decisiones al implementarlo:
 
 ### PR 6 · `feat/nucleo-permisos` — RF-NUC-03
 
-- `Permiso`, matriz predeterminada (tabla de "Respuestas de Dirección") y candados en el dominio (D5).
-- Tabla `nucleo.permisos_de_funcion` con RLS, `FORCE`, permisos a `zurqen_app` y prueba de aislamiento; guarda también
-  si el segundo factor es obligatorio para Ventas y Administración (D6).
-- `GET/PUT /api/v1/nucleo/permisos` (matriz efectiva de la empresa y ajustes; solo con `ConfigurarPermisos`); cambiar un
-  candado responde 422. Cada cambio va a la bitácora con antes y después.
+- Funciones definidas por cada empresa en `nucleo.funciones`; cada empresa nace con Ventas, Administración y Dirección.
+- `Permiso`, plantillas de permisos (tabla de "Respuestas de Dirección") y candados en el dominio (D5).
+- Tabla `nucleo.permisos_de_funcion` con RLS, `FORCE`, permisos a `zurqen_app` y prueba de aislamiento.
+- `GET/PUT /api/v1/nucleo/permisos` (catálogo de permisos, funciones con sus permisos y ajustes; solo con
+  `ConfigurarPermisos`); cambiar un candado responde 422. Cada cambio va a la bitácora con antes y después.
 - `RequerirPermiso` en todos los endpoints, incluidos los de series del S0.
-- Frontend: Configuración › Funciones y permisos (tabla de permisos por función con casillas, candados deshabilitados
-  y la fila de segundo factor obligatorio); el menú oculta lo que la persona no puede usar (el servidor igual lo niega).
-- Pruebas: matriz efectiva (predeterminada más ajustes) para cada función, candados, prueba que recorre los endpoints,
+- Frontend: Configuración › Funciones y permisos (una función a la vez, con sus permisos agrupados, candados
+  deshabilitados y segundo factor obligatorio); el menú oculta lo que la persona no puede usar (el servidor igual lo
+  niega).
+- Pruebas: permisos efectivos (plantilla más ajustes) para cada función, candados, prueba que recorre los endpoints,
   y que un ajuste aplica en la siguiente petición sin cerrar sesión.
+
+Decisiones al implementarlo:
+
+- **Funciones como datos de cada empresa** (cambio de requisito del 16 de diciembre). Aunque la V1 solo usa Ventas,
+  Administración y Dirección, se espera que cada empresa defina las suyas. `nucleo.funciones` (`nombre`, `plantilla`,
+  `segundo_factor_obligatorio`) con nombres únicos por empresa; la migración crea las tres de cada empresa existente y
+  convierte `membresias.funciones` (`text[]`) en filas de `nucleo.funciones_de_membresia`. Ambas tablas llevan RLS con
+  `FORCE` y llave foránea compuesta (`empresa_id`, `funcion_id`), así que una función de otra empresa no se puede
+  asignar ni ajustar aunque se conozca su id. Las funciones de una membresía en otra empresa no se ven: para elegir
+  empresa basta la membresía.
+- **Plantillas**: Ventas, Administración y Dirección. Los permisos de una función son los de su plantilla más los ajustes
+  de la empresa; una función sin plantilla empieza sin permisos. Así se conserva que un permiso nuevo tome su valor sin
+  migrar datos. La función con plantilla Dirección es la de sistema: una sola por empresa (índice único parcial),
+  conserva los candados y siempre exige segundo factor. A ella se amarra también la regla del PR 7 de que siempre quede
+  alguien de Dirección.
+- El alta, el cambio de nombre y el borrado de funciones (API y pantalla) quedan fuera del S1: el modelo ya los admite
+  y se agregan cuando el negocio lo pida. Si se borra una función, sus ajustes se van con ella (`ON DELETE CASCADE`).
+- `Permiso` tiene los 9 valores de D5 y vive en `Zurqen.Nucleo.Contratos`, porque los demás módulos protegen sus
+  endpoints con él. Cada sprint agrega los suyos con su descripción en `CatalogoDePermisos` y su valor en cada
+  plantilla. Candados: los cuatro de la fila "Datos de la empresa, CSD y e.firma, usuarios y permisos", incluido
+  `ConfigurarEmpresa` (D5 mencionaba tres).
+- `nucleo.permisos_de_funcion` guarda una fila por ajuste (`funcion_id`, `permiso`, `concedido`) y solo lo que difiere de
+  la plantilla. Un nombre de permiso que ya no existe se ignora al leer, así que retirar un permiso no rompe nada.
+- `RequerirPermiso` (en `Zurqen.Compartido`) declara la política `Permiso:<nombre>`, que el proveedor de políticas del
+  Núcleo arma sobre la predeterminada. Combinar `RequireAuthorization()` con un objeto `AuthorizationPolicy` hace que
+  ASP.NET Core descarte la predeterminada: el endpoint dejaba de exigir el cambio de contraseña temporal y el segundo
+  factor, y las pruebas lo detectaron.
+- `AccesoActual` lee una sola vez por petición la persona, su membresía, las funciones y los ajustes; de ahí salen los
+  permisos y el segundo factor obligatorio. Si faltan a la vez el segundo factor y el permiso, el 403 explica primero el
+  segundo factor.
+- `GET /permisos` regresa el catálogo (grupo, nombre y descripción de cada permiso) y las funciones con su plantilla. La
+  pantalla dibuja lo que llega y no tiene nombres de permisos propios, así que un permiso nuevo solo toca el backend.
+- `PUT /permisos` recibe, por id de función, la lista completa de sus permisos y si exige segundo factor; las funciones
+  que no se mandan no cambian. Un candado responde 422 sin guardar nada y una función que no es de la empresa, 400. Si
+  nada cambia, no se guarda ni se registra. La bitácora (`permisos.cambiados`, entidad `permisos-de-funcion`) lleva id,
+  nombre, permisos y segundo factor de las funciones que cambiaron.
+- La pantalla edita una función a la vez (selector arriba, permisos agrupados abajo) en lugar de una tabla de todas
+  contra todas, que no cabe con más funciones ni en el teléfono. Marca los candados, lo que difiere de la plantilla y
+  las funciones con cambios sin guardar.
+- `GET sesion` regresa las funciones (id y nombre) y los permisos efectivos. El frontend oculta Facturación sin
+  `VerFacturas` y Configuración sin ninguno de sus permisos, y vuelve a leer la sesión en cada cambio de página: un
+  ajuste o un segundo factor que se volvió obligatorio aplica en el siguiente clic aunque la página no llame a la API.
+- `GET /bitacora` ya exige `VerBitacora`, y las series, `AdministrarSeries`.
 
 ### PR 7 · `feat/nucleo-usuarios` — RF-NUC-03, RF-NUC-05
 
 - `/api/v1/nucleo/usuarios`: listar, alta con contraseña temporal, cambiar funciones, desactivar (cierra sus sesiones al
   cambiar el sello de seguridad) y restablecer contraseña. Solo con `AdministrarUsuarios`.
-- Reglas en el dominio: nadie se quita a sí mismo la función de Dirección, y siempre queda al menos una persona activa
-  de Dirección (422).
+- Reglas en el dominio: nadie se quita a sí mismo la función de Dirección (la de plantilla Dirección), y siempre queda
+  al menos una persona activa con ella (422). Las funciones se asignan por id, solo de la propia empresa.
 - Cada cambio va a la bitácora con antes y después.
 - Frontend: Configuración › Usuarios (lista, alta, funciones, desactivar, contraseña temporal que se muestra una vez).
 - Pruebas: 403 para Ventas, reglas de la última persona de Dirección, que una persona desactivada pierda la sesión.
