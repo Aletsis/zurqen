@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Nucleo.Aplicacion.Funciones;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Dominio.Usuarios;
 
@@ -18,7 +19,8 @@ public sealed class ManejadorDelSegundoFactor(
     IUsuarioActual usuarioActual,
     IEmpresaActual empresaActual,
     IUsuariosRepositorio usuarios,
-    IMembresiasRepositorio membresias)
+    IMembresiasRepositorio membresias,
+    IFuncionesRepositorio funciones)
     : AuthorizationHandler<RequisitoDeSegundoFactor>
 {
     protected override async Task HandleRequirementAsync(
@@ -45,7 +47,7 @@ public sealed class ManejadorDelSegundoFactor(
             return;
         }
 
-        if (ReglaDeSegundoFactor.DebeActivar(usuario, membresia, ReglaDeSegundoFactor.SinAjustes))
+        if (ReglaDeSegundoFactor.DebeActivar(usuario, await funciones.DeAsync(membresia, CancellationToken.None)))
         {
             context.Fail(new AuthorizationFailureReason(this, MensajesDeSegundoFactor.Obligatorio));
             return;

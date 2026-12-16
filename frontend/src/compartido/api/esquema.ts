@@ -201,8 +201,11 @@ export interface components {
             version: string;
             baseDeDatos: string;
         };
-        /** @enum {unknown} */
-        Funcion: "Ventas" | "Administracion" | "Direccion";
+        FuncionDeSesionDto: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+        };
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -273,7 +276,7 @@ export interface components {
         SesionDto: {
             usuario: components["schemas"]["UsuarioDeSesionDto"];
             empresa: components["schemas"]["EmpresaDeSesionDto"];
-            funciones: components["schemas"]["Funcion"][];
+            funciones: components["schemas"]["FuncionDeSesionDto"][];
             debeCambiarContrasena: boolean;
             segundoFactor: components["schemas"]["SegundoFactorDeSesionDto"];
         };

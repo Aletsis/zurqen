@@ -1,11 +1,13 @@
-using System.Net;
 using System.Net.Http.Json;
+using System.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Dominio.Bitacora;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
 using Zurqen.Nucleo.Infraestructura.Datos;
@@ -45,7 +47,8 @@ public sealed class BitacoraApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
             .Cifrar(usuario, ContrasenaDeVentas));
         await using NucleoDbContext db = Contexto(empresaId);
         db.Usuarios.Add(usuario);
-        db.Membresias.Add(Membresia.Crear(usuario.Id, [Funcion.Ventas]).Valor);
+        var ventas = await db.Funciones.Where(f => f.Plantilla == Plantilla.Ventas).Select(f => f.Id).SingleAsync();
+        db.Membresias.Add(Membresia.Crear(usuario.Id, [ventas]).Valor);
         await db.SaveChangesAsync();
         return usuario.Correo.Valor;
     }

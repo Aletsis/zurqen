@@ -5,6 +5,7 @@ using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Dominio.Bitacora;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Tests.Soporte;
 
@@ -21,7 +22,7 @@ public sealed class ListarBitacoraManejadorTests
     private ListarBitacoraManejador Manejador(Guid? empresa = null, Guid? usuario = null)
     {
         var contexto = new ContextoFijo(empresa ?? empresaId, usuario ?? usuarioId);
-        return new ListarBitacoraManejador(contexto, contexto, membresias, repositorio);
+        return new ListarBitacoraManejador(contexto, contexto, membresias, membresias.Funciones, repositorio);
     }
 
     private static RegistroConUsuario Registro(
@@ -34,9 +35,9 @@ public sealed class ListarBitacoraManejadorTests
     }
 
     [Theory]
-    [InlineData(Funcion.Direccion)]
-    [InlineData(Funcion.Administracion)]
-    public async Task Direccion_y_administracion_la_consultan_con_el_usuario_y_el_json(Funcion funcion)
+    [InlineData(Plantilla.Direccion)]
+    [InlineData(Plantilla.Administracion)]
+    public async Task Direccion_y_administracion_la_consultan_con_el_usuario_y_el_json(Plantilla funcion)
     {
         membresias.Agregar(empresaId, usuarioId, funcion);
         var deAna = Registro(usuarioId, """{"activo":false}""", """{"activo":true}""", "Ana López", "ana@empresa.mx");
@@ -66,7 +67,7 @@ public sealed class ListarBitacoraManejadorTests
     [Fact]
     public async Task Pasa_los_filtros_y_la_pagina_al_repositorio()
     {
-        membresias.Agregar(empresaId, usuarioId, Funcion.Direccion);
+        membresias.Agregar(empresaId, usuarioId, Plantilla.Direccion);
         var persona = Guid.CreateVersion7();
         var desde = new DateTimeOffset(2027, 1, 4, 0, 0, 0, TimeSpan.FromHours(-6));
         var hasta = desde.AddDays(1);
@@ -85,7 +86,7 @@ public sealed class ListarBitacoraManejadorTests
     [InlineData("   ")]
     public async Task Una_accion_vacia_no_filtra(string accion)
     {
-        membresias.Agregar(empresaId, usuarioId, Funcion.Direccion);
+        membresias.Agregar(empresaId, usuarioId, Plantilla.Direccion);
 
         await Manejador().ManejarAsync(new ListarBitacora(Accion: accion), default);
 
@@ -95,7 +96,7 @@ public sealed class ListarBitacoraManejadorTests
     [Fact]
     public async Task Si_hay_mas_registros_entrega_el_cursor_del_ultimo()
     {
-        membresias.Agregar(empresaId, usuarioId, Funcion.Direccion);
+        membresias.Agregar(empresaId, usuarioId, Plantilla.Direccion);
         repositorio.Registros.AddRange([Registro(null), Registro(null), Registro(null)]);
 
         var pagina = (await Manejador().ManejarAsync(new ListarBitacora(Limite: 2), default)).Valor;
@@ -107,7 +108,7 @@ public sealed class ListarBitacoraManejadorTests
     [Fact]
     public async Task Ventas_no_la_puede_ver()
     {
-        membresias.Agregar(empresaId, usuarioId, Funcion.Ventas);
+        membresias.Agregar(empresaId, usuarioId, Plantilla.Ventas);
 
         var error = (await Manejador().ManejarAsync(new ListarBitacora(), default)).Error;
 
@@ -118,16 +119,16 @@ public sealed class ListarBitacoraManejadorTests
     [Fact]
     public async Task Sin_sesion_o_sin_membresia_activa_no_es_valido()
     {
-        membresias.Agregar(empresaId, usuarioId, Funcion.Direccion);
+        membresias.Agregar(empresaId, usuarioId, Plantilla.Direccion);
         var inactiva = Guid.CreateVersion7();
-        membresias.Agregar(empresaId, inactiva, Funcion.Direccion).Desactivar();
+        membresias.Agregar(empresaId, inactiva, Plantilla.Direccion).Desactivar();
         var esperado = new ErrorDeAutenticacion(MensajesDeSesion.SesionNoValida);
 
         var sinUsuario = (await new ListarBitacoraManejador(
-            new ContextoFijo(empresaId, null), new ContextoFijo(empresaId, null), membresias, repositorio)
+            new ContextoFijo(empresaId, null), new ContextoFijo(empresaId, null), membresias, membresias.Funciones, repositorio)
             .ManejarAsync(new ListarBitacora(), default)).Error;
         var sinEmpresa = (await new ListarBitacoraManejador(
-            new ContextoFijo(null, usuarioId), new ContextoFijo(null, usuarioId), membresias, repositorio)
+            new ContextoFijo(null, usuarioId), new ContextoFijo(null, usuarioId), membresias, membresias.Funciones, repositorio)
             .ManejarAsync(new ListarBitacora(), default)).Error;
         var deOtraEmpresa = (await Manejador(empresa: Guid.CreateVersion7()).ManejarAsync(new ListarBitacora(), default)).Error;
         var deInactiva = (await Manejador(usuario: inactiva).ManejarAsync(new ListarBitacora(), default)).Error;
@@ -141,7 +142,7 @@ public sealed class ListarBitacoraManejadorTests
     [InlineData(1)]
     public async Task Desde_debe_ser_anterior_a_hasta(int minutosDeMas)
     {
-        membresias.Agregar(empresaId, usuarioId, Funcion.Direccion);
+        membresias.Agregar(empresaId, usuarioId, Plantilla.Direccion);
         var desde = DateTimeOffset.UtcNow;
 
         var error = Assert.IsType<ErrorDeValidacion>((await Manejador()
@@ -154,7 +155,7 @@ public sealed class ListarBitacoraManejadorTests
     [Fact]
     public async Task Un_cursor_o_limite_invalido_responde_por_campo()
     {
-        membresias.Agregar(empresaId, usuarioId, Funcion.Direccion);
+        membresias.Agregar(empresaId, usuarioId, Plantilla.Direccion);
 
         var cursor = Assert.IsType<ErrorDeValidacion>(
             (await Manejador().ManejarAsync(new ListarBitacora(Cursor: "no-es-cursor"), default)).Error);

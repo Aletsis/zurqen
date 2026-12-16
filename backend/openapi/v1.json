@@ -858,12 +858,21 @@
           }
         }
       },
-      "Funcion": {
-        "enum": [
-          "Ventas",
-          "Administracion",
-          "Direccion"
-        ]
+      "FuncionDeSesionDto": {
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        }
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -1184,7 +1193,7 @@
           "funciones": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Funcion"
+              "$ref": "#/components/schemas/FuncionDeSesionDto"
             }
           },
           "debeCambiarContrasena": {

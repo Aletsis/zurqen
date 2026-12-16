@@ -1,10 +1,11 @@
 using System.Text.Json;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Nucleo.Aplicacion.Funciones;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Dominio.Bitacora;
-using Zurqen.Nucleo.Dominio.Usuarios;
+using Zurqen.Nucleo.Dominio.Funciones;
 
 namespace Zurqen.Nucleo.Aplicacion.Bitacora;
 
@@ -60,6 +61,7 @@ public sealed class ListarBitacoraManejador(
     IUsuarioActual usuarioActual,
     IEmpresaActual empresaActual,
     IMembresiasRepositorio membresias,
+    IFuncionesRepositorio funciones,
     IBitacoraRepositorio bitacora)
     : IManejador<ListarBitacora, Pagina<RegistroDeBitacoraDto>>
 {
@@ -67,7 +69,7 @@ public sealed class ListarBitacoraManejador(
     /// Mientras llega el permiso <c>VerBitacora</c> (RF-NUC-03, PR 6), las funciones que lo tienen en la matriz
     /// predeterminada.
     /// </summary>
-    private static readonly Funcion[] FuncionesQueLaVen = [Funcion.Direccion, Funcion.Administracion];
+    private static readonly Plantilla[] FuncionesQueLaVen = [Plantilla.Direccion, Plantilla.Administracion];
 
     public async Task<Resultado<Pagina<RegistroDeBitacoraDto>>> ManejarAsync(
         ListarBitacora consulta, CancellationToken ct)
@@ -79,7 +81,7 @@ public sealed class ListarBitacoraManejador(
             return new ErrorDeAutenticacion(MensajesDeSesion.SesionNoValida);
         }
 
-        if (!membresia.Funciones.Any(FuncionesQueLaVen.Contains))
+        if (!(await funciones.DeAsync(membresia, ct)).Any(f => f.Plantilla is { } p && FuncionesQueLaVen.Contains(p)))
         {
             return new ErrorDeAcceso(MensajesDeBitacora.SinPermiso);
         }

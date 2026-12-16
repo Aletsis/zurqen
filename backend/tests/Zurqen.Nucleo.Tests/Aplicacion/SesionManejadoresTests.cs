@@ -1,6 +1,7 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Sesion;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Tests.Soporte;
 
@@ -241,7 +242,8 @@ public sealed class ObtenerSesionManejadorTests
     private ObtenerSesionManejador Manejador(Guid? empresaId, Guid? usuarioId)
     {
         var contexto = new ContextoFijo(empresaId, usuarioId);
-        return new ObtenerSesionManejador(contexto, contexto, usuarios, membresias, empresas, autenticador);
+        return new ObtenerSesionManejador(
+            contexto, contexto, usuarios, membresias, membresias.Funciones, empresas, autenticador);
     }
 
     private (Usuario Usuario, Guid EmpresaId, Membresia Membresia) PersonaConEmpresa()
@@ -250,7 +252,7 @@ public sealed class ObtenerSesionManejadorTests
         usuarios.Agregar(usuario);
         var empresa = Crear.Empresa();
         empresas.Agregar(empresa);
-        var membresia = membresias.Agregar(empresa.Id, usuario.Id, Funcion.Administracion, Funcion.Direccion);
+        var membresia = membresias.Agregar(empresa.Id, usuario.Id, Plantilla.Administracion, Plantilla.Direccion);
         return (usuario, empresa.Id, membresia);
     }
 
@@ -264,7 +266,12 @@ public sealed class ObtenerSesionManejadorTests
 
         Assert.Equal(new UsuarioDeSesionDto(usuario.Id, "ana@empresa.mx", "Ana López"), sesion.Usuario);
         Assert.Equal(new EmpresaDeSesionDto(empresaId, "ABC010101AB1", "ABC SA DE CV"), sesion.Empresa);
-        Assert.Equal([Funcion.Administracion, Funcion.Direccion], sesion.Funciones);
+        Assert.Equal(
+            [
+                new FuncionDeSesionDto(membresias.Funciones.De(empresaId, Plantilla.Administracion).Id, "Administración"),
+                new FuncionDeSesionDto(membresias.Funciones.De(empresaId, Plantilla.Direccion).Id, "Dirección"),
+            ],
+            sesion.Funciones);
         Assert.True(sesion.DebeCambiarContrasena);
         Assert.Equal(new SegundoFactorDeSesionDto(false, true, true, 0), sesion.SegundoFactor);
         Assert.Equal(0, autenticador.Cerradas);
@@ -278,7 +285,7 @@ public sealed class ObtenerSesionManejadorTests
         usuarios.Agregar(usuario);
         var empresa = Crear.Empresa();
         empresas.Agregar(empresa);
-        membresias.Agregar(empresa.Id, usuario.Id, Funcion.Direccion);
+        membresias.Agregar(empresa.Id, usuario.Id, Plantilla.Direccion);
 
         var sesion = (await Manejador(empresa.Id, usuario.Id).ManejarAsync(new ObtenerSesion(), default)).Valor;
 
@@ -292,7 +299,7 @@ public sealed class ObtenerSesionManejadorTests
         usuarios.Agregar(usuario);
         var empresa = Crear.Empresa();
         empresas.Agregar(empresa);
-        membresias.Agregar(empresa.Id, usuario.Id, Funcion.Ventas);
+        membresias.Agregar(empresa.Id, usuario.Id, Plantilla.Ventas);
 
         var sesion = (await Manejador(empresa.Id, usuario.Id).ManejarAsync(new ObtenerSesion(), default)).Valor;
 

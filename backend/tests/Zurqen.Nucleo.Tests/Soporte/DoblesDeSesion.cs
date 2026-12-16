@@ -1,9 +1,11 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Nucleo.Aplicacion.Empresas;
+using Zurqen.Nucleo.Aplicacion.Funciones;
 using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Dominio.Empresas;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 
 namespace Zurqen.Nucleo.Tests.Soporte;
@@ -35,6 +37,9 @@ internal sealed class MembresiasEnMemoria : IMembresiasRepositorio
 {
     public List<Membresia> Guardadas { get; } = [];
 
+    /// <summary>Las funciones de las empresas de estas membresías.</summary>
+    public FuncionesEnMemoria Funciones { get; } = new();
+
     public Task<Membresia?> ObtenerAsync(Guid empresaId, Guid usuarioId, CancellationToken ct) =>
         Task.FromResult(Guardadas.SingleOrDefault(m => m.EmpresaId == empresaId && m.UsuarioId == usuarioId));
 
@@ -44,13 +49,56 @@ internal sealed class MembresiasEnMemoria : IMembresiasRepositorio
 
     public void Agregar(Membresia membresia) => Guardadas.Add(membresia);
 
-    public Membresia Agregar(Guid empresaId, Guid usuarioId, params Funcion[] funciones)
+    public Membresia Agregar(Guid empresaId, Guid usuarioId, params Plantilla[] funciones)
     {
-        var membresia = Membresia.Crear(usuarioId, funciones.Length > 0 ? funciones : [Funcion.Ventas]).Valor;
+        var membresia = Membresia.Crear(usuarioId, Funciones.Ids(empresaId, funciones)).Valor;
         membresia.AsignarEmpresa(empresaId);
         Guardadas.Add(membresia);
         return membresia;
     }
+}
+
+/// <summary>
+/// Funciones de varias empresas. Como la RLS real, <see cref="ListarAsync"/> regresa solo las de la empresa activa
+/// (<see cref="EmpresaActiva"/>) o, si no se fijó, todas.
+/// </summary>
+internal sealed class FuncionesEnMemoria : IFuncionesRepositorio
+{
+    public List<Funcion> Guardadas { get; } = [];
+
+    public Guid? EmpresaActiva { get; set; }
+
+    public int Lecturas { get; private set; }
+
+    public Task<IReadOnlyList<Funcion>> ListarAsync(CancellationToken ct)
+    {
+        Lecturas++;
+        return Task.FromResult(Funcion.EnOrden(
+            Guardadas.Where(f => EmpresaActiva is not { } id || f.EmpresaId == id)));
+    }
+
+    public void Agregar(Funcion funcion) => Guardadas.Add(funcion);
+
+    /// <summary>Las funciones de sistema de la empresa, creadas la primera vez que se piden.</summary>
+    public IReadOnlyList<Funcion> DeSistema(Guid empresaId)
+    {
+        if (!Guardadas.Any(f => f.EmpresaId == empresaId))
+        {
+            foreach (var funcion in Funcion.DeSistema())
+            {
+                funcion.AsignarEmpresa(empresaId);
+                Guardadas.Add(funcion);
+            }
+        }
+
+        return Guardadas.Where(f => f.EmpresaId == empresaId && f.Plantilla is not null).ToList();
+    }
+
+    public Funcion De(Guid empresaId, Plantilla plantilla) => DeSistema(empresaId).Single(f => f.Plantilla == plantilla);
+
+    /// <summary>Ids de las funciones de sistema con esas plantillas (Ventas si no se indica ninguna).</summary>
+    public List<Guid> Ids(Guid empresaId, params Plantilla[] plantillas) =>
+        (plantillas.Length > 0 ? plantillas : [Plantilla.Ventas]).Select(p => De(empresaId, p).Id).ToList();
 }
 
 internal sealed class EmpresasEnMemoria : IEmpresasRepositorio, IActivacionDeEmpresa

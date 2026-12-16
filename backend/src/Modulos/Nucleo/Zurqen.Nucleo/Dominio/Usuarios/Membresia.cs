@@ -1,55 +1,62 @@
 using Zurqen.Compartido.Dominio;
+using Zurqen.Nucleo.Dominio.Funciones;
 
 namespace Zurqen.Nucleo.Dominio.Usuarios;
 
 /// <summary>
-/// Acceso de una persona a una empresa, con una o varias funciones (RF-NUC-03). Sin una membresía activa la persona
-/// no puede entrar a esa empresa.
+/// Acceso de una persona a una empresa, con una o varias de las funciones de esa empresa (RF-NUC-03). Sin una
+/// membresía activa la persona no puede entrar a esa empresa.
 /// </summary>
 public sealed class Membresia : EntidadDeEmpresa
 {
-    private List<Funcion> funciones = [];
+    private readonly List<FuncionDeMembresia> funciones = [];
 
     /// <summary>Para EF Core.</summary>
     private Membresia()
     {
     }
 
-    private Membresia(Guid usuarioId, List<Funcion> funciones)
+    private Membresia(Guid usuarioId, IEnumerable<Guid> funcionIds)
     {
         UsuarioId = usuarioId;
-        this.funciones = funciones;
+        funciones.AddRange(funcionIds.Select(id => new FuncionDeMembresia(Id, id)));
     }
 
     public Guid UsuarioId { get; private set; }
 
-    /// <summary>Sin repetir y en el orden de <see cref="Funcion"/>.</summary>
-    public IReadOnlyList<Funcion> Funciones => funciones;
+    public IReadOnlyCollection<FuncionDeMembresia> Funciones => funciones;
+
+    /// <summary>Ids de sus funciones, sin repetir y ordenados.</summary>
+    public IReadOnlyList<Guid> FuncionIds => funciones.Select(f => f.FuncionId).Order().ToList();
 
     public bool Activa { get; private set; } = true;
 
-    public static Resultado<Membresia> Crear(Guid usuarioId, IEnumerable<Funcion> funciones)
+    /// <summary>
+    /// <paramref name="funcionIds"/> deben ser de funciones de la empresa: la llave foránea
+    /// (<c>empresa_id</c>, <c>funcion_id</c>) rechaza las de otra.
+    /// </summary>
+    public static Resultado<Membresia> Crear(Guid usuarioId, IEnumerable<Guid> funcionIds)
     {
         if (usuarioId == Guid.Empty)
         {
             throw new ArgumentException("El id de usuario no puede ser vacío.", nameof(usuarioId));
         }
 
-        var lista = funciones.Distinct().Order().ToList();
+        var lista = funcionIds.Distinct().ToList();
         if (lista.Count == 0)
         {
-            return ErrorDeValidacion.EnCampo("funciones", "Elige al menos una función.");
+            return ErrorDeValidacion.EnCampo("funciones", MensajesDeFunciones.SinFunciones);
         }
 
-        if (!lista.All(Enum.IsDefined))
+        if (lista.Contains(Guid.Empty))
         {
-            return ErrorDeValidacion.EnCampo("funciones", "Una de las funciones no existe.");
+            return ErrorDeValidacion.EnCampo("funciones", MensajesDeFunciones.FuncionNoExiste);
         }
 
         return new Membresia(usuarioId, lista);
     }
 
-    public bool Tiene(Funcion funcion) => funciones.Contains(funcion);
+    public bool Tiene(Guid funcionId) => funciones.Any(f => f.FuncionId == funcionId);
 
     public void Desactivar() => Activa = false;
 }

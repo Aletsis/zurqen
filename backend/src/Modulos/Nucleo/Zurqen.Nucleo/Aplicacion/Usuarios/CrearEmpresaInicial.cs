@@ -1,15 +1,18 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Empresas;
+using Zurqen.Nucleo.Aplicacion.Funciones;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Dominio.Empresas;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 
 namespace Zurqen.Nucleo.Aplicacion.Usuarios;
 
 /// <summary>
 /// Alta de una empresa y de su primera persona de Dirección con una contraseña temporal (comando
-/// <c>crear-empresa-inicial</c> del Worker, S1 D10). Las demás personas las da de alta Dirección (PR 7).
+/// <c>crear-empresa-inicial</c> del Worker, S1 D10). La empresa nace con sus funciones de sistema (Ventas,
+/// Administración y Dirección); las demás personas las da de alta Dirección (PR 7).
 /// </summary>
 public sealed record CrearEmpresaInicial(
     string? Rfc,
@@ -25,6 +28,7 @@ public sealed class CrearEmpresaInicialManejador(
     IEmpresasRepositorio empresas,
     IUsuariosRepositorio usuarios,
     IMembresiasRepositorio membresias,
+    IFuncionesRepositorio funciones,
     IActivacionDeEmpresa activacion,
     IContrasenas contrasenas,
     IGeneradorDeContrasenas generador,
@@ -47,11 +51,17 @@ public sealed class CrearEmpresaInicialManejador(
 
         var contrasenaTemporal = generador.Generar();
         usuario.Valor.AsignarContrasenaTemporal(contrasenas.Cifrar(usuario.Valor, contrasenaTemporal));
-        var membresia = Membresia.Crear(usuario.Valor.Id, [Funcion.Direccion]).Valor;
+        var deSistema = Funcion.DeSistema();
+        var membresia = Membresia.Crear(usuario.Valor.Id, deSistema.Where(f => f.EsDireccion).Select(f => f.Id)).Valor;
 
         // RLS exige que la empresa de cada fila nueva sea la activa, incluida la propia empresa.
         activacion.Activar(empresa.Valor.Id);
         empresas.Agregar(empresa.Valor);
+        foreach (var funcion in deSistema)
+        {
+            funciones.Agregar(funcion);
+        }
+
         usuarios.Agregar(usuario.Valor);
         membresias.Agregar(membresia);
 
