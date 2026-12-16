@@ -52,7 +52,7 @@ public sealed partial class AutenticadorDeIdentity(
         }
 
         return await RegistrarIntentoFallidoAsync(usuario.Usuario) is { } hasta
-            ? new VerificacionDeCredenciales.Bloqueadas(hasta)
+            ? new VerificacionDeCredenciales.RecienBloqueadas(usuario.Usuario, hasta)
             : new VerificacionDeCredenciales.Incorrectas();
     }
 

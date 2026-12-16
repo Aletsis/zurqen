@@ -1,3 +1,9 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Zurqen.Compartido.Infraestructura;
+using Zurqen.Nucleo.Dominio.Bitacora;
+using Zurqen.Nucleo.Infraestructura.Datos;
+
 namespace Zurqen.Worker.Tests;
 
 /// <summary>S1 D10: comandos de consola del Worker contra zurqen_test con el rol de la app.</summary>
@@ -14,6 +20,45 @@ public sealed class ComandosTests
         string[] args = ["--environment", "Development", $"--ConnectionStrings:Zurqen={Cadena}", .. argumentos];
         var codigo = await HostDelWorker.EjecutarAsync(args, salida, errores, default);
         return (codigo, salida.ToString(), errores.ToString());
+    }
+
+    private static NucleoDbContext Contexto(Guid? empresaId, Guid? usuarioId)
+    {
+        var empresa = new EmpresaActual();
+        var usuario = new UsuarioActual();
+        if (empresaId is { } e)
+        {
+            empresa.Establecer(e);
+        }
+
+        if (usuarioId is { } u)
+        {
+            usuario.Establecer(u);
+        }
+
+        var builder = new DbContextOptionsBuilder<NucleoDbContext>();
+        builder.UsarZurqen(Cadena, empresa, NucleoDbContext.Esquema, usuario);
+        return new NucleoDbContext(builder.Options);
+    }
+
+    /// <summary>Los registros de bitácora de la empresa de la persona con ese correo, del más antiguo al más reciente.</summary>
+    private static async Task<List<RegistroDeBitacora>> BitacoraDe(string correo)
+    {
+        Guid usuarioId, empresaId;
+        await using (var db = Contexto(null, null))
+        {
+            usuarioId = (await db.Database
+                .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM nucleo.buscar_usuario_para_inicio_de_sesion({correo})")
+                .ToListAsync()).Single();
+        }
+
+        await using (var db = Contexto(null, usuarioId))
+        {
+            empresaId = (await db.Membresias.SingleAsync()).EmpresaId;
+        }
+
+        await using var deLaEmpresa = Contexto(empresaId, null);
+        return await deLaEmpresa.Bitacora.OrderBy(r => r.Id).ToListAsync();
     }
 
     private static string[] Lineas(string texto) => texto.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
@@ -111,6 +156,23 @@ public sealed class ComandosTests
         Assert.Equal(
             [$"Se quitó el segundo factor de {correo}.", "Si su función lo exige, ZURQEN le pedirá activarlo de nuevo al entrar."],
             Lineas(salida));
+    }
+
+    [Fact]
+    public async Task RF_NUC_05_restablecer_segundo_factor_queda_en_la_bitacora_como_comando_de_consola()
+    {
+        var correo = $"worker-{Guid.NewGuid():N}@prueba.mx";
+        await CrearEmpresa(correo);
+
+        await Ejecutar("restablecer-segundo-factor", "--correo", correo);
+
+        var registro = Assert.Single(await BitacoraDe(correo));
+        Assert.Equal("segundo-factor.restablecido", registro.Accion);
+        Assert.Equal("usuario", registro.Entidad);
+        Assert.Equal(OrigenDeRegistro.Consola, registro.Origen);
+        Assert.Null(registro.UsuarioId);
+        Assert.Null(registro.Ip);
+        Assert.False(JsonDocument.Parse(registro.Despues!).RootElement.GetProperty("activo").GetBoolean());
     }
 
     [Fact]

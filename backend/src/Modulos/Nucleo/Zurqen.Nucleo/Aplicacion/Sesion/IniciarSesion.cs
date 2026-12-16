@@ -13,7 +13,11 @@ public sealed record IniciarSesion(string? Correo, string? Contrasena);
 /// </summary>
 public sealed record SesionIniciada(Guid UsuarioId, Guid EmpresaId, bool RequiereSegundoFactor);
 
-public sealed class IniciarSesionManejador(IAutenticador autenticador, IMembresiasRepositorio membresias)
+public sealed class IniciarSesionManejador(
+    IAutenticador autenticador,
+    IMembresiasRepositorio membresias,
+    BitacoraDeSesion bitacora,
+    IUnidadDeTrabajo unidadDeTrabajo)
     : IManejador<IniciarSesion, SesionIniciada>
 {
     public async Task<Resultado<SesionIniciada>> ManejarAsync(IniciarSesion comando, CancellationToken ct)
@@ -40,6 +44,13 @@ public sealed class IniciarSesionManejador(IAutenticador autenticador, IMembresi
             return new ErrorDeBloqueo(MensajesDeSesion.CuentaBloqueada, bloqueo.Hasta);
         }
 
+        if (verificacion is VerificacionDeCredenciales.RecienBloqueadas recien)
+        {
+            var registrado = await bitacora.RegistrarBloqueoAsync(
+                recien.Usuario, empresaId: null, recien.Hasta, MotivoDeBloqueo.Contrasena, ct);
+            return registrado.Error ?? new ErrorDeBloqueo(MensajesDeSesion.CuentaBloqueada, recien.Hasta);
+        }
+
         if (verificacion is not VerificacionDeCredenciales.Correctas { Usuario: var usuario })
         {
             return new ErrorDeAutenticacion(MensajesDeSesion.CredencialesIncorrectas);
@@ -63,6 +74,13 @@ public sealed class IniciarSesionManejador(IAutenticador autenticador, IMembresi
         {
             await autenticador.AbrirInicioPendienteAsync(usuario, empresaId);
             return new SesionIniciada(usuario.Id, empresaId, RequiereSegundoFactor: true);
+        }
+
+        // Con segundo factor, el inicio se registra al verificar el código (CompletarInicioDeSesion).
+        bitacora.RegistrarInicio(usuario, empresaId, MetodoDeInicio.Contrasena);
+        if ((await unidadDeTrabajo.GuardarCambiosAsync(ct)).Error is { } error)
+        {
+            return error;
         }
 
         await autenticador.AbrirSesionAsync(usuario, empresaId);

@@ -1,3 +1,5 @@
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Contratos.Bitacora;
 using Zurqen.Nucleo.Infraestructura.Bitacora;
 
@@ -20,4 +22,18 @@ internal sealed class BitacoraEnMemoria(EmpresasEnMemoria? empresas = null) : IB
             SerializadorDeBitacora.Serializar(antes),
             SerializadorDeBitacora.Serializar(despues),
             empresas?.Activa));
+}
+
+/// <summary>Dobles para armar <see cref="BitacoraDeSesion"/> y revisar lo que registró.</summary>
+internal sealed class DoblesDeBitacora(MembresiasEnMemoria membresias, IUnidadDeTrabajo unidadDeTrabajo)
+{
+    public EmpresasEnMemoria Empresas { get; } = new();
+
+    public BitacoraEnMemoria Bitacora { get; private set; } = null!;
+
+    public BitacoraDeSesion Crear()
+    {
+        Bitacora = new BitacoraEnMemoria(Empresas);
+        return new BitacoraDeSesion(Bitacora, Empresas, membresias, unidadDeTrabajo);
+    }
 }

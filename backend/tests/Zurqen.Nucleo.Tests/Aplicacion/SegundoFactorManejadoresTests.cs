@@ -15,6 +15,7 @@ public sealed class ActivacionDelSegundoFactorTests
     private readonly TotpFalso totp = new();
     private readonly UnidadDeTrabajoFalsa unidadDeTrabajo = new();
     private readonly AutenticadorFalso autenticador = new();
+    private readonly BitacoraEnMemoria bitacora = new();
     private readonly Guid empresaId = Guid.CreateVersion7();
 
     private Usuario Persona(Usuario? usuario = null)
@@ -29,7 +30,7 @@ public sealed class ActivacionDelSegundoFactorTests
 
     private ConfirmarActivacionManejador Confirmar(Guid? usuarioId, Guid? empresa = null) =>
         new(new ContextoFijo(empresa ?? empresaId, usuarioId), new ContextoFijo(empresa ?? empresaId, usuarioId),
-            usuarios, totp, new CodigosFalsos(), unidadDeTrabajo, autenticador);
+            usuarios, totp, new CodigosFalsos(), unidadDeTrabajo, autenticador, bitacora);
 
     [Fact]
     public async Task Iniciar_guarda_una_clave_nueva_y_entrega_la_uri_y_la_clave_para_la_app()
@@ -117,6 +118,25 @@ public sealed class ActivacionDelSegundoFactorTests
         Assert.Equal([(usuario, empresaId)], autenticador.Abiertas);
     }
 
+    [Fact]
+    public async Task RF_NUC_05_la_activacion_queda_en_la_bitacora_sin_la_clave_ni_los_codigos()
+    {
+        var usuario = Persona();
+        await Iniciar(usuario.Id).ManejarAsync(new IniciarActivacion(), default);
+
+        await Confirmar(usuario.Id).ManejarAsync(new ConfirmarActivacion("123456"), default);
+
+        Assert.Equal(
+            [new RegistroPedido(
+                "segundo-factor.activado",
+                "usuario",
+                usuario.Id,
+                """{"activo":false,"codigosDeRecuperacionRestantes":0}""",
+                """{"activo":true,"codigosDeRecuperacionRestantes":3}""",
+                null)],
+            bitacora.Registros);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -146,6 +166,7 @@ public sealed class ActivacionDelSegundoFactorTests
         Assert.Equal([MensajesDeSegundoFactor.CodigoIncorrecto], error.Errores["codigo"]);
         Assert.False(usuario.SegundoFactorActivo);
         Assert.Empty(autenticador.Abiertas);
+        Assert.Empty(bitacora.Registros);
     }
 
     [Fact]
@@ -180,7 +201,7 @@ public sealed class ActivacionDelSegundoFactorTests
         var sinUsuario = (await Confirmar(null).ManejarAsync(new ConfirmarActivacion("123456"), default)).Error;
         var sinEmpresa = (await new ConfirmarActivacionManejador(
                 new ContextoFijo(null, usuario.Id), new ContextoFijo(null, usuario.Id), usuarios, totp,
-                new CodigosFalsos(), unidadDeTrabajo, autenticador)
+                new CodigosFalsos(), unidadDeTrabajo, autenticador, bitacora)
             .ManejarAsync(new ConfirmarActivacion("123456"), default)).Error;
         var deDesactivada = (await Confirmar(desactivada.Id).ManejarAsync(new ConfirmarActivacion("123456"), default)).Error;
 
@@ -196,7 +217,7 @@ public sealed class ActivacionDelSegundoFactorTests
 
         var error = (await new ConfirmarActivacionManejador(
                 new ContextoFijo(empresaId, usuario.Id), new ContextoFijo(empresaId, usuario.Id), usuarios, totp,
-                new CodigosFalsos(), new UnidadDeTrabajoFalsa(falla), autenticador)
+                new CodigosFalsos(), new UnidadDeTrabajoFalsa(falla), autenticador, bitacora)
             .ManejarAsync(new ConfirmarActivacion("123456"), default)).Error;
 
         Assert.Equal(falla, error);
@@ -212,9 +233,14 @@ public sealed class VerificacionDelSegundoFactorTests
     private readonly UnidadDeTrabajoFalsa unidadDeTrabajo = new();
     private readonly TotpFalso totp = new() { Paso = 1001 };
     private readonly Guid empresaId = Guid.CreateVersion7();
+    private DoblesDeBitacora bitacora = null!;
 
-    private CompletarInicioDeSesion Completar(UnidadDeTrabajoFalsa? unidad = null) =>
-        new(autenticador, membresias, unidad ?? unidadDeTrabajo);
+    private CompletarInicioDeSesion Completar(UnidadDeTrabajoFalsa? unidad = null)
+    {
+        unidad ??= unidadDeTrabajo;
+        bitacora = new DoblesDeBitacora(membresias, unidad);
+        return new CompletarInicioDeSesion(autenticador, membresias, unidad, bitacora.Crear());
+    }
 
     private VerificarSegundoFactorManejador Verificar() => new(Completar(), totp);
 
@@ -242,6 +268,9 @@ public sealed class VerificacionDelSegundoFactorTests
         Assert.Equal(1, unidadDeTrabajo.Guardados);
         Assert.Equal([(usuario, empresaId)], autenticador.Abiertas);
         Assert.Equal(0, autenticador.IntentosFallidos);
+        Assert.Equal(
+            [new RegistroPedido("sesion.iniciada", "usuario", usuario.Id, null, """{"metodo":"Autenticador"}""", empresaId)],
+            bitacora.Bitacora.Registros);
     }
 
     [Fact]
@@ -270,6 +299,7 @@ public sealed class VerificacionDelSegundoFactorTests
         Assert.Equal([MensajesDeSegundoFactor.CodigoIncorrecto], error.Errores["codigo"]);
         Assert.Equal(1, autenticador.IntentosFallidos);
         Assert.Equal(0, unidadDeTrabajo.Guardados);
+        Assert.Empty(bitacora.Bitacora.Registros);
     }
 
     [Fact]
@@ -281,6 +311,35 @@ public sealed class VerificacionDelSegundoFactorTests
         var error = (await Verificar().ManejarAsync(new VerificarSegundoFactor("000000"), default)).Error;
 
         Assert.Equal(new ErrorDeBloqueo(MensajesDeSesion.CuentaBloqueada, autenticador.BloqueoNuevo), error);
+    }
+
+    [Fact]
+    public async Task RF_NUC_05_el_codigo_que_bloquea_la_cuenta_queda_en_la_bitacora_de_la_empresa_pendiente()
+    {
+        var usuario = Pendiente();
+        autenticador.IntentosParaBloquear = 1;
+        autenticador.BloqueoNuevo = new DateTimeOffset(2027, 1, 12, 18, 15, 0, TimeSpan.Zero);
+
+        await Verificar().ManejarAsync(new VerificarSegundoFactor("000000"), default);
+
+        Assert.Equal(
+            [new RegistroPedido("sesion.cuenta-bloqueada", "usuario", usuario.Id, null,
+                """{"motivo":"CodigoDelSegundoFactor","bloqueadaHasta":"2027-01-12T18:15:00+00:00"}""", empresaId)],
+            bitacora.Bitacora.Registros);
+        Assert.Equal(1, unidadDeTrabajo.Guardados);
+    }
+
+    [Fact]
+    public async Task Si_no_puede_guardar_el_bloqueo_en_la_bitacora_lo_informa()
+    {
+        Pendiente();
+        autenticador.IntentosParaBloquear = 1;
+        var falla = new ErrorDeConflicto("falló");
+
+        var error = (await new VerificarSegundoFactorManejador(Completar(new UnidadDeTrabajoFalsa(falla)), totp)
+            .ManejarAsync(new VerificarSegundoFactor("000000"), default)).Error;
+
+        Assert.Equal(falla, error);
     }
 
     [Fact]
@@ -395,6 +454,19 @@ public sealed class VerificacionDelSegundoFactorTests
         Assert.Equal(1, autenticador.IntentosFallidos);
     }
 
+    [Fact]
+    public async Task RF_NUC_05_el_inicio_con_codigo_de_recuperacion_registra_cuantos_quedan()
+    {
+        var usuario = Pendiente();
+
+        await Recuperar().ManejarAsync(new UsarCodigoDeRecuperacion("dos"), default);
+
+        Assert.Equal(
+            [new RegistroPedido("sesion.iniciada", "usuario", usuario.Id, null,
+                """{"metodo":"CodigoDeRecuperacion","codigosDeRecuperacionRestantes":2}""", empresaId)],
+            bitacora.Bitacora.Registros);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -415,15 +487,29 @@ public sealed class VerificacionDelSegundoFactorTests
 public sealed class RestablecerSegundoFactorManejadorTests
 {
     private readonly UsuariosEnMemoria usuarios = new();
+    private readonly MembresiasEnMemoria membresias = new();
     private readonly UnidadDeTrabajoFalsa unidadDeTrabajo = new();
+    private readonly EmpresasEnMemoria empresas = new();
+    private readonly BitacoraEnMemoria bitacora;
+    private readonly Guid empresaId = Guid.CreateVersion7();
 
-    private RestablecerSegundoFactorManejador Manejador() => new(usuarios, unidadDeTrabajo);
+    public RestablecerSegundoFactorManejadorTests() => bitacora = new BitacoraEnMemoria(empresas);
+
+    private RestablecerSegundoFactorManejador Manejador(UnidadDeTrabajoFalsa? unidad = null) =>
+        new(usuarios, membresias, empresas, bitacora, unidad ?? unidadDeTrabajo);
+
+    private Usuario Persona()
+    {
+        var usuario = Crear.ConSegundoFactor();
+        usuarios.Agregar(usuario);
+        membresias.Agregar(empresaId, usuario.Id, Funcion.Direccion);
+        return usuario;
+    }
 
     [Fact]
     public async Task Quita_el_segundo_factor_de_la_persona_con_ese_correo()
     {
-        var usuario = Crear.ConSegundoFactor();
-        usuarios.Agregar(usuario);
+        var usuario = Persona();
 
         var restablecido = (await Manejador().ManejarAsync(new RestablecerSegundoFactor(" ANA@empresa.mx"), default)).Valor;
 
@@ -431,6 +517,41 @@ public sealed class RestablecerSegundoFactorManejadorTests
         Assert.False(usuario.SegundoFactorActivo);
         Assert.Equal(usuario.Id, usuarios.UsuarioActivado);
         Assert.Equal(1, unidadDeTrabajo.Guardados);
+    }
+
+    [Fact]
+    public async Task RF_NUC_05_queda_en_la_bitacora_de_su_empresa_con_antes_y_despues()
+    {
+        var usuario = Persona();
+
+        await Manejador().ManejarAsync(new RestablecerSegundoFactor("ana@empresa.mx"), default);
+
+        Assert.Equal(
+            [new RegistroPedido(
+                "segundo-factor.restablecido",
+                "usuario",
+                usuario.Id,
+                """{"activo":true,"codigosDeRecuperacionRestantes":3}""",
+                """{"activo":false,"codigosDeRecuperacionRestantes":0}""",
+                empresaId)],
+            bitacora.Registros);
+    }
+
+    [Fact]
+    public async Task Sin_membresia_activa_no_lo_restablece_porque_no_hay_bitacora_donde_registrarlo()
+    {
+        var usuario = Persona();
+        membresias.Guardadas[0].Desactivar();
+
+        var error = (await Manejador().ManejarAsync(new RestablecerSegundoFactor("ana@empresa.mx"), default)).Error;
+
+        Assert.Equal(
+            new ErrorDeRegla("ana@empresa.mx no tiene acceso activo a ninguna empresa: no hay bitácora donde registrar "
+                + "el cambio, y sin acceso tampoco puede entrar."),
+            error);
+        Assert.True(usuario.SegundoFactorActivo);
+        Assert.Empty(bitacora.Registros);
+        Assert.Equal(0, unidadDeTrabajo.Guardados);
     }
 
     [Fact]
@@ -447,10 +568,10 @@ public sealed class RestablecerSegundoFactorManejadorTests
     [Fact]
     public async Task Informa_si_no_pudo_guardar()
     {
-        usuarios.Agregar(Crear.ConSegundoFactor());
+        Persona();
         var falla = new ErrorDeConflicto("falló");
 
-        var error = (await new RestablecerSegundoFactorManejador(usuarios, new UnidadDeTrabajoFalsa(falla))
+        var error = (await Manejador(new UnidadDeTrabajoFalsa(falla))
             .ManejarAsync(new RestablecerSegundoFactor("ana@empresa.mx"), default)).Error;
 
         Assert.Equal(falla, error);

@@ -28,6 +28,7 @@ public sealed class VerificarSegundoFactorManejador(CompletarInicioDeSesion comp
                 && totp.Verificar(clave, codigo) is { } paso
                 && usuario.UsarPasoDelAutenticador(paso),
             MensajesDeSegundoFactor.CodigoIncorrecto,
+            MetodoDeInicio.Autenticador,
             ct);
     }
 }
@@ -47,21 +48,24 @@ public sealed class UsarCodigoDeRecuperacionManejador(CompletarInicioDeSesion co
         return completar.CompletarAsync(
             usuario => usuario.UsarCodigoDeRecuperacion(cifrado),
             MensajesDeSegundoFactor.CodigoDeRecuperacionIncorrecto,
+            MetodoDeInicio.CodigoDeRecuperacion,
             ct);
     }
 }
 
 /// <summary>
 /// Termina un inicio de sesión que espera el segundo factor. Un código equivocado cuenta para el mismo bloqueo que
-/// una contraseña equivocada (RNF-SEG-04); el contador se reinicia solo cuando el código es correcto.
+/// una contraseña equivocada (RNF-SEG-04); el contador se reinicia solo cuando el código es correcto. El inicio y el
+/// bloqueo van a la bitácora (RF-NUC-05).
 /// </summary>
 public sealed class CompletarInicioDeSesion(
     IAutenticador autenticador,
     IMembresiasRepositorio membresias,
-    IUnidadDeTrabajo unidadDeTrabajo)
+    IUnidadDeTrabajo unidadDeTrabajo,
+    BitacoraDeSesion bitacora)
 {
     public async Task<Resultado<SinContenido>> CompletarAsync(
-        Func<Usuario, bool> comprobar, string mensajeSiFalla, CancellationToken ct)
+        Func<Usuario, bool> comprobar, string mensajeSiFalla, MetodoDeInicio metodo, CancellationToken ct)
     {
         if (await autenticador.ObtenerInicioPendienteAsync(ct) is not { Usuario: var usuario, EmpresaId: var empresaId })
         {
@@ -75,9 +79,14 @@ public sealed class CompletarInicioDeSesion(
 
         if (!usuario.SegundoFactorActivo || !comprobar(usuario))
         {
-            return await autenticador.RegistrarIntentoFallidoAsync(usuario) is { } hasta
-                ? new ErrorDeBloqueo(MensajesDeSesion.CuentaBloqueada, hasta)
-                : ErrorDeValidacion.EnCampo("codigo", mensajeSiFalla);
+            if (await autenticador.RegistrarIntentoFallidoAsync(usuario) is not { } hasta)
+            {
+                return ErrorDeValidacion.EnCampo("codigo", mensajeSiFalla);
+            }
+
+            var registrado = await bitacora.RegistrarBloqueoAsync(
+                usuario, empresaId, hasta, MotivoDeBloqueo.CodigoDelSegundoFactor, ct);
+            return registrado.Error ?? new ErrorDeBloqueo(MensajesDeSesion.CuentaBloqueada, hasta);
         }
 
         // Pudieron desactivarla en los minutos entre la contraseña y el código.
@@ -92,6 +101,7 @@ public sealed class CompletarInicioDeSesion(
         }
 
         usuario.ReiniciarIntentosFallidos();
+        bitacora.RegistrarInicio(usuario, empresaId, metodo);
         if ((await unidadDeTrabajo.GuardarCambiosAsync(ct)).Error is { } error)
         {
             return error;

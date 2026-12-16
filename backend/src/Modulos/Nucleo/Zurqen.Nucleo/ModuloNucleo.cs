@@ -47,6 +47,7 @@ public sealed class ModuloNucleo : IModulo
         // Sin petición HTTP (Worker), HttpContext es null y la bitácora registra el origen como consola.
         servicios.AddHttpContextAccessor();
         servicios.AddScoped<IBitacora, BitacoraEf>();
+        servicios.AddScoped<BitacoraDeSesion>();
 
         servicios.AgregarAutenticacion();
         servicios.AddScoped<IEmpresasRepositorio, EmpresasRepositorioEf>();

@@ -2,6 +2,8 @@ using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
+using Zurqen.Nucleo.Contratos.Bitacora;
+using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Dominio.Usuarios;
 
 namespace Zurqen.Nucleo.Aplicacion.SegundoFactor;
@@ -19,7 +21,8 @@ public sealed class ConfirmarActivacionManejador(
     IAutenticadorTotp totp,
     ICodigosDeRecuperacion recuperacion,
     IUnidadDeTrabajo unidadDeTrabajo,
-    IAutenticador autenticador)
+    IAutenticador autenticador,
+    IBitacora bitacora)
     : IManejador<ConfirmarActivacion, ActivacionConfirmada>
 {
     public async Task<Resultado<ActivacionConfirmada>> ManejarAsync(ConfirmarActivacion comando, CancellationToken ct)
@@ -53,6 +56,12 @@ public sealed class ConfirmarActivacionManejador(
 
         var codigos = recuperacion.Generar();
         usuario.ActivarSegundoFactor(paso, codigos.Select(recuperacion.Cifrar));
+        bitacora.Registrar(
+            AccionesDelNucleo.SegundoFactorActivado,
+            AccionesDelNucleo.EntidadUsuario,
+            usuario.Id,
+            antes: new EstadoDelSegundoFactor(false, 0),
+            despues: new EstadoDelSegundoFactor(true, usuario.CodigosDeRecuperacion.Count));
         if ((await unidadDeTrabajo.GuardarCambiosAsync(ct)).Error is { } error)
         {
             return error;
@@ -63,3 +72,6 @@ public sealed class ConfirmarActivacionManejador(
         return new ActivacionConfirmada(codigos);
     }
 }
+
+/// <summary>Lo que la bitácora guarda del segundo factor: nunca la clave ni los códigos.</summary>
+internal sealed record EstadoDelSegundoFactor(bool Activo, int CodigosDeRecuperacionRestantes);
