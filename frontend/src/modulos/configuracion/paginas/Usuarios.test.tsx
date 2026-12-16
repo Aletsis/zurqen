@@ -247,6 +247,38 @@ describe('Usuarios (RF-NUC-03)', () => {
       expect(within(formulario()).getByRole('group', { name: 'Funciones' })).not.toHaveAccessibleDescription()
     })
 
+    it('abre con los campos vacíos y el correo como correo', async () => {
+      await abrir()
+
+      expect(within(formulario()).getByLabelText('Nombre')).toHaveValue('')
+      expect(within(formulario()).getByLabelText('Nombre')).toHaveAttribute('type', 'text')
+      expect(within(formulario()).getByLabelText('Correo')).toHaveValue('')
+      expect(within(formulario()).getByLabelText('Correo')).toHaveAttribute('type', 'email')
+      expect(within(formulario()).getAllByRole('checkbox').every((c) => !(c as HTMLInputElement).checked)).toBe(true)
+    })
+
+    it('al reintentar borra los errores anteriores', async () => {
+      crear
+        .mockRejectedValueOnce(
+          new ApiError(400, 'Revisa los datos.', { errors: { nombre: ['Falta el nombre.', 'Es muy corto.'] } }),
+        )
+        .mockRejectedValueOnce(new ApiError(409, 'Ya existe una persona con ese correo.'))
+        .mockRejectedValueOnce(new ApiError(422, 'Solo alguien con la función de Dirección puede hacerlo.'))
+      await abrir()
+      escribir('Nombre', 'E')
+      escribir('Correo', 'eva@empresa.mx')
+
+      fireEvent.click(boton('Dar de alta'))
+      expect(await within(formulario()).findByText('Falta el nombre. Es muy corto.')).toBeInTheDocument()
+      fireEvent.click(boton('Dar de alta'))
+      expect(await within(formulario()).findByRole('alert')).toHaveTextContent('Ya existe una persona')
+      expect(within(formulario()).queryByText('Falta el nombre. Es muy corto.')).not.toBeInTheDocument()
+      fireEvent.click(boton('Dar de alta'))
+
+      expect(await within(formulario()).findByText('Solo alguien con la función de Dirección puede hacerlo.')).toBeInTheDocument()
+      expect(within(formulario()).getAllByRole('alert')).toHaveLength(1)
+    })
+
     it('cancelar cierra el formulario sin dar de alta', async () => {
       await abrir()
 
@@ -326,6 +358,19 @@ describe('Usuarios (RF-NUC-03)', () => {
       await editar('Beto Ruiz')
 
       expect(casilla('Dirección', tarjeta('Beto Ruiz'))).toBeEnabled()
+    })
+
+    it('Dirección puede quitarle Dirección a otra persona de Dirección', async () => {
+      listar.mockResolvedValue({
+        elementos: [ANA, persona({ nombre: 'Fer', funciones: [FUNCIONES.Ventas, FUNCIONES.Direccion] })],
+        siguienteCursor: null,
+      })
+      await editar('Fer', conSesion({ funciones: [FUNCIONES.Ventas, FUNCIONES.Direccion] }))
+
+      const direccion = casilla('Dirección', tarjeta('Fer'))
+      expect(direccion.checked).toBe(true)
+      expect(direccion).toBeEnabled()
+      expect(direccion).not.toHaveAccessibleDescription()
     })
 
     it('quien no es de Dirección se puede dar otras funciones, pero no Dirección', async () => {
@@ -441,8 +486,10 @@ describe('Usuarios (RF-NUC-03)', () => {
   })
 
   it('quien no es de Dirección no ve acciones sobre alguien de Dirección', async () => {
+    listar.mockResolvedValue({ elementos: [ANA, BETO, CARLA, { ...CARLA, id: 'u6', nombre: 'Gaby', activo: true }], siguienteCursor: null })
     renderCon(SIN_DIRECCION)
     await cargada()
+    expect(within(tarjeta('Gaby')).queryByRole('button')).not.toBeInTheDocument()
 
     const ana = tarjeta('Ana López')
     expect(within(ana).queryByRole('button')).not.toBeInTheDocument()
