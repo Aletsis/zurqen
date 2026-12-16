@@ -4,10 +4,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
 import { matrizDePrueba } from '../../../pruebas/permisos.ts'
 import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
-import { obtenerPermisos } from '../api.ts'
+import { listarFuncionesAsignables, listarUsuarios, obtenerPermisos } from '../api.ts'
 import Configuracion from './Configuracion.tsx'
 
-vi.mock('../api.ts', () => ({ obtenerPermisos: vi.fn(), cambiarPermisos: vi.fn() }))
+vi.mock('../api.ts', () => ({
+  obtenerPermisos: vi.fn(),
+  cambiarPermisos: vi.fn(),
+  listarUsuarios: vi.fn(),
+  listarFuncionesAsignables: vi.fn(),
+}))
 
 const renderEn = (ruta: string, estado = conSesion()) =>
   render(
@@ -23,17 +28,41 @@ const renderEn = (ruta: string, estado = conSesion()) =>
 describe('Configuracion', () => {
   beforeEach(() => {
     vi.mocked(obtenerPermisos).mockReset().mockResolvedValue(matrizDePrueba())
+    vi.mocked(listarUsuarios).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
+    vi.mocked(listarFuncionesAsignables).mockReset().mockResolvedValue([])
   })
 
-  it('a Dirección le muestra Funciones y permisos y lo que llega después', () => {
+  it('a Dirección le muestra Usuarios, Funciones y permisos y lo que llega después', () => {
     renderEn('/configuracion')
 
     expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Funciones y permisos' })).toHaveAttribute(
-      'href',
-      '/configuracion/permisos',
-    )
-    expect(screen.getByText(/llegan en los sprints S1 y S2\./)).toBeInTheDocument()
+    expect(screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+      ['Usuarios', '/configuracion/usuarios'],
+      ['Funciones y permisos', '/configuracion/permisos'],
+    ])
+    expect(
+      screen.getByText('Datos de la empresa, series de folios, CSD, e.firma y logotipo llegan en los sprints S1 y S2.'),
+    ).toBeInTheDocument()
+  })
+
+  it('con solo AdministrarUsuarios muestra solo Usuarios', () => {
+    renderEn('/configuracion', conSesion({ permisos: ['AdministrarUsuarios'] }))
+
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Usuarios'])
+  })
+
+  it('con AdministrarUsuarios abre Usuarios', async () => {
+    renderEn('/configuracion/usuarios', conSesion({ permisos: ['AdministrarUsuarios'] }))
+
+    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
+    expect(listarUsuarios).toHaveBeenCalled()
+  })
+
+  it('sin AdministrarUsuarios, ir directo a Usuarios regresa a Configuración', () => {
+    renderEn('/configuracion/usuarios', conSesion({ permisos: ['ConfigurarPermisos'] }))
+
+    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
+    expect(listarUsuarios).not.toHaveBeenCalled()
   })
 
   it('sin ConfigurarPermisos no muestra la sección', () => {

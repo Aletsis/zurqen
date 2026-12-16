@@ -435,3 +435,68 @@ h1 {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.personas {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.persona-datos {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.persona-datos > span {
+  color: var(--text-muted);
+}
+
+.persona-datos .marca:first-child {
+  margin-left: 0;
+}
+
+.persona-edicion {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.persona .acciones,
+.persona-edicion p {
+  margin-top: 0.75rem;
+}
+
+.formulario-de-alta {
+  max-width: 32rem;
+  margin-bottom: 1rem;
+}
+
+.formulario-de-alta h2,
+.contrasena-temporal h2 {
+  margin-top: 0;
+  font-size: 1.1rem;
+}
+
+.contrasena-temporal {
+  margin-bottom: 1rem;
+  border-color: var(--accent);
+}
+
+.contrasena {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.25rem;
+  letter-spacing: 0.05em;
+  user-select: all;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.boton.peligro {
+  background: var(--error);
+  border-color: var(--error);
+}
