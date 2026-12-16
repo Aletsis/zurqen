@@ -32,17 +32,18 @@ public sealed class IniciarSesionManejadorTests
     }
 
     [Fact]
-    public async Task Con_contrasena_temporal_la_sesion_avisa_que_debe_cambiarla()
+    public async Task Con_segundo_factor_activo_solo_abre_un_inicio_pendiente()
     {
-        var usuario = Crear.Usuario();
-        usuario.AsignarContrasenaTemporal("temporal");
+        var usuario = Crear.ConSegundoFactor();
         var empresa = Guid.CreateVersion7();
         membresias.Agregar(empresa, usuario.Id);
         autenticador.Respuesta = new VerificacionDeCredenciales.Correctas(usuario);
 
         var sesion = (await Manejador().ManejarAsync(new IniciarSesion("ana@empresa.mx", "x"), default)).Valor;
 
-        Assert.True(sesion.DebeCambiarContrasena);
+        Assert.Equal(new SesionIniciada(usuario.Id, empresa, RequiereSegundoFactor: true), sesion);
+        Assert.Equal([(usuario, empresa)], autenticador.Pendientes);
+        Assert.Empty(autenticador.Abiertas);
     }
 
     [Fact]
@@ -161,7 +162,37 @@ public sealed class ObtenerSesionManejadorTests
         Assert.Equal(new EmpresaDeSesionDto(empresaId, "ABC010101AB1", "ABC SA DE CV"), sesion.Empresa);
         Assert.Equal([Funcion.Administracion, Funcion.Direccion], sesion.Funciones);
         Assert.True(sesion.DebeCambiarContrasena);
+        Assert.Equal(new SegundoFactorDeSesionDto(false, true, true, 0), sesion.SegundoFactor);
         Assert.Equal(0, autenticador.Cerradas);
+    }
+
+    [Fact]
+    public async Task Con_el_segundo_factor_activo_dice_cuantos_codigos_de_recuperacion_quedan()
+    {
+        var usuario = Crear.ConSegundoFactor();
+        usuario.UsarCodigoDeRecuperacion(new CodigosFalsos().Cifrar("dos"));
+        usuarios.Agregar(usuario);
+        var empresa = Crear.Empresa();
+        empresas.Agregar(empresa);
+        membresias.Agregar(empresa.Id, usuario.Id, Funcion.Direccion);
+
+        var sesion = (await Manejador(empresa.Id, usuario.Id).ManejarAsync(new ObtenerSesion(), default)).Valor;
+
+        Assert.Equal(new SegundoFactorDeSesionDto(true, true, false, 2), sesion.SegundoFactor);
+    }
+
+    [Fact]
+    public async Task A_Ventas_no_se_le_exige_el_segundo_factor()
+    {
+        var usuario = Crear.Usuario();
+        usuarios.Agregar(usuario);
+        var empresa = Crear.Empresa();
+        empresas.Agregar(empresa);
+        membresias.Agregar(empresa.Id, usuario.Id, Funcion.Ventas);
+
+        var sesion = (await Manejador(empresa.Id, usuario.Id).ManejarAsync(new ObtenerSesion(), default)).Valor;
+
+        Assert.Equal(new SegundoFactorDeSesionDto(false, false, false, 0), sesion.SegundoFactor);
     }
 
     [Theory]

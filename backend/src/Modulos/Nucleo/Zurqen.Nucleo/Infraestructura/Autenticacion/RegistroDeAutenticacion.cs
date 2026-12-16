@@ -19,12 +19,16 @@ namespace Zurqen.Nucleo.Infraestructura.Autenticacion;
 
 /// <summary>
 /// Sesión con ASP.NET Core Identity y cookie (S1, D3): <c>HttpOnly</c>, <c>SameSite=Strict</c>, <c>Secure</c> fuera de
-/// desarrollo (RNF-SEG-01), 60 minutos de inactividad y bloqueo de 15 minutos tras 5 intentos (RNF-SEG-04).
+/// desarrollo (RNF-SEG-01), 60 minutos de inactividad y bloqueo de 15 minutos tras 5 intentos de contraseña o de
+/// código (RNF-SEG-04). Con segundo factor (D6), la contraseña solo abre un inicio pendiente de 5 minutos.
 /// </summary>
 public static class RegistroDeAutenticacion
 {
     /// <summary>Solo exige sesión: para consultar la sesión y cambiar la contraseña temporal.</summary>
     public const string PoliticaDeSesion = "Sesion";
+
+    /// <summary>Sesión sin contraseña temporal, aunque falte el segundo factor obligatorio: para activarlo (D6).</summary>
+    public const string PoliticaDeActivacion = "ActivarSegundoFactor";
 
     /// <summary>Límite de peticiones por IP para iniciar sesión y cambiar la contraseña.</summary>
     public const string LimiteDeCredenciales = "credenciales";
@@ -33,6 +37,12 @@ public static class RegistroDeAutenticacion
     public const string ClaveDeLimitePorMinuto = "Zurqen:Sesion:IntentosPorMinutoPorIp";
 
     public const string NombreDeCookie = "zurqen_sesion";
+
+    /// <summary>Cookie del inicio que espera el segundo factor: solo lleva a la persona, la empresa y su sello.</summary>
+    public const string NombreDeCookieDelSegundoFactor = "zurqen_segundo_factor";
+
+    /// <summary>Tiempo para escribir el código después de la contraseña.</summary>
+    public static readonly TimeSpan InicioPendiente = TimeSpan.FromMinutes(5);
 
     public static readonly TimeSpan Inactividad = TimeSpan.FromMinutes(60);
 
@@ -80,25 +90,42 @@ public static class RegistroDeAutenticacion
                 o.SlidingExpiration = true;
                 o.Events.OnValidatePrincipal = ValidarSesionAsync;
             });
+        servicios.AddOptions<CookieAuthenticationOptions>(IdentityConstants.TwoFactorUserIdScheme)
+            .Configure<IHostEnvironment>((o, entorno) =>
+            {
+                o.Cookie.Name = NombreDeCookieDelSegundoFactor;
+                o.Cookie.HttpOnly = true;
+                o.Cookie.SameSite = SameSiteMode.Strict;
+                o.Cookie.SecurePolicy = entorno.IsDevelopment()
+                    ? CookieSecurePolicy.SameAsRequest
+                    : CookieSecurePolicy.Always;
+                o.ExpireTimeSpan = InicioPendiente;
+                o.SlidingExpiration = false;
+            });
         servicios.Configure<SecurityStampValidatorOptions>(o =>
         {
             o.ValidationInterval = RevisionDelSello;
             o.OnRefreshingPrincipal = ConservarClaimsDeSesion;
         });
 
-        var sesionSinContrasenaTemporal = new AuthorizationPolicyBuilder()
-            .AddRequirements(new RequisitoDeSesion(), new RequisitoSinContrasenaTemporal())
+        var sesionCompleta = new AuthorizationPolicyBuilder()
+            .AddRequirements(new RequisitoDeSesion(), new RequisitoSinContrasenaTemporal(), new RequisitoDeSegundoFactor())
             .Build();
         // Solo las políticas: el evaluador HTTP lo agrega la API (el Worker no tiene endpoints ni enrutamiento).
         servicios.AddAuthorizationCore(o =>
         {
-            o.DefaultPolicy = sesionSinContrasenaTemporal;
+            o.DefaultPolicy = sesionCompleta;
             // Lo que no declara otra cosa exige sesión: un endpoint nuevo nace protegido.
-            o.FallbackPolicy = sesionSinContrasenaTemporal;
+            o.FallbackPolicy = sesionCompleta;
             o.AddPolicy(PoliticaDeSesion, p => p.RequireAuthenticatedUser());
+            o.AddPolicy(PoliticaDeActivacion, p => p.AddRequirements(
+                new RequisitoDeSesion(), new RequisitoSinContrasenaTemporal()));
         });
         servicios.AddSingleton<IAuthorizationHandler, RequisitoDeSesion>();
         servicios.AddSingleton<IAuthorizationHandler, RequisitoSinContrasenaTemporal>();
+        // Por petición: lee a la persona y su membresía con RLS.
+        servicios.AddScoped<IAuthorizationHandler, ManejadorDelSegundoFactor>();
+        servicios.TryAddSingleton(TimeProvider.System);
         servicios.AddSingleton<IAuthorizationMiddlewareResultHandler, RespuestasDeAutorizacion>();
 
         servicios.AddRateLimiter(_ => { });

@@ -11,6 +11,8 @@ public sealed class Usuario : Entidad
 {
     public const int LongitudMaximaDelNombre = 200;
 
+    private List<string> codigosDeRecuperacion = [];
+
     /// <summary>Para EF Core.</summary>
     private Usuario()
     {
@@ -47,6 +49,20 @@ public sealed class Usuario : Entidad
 
     /// <summary>Hasta cuándo está bloqueada la cuenta (UTC); null si no lo está.</summary>
     public DateTimeOffset? BloqueadoHasta { get; private set; }
+
+    /// <summary>
+    /// Clave TOTP del segundo factor, cifrada por Infraestructura (RF-NUC-02). Existe desde que se inicia la
+    /// activación; solo vale para entrar cuando <see cref="SegundoFactorActivo"/> es verdadero.
+    /// </summary>
+    public string? ClaveDelAutenticador { get; private set; }
+
+    public bool SegundoFactorActivo { get; private set; }
+
+    /// <summary>Último paso de 30 segundos aceptado: un código ya usado no vuelve a servir (RFC 6238, sección 5.2).</summary>
+    public long? UltimoPasoDelAutenticador { get; private set; }
+
+    /// <summary>Cifrado de los códigos de recuperación que quedan sin usar; nunca se guardan en claro.</summary>
+    public IReadOnlyList<string> CodigosDeRecuperacion => codigosDeRecuperacion;
 
     public static Resultado<Usuario> Crear(string? correo, string? nombre)
     {
@@ -108,6 +124,76 @@ public sealed class Usuario : Entidad
     public void Desactivar()
     {
         Activo = false;
+        RenovarSello();
+    }
+
+    /// <summary>
+    /// Guarda una clave nueva para activar el segundo factor; reemplaza la de una activación anterior sin terminar.
+    /// Con el segundo factor ya activo no se cambia: primero hay que restablecerlo.
+    /// </summary>
+    public Resultado PrepararSegundoFactor(string claveCifrada)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(claveCifrada);
+        if (SegundoFactorActivo)
+        {
+            return new ErrorDeConflicto(MensajesDeSegundoFactor.YaActivo);
+        }
+
+        ClaveDelAutenticador = claveCifrada;
+        UltimoPasoDelAutenticador = null;
+        return Resultado.Exito();
+    }
+
+    /// <summary>
+    /// Activa el segundo factor con el paso del primer código correcto y los cifrados de los códigos de recuperación.
+    /// Cierra las demás sesiones de la persona.
+    /// </summary>
+    public Resultado ActivarSegundoFactor(long paso, IEnumerable<string> cifradosDeRecuperacion)
+    {
+        if (SegundoFactorActivo)
+        {
+            return new ErrorDeConflicto(MensajesDeSegundoFactor.YaActivo);
+        }
+
+        if (ClaveDelAutenticador is null)
+        {
+            return new ErrorDeRegla(MensajesDeSegundoFactor.SinActivacion);
+        }
+
+        SegundoFactorActivo = true;
+        UltimoPasoDelAutenticador = paso;
+        codigosDeRecuperacion = cifradosDeRecuperacion.ToList();
+        RenovarSello();
+        return Resultado.Exito();
+    }
+
+    /// <summary>
+    /// Acepta un código del paso indicado solo si es posterior al último aceptado: así un código no sirve dos veces.
+    /// </summary>
+    public bool UsarPasoDelAutenticador(long paso)
+    {
+        if (UltimoPasoDelAutenticador is { } ultimo && paso <= ultimo)
+        {
+            return false;
+        }
+
+        UltimoPasoDelAutenticador = paso;
+        return true;
+    }
+
+    /// <summary>Gasta un código de recuperación (por su cifrado): cada uno sirve una sola vez.</summary>
+    public bool UsarCodigoDeRecuperacion(string cifrado) => SegundoFactorActivo && codigosDeRecuperacion.Remove(cifrado);
+
+    /// <summary>
+    /// Quita el segundo factor (comando <c>restablecer-segundo-factor</c>): la persona lo vuelve a activar al entrar
+    /// si su función lo exige. Cierra sus sesiones.
+    /// </summary>
+    public void RestablecerSegundoFactor()
+    {
+        ClaveDelAutenticador = null;
+        SegundoFactorActivo = false;
+        UltimoPasoDelAutenticador = null;
+        codigosDeRecuperacion = [];
         RenovarSello();
     }
 

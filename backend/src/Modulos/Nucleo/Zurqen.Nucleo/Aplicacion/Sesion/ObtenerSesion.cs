@@ -15,13 +15,23 @@ public sealed record EmpresaDeSesionDto(Guid Id, string Rfc, string RazonSocial)
 
 /// <summary>
 /// Se lee en cada petición (no viaja en la cookie), así que un cambio de funciones aplica en el siguiente clic.
-/// Los permisos llegan con RF-NUC-03 (PR 6) y el segundo factor con RF-NUC-02 (PR 4).
+/// Los permisos llegan con RF-NUC-03 (PR 6).
 /// </summary>
 public sealed record SesionDto(
     UsuarioDeSesionDto Usuario,
     EmpresaDeSesionDto Empresa,
     IReadOnlyList<Funcion> Funciones,
-    bool DebeCambiarContrasena);
+    bool DebeCambiarContrasena,
+    SegundoFactorDeSesionDto SegundoFactor);
+
+/// <summary>
+/// RF-NUC-02. <paramref name="DebeActivar"/>: su función lo exige y no lo tiene, así que solo puede activarlo.
+/// </summary>
+public sealed record SegundoFactorDeSesionDto(
+    bool Activo,
+    bool Obligatorio,
+    bool DebeActivar,
+    int CodigosDeRecuperacionRestantes);
 
 public sealed class ObtenerSesionManejador(
     IUsuarioActual usuarioActual,
@@ -54,6 +64,11 @@ public sealed class ObtenerSesionManejador(
             new UsuarioDeSesionDto(usuario.Id, usuario.Correo.Valor, usuario.Nombre),
             new EmpresaDeSesionDto(empresa.Id, empresa.Rfc, empresa.RazonSocial),
             membresia.Funciones,
-            usuario.DebeCambiarContrasena);
+            usuario.DebeCambiarContrasena,
+            new SegundoFactorDeSesionDto(
+                usuario.SegundoFactorActivo,
+                ReglaDeSegundoFactor.EsObligatorio(membresia.Funciones, ReglaDeSegundoFactor.SinAjustes),
+                ReglaDeSegundoFactor.DebeActivar(usuario, membresia, ReglaDeSegundoFactor.SinAjustes),
+                usuario.CodigosDeRecuperacion.Count));
     }
 }

@@ -68,7 +68,8 @@ public sealed class HostDelWorkerTests
         Assert.Equal("Comando desconocido: foo. Comandos disponibles:", lineas[0]);
         Assert.StartsWith("  crear-empresa-inicial: Da de alta una empresa", lineas[1]);
         Assert.StartsWith("  restablecer-contrasena: Genera una contraseña temporal", lineas[2]);
-        Assert.Equal(3, lineas.Length);
+        Assert.StartsWith("  restablecer-segundo-factor: Quita el segundo factor de la persona", lineas[3]);
+        Assert.Equal(4, lineas.Length);
     }
 
     [Fact]

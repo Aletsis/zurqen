@@ -71,7 +71,7 @@ Cada requisito se verifica con una prueba automatizada o una demo con criterio e
 | ID | Requisito | Prioridad | Origen | Sprint |
 | --- | --- | --- | --- | --- |
 | RF-NUC-01 | Autenticar a cada usuario con correo y contraseña, por HTTPS | Debe | HU-NUC-01 | S1 |
-| RF-NUC-02 | Ofrecer segundo factor de autenticación, obligatorio para Dirección (recomendación técnica por el acceso desde internet y el resguardo de CSD y e.firma; por confirmar) | Debería | HU-NUC-01 | S1 |
+| RF-NUC-02 | Pedir un segundo factor al iniciar sesión (código TOTP de una app de autenticación, con 10 códigos de recuperación de un solo uso): obligatorio para Dirección, sin poder quitarlo; para Ventas y Administración, Dirección lo vuelve obligatorio o no por función. Quien debe tenerlo y no lo ha activado solo puede activarlo; cualquiera puede activarlo aunque no se le exija | Debe | HU-NUC-01 | S1 |
 | RF-NUC-03 | Asignar a un usuario una o varias funciones (Ventas, Administración, Dirección) y autorizar cada acción según ellas, negando lo no permitido | Debe | HU-NUC-02 | S1 |
 | RF-NUC-04 | Aislar los datos por empresa en la base de datos; sin empresa activa ninguna consulta devuelve datos | Debe | HU-NUC-02 | S0 (hecho) |
 | RF-NUC-05 | Registrar en una bitácora inmutable quién timbró, canceló, cambió CSD o e.firma, cambió permisos o registró un pago de impuestos, con fecha e IP | Debe | HU-NUC-02 | S1 |
@@ -170,7 +170,7 @@ Las metas de esta tabla son propuestas técnicas para validar con el negocio; co
 | RNF-SEG-01 | Exposición a internet | Solo HTTPS (TLS 1.2 o superior) con certificado válido; únicamente el puerto 443 abierto; base de datos sin acceso desde fuera | Debe |
 | RNF-SEG-02 | Aislamiento entre empresas | Toda tabla de negocio con RLS y prueba de aislamiento en CI | Debe |
 | RNF-SEG-03 | Resguardo de CSD y e.firma | Cifrados con la llave maestra; nunca se envían al navegador ni aparecen en registros | Debe |
-| RNF-SEG-04 | Protección de acceso | Bloqueo temporal tras 5 intentos fallidos; cierre de sesión por inactividad a los 60 minutos | Debe |
+| RNF-SEG-04 | Protección de acceso | Bloqueo temporal tras 5 intentos fallidos (de contraseña o de código del segundo factor); cierre de sesión por inactividad a los 60 minutos | Debe |
 | RNF-SEG-05 | Dependencias | Cero vulnerabilidades altas o críticas conocidas al liberar | Debe |
 | RNF-DIS-01 | Respaldos | Copia diaria de base de datos y archivos fuera del servidor, con restauración probada cada mes (responsable: pregunta abierta del PRD) | Debe |
 | RNF-CUM-01 | Conservación | XML, PDF y bitácora conservados al menos 5 años, sin poder borrarse desde la aplicación | Debe |

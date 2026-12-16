@@ -15,7 +15,28 @@ public interface IAutenticador
     Task AbrirSesionAsync(Usuario usuario, Guid empresaId);
 
     Task CerrarSesionAsync();
+
+    /// <summary>
+    /// La contraseña fue correcta y falta el segundo factor (RF-NUC-02): recuerda por unos minutos a la persona y la
+    /// empresa, sin darle todavía acceso a nada.
+    /// </summary>
+    Task AbrirInicioPendienteAsync(Usuario usuario, Guid empresaId);
+
+    /// <summary>
+    /// El inicio que espera el segundo factor, o null si no hay, ya venció o las credenciales cambiaron. Fija a la
+    /// persona como usuario actual para que RLS deje leer y actualizar su fila.
+    /// </summary>
+    Task<InicioPendiente?> ObtenerInicioPendienteAsync(CancellationToken ct);
+
+    /// <summary>Hasta cuándo está bloqueada la cuenta, o null si no lo está.</summary>
+    Task<DateTimeOffset?> BloqueadaHastaAsync(Usuario usuario);
+
+    /// <summary>Cuenta un código equivocado para el bloqueo (RNF-SEG-04); regresa la hora de desbloqueo si lo bloqueó.</summary>
+    Task<DateTimeOffset?> RegistrarIntentoFallidoAsync(Usuario usuario);
 }
+
+/// <summary>Persona que ya escribió su contraseña y la empresa a la que entrará al dar su segundo factor.</summary>
+public sealed record InicioPendiente(Usuario Usuario, Guid EmpresaId);
 
 /// <summary>Resultado de verificar un correo y una contraseña.</summary>
 public abstract record VerificacionDeCredenciales

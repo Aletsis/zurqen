@@ -53,10 +53,11 @@ public sealed class SesionApiTests(ZurqenApiFactory fabrica) : IClassFixture<Zur
         var persona = await CrearEmpresaConDireccion(fabrica);
         var cliente = Cliente(fabrica);
 
-        var inicio = await IniciarSesion(cliente, persona.Correo.ToUpperInvariant(), persona.ContrasenaTemporal);
+        var inicio = await LeerInicio(
+            await IniciarSesion(cliente, persona.Correo.ToUpperInvariant(), persona.ContrasenaTemporal));
         var sesion = await cliente.GetFromJsonAsync<SesionDto>(Sesion, Json);
 
-        Assert.Equal(HttpStatusCode.NoContent, inicio.StatusCode);
+        Assert.False(inicio.RequiereSegundoFactor);
         Assert.Equal(new UsuarioDeSesionDto(persona.UsuarioId, persona.Correo, "Ana Dirección"), sesion!.Usuario);
         Assert.Equal(persona.EmpresaId, sesion.Empresa.Id);
         Assert.Equal("EMPRESA API", sesion.Empresa.RazonSocial);
@@ -86,14 +87,19 @@ public sealed class SesionApiTests(ZurqenApiFactory fabrica) : IClassFixture<Zur
         await IniciarSesion(cliente, persona.Correo, persona.ContrasenaTemporal);
 
         var bloqueada = await cliente.GetAsync(Series);
+        var activacion = await cliente.PostAsync(Activacion, null);
         var cambio = await CambiarContrasena(cliente, persona.ContrasenaTemporal, ContrasenaDefinitiva);
-        var permitida = await cliente.GetAsync(Series);
+        var despues = await cliente.GetAsync(Series);
         var sesion = await cliente.GetFromJsonAsync<SesionDto>(Sesion, Json);
 
         Assert.Equal(HttpStatusCode.Forbidden, bloqueada.StatusCode);
         Assert.Equal("Cambia tu contraseña temporal antes de continuar.", (await Problema(bloqueada)).Detail);
+        Assert.Equal(HttpStatusCode.Forbidden, activacion.StatusCode);
+        Assert.Equal("Cambia tu contraseña temporal antes de continuar.", (await Problema(activacion)).Detail);
         Assert.Equal(HttpStatusCode.NoContent, cambio.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, permitida.StatusCode);
+        // Dirección sigue limitada hasta activar el segundo factor (RF-NUC-02).
+        Assert.Equal(HttpStatusCode.Forbidden, despues.StatusCode);
+        Assert.Equal(MensajesDeSegundoFactor.Obligatorio, (await Problema(despues)).Detail);
         Assert.False(sesion!.DebeCambiarContrasena);
     }
 
@@ -103,10 +109,10 @@ public sealed class SesionApiTests(ZurqenApiFactory fabrica) : IClassFixture<Zur
         var (_, persona) = await ConSesion(fabrica);
 
         var conTemporal = await IniciarSesion(Cliente(fabrica), persona.Correo, persona.ContrasenaTemporal);
-        var conNueva = await IniciarSesion(Cliente(fabrica), persona.Correo, ContrasenaDefinitiva);
+        var conNueva = await LeerInicio(await IniciarSesion(Cliente(fabrica), persona.Correo, ContrasenaDefinitiva));
 
         Assert.Equal(HttpStatusCode.Unauthorized, conTemporal.StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, conNueva.StatusCode);
+        Assert.True(conNueva.RequiereSegundoFactor);
     }
 
     [Fact]
@@ -333,8 +339,8 @@ public sealed class InactividadApiTests(FabricaConReloj fabrica) : IClassFixture
     public async Task Cambiar_la_contrasena_cierra_las_otras_sesiones_de_la_persona()
     {
         var (primera, persona) = await ConSesion(fabrica);
-        var segunda = Cliente(fabrica);
-        await IniciarSesion(segunda, persona.Correo, ContrasenaDefinitiva);
+        fabrica.Reloj.Avanzar(TimeSpan.FromSeconds(AutenticadorTotp.SegundosPorPaso));
+        var segunda = await EntrarConSegundoFactor(fabrica, persona);
 
         await CambiarContrasena(primera, ContrasenaDefinitiva, "otra contraseña definitiva");
         fabrica.Reloj.Avanzar(RegistroDeAutenticacion.RevisionDelSello + TimeSpan.FromMinutes(1));
@@ -374,7 +380,7 @@ public sealed class InactividadApiTests(FabricaConReloj fabrica) : IClassFixture
         var inicio = await IniciarSesion(anterior, otra.Correo, otra.ContrasenaTemporal);
         var sesion = await anterior.GetFromJsonAsync<SesionDto>(Sesion, Json);
 
-        Assert.Equal(HttpStatusCode.NoContent, inicio.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, inicio.StatusCode);
         Assert.Equal(otra.UsuarioId, sesion!.Usuario.Id);
     }
 }
@@ -434,7 +440,7 @@ public sealed class CookieEnProduccionTests
         var inicio = await IniciarSesion(
             Cliente(produccion, "https://localhost"), persona.Correo, persona.ContrasenaTemporal);
 
-        Assert.Equal(HttpStatusCode.NoContent, inicio.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, inicio.StatusCode);
         Assert.Contains("secure", Assert.Single(inicio.Headers.GetValues("Set-Cookie")));
     }
 }

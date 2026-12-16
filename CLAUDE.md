@@ -93,6 +93,9 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 
 - Todo `/api/v1` exige sesión por la política de respaldo; lo público se marca con `AllowAnonymous` explícito.
   Quien tiene contraseña temporal solo puede usar los endpoints con la política `Sesion` (D4 del S1).
+- Segundo factor (RF-NUC-02, D6): quien debe tenerlo y no lo ha activado solo puede usar `Sesion` y
+  `ActivarSegundoFactor`; la regla se evalúa en cada petición (`ManejadorDelSegundoFactor`), no en la cookie. Con
+  segundo factor activo, la contraseña solo abre un inicio pendiente (cookie `zurqen_segundo_factor`, 5 min).
 - Los métodos que cambian estado exigen el encabezado `X-Zurqen` (D8); el cliente del frontend lo agrega solo.
 - Comandos de consola del Worker: implementa `IComandoDeConsola` en `Endpoints/Consola/` del módulo y regístralo como
   singleton (`dotnet run --project backend/src/Zurqen.Worker -- <comando> --clave valor`).

@@ -24,5 +24,15 @@ internal static class Crear
         return usuario;
     }
 
+    /// <summary>Persona con el segundo factor activo (paso 1000) y los códigos de recuperación de <see cref="CodigosFalsos"/>.</summary>
+    public static Usuario ConSegundoFactor(string correo = "ana@empresa.mx")
+    {
+        var usuario = Usuario(correo);
+        usuario.PrepararSegundoFactor("cifrada-1");
+        var codigos = new CodigosFalsos();
+        usuario.ActivarSegundoFactor(1000, CodigosFalsos.Generados.Select(codigos.Cifrar));
+        return usuario;
+    }
+
     public static Empresa Empresa() => Nucleo.Dominio.Empresas.Empresa.Crear("ABC010101AB1", "ABC SA DE CV", "601", "64000").Valor;
 }

@@ -9,10 +9,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Zurqen.Api.Seguridad;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
 using Zurqen.Nucleo.Infraestructura.Datos;
+using Zurqen.Nucleo.Endpoints;
+using Zurqen.Nucleo.Tests.Soporte;
 
 namespace Zurqen.Api.Tests;
 
@@ -32,12 +35,52 @@ public class ZurqenApiFactory : WebApplicationFactory<Program>
 }
 
 /// <summary>Una persona de Dirección recién dada de alta con su empresa, como lo hace el Worker.</summary>
-public sealed record PersonaDePrueba(Guid EmpresaId, Guid UsuarioId, string Correo, string ContrasenaTemporal);
+public sealed record PersonaDePrueba(Guid EmpresaId, Guid UsuarioId, string Correo, string ContrasenaTemporal)
+{
+    /// <summary>La app de autenticación de la persona, si ya activó el segundo factor.</summary>
+    public SegundoFactorDePrueba? SegundoFactor { get; init; }
+}
+
+/// <summary>Hace de app de autenticación del teléfono, con el reloj de la API.</summary>
+public sealed class SegundoFactorDePrueba(byte[] clave, TimeProvider reloj)
+{
+    private long ultimo = long.MinValue;
+
+    public IReadOnlyList<string> CodigosDeRecuperacion { get; set; } = [];
+
+    public long PasoActual => reloj.GetUtcNow().ToUnixTimeSeconds() / AutenticadorTotp.SegundosPorPaso;
+
+    public static SegundoFactorDePrueba DesdeUri(string uri, TimeProvider reloj)
+    {
+        var secreto = System.Web.HttpUtility.ParseQueryString(new Uri(uri).Query)["secret"]!;
+        return new SegundoFactorDePrueba(Base32Prueba.Decodificar(secreto), reloj);
+    }
+
+    public string CodigoDe(long paso) => AutenticadorTotp.Calcular(clave, paso);
+
+    /// <summary>Un código que la API no ha visto: el del paso actual o, si ya se usó, el siguiente.</summary>
+    public string NuevoCodigo()
+    {
+        var paso = Math.Max(PasoActual, ultimo + 1);
+        if (paso > PasoActual + AutenticadorTotp.Tolerancia)
+        {
+            throw new InvalidOperationException(
+                "La prueba usó más códigos de los que caben en 30 segundos: usa FabricaConReloj y avanza el reloj.");
+        }
+
+        ultimo = paso;
+        return CodigoDe(paso);
+    }
+}
 
 internal static class Sesiones
 {
     public const string Sesion = "/api/v1/nucleo/sesion";
     public const string Contrasena = "/api/v1/nucleo/sesion/contrasena";
+    public const string Activacion = "/api/v1/nucleo/sesion/segundo-factor/activacion";
+    public const string Confirmacion = "/api/v1/nucleo/sesion/segundo-factor/activacion/confirmar";
+    public const string Verificacion = "/api/v1/nucleo/sesion/segundo-factor/verificacion";
+    public const string Recuperacion = "/api/v1/nucleo/sesion/segundo-factor/recuperacion";
     public const string ContrasenaDefinitiva = "mi contraseña definitiva";
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -76,15 +119,61 @@ internal static class Sesiones
     public static Task<HttpResponseMessage> CambiarContrasena(HttpClient cliente, string actual, string nueva) =>
         cliente.PutAsJsonAsync(Contrasena, new CambiarContrasena(actual, nueva), Json);
 
-    /// <summary>Empresa nueva con una persona de Dirección que ya entró y cambió su contraseña temporal.</summary>
+    public static Task<HttpResponseMessage> Verificar(HttpClient cliente, string codigo) =>
+        cliente.PostAsJsonAsync(Verificacion, new VerificarSegundoFactor(codigo), Json);
+
+    public static Task<HttpResponseMessage> Recuperar(HttpClient cliente, string codigo) =>
+        cliente.PostAsJsonAsync(Recuperacion, new UsarCodigoDeRecuperacion(codigo), Json);
+
+    public static async Task<InicioDeSesionDto> LeerInicio(HttpResponseMessage respuesta)
+    {
+        Exigir(respuesta, HttpStatusCode.OK);
+        return (await respuesta.Content.ReadFromJsonAsync<InicioDeSesionDto>(Json))!;
+    }
+
+    /// <summary>Activa el segundo factor con la sesión del cliente, como lo haría la persona con su teléfono.</summary>
+    public static async Task<SegundoFactorDePrueba> ActivarSegundoFactor(
+        WebApplicationFactory<Program> fabrica, HttpClient cliente)
+    {
+        var inicio = await cliente.PostAsync(Activacion, null);
+        Exigir(inicio, HttpStatusCode.OK);
+        var activacion = (await inicio.Content.ReadFromJsonAsync<ActivacionIniciada>(Json))!;
+        var app = SegundoFactorDePrueba.DesdeUri(activacion.Uri, fabrica.Services.GetRequiredService<TimeProvider>());
+
+        var confirmacion = await cliente.PostAsJsonAsync(Confirmacion, new ConfirmarActivacion(app.NuevoCodigo()), Json);
+        Exigir(confirmacion, HttpStatusCode.OK);
+        app.CodigosDeRecuperacion =
+            (await confirmacion.Content.ReadFromJsonAsync<ActivacionConfirmada>(Json))!.CodigosDeRecuperacion;
+        return app;
+    }
+
+    /// <summary>Contraseña y código de la app en un cliente nuevo.</summary>
+    public static async Task<HttpClient> EntrarConSegundoFactor(
+        WebApplicationFactory<Program> fabrica, PersonaDePrueba persona, string contrasena = ContrasenaDefinitiva)
+    {
+        var cliente = Cliente(fabrica);
+        if (!(await LeerInicio(await IniciarSesion(cliente, persona.Correo, contrasena))).RequiereSegundoFactor)
+        {
+            throw new InvalidOperationException("Se esperaba que el inicio de sesión pidiera el segundo factor.");
+        }
+
+        Exigir(await Verificar(cliente, persona.SegundoFactor!.NuevoCodigo()), HttpStatusCode.NoContent);
+        return cliente;
+    }
+
+    /// <summary>
+    /// Empresa nueva con una persona de Dirección que ya entró, cambió su contraseña temporal y activó el segundo
+    /// factor (RF-NUC-02: Dirección no puede usar ZURQEN sin él).
+    /// </summary>
     public static async Task<(HttpClient Cliente, PersonaDePrueba Persona)> ConSesion(
         WebApplicationFactory<Program> fabrica)
     {
         var persona = await CrearEmpresaConDireccion(fabrica);
         var cliente = Cliente(fabrica);
-        Exigir(await IniciarSesion(cliente, persona.Correo, persona.ContrasenaTemporal), HttpStatusCode.NoContent);
+        await LeerInicio(await IniciarSesion(cliente, persona.Correo, persona.ContrasenaTemporal));
         Exigir(await CambiarContrasena(cliente, persona.ContrasenaTemporal, ContrasenaDefinitiva), HttpStatusCode.NoContent);
-        return (cliente, persona);
+        var app = await ActivarSegundoFactor(fabrica, cliente);
+        return (cliente, persona with { SegundoFactor = app });
     }
 
     /// <summary>Contexto de EF con el rol de la app y la empresa indicada, para preparar datos.</summary>
@@ -97,7 +186,7 @@ internal static class Sesiones
         return new NucleoDbContext(builder.Options);
     }
 
-    private static void Exigir(HttpResponseMessage respuesta, HttpStatusCode esperado)
+    public static void Exigir(HttpResponseMessage respuesta, HttpStatusCode esperado)
     {
         if (respuesta.StatusCode != esperado)
         {

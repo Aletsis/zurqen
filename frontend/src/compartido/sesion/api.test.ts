@@ -1,6 +1,15 @@
 import { type MockInstance, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sesionDePrueba } from '../../pruebas/sesion.ts'
-import { cambiarContrasena, cerrarSesion, iniciarSesion, obtenerSesion } from './api.ts'
+import {
+  cambiarContrasena,
+  cerrarSesion,
+  confirmarActivacion,
+  iniciarActivacion,
+  iniciarSesion,
+  obtenerSesion,
+  usarCodigoDeRecuperacion,
+  verificarSegundoFactor,
+} from './api.ts'
 
 let fetch: MockInstance<typeof globalThis.fetch>
 const peticion = () => fetch.mock.calls[0][0] as Request
@@ -30,10 +39,10 @@ describe('API de sesión', () => {
     await expect(obtenerSesion()).rejects.toThrow('Falla interna.')
   })
 
-  it('inicia sesión con correo y contraseña', async () => {
-    fetch.mockResolvedValue(new Response(null, { status: 204 }))
+  it('inicia sesión con correo y contraseña y dice si falta el segundo factor', async () => {
+    fetch.mockResolvedValue(Response.json({ requiereSegundoFactor: true }))
 
-    await iniciarSesion('ana@empresa.mx', 'una frase larga')
+    await expect(iniciarSesion('ana@empresa.mx', 'una frase larga')).resolves.toEqual({ requiereSegundoFactor: true })
 
     expect(peticion().method).toBe('POST')
     expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/sesion')
@@ -68,5 +77,46 @@ describe('API de sesión', () => {
     expect(peticion().method).toBe('PUT')
     expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/sesion/contrasena')
     expect(await peticion().json()).toEqual({ contrasenaActual: 'la temporal', contrasenaNueva: 'la nueva larga' })
+  })
+
+  it.each([
+    ['verifica el código de la app', () => verificarSegundoFactor('123456'), 'verificacion'],
+    ['usa un código de recuperación', () => usarCodigoDeRecuperacion('abcde-fghjk'), 'recuperacion'],
+  ])('%s', async (_, llamar, ruta) => {
+    fetch.mockResolvedValue(new Response(null, { status: 204 }))
+
+    await llamar()
+
+    expect(peticion().method).toBe('POST')
+    expect(new URL(peticion().url).pathname).toBe(`/api/v1/nucleo/sesion/segundo-factor/${ruta}`)
+    expect(Object.keys(await peticion().json())).toEqual(['codigo'])
+  })
+
+  it('un código rechazado lanza el mensaje del campo', async () => {
+    fetch.mockResolvedValue(
+      Response.json({ title: 'Uno o más datos no son válidos.', errors: { codigo: ['El código no es correcto.'] } }, { status: 400 }),
+    )
+
+    await expect(verificarSegundoFactor('000000')).rejects.toMatchObject({
+      status: 400,
+      errores: { codigo: ['El código no es correcto.'] },
+    })
+  })
+
+  it('inicia la activación y regresa la URI y la clave', async () => {
+    const activacion = { uri: 'otpauth://totp/ZURQEN:ana?secret=ABCD', clave: 'ABCD' }
+    fetch.mockResolvedValue(Response.json(activacion))
+
+    await expect(iniciarActivacion()).resolves.toEqual(activacion)
+    expect(peticion().method).toBe('POST')
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/sesion/segundo-factor/activacion')
+  })
+
+  it('confirma la activación con el código y regresa los códigos de recuperación', async () => {
+    fetch.mockResolvedValue(Response.json({ codigosDeRecuperacion: ['uno', 'dos'] }))
+
+    await expect(confirmarActivacion('123456')).resolves.toEqual({ codigosDeRecuperacion: ['uno', 'dos'] })
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/sesion/segundo-factor/activacion/confirmar')
+    expect(await peticion().json()).toEqual({ codigo: '123456' })
   })
 })

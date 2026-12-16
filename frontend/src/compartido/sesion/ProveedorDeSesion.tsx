@@ -1,13 +1,21 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { escucharSesionVencida } from '../api/cliente.ts'
-import { type Sesion, cambiarContrasena, cerrarSesion, iniciarSesion, obtenerSesion } from './api.ts'
+import {
+  type Sesion,
+  cambiarContrasena,
+  cerrarSesion,
+  iniciarSesion,
+  obtenerSesion,
+  usarCodigoDeRecuperacion,
+  verificarSegundoFactor,
+} from './api.ts'
 import { type ContextoDeSesion, type EstadoDeSesion, SesionContexto } from './contexto.ts'
 
 const SIN_SESION: EstadoDeSesion = { tipo: 'sin-sesion', vencida: false }
 
 const estadoDe = (sesion: Sesion | null): EstadoDeSesion => (sesion ? { tipo: 'con-sesion', sesion } : SIN_SESION)
 
-/** Carga la sesión al abrir la aplicación y la comparte con todas las pantallas (RF-NUC-01). */
+/** Carga la sesión al abrir la aplicación y la comparte con todas las pantallas (RF-NUC-01, RF-NUC-02). */
 export default function ProveedorDeSesion({ children }: { children: ReactNode }) {
   const [estado, setEstado] = useState<EstadoDeSesion>({ tipo: 'cargando' })
 
@@ -37,7 +45,16 @@ export default function ProveedorDeSesion({ children }: { children: ReactNode })
     () => ({
       estado,
       iniciar: async (correo, contrasena) => {
-        await iniciarSesion(correo, contrasena)
+        const { requiereSegundoFactor } = await iniciarSesion(correo, contrasena)
+        if (requiereSegundoFactor) setEstado({ tipo: 'segundo-factor' })
+        else await cargar()
+      },
+      verificar: async (codigo) => {
+        await verificarSegundoFactor(codigo)
+        await cargar()
+      },
+      recuperar: async (codigo) => {
+        await usarCodigoDeRecuperacion(codigo)
         await cargar()
       },
       cerrar: async () => {
@@ -48,6 +65,7 @@ export default function ProveedorDeSesion({ children }: { children: ReactNode })
         await cambiarContrasena(actual, nueva)
         await cargar()
       },
+      recargar: cargar,
     }),
     [estado, cargar],
   )

@@ -1,5 +1,6 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Nucleo.Aplicacion.Empresas;
+using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Dominio.Empresas;
@@ -94,6 +95,74 @@ internal sealed class AutenticadorFalso : IAutenticador
         Cerradas++;
         return Task.CompletedTask;
     }
+
+    public List<(Usuario Usuario, Guid EmpresaId)> Pendientes { get; } = [];
+
+    /// <summary>Lo que regresa <see cref="ObtenerInicioPendienteAsync"/>.</summary>
+    public InicioPendiente? Pendiente { get; set; }
+
+    public DateTimeOffset? Bloqueo { get; set; }
+
+    /// <summary>Al llegar a este número de intentos fallidos, la cuenta queda bloqueada hasta <see cref="BloqueoNuevo"/>.</summary>
+    public int IntentosParaBloquear { get; set; } = int.MaxValue;
+
+    public DateTimeOffset BloqueoNuevo { get; set; } = DateTimeOffset.UnixEpoch.AddYears(60);
+
+    public int IntentosFallidos { get; private set; }
+
+    public Task AbrirInicioPendienteAsync(Usuario usuario, Guid empresaId)
+    {
+        Pendientes.Add((usuario, empresaId));
+        return Task.CompletedTask;
+    }
+
+    public Task<InicioPendiente?> ObtenerInicioPendienteAsync(CancellationToken ct) => Task.FromResult(Pendiente);
+
+    public Task<DateTimeOffset?> BloqueadaHastaAsync(Usuario usuario) => Task.FromResult(Bloqueo);
+
+    public Task<DateTimeOffset?> RegistrarIntentoFallidoAsync(Usuario usuario)
+    {
+        if (++IntentosFallidos >= IntentosParaBloquear)
+        {
+            Bloqueo = BloqueoNuevo;
+        }
+
+        return Task.FromResult(Bloqueo);
+    }
+}
+
+/// <summary>TOTP que acepta un solo código y lo atribuye al paso que se le indique.</summary>
+internal sealed class TotpFalso : IAutenticadorTotp
+{
+    public const string CodigoValido = "123456";
+
+    public long Paso { get; set; } = 1000;
+
+    public int ClavesGeneradas { get; private set; }
+
+    public (string Clave, string Codigo)? Verificado { get; private set; }
+
+    public ClaveDeAutenticador NuevaClave()
+    {
+        ClavesGeneradas++;
+        return new ClaveDeAutenticador($"cifrada-{ClavesGeneradas}", $"CLAVE{ClavesGeneradas}");
+    }
+
+    public long? Verificar(string claveCifrada, string codigo)
+    {
+        Verificado = (claveCifrada, codigo);
+        return codigo == CodigoValido ? Paso : null;
+    }
+}
+
+/// <summary>Códigos fijos que se "cifran" con un prefijo.</summary>
+internal sealed class CodigosFalsos : ICodigosDeRecuperacion
+{
+    public static readonly IReadOnlyList<string> Generados = ["uno", "dos", "tres"];
+
+    public IReadOnlyList<string> Generar() => Generados;
+
+    public string Cifrar(string codigo) => $"cifrado:{codigo.Trim()}";
 }
 
 /// <summary>"Cifra" anteponiendo un prefijo: fácil de verificar en las pruebas.</summary>

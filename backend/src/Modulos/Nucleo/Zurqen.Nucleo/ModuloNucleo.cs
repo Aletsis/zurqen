@@ -5,6 +5,7 @@ using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Aplicacion.Empresas;
+using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Series;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
@@ -18,7 +19,7 @@ using Zurqen.Nucleo.Infraestructura.Usuarios;
 
 namespace Zurqen.Nucleo;
 
-/// <summary>Núcleo: empresas, series, multiempresa, usuarios y sesión.</summary>
+/// <summary>Núcleo: empresas, series, multiempresa, usuarios, sesión y segundo factor.</summary>
 public sealed class ModuloNucleo : IModulo
 {
     public string Ruta => "nucleo";
@@ -56,8 +57,19 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IManejador<CrearEmpresaInicial, EmpresaInicialCreada>, CrearEmpresaInicialManejador>();
         servicios.AddScoped<IManejador<RestablecerContrasena, ContrasenaRestablecida>, RestablecerContrasenaManejador>();
 
+        servicios.AddScoped<IAutenticadorTotp, AutenticadorTotp>();
+        servicios.AddSingleton<ICodigosDeRecuperacion, CodigosDeRecuperacionAleatorios>();
+        servicios.AddScoped<CompletarInicioDeSesion>();
+        servicios.AddScoped<IManejador<IniciarActivacion, ActivacionIniciada>, IniciarActivacionManejador>();
+        servicios.AddScoped<IManejador<ConfirmarActivacion, ActivacionConfirmada>, ConfirmarActivacionManejador>();
+        servicios.AddScoped<IManejador<VerificarSegundoFactor, SinContenido>, VerificarSegundoFactorManejador>();
+        servicios.AddScoped<IManejador<UsarCodigoDeRecuperacion, SinContenido>, UsarCodigoDeRecuperacionManejador>();
+        servicios.AddScoped<IManejador<RestablecerSegundoFactor, SegundoFactorRestablecido>,
+            RestablecerSegundoFactorManejador>();
+
         servicios.AddSingleton<IComandoDeConsola, CrearEmpresaInicialComando>();
         servicios.AddSingleton<IComandoDeConsola, RestablecerContrasenaComando>();
+        servicios.AddSingleton<IComandoDeConsola, RestablecerSegundoFactorComando>();
     }
 
     public void MapearEndpoints(IEndpointRouteBuilder rutas)

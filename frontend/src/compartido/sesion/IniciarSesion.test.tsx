@@ -103,4 +103,11 @@ describe('IniciarSesion', () => {
 
     expect(screen.getByText('página de inicio')).toBeInTheDocument()
   })
+
+  it('después de la contraseña, si falta el segundo factor, pide el código', () => {
+    renderCon(contextoFalso({ tipo: 'segundo-factor' }))
+
+    expect(screen.getByRole('heading', { name: 'Segundo factor' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Correo')).not.toBeInTheDocument()
+  })
 })
