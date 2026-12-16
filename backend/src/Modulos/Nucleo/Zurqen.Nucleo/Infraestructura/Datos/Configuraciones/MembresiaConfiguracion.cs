@@ -29,6 +29,9 @@ internal sealed class FuncionDeMembresiaConfiguracion : IEntityTypeConfiguration
     public void Configure(EntityTypeBuilder<FuncionDeMembresia> e)
     {
         e.ToTable("funciones_de_membresia");
+        // El id lo pone el dominio (UUID v7). Sin esto, EF trata una función nueva que se agrega a una membresía ya
+        // guardada como si existiera, porque ya trae id, e intenta actualizarla en vez de insertarla.
+        e.Property(x => x.Id).ValueGeneratedNever();
         // Compuesta con empresa_id: la base rechaza asignar una función de otra empresa aunque alguien conozca su id.
         e.HasOne<Funcion>()
             .WithMany()

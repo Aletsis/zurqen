@@ -76,6 +76,16 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IManejador<CrearEmpresaInicial, EmpresaInicialCreada>, CrearEmpresaInicialManejador>();
         servicios.AddScoped<IManejador<RestablecerContrasena, ContrasenaRestablecida>, RestablecerContrasenaManejador>();
 
+        servicios.AddScoped<PersonasDeLaEmpresa>();
+        servicios.AddScoped<IManejador<ListarUsuarios, Pagina<UsuarioDeEmpresaDto>>, ListarUsuariosManejador>();
+        servicios.AddScoped<IManejador<ObtenerUsuario, UsuarioDeEmpresaDto>, ObtenerUsuarioManejador>();
+        servicios.AddScoped<IManejador<CrearUsuario, UsuarioCreadoDto>, CrearUsuarioManejador>();
+        servicios.AddScoped<IManejador<CambiarFuncionesDeUsuario, UsuarioDeEmpresaDto>,
+            CambiarFuncionesDeUsuarioManejador>();
+        servicios.AddScoped<IManejador<DesactivarUsuario, UsuarioDeEmpresaDto>, DesactivarUsuarioManejador>();
+        servicios.AddScoped<IManejador<RestablecerContrasenaDeUsuario, ContrasenaTemporalDto>,
+            RestablecerContrasenaDeUsuarioManejador>();
+
         servicios.AddScoped<IAutenticadorTotp, AutenticadorTotp>();
         servicios.AddSingleton<ICodigosDeRecuperacion, CodigosDeRecuperacionAleatorios>();
         servicios.AddScoped<CompletarInicioDeSesion>();

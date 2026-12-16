@@ -275,7 +275,6 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Usuarios.FuncionDeMembresia", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
