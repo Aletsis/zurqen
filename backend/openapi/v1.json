@@ -797,6 +797,48 @@
         }
       }
     },
+    "/api/v1/nucleo/bitacora/filtros": {
+      "get": {
+        "tags": [
+          "Bitácora"
+        ],
+        "summary": "Personas de la empresa y acciones registradas, para filtrar la bitácora.",
+        "description": "Requiere el permiso VerBitacora; no hace falta AdministrarUsuarios.",
+        "operationId": "ObtenerFiltrosDeBitacora",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiltrosDeBitacoraDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/nucleo/permisos": {
       "get": {
         "tags": [
@@ -1709,6 +1751,27 @@
           }
         }
       },
+      "FiltrosDeBitacoraDto": {
+        "required": [
+          "personas",
+          "acciones"
+        ],
+        "type": "object",
+        "properties": {
+          "personas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonaDeBitacoraDto"
+            }
+          },
+          "acciones": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "FuncionAsignableDto": {
         "required": [
           "id",
@@ -2069,6 +2132,26 @@
           },
           "segundoFactorObligatorio": {
             "type": "boolean"
+          }
+        }
+      },
+      "PersonaDeBitacoraDto": {
+        "required": [
+          "id",
+          "nombre",
+          "correo"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "correo": {
+            "type": "string"
           }
         }
       },

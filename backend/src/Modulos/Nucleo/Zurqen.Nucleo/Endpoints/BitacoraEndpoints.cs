@@ -36,5 +36,17 @@ internal static class BitacoraEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        g.MapGet("/filtros", async (
+                IManejador<ObtenerFiltrosDeBitacora, FiltrosDeBitacoraDto> manejador,
+                CancellationToken ct) =>
+            (await manejador.ManejarAsync(new ObtenerFiltrosDeBitacora(), ct)).AHttp(TypedResults.Ok))
+            .WithName("ObtenerFiltrosDeBitacora")
+            .WithSummary("Personas de la empresa y acciones registradas, para filtrar la bitácora.")
+            .WithDescription("Requiere el permiso VerBitacora; no hace falta AdministrarUsuarios.")
+            .RequerirPermiso(Permiso.VerBitacora)
+            .Produces<FiltrosDeBitacoraDto>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
     }
 }

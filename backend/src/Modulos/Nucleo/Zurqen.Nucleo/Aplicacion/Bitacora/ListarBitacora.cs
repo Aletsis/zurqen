@@ -7,7 +7,7 @@ namespace Zurqen.Nucleo.Aplicacion.Bitacora;
 
 /// <summary>
 /// RF-NUC-05: consulta de la bitácora, del más reciente al más antiguo, con filtro por persona, acción y fechas
-/// (<paramref name="Desde"/> se incluye, <paramref name="Hasta"/> no). La pantalla llega en el S2.
+/// (<paramref name="Desde"/> se incluye, <paramref name="Hasta"/> no). La pantalla es Configuración › Bitácora (S1, PR 8).
 /// </summary>
 public sealed record ListarBitacora(
     Guid? UsuarioId = null,

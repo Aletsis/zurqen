@@ -64,9 +64,11 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
             .Select(e => (e.RoutePattern.RawText, Politica: e.Metadata.GetMetadata<IAuthorizeData>()?.Policy))
             .ToList();
 
-        Assert.Equal(4, politicas.Count);
+        Assert.Equal(5, politicas.Count);
         Assert.All(politicas.Where(p => p.RawText!.Contains("/series")), p => Assert.Equal("Permiso:AdministrarSeries", p.Politica));
-        Assert.Equal("Permiso:VerBitacora", Assert.Single(politicas, p => p.RawText!.Contains("/bitacora")).Politica);
+        var deLaBitacora = politicas.Where(p => p.RawText!.Contains("/bitacora")).ToList();
+        Assert.Equal(2, deLaBitacora.Count);
+        Assert.All(deLaBitacora, p => Assert.Equal("Permiso:VerBitacora", p.Politica));
     }
 
     [Fact]

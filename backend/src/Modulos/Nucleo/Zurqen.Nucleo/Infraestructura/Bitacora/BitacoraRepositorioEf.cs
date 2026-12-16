@@ -47,4 +47,20 @@ public sealed class BitacoraRepositorioEf(NucleoDbContext db) : IBitacoraReposit
             .ToListAsync(ct);
         return leidos.Select(l => new RegistroConUsuario(l.Registro, l.Nombre, l.Correo?.Valor)).ToList();
     }
+
+    public async Task<IReadOnlyList<PersonaDeLaBitacora>> ListarPersonasAsync(Guid empresaId, CancellationToken ct)
+    {
+        // RLS de membresías también deja ver las propias en otras empresas: se filtra por la empresa activa.
+        var leidas = await (
+                from m in db.Membresias.AsNoTracking()
+                join u in db.Usuarios.AsNoTracking() on m.UsuarioId equals u.Id
+                where m.EmpresaId == empresaId
+                orderby u.Nombre, u.Id
+                select new { u.Id, u.Nombre, u.Correo })
+            .ToListAsync(ct);
+        return leidas.Select(p => new PersonaDeLaBitacora(p.Id, p.Nombre, p.Correo.Valor)).ToList();
+    }
+
+    public async Task<IReadOnlyList<string>> ListarAccionesAsync(CancellationToken ct) =>
+        await db.Bitacora.AsNoTracking().Select(r => r.Accion).Distinct().OrderBy(a => a).ToListAsync(ct);
 }

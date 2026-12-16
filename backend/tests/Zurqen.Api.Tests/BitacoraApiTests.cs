@@ -17,7 +17,7 @@ namespace Zurqen.Api.Tests;
 
 /// <summary>
 /// RF-NUC-05 de punta a punta: el inicio de sesión, el bloqueo y la activación del segundo factor quedan en la
-/// bitácora de la empresa, que Dirección y Administración consultan por API (la pantalla llega en el S2).
+/// bitácora de la empresa, que Dirección y Administración consultan en Configuración › Bitácora (S1, PR 8).
 /// </summary>
 public sealed class BitacoraApiTests(FabricaConReloj fabrica) : IClassFixture<FabricaConReloj>
 {
@@ -155,11 +155,60 @@ public sealed class BitacoraApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         var ventas = Cliente(fabrica);
         Exigir(await IniciarSesion(ventas, await AgregarVentas(persona.EmpresaId), ContrasenaDeVentas), HttpStatusCode.OK);
 
-        var respuesta = await ventas.GetAsync(Bitacora);
+        foreach (var ruta in new[] { Bitacora, $"{Bitacora}/filtros" })
+        {
+            var respuesta = await ventas.GetAsync(ruta);
 
-        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
-        Assert.Equal("No tienes permiso para realizar esta acción.",
-            (await respuesta.Content.ReadFromJsonAsync<ProblemDetails>(Json))!.Detail);
+            Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+            Assert.Equal("No tienes permiso para realizar esta acción.",
+                (await respuesta.Content.ReadFromJsonAsync<ProblemDetails>(Json))!.Detail);
+        }
+    }
+
+    [Fact]
+    public async Task Los_filtros_traen_las_personas_de_la_empresa_activas_o_no_y_las_acciones_registradas()
+    {
+        var (direccion, persona) = await DireccionQueVolvioAEntrar();
+        await DireccionQueVolvioAEntrar();
+        var correoDeVentas = await AgregarVentas(persona.EmpresaId);
+        Exigir(await IniciarSesion(Cliente(fabrica), correoDeVentas, ContrasenaDeVentas), HttpStatusCode.OK);
+        Guid ventasId;
+        await using (var db = Contexto(persona.EmpresaId))
+        {
+            var correo = CorreoElectronico.Crear(correoDeVentas).Valor;
+            ventasId = await db.Usuarios.Where(u => u.Correo == correo).Select(u => u.Id).SingleAsync();
+            (await db.Membresias.SingleAsync(m => m.EmpresaId == persona.EmpresaId && m.UsuarioId == ventasId))
+                .Desactivar();
+            await db.SaveChangesAsync();
+        }
+
+        var respuesta = await direccion.GetAsync($"{Bitacora}/filtros");
+
+        Exigir(respuesta, HttpStatusCode.OK);
+        var filtros = (await respuesta.Content.ReadFromJsonAsync<FiltrosDeBitacoraDto>(Json))!;
+        Assert.Equal(
+            [
+                new PersonaDeBitacoraDto(persona.UsuarioId, "Ana Dirección", persona.Correo),
+                new PersonaDeBitacoraDto(ventasId, "Beto Pruebas", correoDeVentas),
+            ],
+            filtros.Personas);
+        Assert.Equal(["segundo-factor.activado", "sesion.iniciada"], filtros.Acciones);
+    }
+
+    [Fact]
+    public async Task Administracion_lee_los_filtros_aunque_no_administre_usuarios()
+    {
+        var (_, persona) = await DireccionQueVolvioAEntrar();
+        var administracion = Cliente(fabrica);
+        var correo = await AgregarPersona(persona.EmpresaId, ContrasenaDeVentas, Plantilla.Administracion);
+        Exigir(await IniciarSesion(administracion, correo, ContrasenaDeVentas), HttpStatusCode.OK);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await administracion.GetAsync("/api/v1/nucleo/usuarios")).StatusCode);
+        var respuesta = await administracion.GetAsync($"{Bitacora}/filtros");
+
+        Exigir(respuesta, HttpStatusCode.OK);
+        Assert.Contains(correo,
+            (await respuesta.Content.ReadFromJsonAsync<FiltrosDeBitacoraDto>(Json))!.Personas.Select(p => p.Correo));
     }
 
     [Fact]

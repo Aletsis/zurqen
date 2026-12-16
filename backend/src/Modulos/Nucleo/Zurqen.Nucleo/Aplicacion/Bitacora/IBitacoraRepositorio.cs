@@ -12,10 +12,19 @@ public sealed record FiltroDeBitacora(Guid? UsuarioId, string? Accion, DateTimeO
 /// </summary>
 public sealed record RegistroConUsuario(RegistroDeBitacora Registro, string? Nombre, string? Correo);
 
+/// <summary>Una persona con membresía en la empresa activa, activa o no.</summary>
+public sealed record PersonaDeLaBitacora(Guid Id, string Nombre, string Correo);
+
 /// <summary>Lectura de la bitácora de la empresa activa (RLS). Para escribir, <c>IBitacora</c>.</summary>
 public interface IBitacoraRepositorio
 {
     /// <summary>Del más reciente al más antiguo; <see cref="SolicitudDePagina.DespuesDe"/> es el último ya entregado.</summary>
     Task<IReadOnlyList<RegistroConUsuario>> ListarAsync(
         FiltroDeBitacora filtro, SolicitudDePagina pagina, CancellationToken ct);
+
+    /// <summary>Las personas de la empresa, activas o no, por nombre.</summary>
+    Task<IReadOnlyList<PersonaDeLaBitacora>> ListarPersonasAsync(Guid empresaId, CancellationToken ct);
+
+    /// <summary>Las acciones distintas que hay en la bitácora de la empresa activa, en orden alfabético.</summary>
+    Task<IReadOnlyList<string>> ListarAccionesAsync(CancellationToken ct);
 }
