@@ -1,9 +1,18 @@
 import type { DefinicionDeModulo } from '../../compartido/modulos/definicion.ts'
+import Configuracion from './paginas/Configuracion.tsx'
+import { CONFIGURACION } from './textos.ts'
 
 export const configuracion: DefinicionDeModulo = {
-  ruta: '/configuracion',
-  nombre: 'Configuración',
-  descripcion: 'Datos fiscales de la empresa, usuarios y funciones, series de folios, CSD, e.firma y logotipo.',
+  ...CONFIGURACION,
   version: 'V1',
-  sprints: 'S1 y S2',
+  // Quien no tiene ninguno no ve Configuración en el menú (RF-NUC-03).
+  permisos: [
+    'ConfigurarEmpresa',
+    'ConfigurarCertificados',
+    'AdministrarUsuarios',
+    'ConfigurarPermisos',
+    'AdministrarSeries',
+    'VerBitacora',
+  ],
+  pagina: Configuracion,
 }

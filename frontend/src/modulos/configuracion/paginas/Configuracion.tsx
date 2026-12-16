@@ -1,0 +1,77 @@
+import type { ComponentType, ReactNode } from 'react'
+import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { useSesion } from '../../../compartido/sesion/contexto.ts'
+import { type Permiso, tieneAlguno } from '../../../compartido/sesion/permisos.ts'
+import { CONFIGURACION } from '../textos.ts'
+import FuncionesYPermisos from './FuncionesYPermisos.tsx'
+
+type Seccion = {
+  ruta: string
+  nombre: string
+  descripcion: string
+  permisos: readonly Permiso[]
+  pagina: ComponentType
+}
+
+/** Secciones disponibles; datos de la empresa, usuarios, series, CSD, e.firma y logotipo llegan después. */
+const SECCIONES: readonly Seccion[] = [
+  {
+    ruta: 'permisos',
+    nombre: 'Funciones y permisos',
+    descripcion: 'Qué puede hacer cada función en la empresa y a cuáles se exige segundo factor.',
+    permisos: ['ConfigurarPermisos'],
+    pagina: FuncionesYPermisos,
+  },
+]
+
+/** Solo muestra la sección a quien tiene su permiso; a los demás los regresa al inicio de Configuración. */
+function ConPermiso({ permisos, children }: { permisos: readonly Permiso[]; children: ReactNode }) {
+  const { estado } = useSesion()
+  const puede = estado.tipo === 'con-sesion' && tieneAlguno(estado.sesion, permisos)
+  return puede ? children : <Navigate to={CONFIGURACION.ruta} replace />
+}
+
+function Secciones() {
+  const { estado } = useSesion()
+  const visibles = SECCIONES.filter((s) => estado.tipo === 'con-sesion' && tieneAlguno(estado.sesion, s.permisos))
+
+  return (
+    <>
+      <h1>{CONFIGURACION.nombre}</h1>
+      <p className="subtitle">{CONFIGURACION.descripcion}</p>
+      <ul className="secciones">
+        {visibles.map((s) => (
+          <li key={s.ruta} className="card">
+            <Link to={s.ruta}>{s.nombre}</Link>
+            <p>{s.descripcion}</p>
+          </li>
+        ))}
+        <li className="card pendiente">
+          Datos de la empresa, usuarios, series de folios, CSD, e.firma y logotipo llegan en los sprints{' '}
+          {CONFIGURACION.sprints}.
+        </li>
+      </ul>
+    </>
+  )
+}
+
+/** Configuración (RF-NUC-03): cada sección tiene su ruta y exige su permiso. */
+export default function Configuracion() {
+  return (
+    <Routes>
+      <Route index element={<Secciones />} />
+      {SECCIONES.map(({ ruta, permisos, pagina: Pagina }) => (
+        <Route
+          key={ruta}
+          path={ruta}
+          element={
+            <ConPermiso permisos={permisos}>
+              <Pagina />
+            </ConPermiso>
+          }
+        />
+      ))}
+      <Route path="*" element={<Navigate to={CONFIGURACION.ruta} replace />} />
+    </Routes>
+  )
+}
