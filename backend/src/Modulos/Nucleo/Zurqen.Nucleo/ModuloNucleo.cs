@@ -107,5 +107,6 @@ public sealed class ModuloNucleo : IModulo
         rutas.MapearSeries();
         rutas.MapearBitacora();
         rutas.MapearPermisos();
+        rutas.MapearUsuarios();
     }
 }
