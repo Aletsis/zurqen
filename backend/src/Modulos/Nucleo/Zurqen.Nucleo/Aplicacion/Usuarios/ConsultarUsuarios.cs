@@ -1,5 +1,6 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 
 namespace Zurqen.Nucleo.Aplicacion.Usuarios;
@@ -8,6 +9,14 @@ namespace Zurqen.Nucleo.Aplicacion.Usuarios;
 public sealed record ListarUsuarios(string? Cursor, int? Limite);
 
 public sealed record ObtenerUsuario(Guid UsuarioId);
+
+/// <summary>Las funciones que se pueden asignar en la empresa activa, para quien administra usuarios.</summary>
+public sealed record ListarFuncionesAsignables;
+
+/// <summary>
+/// Una función de la empresa. <paramref name="EsDireccion"/>: la de sistema, que solo da o quita alguien de Dirección.
+/// </summary>
+public sealed record FuncionAsignableDto(Guid Id, string Nombre, bool EsDireccion);
 
 public sealed class ListarUsuariosManejador(IMembresiasRepositorio membresias, PersonasDeLaEmpresa personas)
     : IManejador<ListarUsuarios, Pagina<UsuarioDeEmpresaDto>>
@@ -38,5 +47,21 @@ public sealed class ObtenerUsuarioManejador(PersonasDeLaEmpresa personas)
         }
 
         return UsuarioDeEmpresaDto.Desde(persona, await personas.FuncionesAsync(ct));
+    }
+}
+
+/// <summary>
+/// Quien administra usuarios puede no tener ConfigurarPermisos, así que no lee <c>GET /permisos</c>: esta consulta solo
+/// regresa nombre e id, en <see cref="Funcion.EnOrden"/>.
+/// </summary>
+public sealed class ListarFuncionesAsignablesManejador(PersonasDeLaEmpresa personas)
+    : IManejador<ListarFuncionesAsignables, IReadOnlyList<FuncionAsignableDto>>
+{
+    public async Task<Resultado<IReadOnlyList<FuncionAsignableDto>>> ManejarAsync(
+        ListarFuncionesAsignables consulta, CancellationToken ct)
+    {
+        var funciones = await personas.FuncionesAsync(ct);
+        return Resultado<IReadOnlyList<FuncionAsignableDto>>.Exito(
+            funciones.Select(f => new FuncionAsignableDto(f.Id, f.Nombre, f.EsDireccion)).ToList());
     }
 }

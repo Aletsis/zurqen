@@ -79,6 +79,8 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<PersonasDeLaEmpresa>();
         servicios.AddScoped<IManejador<ListarUsuarios, Pagina<UsuarioDeEmpresaDto>>, ListarUsuariosManejador>();
         servicios.AddScoped<IManejador<ObtenerUsuario, UsuarioDeEmpresaDto>, ObtenerUsuarioManejador>();
+        servicios.AddScoped<IManejador<ListarFuncionesAsignables, IReadOnlyList<FuncionAsignableDto>>,
+            ListarFuncionesAsignablesManejador>();
         servicios.AddScoped<IManejador<CrearUsuario, UsuarioCreadoDto>, CrearUsuarioManejador>();
         servicios.AddScoped<IManejador<CambiarFuncionesDeUsuario, UsuarioDeEmpresaDto>,
             CambiarFuncionesDeUsuarioManejador>();

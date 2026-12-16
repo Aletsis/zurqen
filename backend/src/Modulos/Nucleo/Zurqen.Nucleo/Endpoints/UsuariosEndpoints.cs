@@ -35,6 +35,16 @@ internal static class UsuariosEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        g.MapGet("/funciones", async (
+                IManejador<ListarFuncionesAsignables, IReadOnlyList<FuncionAsignableDto>> manejador,
+                CancellationToken ct) =>
+            (await manejador.ManejarAsync(new ListarFuncionesAsignables(), ct)).AHttp(TypedResults.Ok))
+            .WithName("ListarFuncionesAsignables")
+            .WithSummary("Funciones de la empresa activa que se pueden asignar a una persona.")
+            .Produces<IReadOnlyList<FuncionAsignableDto>>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
         g.MapGet("/{id:guid}", async (
                 Guid id,
                 IManejador<ObtenerUsuario, UsuarioDeEmpresaDto> manejador,

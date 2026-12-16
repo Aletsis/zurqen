@@ -1071,6 +1071,50 @@
         }
       }
     },
+    "/api/v1/nucleo/usuarios/funciones": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Funciones de la empresa activa que se pueden asignar a una persona.",
+        "operationId": "ListarFuncionesAsignables",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FuncionAsignableDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/nucleo/usuarios/{id}": {
       "get": {
         "tags": [
@@ -1579,6 +1623,26 @@
           },
           "baseDeDatos": {
             "type": "string"
+          }
+        }
+      },
+      "FuncionAsignableDto": {
+        "required": [
+          "id",
+          "nombre",
+          "esDireccion"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "esDireccion": {
+            "type": "boolean"
           }
         }
       },

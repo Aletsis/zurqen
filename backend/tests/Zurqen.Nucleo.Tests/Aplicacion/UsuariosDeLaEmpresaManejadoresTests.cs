@@ -158,6 +158,23 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
         Assert.IsType<ErrorNoEncontrado>(resultado.Error);
     }
 
+    [Fact]
+    public async Task Lista_las_funciones_asignables_de_la_empresa_y_marca_Direccion()
+    {
+        membresias.Funciones.De(Guid.CreateVersion7(), Plantilla.Ventas);
+
+        var funciones = (await new ListarFuncionesAsignablesManejador(Personas())
+            .ManejarAsync(new ListarFuncionesAsignables(), default)).Valor;
+
+        Assert.Equal(
+            [
+                new FuncionAsignableDto(Ventas.Id, "Ventas", false),
+                new FuncionAsignableDto(Administracion.Id, "Administración", false),
+                new FuncionAsignableDto(Direccion.Id, "Dirección", true),
+            ],
+            funciones);
+    }
+
     // ---- Alta ----
 
     private CrearUsuarioManejador Alta() =>
