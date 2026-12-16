@@ -1,6 +1,8 @@
 # S1 · Acceso seguro — plan de trabajo
 
-> Sprint del lunes 4 al viernes 15 de enero de 2027 (10 días hábiles). Índice: [docs/](../README.md) ·
+> Sprint planeado del lunes 4 al viernes 15 de enero de 2027; se adelantó: empezó el
+> martes 15 y cierra el miércoles 23 de diciembre de 2026
+> (ver "Ajuste del 16 de diciembre"). Índice: [docs/](../README.md) ·
 > Plan general: [Arquitectura y sprints](../arquitectura-y-sprints.md) · Sprint siguiente: [S2](s2-datos-para-facturar.md).
 
 ## Objetivo
@@ -81,7 +83,31 @@ Matriz predeterminada de permisos (Dirección la puede ajustar por función en s
 - [ ] Lista de personas que usarán ZURQEN y sus funciones, para el alta inicial y la demo: la pide Dirección antes del
   4 de enero. Si no llega, la demo usa personas de ejemplo.
 
-## Plan día por día
+## Ajuste del 16 de diciembre
+
+El S1 empezó el 15 de diciembre, en cuanto se cerró el diseño: al 16 de diciembre de 2026 los PRs 1 a 5 están en `main` y el PR 6 está listo para
+revisión, unas tres semanas antes del calendario original. Con ese adelanto, se decidió mantener la fecha de la V1
+(26 de marzo de 2027) y usar el tiempo ganado así:
+
+1. Lo que el S1 había pasado al S2 regresa al S1 como PR 8: la pantalla de Bitácora y restablecer el segundo factor
+   de otra persona desde Usuarios. El S2 recupera su día 10 como colchón.
+2. El S2 empieza al terminar el S1, el lunes 28 de diciembre.
+3. El resto del adelanto queda como colchón antes del S3 (PAC) y del S6 (reglas fiscales y salida), que son los sprints
+   de más riesgo. El calendario completo está en [Arquitectura y sprints](../arquitectura-y-sprints.md#calendario).
+
+Cierre del S1:
+
+| Fecha | Trabajo | PR |
+| --- | --- | --- |
+| jue 17 dic | Revisión y merge del PR 6. Administración de usuarios (API y dominio) | 6 · 7 |
+| vie 18 dic | Pantalla Configuración › Usuarios | 7 |
+| lun 21 dic | Pantalla Configuración › Bitácora y restablecer el segundo factor desde Usuarios | 8 |
+| mar 22 dic | Prueba de punta a punta en el navegador con un usuario de cada función, revisión con demo | — |
+| mié 23 dic | Colchón y retrospectiva | — |
+
+## Plan día por día (original)
+
+Plan con el que se arrancó; las fechas reales quedan en "Ajuste del 16 de diciembre".
 
 Cada bloque termina en un PR propio con CI en verde y los requisitos citados; el frontend de cada historia va en su mismo PR.
 La opción C de D4 y la matriz configurable agregaron cerca de dos días; para compensar, la pantalla de Bitácora y
@@ -158,7 +184,7 @@ cualquier atraso se cubre con los recortes de abajo.
   obligatorio hasta que exista la pantalla del PR 6). Quien debe tenerlo y no lo tiene queda limitado a activarlo; el
   resto de los endpoints responde 403 con un mensaje que lo explica.
 - Los intentos fallidos de código cuentan para el mismo bloqueo de RNF-SEG-04.
-- Comando `restablecer-segundo-factor` del Worker (la pantalla pasa al S2).
+- Comando `restablecer-segundo-factor` del Worker (la pantalla llega en el PR 8).
 - Frontend: activar con QR y lista de códigos para guardar, pedir el código al entrar, usar un código de recuperación.
 - Pruebas: con un reloj falso, código válido, vencido y repetido; un código de recuperación no sirve dos veces;
   Dirección no puede entrar sin segundo factor.
@@ -172,7 +198,7 @@ cualquier atraso se cubre con los recortes de abajo.
 - Acciones del S1: inicio de sesión, bloqueo, activación y restablecimiento del segundo factor. Las de RF-NUC-05 que
   llegan después ya tienen su lugar: cambios de permisos y usuarios (PR 6 y 7), CSD y e.firma (S2), timbrado (S3),
   cancelación (S5) y pago de impuestos (S5).
-- `GET /api/v1/nucleo/bitacora` paginado por cursor, con filtro por usuario, acción y fechas (la pantalla pasa al S2).
+- `GET /api/v1/nucleo/bitacora` paginado por cursor, con filtro por usuario, acción y fechas (la pantalla llega en el PR 8).
 - Pruebas: `zurqen_app` no puede actualizar ni borrar (error de PostgreSQL), una transacción revertida no deja registro,
   `antes`/`despues` no contienen campos marcados como secretos.
 
@@ -259,6 +285,16 @@ Decisiones al implementarlo:
 - Frontend: Configuración › Usuarios (lista, alta, funciones, desactivar, contraseña temporal que se muestra una vez).
 - Pruebas: 403 para Ventas, reglas de la última persona de Dirección, que una persona desactivada pierda la sesión.
 
+### PR 8 · `feat/nucleo-bitacora-pantallas` — RF-NUC-05, RF-NUC-02 (regresa del S2)
+
+- Configuración › Bitácora sobre la consulta paginada del PR 5, con filtros por usuario, acción y fechas. Solo con
+  `VerBitacora`.
+- Restablecer el segundo factor de otra persona desde Configuración › Usuarios: mismo caso de uso que el comando
+  `restablecer-segundo-factor` del Worker, exige `AdministrarUsuarios` y va a la bitácora. Nadie se restablece el suyo
+  desde aquí.
+- Pruebas: 403 sin el permiso, que la persona restablecida tenga que activarlo de nuevo si su función lo exige, y el
+  registro en la bitácora.
+
 ## Lista de verificación de cada PR
 
 - [ ] Requisitos citados en el PR y en los nombres o comentarios de las pruebas.
@@ -269,7 +305,7 @@ Decisiones al implementarlo:
 - [ ] Textos y errores en español de México; ningún secreto ni contraseña en el repositorio o en los registros.
 - [ ] `docs/` y `CLAUDE.md` actualizados si cambió una decisión o un requisito.
 
-## Demo del viernes 15
+## Demo del martes 22 de diciembre
 
 1. Con `crear-empresa-inicial`, se da de alta la empresa y la persona de Dirección; entra y cambia la contraseña temporal.
 2. ZURQEN le pide activar el segundo factor; lo activa con la app del teléfono y guarda los códigos de recuperación.
@@ -279,9 +315,10 @@ Decisiones al implementarlo:
 6. Dirección concede a Ventas "ver facturas" y vuelve obligatorio su segundo factor: en su siguiente clic, Ventas tiene
    que activarlo. Intentar quitarle a Dirección "administrar usuarios" se rechaza.
 7. Cinco contraseñas incorrectas bloquean la cuenta; se muestra la hora de desbloqueo.
-8. La bitácora (consultada por API) muestra todo lo anterior con usuario, fecha e IP; se muestra en CI que la base
-   rechaza editarla o borrarla.
-9. En CI: pruebas de arquitectura en verde y una prueba que falla a propósito si un módulo referencia la implementación de otro.
+8. Dirección restablece el segundo factor de la persona de Ventas desde Usuarios; Ventas tiene que activarlo de nuevo.
+9. Configuración › Bitácora muestra todo lo anterior con usuario, fecha e IP, y se filtra por persona; se muestra en
+   CI que la base rechaza editarla o borrarla.
+10. En CI: pruebas de arquitectura en verde y una prueba que falla a propósito si un módulo referencia la implementación de otro.
 
 ## Riesgos del sprint y qué se recorta
 
@@ -292,17 +329,15 @@ Decisiones al implementarlo:
 | El almacén de usuarios propio de Identity (D4) es más trabajo de lo previsto | Se prueba el día 3 con la función de búsqueda antes de construir endpoints encima; si se atasca, se usa la opción A (usuarios sin RLS) para no frenar el sprint, y C se termina en el S2 |
 | Cookies entre `:5173` y `:5080` en desarrollo | El proxy de Vite (D8) elimina el problema; se configura el día 5 antes que cualquier pantalla |
 
-Si falta tiempo, se recorta en este orden, porque el S2 no lo necesita: (1) filtros de la bitácora (queda listado por
-fecha), (2) límite de peticiones por IP (queda el bloqueo por cuenta), (3) pantalla de Funciones y permisos (los ajustes
+Si falta tiempo, se recorta en este orden, porque el S2 no lo necesita: (1) el PR 8 completo (pasa al colchón del S2,
+como estaba planeado), (2) filtros de la bitácora (queda listado por fecha), (3) límite de peticiones por IP (queda el bloqueo por cuenta), (4) pantalla de Funciones y permisos (los ajustes
 se hacen por API; la matriz predeterminada ya cubre la operación). No se recorta: reestructura y pruebas de arquitectura,
 secretos, inicio de sesión con segundo factor, permisos en el servidor, usuarios y bitácora en la base, que son entradas del S2.
 
 ## Lo que pasa al S2
 
-Se hacen en el colchón del día 10 del S2:
-
-- Pantalla Configuración › Bitácora (la consulta por API ya existe).
-- Restablecer el segundo factor de otra persona desde Configuración › Usuarios (mientras tanto, comando del Worker).
+Nada: la pantalla de Bitácora y restablecer el segundo factor desde Usuarios, que el plan original pasaba al S2,
+regresaron al S1 como PR 8 con el ajuste del 16 de diciembre.
 
 ## Lo que el S1 deja listo para el S2
 
@@ -311,4 +346,4 @@ Se hacen en el colchón del día 10 del S2:
   permisos, bitácora, `user-secrets` y `Zurqen.Compartido` (la D1 del S2 queda cerrada).
 - `IBitacora` en `Zurqen.Nucleo.Contratos`, lista para registrar el alta y el reemplazo de CSD y e.firma.
 - Permisos `ConfigurarEmpresa` y `ConfigurarCertificados` declarados para los endpoints del S2.
-- Pendiente fuera del sprint: elegir el PAC y contratar su sandbox antes del 1 de febrero.
+- Pendiente fuera del sprint: elegir el PAC y contratar su sandbox antes del 25 de enero, cuando empieza el S3.

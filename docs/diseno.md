@@ -230,7 +230,7 @@ Después de la V2 se planean las apps de escritorio y móviles, la migración a 
 - [x] Interfaz: React + TypeScript dentro de Tauri.
 - [x] Hospedaje: servidor propio en la V1, accesible desde internet; nube después.
 - [x] Alcance: V1 facturar e impuestos, V2 contabilidad; solo pesos; cancelación en la V1.
-- [ ] PAC: elegir proveedor según precio por timbre, API y soporte, y contratar sandbox antes del 1 de febrero.
+- [ ] PAC: elegir proveedor según precio por timbre, API y soporte, y contratar sandbox antes del 25 de enero (el S3 se adelantó una semana).
 - [ ] Retenciones al facturar a personas morales: confirmar con el despacho antes del S3.
 - [ ] Responsable y equipo del servidor propio y sus respaldos: antes del S6.
 - [ ] Papel del despacho externo en ZURQEN: antes del S7.

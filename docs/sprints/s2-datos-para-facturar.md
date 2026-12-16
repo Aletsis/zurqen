@@ -1,6 +1,7 @@
 # S2 · Datos para facturar — plan de trabajo
 
-> Sprint del lunes 18 al viernes 29 de enero de 2027 (10 días hábiles). Índice: [docs/](../README.md) ·
+> Sprint del lunes 28 de diciembre de 2026 al lunes 11 de enero de 2027 (10 días hábiles; el 1 de enero es feriado).
+> Se adelantó tres semanas con el ajuste del 16 de diciembre (ver el [S1](s1-acceso-seguro.md#ajuste-del-16-de-diciembre)). Índice: [docs/](../README.md) ·
 > Plan general: [Arquitectura y sprints](../arquitectura-y-sprints.md).
 
 ## Objetivo
@@ -25,7 +26,7 @@ El código actual es del S0. El S2 supone que el S1 entregó:
 
 - [ ] Núcleo movido a `backend/src/Modulos/Nucleo/` y al esquema `nucleo`; `Zurqen.Worker` creado.
 - [ ] Proyecto de pruebas de arquitectura (`Zurqen.Arquitectura.Tests`) con las reglas de dependencia.
-- [ ] Inicio de sesión con funciones (Ventas, Administración, Dirección) y autorización por acción configurable por
+- [ ] Inicio de sesión con las funciones de cada empresa (nace con Ventas, Administración y Dirección) y autorización por acción configurable por
   función (RF-NUC-01 a 03), con los permisos `ConfigurarEmpresa` y `ConfigurarCertificados` ya declarados.
 - [ ] Bitácora inmutable (RF-NUC-05): el S2 la usa al cambiar CSD o e.firma.
 - [ ] Secretos con `dotnet user-secrets`: la llave maestra del S2 se guarda igual.
@@ -46,7 +47,7 @@ Si algo de esta lista se mueve al S2, sale del alcance la misma cantidad de trab
 | D6 | Dónde vive el logotipo | `IAlmacenArchivos` con implementación en disco (ruta configurable fuera del repositorio); solo PNG o JPEG de hasta 1 MB, se verifica el contenido y no solo la extensión. Sin SVG (riesgo de XSS en el PDF y en la interfaz) |
 | D7 | Bibliotecas del frontend | TanStack Query para consultas (ya previsto en Arquitectura) y React Hook Form; los errores de campo salen del ProblemDetails del servidor, sin repetir la validación en esquemas a mano |
 
-## Preguntas para Dirección (Definition of Ready, antes del 18 de enero)
+## Preguntas para Dirección (Definition of Ready, antes del 28 de diciembre)
 
 - [ ] ¿Se importan los clientes y productos de las hojas de cálculo actuales? (decisión abierta del diseño). Si sí, se
   agrega una importación por CSV como historia aparte; si no hay capacidad, pasa al S4.
@@ -63,16 +64,16 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 
 | Día | Fecha | Trabajo | PR |
 | --- | --- | --- | --- |
-| 1 | lun 18 | Planeación con Dirección (45 min). Cerrar D2–D7. Crear el módulo Fiscal (`Modulos/Fiscal/Zurqen.Fiscal`, esquema `fiscal`, `IModulo`), `Rfc` en `Zurqen.Compartido`, pruebas de arquitectura para Fiscal | 1 |
-| 2 | mar 19 | Importador de catálogos del SAT y consulta con búsqueda | 1 |
-| 3 | mié 20 | Base del frontend (TanStack Query, tabla con cursor, selector de catálogo, errores de campo). Datos fiscales de la empresa | 2 |
-| 4 | jue 21 | Logotipo con `IAlmacenArchivos`, pantalla de Configuración › Empresa | 2 |
-| 5 | vie 22 | `IProveedorLlaves` y lectura de certificados (dominio puro, pruebas con certificados de prueba del SAT) | 3 |
-| 6 | lun 25 | Guardado de CSD y e.firma, endpoints, bitácora, RLS, pantalla y aviso de vencimiento | 3 |
-| 7 | mar 26 | `IFoliador` con transacción compartida, prueba de concurrencia, pantalla de series | 4 |
-| 8 | mié 27 | Módulo Comercial y clientes | 5 |
-| 9 | jue 28 | Productos y servicios | 6 |
-| 10 | vie 29 | Prueba de punta a punta en el navegador; colchón: pantalla de Bitácora y restablecer segundo factor desde Usuarios (pasaron del S1); revisión con demo y retrospectiva | 7 |
+| 1 | lun 28 dic | Planeación con Dirección (45 min). Cerrar D2–D7. Crear el módulo Fiscal (`Modulos/Fiscal/Zurqen.Fiscal`, esquema `fiscal`, `IModulo`), `Rfc` en `Zurqen.Compartido`, pruebas de arquitectura para Fiscal | 1 |
+| 2 | mar 29 dic | Importador de catálogos del SAT y consulta con búsqueda | 1 |
+| 3 | mié 30 dic | Base del frontend (TanStack Query, tabla con cursor, selector de catálogo, errores de campo). Datos fiscales de la empresa | 2 |
+| 4 | jue 31 dic | Logotipo con `IAlmacenArchivos`, pantalla de Configuración › Empresa | 2 |
+| 5 | lun 4 ene | `IProveedorLlaves` y lectura de certificados (dominio puro, pruebas con certificados de prueba del SAT) | 3 |
+| 6 | mar 5 ene | Guardado de CSD y e.firma, endpoints, bitácora, RLS, pantalla y aviso de vencimiento | 3 |
+| 7 | mié 6 ene | `IFoliador` con transacción compartida, prueba de concurrencia, pantalla de series | 4 |
+| 8 | jue 7 ene | Módulo Comercial y clientes | 5 |
+| 9 | vie 8 ene | Productos y servicios | 6 |
+| 10 | lun 11 ene | Prueba de punta a punta en el navegador; colchón; revisión con demo y retrospectiva | — |
 
 ## Detalle por PR
 
@@ -151,12 +152,6 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 - Prueba de aislamiento de `productos`.
 - Frontend: Comercial › Productos y servicios, con selector de clave SAT con búsqueda y montos en formato es-MX.
 
-### PR 7 · `feat/nucleo-bitacora-pantallas` — RF-NUC-05, RF-NUC-02 (pasa del S1)
-
-- Configuración › Bitácora sobre la consulta paginada que dejó el S1, con filtros por usuario, acción y fechas.
-- Restablecer el segundo factor de otra persona desde Configuración › Usuarios (exige `AdministrarUsuarios`, va a la bitácora).
-- Si no alcanza, se queda el comando del Worker y la consulta por API, y pasa al colchón del S3.
-
 ## Lista de verificación de cada PR
 
 - [ ] Requisitos citados en el PR y en los nombres o comentarios de las pruebas.
@@ -167,7 +162,7 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 - [ ] Textos y errores en español de México; ningún secreto en el repositorio.
 - [ ] `docs/` actualizado si cambió una decisión (D2–D7 al menos una vez).
 
-## Demo del viernes 29
+## Demo del lunes 11 de enero
 
 1. Dirección captura los datos fiscales; un RFC mal formado y un régimen de persona moral para un RFC de persona física se rechazan.
 2. Sube el logotipo y lo ve en Configuración.
@@ -198,4 +193,5 @@ logotipo, clientes y productos.
 - `ICatalogosSat`, `IFoliador`, `IConsultaClientes` e `IConsultaProductos` en sus Contratos.
 - CSD descifrable dentro del servidor para sellar (el sellado en sí es RF-FAC-02, S3).
 - Usos de CFDI con sus regímenes permitidos y códigos postales con huso horario, ya importados.
-- Pendiente fuera del sprint: elegir el PAC y contratar su sandbox antes del 1 de febrero.
+- Pendiente fuera del sprint: elegir el PAC y contratar su sandbox antes del 25 de enero, cuando empieza el S3. El
+  colchón del 12 al 22 de enero sirve para probar ese sandbox antes de escribir el timbrado.
