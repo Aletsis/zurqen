@@ -1,15 +1,15 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Zurqen.Compartido.Endpoints;
 using Zurqen.Compartido.Infraestructura;
@@ -121,10 +121,13 @@ public static class RegistroDeAutenticacion
             o.AddPolicy(PoliticaDeActivacion, p => p.AddRequirements(
                 new RequisitoDeSesion(), new RequisitoSinContrasenaTemporal()));
         });
+        servicios.Replace(ServiceDescriptor.Singleton<IAuthorizationPolicyProvider, ProveedorDePoliticas>());
         servicios.AddSingleton<IAuthorizationHandler, RequisitoDeSesion>();
         servicios.AddSingleton<IAuthorizationHandler, RequisitoSinContrasenaTemporal>();
         // Por petición: lee a la persona y su membresía con RLS.
         servicios.AddScoped<IAuthorizationHandler, ManejadorDelSegundoFactor>();
+        // Después del segundo factor: si faltan los dos, el 403 explica primero que hay que activarlo.
+        servicios.AddScoped<IAuthorizationHandler, ManejadorDePermisos>();
         servicios.TryAddSingleton(TimeProvider.System);
         servicios.AddSingleton<IAuthorizationMiddlewareResultHandler, RespuestasDeAutorizacion>();
 

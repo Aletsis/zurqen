@@ -1,5 +1,6 @@
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Tests.Soporte;
 
@@ -17,7 +18,7 @@ public sealed class CrearEmpresaInicialManejadorTests
         new("abc010101ab1", "ABC SA DE CV", "601", "64000", correo, "Ana López");
 
     private CrearEmpresaInicialManejador Manejador(UnidadDeTrabajoFalsa? otra = null) =>
-        new(empresas, usuarios, membresias, empresas, new ContrasenasFalsas(), new GeneradorFijo(), otra ?? unidad);
+        new(empresas, usuarios, membresias, membresias.Funciones, empresas, new ContrasenasFalsas(), new GeneradorFijo(), otra ?? unidad);
 
     [Fact]
     public async Task Crea_la_empresa_y_a_su_persona_de_Direccion_con_contrasena_temporal()
@@ -33,7 +34,9 @@ public sealed class CrearEmpresaInicialManejadorTests
         Assert.Equal("cifrada:temp-oral-1234-abcd", usuario.HashDeContrasena);
         Assert.True(usuario.DebeCambiarContrasena);
         Assert.Equal(usuario.Id, membresia.UsuarioId);
-        Assert.Equal([Funcion.Direccion], membresia.Funciones);
+        var funciones = membresias.Funciones.Guardadas;
+        Assert.Equal(["Ventas", "Administración", "Dirección"], funciones.Select(f => f.Nombre));
+        Assert.Equal([funciones.Single(f => f.EsDireccion).Id], membresia.FuncionIds);
         Assert.Equal(1, unidad.Guardados);
     }
 

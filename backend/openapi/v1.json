@@ -540,6 +540,26 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -575,6 +595,26 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -620,6 +660,26 @@
               }
             }
           },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -639,7 +699,7 @@
           "Bitácora"
         ],
         "summary": "Bitácora de la empresa activa, del registro más reciente al más antiguo.",
-        "description": "Filtros opcionales: usuario (id), accion (exacta, por ejemplo sesion.iniciada), desde (incluida) y hasta (no incluida), en ISO 8601. Mientras llega el permiso VerBitacora, solo para Dirección y Administración.",
+        "description": "Filtros opcionales: usuario (id), accion (exacta, por ejemplo sesion.iniciada), desde (incluida) y hasta (no incluida), en ISO 8601. Requiere el permiso VerBitacora.",
         "operationId": "ListarBitacora",
         "parameters": [
           {
@@ -736,6 +796,128 @@
           }
         }
       }
+    },
+    "/api/v1/nucleo/permisos": {
+      "get": {
+        "tags": [
+          "Permisos"
+        ],
+        "summary": "Funciones de la empresa activa con sus permisos, y el catálogo de permisos.",
+        "description": "El catálogo describe cada permiso con su grupo, nombre y descripción. Para cada función y permiso: si está concedido, el valor de su plantilla y si tiene candado; también si la función exige segundo factor. Requiere el permiso ConfigurarPermisos.",
+        "operationId": "ObtenerPermisos",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatrizDePermisosDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Permisos"
+        ],
+        "summary": "Cambia los permisos y el segundo factor obligatorio de una o varias funciones.",
+        "description": "Cada función indicada (por id) queda con exactamente los permisos de la lista; las que no se indican no cambian. Quitarle a Dirección un permiso con candado o el segundo factor responde 422. Cada cambio queda en la bitácora con antes y después. Regresa la matriz resultante.",
+        "operationId": "CambiarPermisos",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiarPermisos"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatrizDePermisosDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -787,6 +969,23 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CambiarPermisos": {
+        "required": [
+          "funciones"
+        ],
+        "type": "object",
+        "properties": {
+          "funciones": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PermisosDeFuncion"
+            }
           }
         }
       },
@@ -858,12 +1057,59 @@
           }
         }
       },
-      "Funcion": {
-        "enum": [
-          "Ventas",
-          "Administracion",
-          "Direccion"
-        ]
+      "FuncionConPermisosDto": {
+        "required": [
+          "id",
+          "nombre",
+          "plantilla",
+          "permisos",
+          "segundoFactor"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "plantilla": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Plantilla"
+              }
+            ]
+          },
+          "permisos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermisoDeFuncionDto"
+            }
+          },
+          "segundoFactor": {
+            "$ref": "#/components/schemas/SegundoFactorDeFuncionDto"
+          }
+        }
+      },
+      "FuncionDeSesionDto": {
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        }
       },
       "HttpValidationProblemDetails": {
         "type": "object",
@@ -945,6 +1191,27 @@
         }
       },
       "JsonElement": { },
+      "MatrizDePermisosDto": {
+        "required": [
+          "catalogo",
+          "funciones"
+        ],
+        "type": "object",
+        "properties": {
+          "catalogo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermisoDelCatalogoDto"
+            }
+          },
+          "funciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuncionConPermisosDto"
+            }
+          }
+        }
+      },
       "OrigenDeRegistro": {
         "enum": [
           "Web",
@@ -992,6 +1259,99 @@
             ]
           }
         }
+      },
+      "Permiso": {
+        "enum": [
+          "ConfigurarEmpresa",
+          "ConfigurarCertificados",
+          "AdministrarUsuarios",
+          "ConfigurarPermisos",
+          "VerBitacora",
+          "AdministrarSeries",
+          "VerFacturas",
+          "Timbrar",
+          "Cancelar"
+        ]
+      },
+      "PermisoDeFuncionDto": {
+        "required": [
+          "permiso",
+          "concedido",
+          "predeterminado",
+          "conCandado"
+        ],
+        "type": "object",
+        "properties": {
+          "permiso": {
+            "$ref": "#/components/schemas/Permiso"
+          },
+          "concedido": {
+            "type": "boolean"
+          },
+          "predeterminado": {
+            "type": "boolean"
+          },
+          "conCandado": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PermisoDelCatalogoDto": {
+        "required": [
+          "permiso",
+          "grupo",
+          "nombre",
+          "descripcion"
+        ],
+        "type": "object",
+        "properties": {
+          "permiso": {
+            "$ref": "#/components/schemas/Permiso"
+          },
+          "grupo": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          }
+        }
+      },
+      "PermisosDeFuncion": {
+        "required": [
+          "funcionId",
+          "permisos",
+          "segundoFactorObligatorio"
+        ],
+        "type": "object",
+        "properties": {
+          "funcionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "permisos": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Permiso"
+            }
+          },
+          "segundoFactorObligatorio": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Plantilla": {
+        "enum": [
+          "Ventas",
+          "Administracion",
+          "Direccion",
+          null
+        ]
       },
       "ProblemDetails": {
         "type": "object",
@@ -1108,6 +1468,21 @@
           }
         }
       },
+      "SegundoFactorDeFuncionDto": {
+        "required": [
+          "obligatorio",
+          "conCandado"
+        ],
+        "type": "object",
+        "properties": {
+          "obligatorio": {
+            "type": "boolean"
+          },
+          "conCandado": {
+            "type": "boolean"
+          }
+        }
+      },
       "SegundoFactorDeSesionDto": {
         "required": [
           "activo",
@@ -1170,6 +1545,7 @@
           "usuario",
           "empresa",
           "funciones",
+          "permisos",
           "debeCambiarContrasena",
           "segundoFactor"
         ],
@@ -1184,7 +1560,13 @@
           "funciones": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Funcion"
+              "$ref": "#/components/schemas/FuncionDeSesionDto"
+            }
+          },
+          "permisos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permiso"
             }
           },
           "debeCambiarContrasena": {
@@ -1291,6 +1673,9 @@
     },
     {
       "name": "Bitácora"
+    },
+    {
+      "name": "Permisos"
     }
   ]
 }

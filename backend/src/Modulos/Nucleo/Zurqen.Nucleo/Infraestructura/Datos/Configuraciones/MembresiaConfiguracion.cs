@@ -1,6 +1,7 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore;
 using Zurqen.Nucleo.Dominio.Empresas;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 
 namespace Zurqen.Nucleo.Infraestructura.Datos.Configuraciones;
@@ -10,14 +11,30 @@ internal sealed class MembresiaConfiguracion : IEntityTypeConfiguration<Membresi
     public void Configure(EntityTypeBuilder<Membresia> e)
     {
         e.ToTable("membresias");
-        // text[] con los nombres de las funciones: legible en SQL y estable si cambia el orden del enum.
-        e.PrimitiveCollection(x => x.Funciones)
-            .HasField("funciones")
-            .UsePropertyAccessMode(PropertyAccessMode.Field)
-            .ElementType(t => t.HasConversion<string>());
+        e.Ignore(x => x.FuncionIds);
+        e.HasMany(x => x.Funciones)
+            .WithOne()
+            .HasForeignKey(x => x.MembresiaId)
+            .OnDelete(DeleteBehavior.Cascade);
+        e.Navigation(x => x.Funciones).HasField("funciones").AutoInclude();
         e.HasOne<Empresa>().WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.Restrict);
         e.HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
         e.HasIndex(x => new { x.EmpresaId, x.UsuarioId }).IsUnique();
         e.HasIndex(x => x.UsuarioId);
+    }
+}
+
+internal sealed class FuncionDeMembresiaConfiguracion : IEntityTypeConfiguration<FuncionDeMembresia>
+{
+    public void Configure(EntityTypeBuilder<FuncionDeMembresia> e)
+    {
+        e.ToTable("funciones_de_membresia");
+        // Compuesta con empresa_id: la base rechaza asignar una función de otra empresa aunque alguien conozca su id.
+        e.HasOne<Funcion>()
+            .WithMany()
+            .HasForeignKey(x => new { x.EmpresaId, x.FuncionId })
+            .HasPrincipalKey(f => new { f.EmpresaId, f.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        e.HasIndex(x => new { x.MembresiaId, x.FuncionId }).IsUnique();
     }
 }

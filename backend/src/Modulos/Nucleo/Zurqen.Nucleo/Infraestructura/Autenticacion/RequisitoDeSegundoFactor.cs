@@ -1,8 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
-using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Infraestructura;
-using Zurqen.Nucleo.Aplicacion.Usuarios;
+using Zurqen.Nucleo.Aplicacion.Permisos;
 using Zurqen.Nucleo.Dominio.Usuarios;
 
 namespace Zurqen.Nucleo.Infraestructura.Autenticacion;
@@ -14,11 +13,7 @@ namespace Zurqen.Nucleo.Infraestructura.Autenticacion;
 /// </summary>
 public sealed class RequisitoDeSegundoFactor : IAuthorizationRequirement;
 
-public sealed class ManejadorDelSegundoFactor(
-    IUsuarioActual usuarioActual,
-    IEmpresaActual empresaActual,
-    IUsuariosRepositorio usuarios,
-    IMembresiasRepositorio membresias)
+public sealed class ManejadorDelSegundoFactor(IAccesoActual accesoActual)
     : AuthorizationHandler<RequisitoDeSegundoFactor>
 {
     protected override async Task HandleRequirementAsync(
@@ -32,20 +27,12 @@ public sealed class ManejadorDelSegundoFactor(
         }
 
         if (context.User.HasClaim(ClaimsDeSesion.DebeCambiarContrasena, bool.TrueString.ToLowerInvariant())
-            || usuarioActual.UsuarioId is not { } usuarioId
-            || empresaActual.EmpresaId is not { } empresaId)
+            || await accesoActual.ObtenerAsync(CancellationToken.None) is not { } acceso)
         {
             return;
         }
 
-        var usuario = await usuarios.ObtenerAsync(usuarioId, CancellationToken.None);
-        var membresia = await membresias.ObtenerAsync(empresaId, usuarioId, CancellationToken.None);
-        if (usuario is null || membresia is null)
-        {
-            return;
-        }
-
-        if (ReglaDeSegundoFactor.DebeActivar(usuario, membresia, ReglaDeSegundoFactor.SinAjustes))
+        if (acceso.DebeActivarSegundoFactor)
         {
             context.Fail(new AuthorizationFailureReason(this, MensajesDeSegundoFactor.Obligatorio));
             return;

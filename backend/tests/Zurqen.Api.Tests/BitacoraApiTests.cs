@@ -1,11 +1,13 @@
-using System.Net;
 using System.Net.Http.Json;
+using System.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Dominio.Bitacora;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
 using Zurqen.Nucleo.Infraestructura.Datos;
@@ -37,18 +39,8 @@ public sealed class BitacoraApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         return (await EntrarConSegundoFactor(fabrica, persona), persona);
     }
 
-    /// <summary>Persona de Ventas en la empresa, con contraseña definitiva (Ventas no exige segundo factor).</summary>
-    private static async Task<string> AgregarVentas(Guid empresaId)
-    {
-        var usuario = Usuario.Crear($"ventas-{Guid.NewGuid():N}@prueba.mx", "Beto Ventas").Valor;
-        usuario.CambiarContrasena(new ContrasenasDeIdentity(new PasswordHasher<UsuarioDeIdentidad>())
-            .Cifrar(usuario, ContrasenaDeVentas));
-        await using NucleoDbContext db = Contexto(empresaId);
-        db.Usuarios.Add(usuario);
-        db.Membresias.Add(Membresia.Crear(usuario.Id, [Funcion.Ventas]).Valor);
-        await db.SaveChangesAsync();
-        return usuario.Correo.Valor;
-    }
+    private static Task<string> AgregarVentas(Guid empresaId) =>
+        AgregarPersona(empresaId, ContrasenaDeVentas, Plantilla.Ventas);
 
     [Fact]
     public async Task Muestra_los_inicios_de_sesion_y_la_activacion_del_segundo_factor_del_mas_reciente_al_mas_antiguo()
@@ -120,7 +112,7 @@ public sealed class BitacoraApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         var hastaElPrimero = await Consultar(cliente, $"?hasta={Uri.EscapeDataString(masAntiguo.AddTicks(10).ToString("O"))}");
 
         Assert.Equal(4, todos.Count);
-        Assert.Equal("Beto Ventas", todos[0].Usuario!.Nombre);
+        Assert.Equal("Beto Pruebas", todos[0].Usuario!.Nombre);
         Assert.Equal(2, deDireccion.Count);
         Assert.All(deDireccion, r => Assert.Equal(("sesion.iniciada", persona.UsuarioId), (r.Accion, r.Usuario!.Id)));
         Assert.Equal(todos.Take(3).Select(r => r.Id), desdeElSegundo.Select(r => r.Id));
@@ -166,7 +158,7 @@ public sealed class BitacoraApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         var respuesta = await ventas.GetAsync(Bitacora);
 
         Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
-        Assert.Equal("Tu función no permite ver la bitácora.",
+        Assert.Equal("No tienes permiso para realizar esta acción.",
             (await respuesta.Content.ReadFromJsonAsync<ProblemDetails>(Json))!.Detail);
     }
 

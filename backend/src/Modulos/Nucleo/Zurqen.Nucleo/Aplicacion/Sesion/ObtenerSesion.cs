@@ -1,8 +1,8 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Empresas;
-using Zurqen.Nucleo.Aplicacion.Usuarios;
-using Zurqen.Nucleo.Dominio.Usuarios;
+using Zurqen.Nucleo.Aplicacion.Permisos;
+using Zurqen.Nucleo.Contratos.Permisos;
 
 namespace Zurqen.Nucleo.Aplicacion.Sesion;
 
@@ -13,14 +13,19 @@ public sealed record UsuarioDeSesionDto(Guid Id, string Correo, string Nombre);
 
 public sealed record EmpresaDeSesionDto(Guid Id, string Rfc, string RazonSocial);
 
+/// <summary>Una función de la persona en la empresa activa; cada empresa define las suyas (RF-NUC-03).</summary>
+public sealed record FuncionDeSesionDto(Guid Id, string Nombre);
+
 /// <summary>
-/// Se lee en cada petición (no viaja en la cookie), así que un cambio de funciones aplica en el siguiente clic.
-/// Los permisos llegan con RF-NUC-03 (PR 6).
+/// Se lee en cada petición (no viaja en la cookie), así que un cambio de funciones o de permisos aplica en el
+/// siguiente clic. <paramref name="Permisos"/> (RF-NUC-03) son los de la matriz efectiva, en el orden de
+/// <see cref="Permiso"/>: la aplicación web los usa para ocultar lo que la persona no puede usar.
 /// </summary>
 public sealed record SesionDto(
     UsuarioDeSesionDto Usuario,
     EmpresaDeSesionDto Empresa,
-    IReadOnlyList<Funcion> Funciones,
+    IReadOnlyList<FuncionDeSesionDto> Funciones,
+    IReadOnlyList<Permiso> Permisos,
     bool DebeCambiarContrasena,
     SegundoFactorDeSesionDto SegundoFactor);
 
@@ -36,39 +41,39 @@ public sealed record SegundoFactorDeSesionDto(
 public sealed class ObtenerSesionManejador(
     IUsuarioActual usuarioActual,
     IEmpresaActual empresaActual,
-    IUsuariosRepositorio usuarios,
-    IMembresiasRepositorio membresias,
+    IAccesoActual accesoActual,
     IEmpresasRepositorio empresas,
     IAutenticador autenticador)
     : IManejador<ObtenerSesion, SesionDto>
 {
     public async Task<Resultado<SesionDto>> ManejarAsync(ObtenerSesion consulta, CancellationToken ct)
     {
-        if (usuarioActual.UsuarioId is not { } usuarioId || empresaActual.EmpresaId is not { } empresaId)
+        if (usuarioActual.UsuarioId is null || empresaActual.EmpresaId is not { } empresaId)
         {
             return new ErrorDeAutenticacion(MensajesDeSesion.SesionNoValida);
         }
 
-        var usuario = await usuarios.ObtenerAsync(usuarioId, ct);
-        var membresia = await membresias.ObtenerAsync(empresaId, usuarioId, ct);
+        var acceso = await accesoActual.ObtenerAsync(ct);
         var empresa = await empresas.ObtenerAsync(empresaId, ct);
 
         // Desactivada después de entrar: la cookie sigue siendo auténtica, pero ya no da acceso.
-        if (usuario is not { Activo: true } || membresia is not { Activa: true } || empresa is null)
+        if (acceso is not { Vigente: true } || empresa is null)
         {
             await autenticador.CerrarSesionAsync();
             return new ErrorDeAutenticacion(MensajesDeSesion.SesionNoValida);
         }
 
+        var usuario = acceso.Usuario;
         return new SesionDto(
             new UsuarioDeSesionDto(usuario.Id, usuario.Correo.Valor, usuario.Nombre),
             new EmpresaDeSesionDto(empresa.Id, empresa.Rfc, empresa.RazonSocial),
-            membresia.Funciones,
+            acceso.Funciones.Select(f => new FuncionDeSesionDto(f.Id, f.Nombre)).ToList(),
+            acceso.Permisos.Order().ToList(),
             usuario.DebeCambiarContrasena,
             new SegundoFactorDeSesionDto(
                 usuario.SegundoFactorActivo,
-                ReglaDeSegundoFactor.EsObligatorio(membresia.Funciones, ReglaDeSegundoFactor.SinAjustes),
-                ReglaDeSegundoFactor.DebeActivar(usuario, membresia, ReglaDeSegundoFactor.SinAjustes),
+                acceso.SegundoFactorObligatorio,
+                acceso.DebeActivarSegundoFactor,
                 usuario.CodigosDeRecuperacion.Count));
     }
 }

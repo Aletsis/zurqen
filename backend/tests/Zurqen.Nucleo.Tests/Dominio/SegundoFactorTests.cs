@@ -1,4 +1,5 @@
 using Zurqen.Compartido.Dominio;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Tests.Soporte;
 
@@ -142,34 +143,40 @@ public sealed class SegundoFactorTests
     }
 
     [Theory]
-    [InlineData(new[] { Funcion.Direccion }, true)]
-    [InlineData(new[] { Funcion.Ventas, Funcion.Direccion }, true)]
-    [InlineData(new[] { Funcion.Ventas }, false)]
-    [InlineData(new[] { Funcion.Administracion }, false)]
-    [InlineData(new[] { Funcion.Ventas, Funcion.Administracion }, false)]
-    public void Sin_ajustes_solo_Direccion_lo_exige(Funcion[] funciones, bool obligatorio)
+    [InlineData(new[] { Plantilla.Direccion }, true)]
+    [InlineData(new[] { Plantilla.Ventas, Plantilla.Direccion }, true)]
+    [InlineData(new[] { Plantilla.Ventas }, false)]
+    [InlineData(new[] { Plantilla.Administracion }, false)]
+    [InlineData(new[] { Plantilla.Ventas, Plantilla.Administracion }, false)]
+    public void De_inicio_solo_Direccion_lo_exige(Plantilla[] plantillas, bool obligatorio)
     {
-        Assert.Equal(obligatorio, ReglaDeSegundoFactor.EsObligatorio(funciones, ReglaDeSegundoFactor.SinAjustes));
-        Assert.Empty(ReglaDeSegundoFactor.SinAjustes);
+        var funciones = Funcion.DeSistema().Where(f => plantillas.Contains(f.Plantilla!.Value));
+
+        Assert.Equal(obligatorio, ReglaDeSegundoFactor.EsObligatorio(funciones));
     }
 
     [Fact]
     public void La_empresa_puede_exigirlo_a_otras_funciones()
     {
-        var exigidas = new HashSet<Funcion> { Funcion.Ventas };
+        var ventas = Funcion.Crear("Ventas", Plantilla.Ventas).Valor;
+        var administracion = Funcion.Crear("Administración", Plantilla.Administracion).Valor;
 
-        Assert.True(ReglaDeSegundoFactor.EsObligatorio([Funcion.Ventas], exigidas));
-        Assert.False(ReglaDeSegundoFactor.EsObligatorio([Funcion.Administracion], exigidas));
+        Assert.True(ventas.ExigirSegundoFactor(true).EsExito);
+
+        Assert.True(ReglaDeSegundoFactor.EsObligatorio([ventas]));
+        Assert.False(ReglaDeSegundoFactor.EsObligatorio([administracion]));
+        Assert.False(ReglaDeSegundoFactor.EsObligatorio([]));
     }
 
     [Fact]
     public void Debe_activarlo_quien_lo_tiene_obligatorio_y_no_lo_tiene()
     {
-        var direccion = Membresia.Crear(Guid.CreateVersion7(), [Funcion.Direccion]).Valor;
-        var ventas = Membresia.Crear(Guid.CreateVersion7(), [Funcion.Ventas]).Valor;
+        var funciones = Funcion.DeSistema();
+        var direccion = funciones.Where(f => f.EsDireccion).ToList();
+        var ventas = funciones.Where(f => f.Plantilla == Plantilla.Ventas).ToList();
 
-        Assert.True(ReglaDeSegundoFactor.DebeActivar(Crear.Usuario(), direccion, ReglaDeSegundoFactor.SinAjustes));
-        Assert.False(ReglaDeSegundoFactor.DebeActivar(Crear.ConSegundoFactor(), direccion, ReglaDeSegundoFactor.SinAjustes));
-        Assert.False(ReglaDeSegundoFactor.DebeActivar(Crear.Usuario(), ventas, ReglaDeSegundoFactor.SinAjustes));
+        Assert.True(ReglaDeSegundoFactor.DebeActivar(Crear.Usuario(), direccion));
+        Assert.False(ReglaDeSegundoFactor.DebeActivar(Crear.ConSegundoFactor(), direccion));
+        Assert.False(ReglaDeSegundoFactor.DebeActivar(Crear.Usuario(), ventas));
     }
 }

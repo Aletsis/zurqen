@@ -3,6 +3,7 @@ using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Tests.Soporte;
 
@@ -249,7 +250,7 @@ public sealed class VerificacionDelSegundoFactorTests
     private Usuario Pendiente(Usuario? usuario = null)
     {
         usuario ??= Crear.ConSegundoFactor();
-        membresias.Agregar(empresaId, usuario.Id, Funcion.Direccion);
+        membresias.Agregar(empresaId, usuario.Id, Plantilla.Direccion);
         autenticador.Pendiente = new InicioPendiente(usuario, empresaId);
         return usuario;
     }
@@ -502,7 +503,7 @@ public sealed class RestablecerSegundoFactorManejadorTests
     {
         var usuario = Crear.ConSegundoFactor();
         usuarios.Agregar(usuario);
-        membresias.Agregar(empresaId, usuario.Id, Funcion.Direccion);
+        membresias.Agregar(empresaId, usuario.Id, Plantilla.Direccion);
         return usuario;
     }
 

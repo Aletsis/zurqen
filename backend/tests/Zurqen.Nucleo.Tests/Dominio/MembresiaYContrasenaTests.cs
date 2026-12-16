@@ -6,19 +6,23 @@ namespace Zurqen.Nucleo.Tests.Dominio;
 
 public sealed class MembresiaTests
 {
+    private static readonly Guid Ventas = Guid.CreateVersion7();
+    private static readonly Guid Direccion = Guid.CreateVersion7();
+
     [Fact]
-    public void Las_funciones_quedan_sin_repetir_y_en_orden()
+    public void Las_funciones_quedan_sin_repetir_y_ordenadas()
     {
         var usuarioId = Guid.CreateVersion7();
 
-        var membresia = Membresia.Crear(
-            usuarioId, [Funcion.Direccion, Funcion.Ventas, Funcion.Direccion]).Valor;
+        var membresia = Membresia.Crear(usuarioId, [Direccion, Ventas, Direccion]).Valor;
 
         Assert.Equal(usuarioId, membresia.UsuarioId);
-        Assert.Equal([Funcion.Ventas, Funcion.Direccion], membresia.Funciones);
+        Assert.Equal(new[] { Ventas, Direccion }.Order(), membresia.FuncionIds);
+        Assert.All(membresia.Funciones, f => Assert.Equal(membresia.Id, f.MembresiaId));
+        Assert.Equal(2, membresia.Funciones.Count);
         Assert.True(membresia.Activa);
-        Assert.True(membresia.Tiene(Funcion.Direccion));
-        Assert.False(membresia.Tiene(Funcion.Administracion));
+        Assert.True(membresia.Tiene(Direccion));
+        Assert.False(membresia.Tiene(Guid.CreateVersion7()));
     }
 
     [Fact]
@@ -30,10 +34,10 @@ public sealed class MembresiaTests
     }
 
     [Fact]
-    public void Una_funcion_que_no_existe_se_rechaza()
+    public void Una_funcion_sin_id_se_rechaza()
     {
         var error = Assert.IsType<ErrorDeValidacion>(
-            Membresia.Crear(Guid.CreateVersion7(), [Funcion.Ventas, (Funcion)99]).Error);
+            Membresia.Crear(Guid.CreateVersion7(), [Ventas, Guid.Empty]).Error);
 
         Assert.Equal(["Una de las funciones no existe."], error.Errores["funciones"]);
     }
@@ -41,13 +45,13 @@ public sealed class MembresiaTests
     [Fact]
     public void Sin_usuario_es_un_error_de_programacion()
     {
-        Assert.Throws<ArgumentException>(() => Membresia.Crear(Guid.Empty, [Funcion.Ventas]));
+        Assert.Throws<ArgumentException>(() => Membresia.Crear(Guid.Empty, [Ventas]));
     }
 
     [Fact]
     public void Una_membresia_se_puede_desactivar()
     {
-        var membresia = Membresia.Crear(Guid.CreateVersion7(), [Funcion.Ventas]).Valor;
+        var membresia = Membresia.Crear(Guid.CreateVersion7(), [Ventas]).Valor;
 
         membresia.Desactivar();
 

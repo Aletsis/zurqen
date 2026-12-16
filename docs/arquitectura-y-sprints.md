@@ -167,15 +167,17 @@ Un solo desarrollador avanza un módulo a la vez, en el orden que pidió el nego
 
 ```mermaid
 gantt
-    title Calendario de sprints 2027
+    title Calendario de sprints 2026–2027
     dateFormat YYYY-MM-DD
     axisFormat %d %b
     section V1 · Facturar e impuestos
-    S1 Acceso seguro              :2027-01-04, 2027-01-15
-    S2 Datos para facturar        :2027-01-18, 2027-01-29
-    S3 Primera factura timbrada   :2027-02-01, 2027-02-12
-    S4 Crédito y cotización       :2027-02-15, 2027-02-26
-    S5 Cancelación, gastos, pagos :2027-03-01, 2027-03-12
+    S1 Acceso seguro              :2026-12-15, 2026-12-23
+    S2 Datos para facturar        :2026-12-28, 2027-01-11
+    Colchón antes del S3          :crit, 2027-01-12, 2027-01-22
+    S3 Primera factura timbrada   :2027-01-25, 2027-02-05
+    S4 Crédito y cotización       :2027-02-08, 2027-02-19
+    S5 Cancelación, gastos, pagos :2027-02-22, 2027-03-05
+    Colchón antes del S6          :crit, 2027-03-08, 2027-03-12
     S6 Estimados y salida         :2027-03-15, 2027-03-26
     Salida de la V1               :milestone, 2027-03-26, 0d
     section V2 · Contabilidad y reportes
@@ -192,6 +194,13 @@ gantt
 
 La V1 sale el 26 de marzo de 2027, dentro de la meta de facturar en 1 a 3 meses; la V2 sale el 18 de junio. Factura global, anticipos, facturas recurrentes, apps de escritorio y móviles, nube y SaaS se planean después de la V2.
 
+**Ajuste del 16 de diciembre de 2026.** El S1 empezó el 15 de diciembre, apenas cerrado el diseño, y cierra el 23, unas tres
+semanas antes del calendario original. La fecha de la V1 no cambia: el S2 empieza al terminar el S1, y el tiempo ganado
+queda como dos colchones antes de los sprints de más riesgo: del 12 al 22 de enero antes del S3 (PAC y timbrado) y del
+8 al 12 de marzo antes del S6 (reglas fiscales y salida). El S3 se adelanta una semana, así que el PAC se elige y su
+sandbox se contrata antes del 25 de enero. Las fechas suponen trabajar del 28 al 31 de diciembre; si hay vacaciones, el
+S2 se recorre y lo absorbe el primer colchón. Los feriados del 1 de febrero y el 15 de marzo salen de los colchones.
+
 ## Sprints
 
 Cada sprint cita las historias (HU) y los requisitos (RF) que entrega. El S0 (base técnica, RLS multiempresa, API e interfaz) se terminó en diciembre de 2026.
@@ -200,11 +209,13 @@ Cada sprint cita las historias (HU) y los requisitos (RF) que entrega. El S0 (ba
 
 | Sprint | Fechas | Objetivo | Entrega |
 | --- | --- | --- | --- |
-| S1 | 4–15 ene | Acceso seguro | Reestructura a módulos, usuarios con varias funciones, segundo factor, bitácora, secretos fuera del repositorio, CI (RF-NUC-01 a 05) |
-| S2 | 18–29 ene | Datos para facturar | Empresa con CSD y e.firma cifrados, logotipo, series, catálogos del SAT, clientes y productos (RF-NUC-06 a 10, RF-FIS-01, RF-COM-01 a 03) |
-| S3 | 1–12 feb | Primera factura timbrada | Motor de impuestos, CFDI de ingreso PUE y PPD, sellado, timbrado en el sandbox del PAC, PDF (RF-FIS-02 a 04, RF-FAC-01 a 06) |
-| S4 | 15–26 feb | Crédito y cotización | Cobros con complemento de pagos, cotización en PDF que se convierte en factura (RF-FAC-07, RF-COM-04 a 06) |
-| S5 | 1–12 mar | Cancelación, gastos y pagos | Cancelación con motivo, descarga del SAT de facturas de proveedores, registro de impuestos pagados, alertas (RF-FAC-08 y 09, RF-IMP-06 a 08) |
+| S1 | 15–23 dic | Acceso seguro | Reestructura a módulos, usuarios con varias funciones, segundo factor, bitácora, secretos fuera del repositorio, CI (RF-NUC-01 a 05) |
+| S2 | 28 dic–11 ene | Datos para facturar | Empresa con CSD y e.firma cifrados, logotipo, series, catálogos del SAT, clientes y productos (RF-NUC-06 a 10, RF-FIS-01, RF-COM-01 a 03) |
+| — | 12–22 ene | Colchón | Atrasos del S1 y el S2; probar el sandbox del PAC y confirmar las retenciones con el despacho antes de escribir el timbrado |
+| S3 | 25 ene–5 feb | Primera factura timbrada | Motor de impuestos, CFDI de ingreso PUE y PPD, sellado, timbrado en el sandbox del PAC, PDF (RF-FIS-02 a 04, RF-FAC-01 a 06) |
+| S4 | 8–19 feb | Crédito y cotización | Cobros con complemento de pagos, cotización en PDF que se convierte en factura (RF-FAC-07, RF-COM-04 a 06) |
+| S5 | 22 feb–5 mar | Cancelación, gastos y pagos | Cancelación con motivo, descarga del SAT de facturas de proveedores, registro de impuestos pagados, alertas (RF-FAC-08 y 09, RF-IMP-06 a 08) |
+| — | 8–12 mar | Colchón | Atrasos del S3 al S5; confirmar con el despacho los ejemplos de ISR RESICO e IVA y preparar el servidor propio |
 | S6 | 15–26 mar | Estimados y salida | Estimado de ISR RESICO e IVA, calendario de obligaciones y recordatorios, publicación en el servidor propio con HTTPS y respaldos (RF-IMP-01 a 05) |
 
 ### V2 · Contabilidad y reportes
@@ -228,7 +239,7 @@ El calendario supone un desarrollador de tiempo completo sin otras tareas; cualq
 | --- | --- | --- |
 | Una sola persona desarrolla | Sin respaldo ante ausencias; nadie revisa el código | Pruebas automatizadas, CI obligatorio, documentación en el repositorio, autorrevisión con lista |
 | Reglas fiscales mal interpretadas (retenciones, RESICO) | Facturas o estimados incorrectos | Confirmar con el despacho antes de S3 y S6; ejemplos numéricos como pruebas |
-| Elegir PAC tarde | Se atrasa S3 | Elegir y contratar sandbox antes del 1 de febrero |
+| Elegir PAC tarde | Se atrasa S3 | Elegir y contratar sandbox antes del 25 de enero; el colchón del 12 al 22 de enero sirve para probarlo |
 | Servidor propio expuesto a internet | Robo de CSD, e.firma o datos | Solo HTTPS, base sin acceso externo, segundo factor, llaves cifradas, respaldos fuera del servidor |
 | Cambios del SAT (Anexo 20, descarga masiva) | Rechazos de timbrado o descarga | Integraciones detrás de interfaces; revisar avisos del SAT cada mes |
 | Papel del despacho sin definir | La V2 se diseña sin su forma de trabajo | Definirlo antes de S7 |

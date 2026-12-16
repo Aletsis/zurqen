@@ -15,6 +15,12 @@ public static class AccionesDelNucleo
 
     public const string SegundoFactorRestablecido = "segundo-factor.restablecido";
 
+    /// <summary>Dirección cambió los permisos o el segundo factor obligatorio de una o varias funciones (RF-NUC-03).</summary>
+    public const string PermisosCambiados = "permisos.cambiados";
+
     /// <summary>Entidad de las acciones de sesión y segundo factor: la persona.</summary>
     public const string EntidadUsuario = "usuario";
+
+    /// <summary>Entidad de <see cref="PermisosCambiados"/>: los permisos de la empresa, que no tienen id propio.</summary>
+    public const string EntidadPermisos = "permisos-de-funcion";
 }

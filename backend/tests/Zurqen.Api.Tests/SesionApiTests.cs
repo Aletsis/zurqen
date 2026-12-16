@@ -1,5 +1,5 @@
-using System.Net;
 using System.Net.Http.Json;
+using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -11,6 +11,7 @@ using Zurqen.Api.Seguridad;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
 using static Zurqen.Api.Tests.Sesiones;
@@ -61,7 +62,7 @@ public sealed class SesionApiTests(ZurqenApiFactory fabrica) : IClassFixture<Zur
         Assert.Equal(new UsuarioDeSesionDto(persona.UsuarioId, persona.Correo, "Ana Dirección"), sesion!.Usuario);
         Assert.Equal(persona.EmpresaId, sesion.Empresa.Id);
         Assert.Equal("EMPRESA API", sesion.Empresa.RazonSocial);
-        Assert.Equal([Funcion.Direccion], sesion.Funciones);
+        Assert.Equal("Dirección", Assert.Single(sesion.Funciones).Nombre);
         Assert.True(sesion.DebeCambiarContrasena);
     }
 

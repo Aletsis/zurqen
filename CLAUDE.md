@@ -99,6 +99,18 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Segundo factor (RF-NUC-02, D6): quien debe tenerlo y no lo ha activado solo puede usar `Sesion` y
   `ActivarSegundoFactor`; la regla se evalúa en cada petición (`ManejadorDelSegundoFactor`), no en la cookie. Con
   segundo factor activo, la contraseña solo abre un inicio pendiente (cookie `zurqen_segundo_factor`, 5 min).
+- Funciones (RF-NUC-03, D4): cada empresa define las suyas en `nucleo.funciones` y nace con Ventas, Administración y
+  Dirección. Las membresías apuntan a ellas por id (`nucleo.funciones_de_membresia`); nunca compares funciones por
+  nombre. La función con plantilla Dirección es la de sistema: una por empresa, conserva los candados y siempre exige
+  segundo factor.
+- Permisos (RF-NUC-03, D5): cada endpoint declara `.RequerirPermiso(Permiso.X)` (`Permiso` en
+  `Zurqen.Nucleo.Contratos`; `RequerirPermiso` en `Zurqen.Compartido`), `AllowAnonymous` o una de las políticas
+  `Sesion`/`ActivarSegundoFactor`; `AutorizacionApiTests` falla si alguno no lo declara. La política `Permiso:<nombre>`
+  se arma sobre la predeterminada: no combines `RequireAuthorization()` con un objeto `AuthorizationPolicy`, porque
+  ASP.NET Core descarta la predeterminada (y con ella la contraseña temporal y el segundo factor). Los permisos de una
+  función son los de su plantilla más los ajustes de `nucleo.permisos_de_funcion`, y se leen en cada petición. Un
+  permiso nuevo se agrega al enum, a `CatalogoDePermisos` (grupo, nombre y descripción que muestra la pantalla) y a las
+  plantillas de `MatrizDePermisos`, sin migrar datos.
 - Los métodos que cambian estado exigen el encabezado `X-Zurqen` (D8); el cliente del frontend lo agrega solo.
 - Comandos de consola del Worker: implementa `IComandoDeConsola` en `Endpoints/Consola/` del módulo y regístralo como
   singleton (`dotnet run --project backend/src/Zurqen.Worker -- <comando> --clave valor`).

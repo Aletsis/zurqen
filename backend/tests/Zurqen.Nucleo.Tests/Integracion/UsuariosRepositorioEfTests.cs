@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Identity;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
 using Zurqen.Nucleo.Infraestructura.Empresas;
+using Zurqen.Nucleo.Infraestructura.Funciones;
 using Zurqen.Nucleo.Infraestructura.Usuarios;
 using Zurqen.Nucleo.Tests.Soporte;
 
@@ -58,12 +60,18 @@ public sealed class UsuariosRepositorioEfTests
         var empresa = Nucleo.Dominio.Empresas.Empresa.Crear(
             "ALT" + Guid.NewGuid().ToString("N")[..9], "ALTA CONJUNTA", "601", "64000").Valor;
         var persona = Usuario.Crear(BaseDePruebas.CorreoAleatorio(), "Nueva").Valor;
-        var membresia = Membresia.Crear(persona.Id, [Funcion.Direccion]).Valor;
+        var funciones = Funcion.DeSistema();
+        var membresia = Membresia.Crear(persona.Id, [funciones[2].Id]).Valor;
 
         await using (var db = BaseDePruebas.Contexto(empresaActual, usuarioActual))
         {
             new ActivacionDeEmpresa(empresaActual).Activar(empresa.Id);
             new EmpresasRepositorioEf(db).Agregar(empresa);
+            foreach (var funcion in funciones)
+            {
+                new FuncionesRepositorioEf(db).Agregar(funcion);
+            }
+
             new UsuariosRepositorioEf(db, usuarioActual).Agregar(persona);
             new MembresiasRepositorioEf(db).Agregar(membresia);
             await db.SaveChangesAsync();
@@ -73,8 +81,12 @@ public sealed class UsuariosRepositorioEfTests
         Assert.Equal(empresa.Id, (await new EmpresasRepositorioEf(leer).ObtenerAsync(empresa.Id, default))!.Id);
         Assert.Equal(persona.Id, (await new UsuariosRepositorioEf(leer, new UsuarioActual())
             .ObtenerAsync(persona.Id, default))!.Id);
-        Assert.Equal(empresa.Id, (await new MembresiasRepositorioEf(leer)
-            .ObtenerAsync(empresa.Id, persona.Id, default))!.EmpresaId);
+        var leida = (await new MembresiasRepositorioEf(leer).ObtenerAsync(empresa.Id, persona.Id, default))!;
+        Assert.Equal(empresa.Id, leida.EmpresaId);
+        Assert.Equal([funciones[2].Id], leida.FuncionIds);
+        Assert.Equal(
+            ["Ventas", "Administración", "Dirección"],
+            (await new FuncionesRepositorioEf(leer).ListarAsync(default)).Select(f => f.Nombre));
     }
 
     [Fact]

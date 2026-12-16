@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Empresas;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
 using Zurqen.Nucleo.Infraestructura.Datos;
@@ -52,25 +53,28 @@ internal static class BaseDePruebas
         return usuario;
     }
 
-    /// <summary>Da de alta una empresa nueva dentro de su propio contexto (RLS exige que sea la activa).</summary>
+    /// <summary>
+    /// Da de alta una empresa nueva, con sus funciones de sistema, dentro de su propio contexto (RLS exige que sea la
+    /// activa).
+    /// </summary>
     public static async Task<Guid> CrearEmpresa()
     {
         var empresa = Nucleo.Dominio.Empresas.Empresa.Crear(RfcAleatorio(), "EMPRESA DE PRUEBA", "626", "06600").Valor;
         await using var db = Contexto(empresa.Id);
         db.Empresas.Add(empresa);
+        db.Funciones.AddRange(Funcion.DeSistema());
         await db.SaveChangesAsync();
         return empresa.Id;
     }
 
     /// <summary>Da de alta a una persona con membresía en la empresa y con <see cref="Contrasena"/>.</summary>
-    public static async Task<Usuario> CrearPersona(Guid empresaId, params Funcion[] funciones)
+    public static async Task<Usuario> CrearPersona(Guid empresaId, params Plantilla[] funciones)
     {
         var usuario = Nucleo.Dominio.Usuarios.Usuario.Crear(CorreoAleatorio(), "Persona de prueba").Valor;
         usuario.CambiarContrasena(new ContrasenasDeIdentity(new PasswordHasher<UsuarioDeIdentidad>())
             .Cifrar(usuario, Contrasena));
-        var membresia = Membresia.Crear(usuario.Id, funciones.Length > 0 ? funciones : [Funcion.Ventas]).Valor;
-
         await using var db = Contexto(empresaId);
+        var membresia = Membresia.Crear(usuario.Id, await FuncionIds(db, funciones)).Valor;
         db.Usuarios.Add(usuario);
         db.Membresias.Add(membresia);
         await db.SaveChangesAsync();
@@ -78,13 +82,20 @@ internal static class BaseDePruebas
     }
 
     /// <summary>Agrega una membresía de una persona existente en otra empresa.</summary>
-    public static async Task<Membresia> AgregarMembresia(Guid empresaId, Guid usuarioId, params Funcion[] funciones)
+    public static async Task<Membresia> AgregarMembresia(Guid empresaId, Guid usuarioId, params Plantilla[] funciones)
     {
-        var membresia = Membresia.Crear(usuarioId, funciones.Length > 0 ? funciones : [Funcion.Ventas]).Valor;
         await using var db = Contexto(empresaId);
+        var membresia = Membresia.Crear(usuarioId, await FuncionIds(db, funciones)).Valor;
         db.Membresias.Add(membresia);
         await db.SaveChangesAsync();
         return membresia;
+    }
+
+    /// <summary>Ids de las funciones de sistema de la empresa del contexto con esas plantillas (Ventas si no hay).</summary>
+    public static async Task<List<Guid>> FuncionIds(NucleoDbContext db, params Plantilla[] plantillas)
+    {
+        Plantilla?[] buscadas = plantillas.Length > 0 ? [.. plantillas.Cast<Plantilla?>()] : [Plantilla.Ventas];
+        return await db.Funciones.Where(f => buscadas.Contains(f.Plantilla)).Select(f => f.Id).ToListAsync();
     }
 
     public static string CorreoAleatorio() => $"persona-{Guid.NewGuid():N}@prueba.mx";

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Tests.Soporte;
 
@@ -49,7 +50,7 @@ public sealed class AislamientoDeUsuariosTests
     {
         var a = await EmpresaConPersona();
         var b = await EmpresaConPersona();
-        await BaseDePruebas.AgregarMembresia(b.Empresa, a.Persona.Id, Funcion.Administracion);
+        await BaseDePruebas.AgregarMembresia(b.Empresa, a.Persona.Id, Plantilla.Administracion);
 
         await using var db = BaseDePruebas.Contexto(null, a.Persona.Id);
         var personas = await db.Usuarios.Select(u => u.Id).ToListAsync();
@@ -76,7 +77,7 @@ public sealed class AislamientoDeUsuariosTests
     {
         var a = await EmpresaConPersona();
         var b = await EmpresaConPersona();
-        var ajena = Membresia.Crear(a.Persona.Id, [Funcion.Direccion]).Valor;
+        var ajena = Membresia.Crear(a.Persona.Id, [Guid.CreateVersion7()]).Valor;
         ajena.AsignarEmpresa(b.Empresa);
 
         // Ni desde la empresa A ni desde la propia persona: el WITH CHECK exige la empresa activa.
@@ -156,22 +157,6 @@ public sealed class AislamientoDeUsuariosTests
 
         var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
         Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(ex.InnerException).SqlState);
-    }
-
-    [Fact]
-    public async Task Las_funciones_se_guardan_como_texto()
-    {
-        var empresa = await BaseDePruebas.CrearEmpresa();
-        var persona = await BaseDePruebas.CrearPersona(empresa, Funcion.Direccion, Funcion.Administracion);
-
-        await using var db = BaseDePruebas.Contexto(empresa);
-        var membresia = await db.Membresias.SingleAsync(m => m.UsuarioId == persona.Id);
-        var texto = await db.Database
-            .SqlQuery<string>($"SELECT array_to_string(funciones, ',') AS \"Value\" FROM nucleo.membresias WHERE usuario_id = {persona.Id}")
-            .SingleAsync();
-
-        Assert.Equal([Funcion.Administracion, Funcion.Direccion], membresia.Funciones);
-        Assert.Equal("Administracion,Direccion", texto);
     }
 }
 
