@@ -27,7 +27,7 @@ public sealed class ActivacionDelSegundoFactorTests
     }
 
     private IniciarActivacionManejador Iniciar(Guid? usuarioId) =>
-        new(new ContextoFijo(empresaId, usuarioId), usuarios, totp, unidadDeTrabajo);
+        new(new ContextoFijo(empresaId, usuarioId), usuarios, totp, bitacora, unidadDeTrabajo);
 
     private ConfirmarActivacionManejador Confirmar(Guid? usuarioId, Guid? empresa = null) =>
         new(new ContextoFijo(empresa ?? empresaId, usuarioId), new ContextoFijo(empresa ?? empresaId, usuarioId),
@@ -47,6 +47,9 @@ public sealed class ActivacionDelSegundoFactorTests
         Assert.Equal("cifrada-1", usuario.ClaveDelAutenticador);
         Assert.False(usuario.SegundoFactorActivo);
         Assert.Equal(1, unidadDeTrabajo.Guardados);
+        Assert.Equal(
+            [new RegistroPedido("segundo-factor.activacion-iniciada", "usuario", usuario.Id, null, null, null)],
+            bitacora.Registros);
     }
 
     [Fact]
@@ -94,7 +97,7 @@ public sealed class ActivacionDelSegundoFactorTests
         var falla = new ErrorDeConflicto("falló");
 
         var error = (await new IniciarActivacionManejador(
-                new ContextoFijo(empresaId, usuario.Id), usuarios, totp, new UnidadDeTrabajoFalsa(falla))
+                new ContextoFijo(empresaId, usuario.Id), usuarios, totp, bitacora, new UnidadDeTrabajoFalsa(falla))
             .ManejarAsync(new IniciarActivacion(), default)).Error;
 
         Assert.Equal(falla, error);
@@ -128,7 +131,8 @@ public sealed class ActivacionDelSegundoFactorTests
         await Confirmar(usuario.Id).ManejarAsync(new ConfirmarActivacion("123456"), default);
 
         Assert.Equal(
-            [new RegistroPedido(
+            [new RegistroPedido("segundo-factor.activacion-iniciada", "usuario", usuario.Id, null, null, null),
+                new RegistroPedido(
                 "segundo-factor.activado",
                 "usuario",
                 usuario.Id,
@@ -167,7 +171,7 @@ public sealed class ActivacionDelSegundoFactorTests
         Assert.Equal([MensajesDeSegundoFactor.CodigoIncorrecto], error.Errores["codigo"]);
         Assert.False(usuario.SegundoFactorActivo);
         Assert.Empty(autenticador.Abiertas);
-        Assert.Empty(bitacora.Registros);
+        Assert.Equal(["segundo-factor.activacion-iniciada"], bitacora.Registros.Select(r => r.Accion));
     }
 
     [Fact]

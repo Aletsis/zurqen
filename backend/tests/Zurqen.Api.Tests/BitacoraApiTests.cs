@@ -50,9 +50,12 @@ public sealed class BitacoraApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         var registros = await Consultar(cliente);
 
         Assert.Equal(
-            ["sesion.iniciada", "segundo-factor.activado", "sesion.iniciada"],
+            [
+                "sesion.iniciada", "segundo-factor.activado", "segundo-factor.activacion-iniciada",
+                "usuario.contrasena-cambiada", "sesion.iniciada", "empresa.creada",
+            ],
             registros.Select(r => r.Accion));
-        Assert.All(registros, r =>
+        Assert.All(registros[..^1], r =>
         {
             Assert.Equal(new UsuarioDeBitacoraDto(persona.UsuarioId, "Ana Dirección", persona.Correo), r.Usuario);
             Assert.Equal(OrigenDeRegistro.Web, r.Origen);
@@ -61,8 +64,38 @@ public sealed class BitacoraApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         Assert.Equal("Autenticador", registros[0].Despues!.Value.GetProperty("metodo").GetString());
         Assert.True(registros[1].Despues!.Value.GetProperty("activo").GetBoolean());
         Assert.Equal(10, registros[1].Despues!.Value.GetProperty("codigosDeRecuperacionRestantes").GetInt32());
-        Assert.Equal("Contrasena", registros[2].Despues!.Value.GetProperty("metodo").GetString());
-        Assert.True(registros[0].Fecha > registros[2].Fecha);
+        Assert.Null(registros[2].Despues);
+        Assert.True(registros[3].Antes!.Value.GetProperty("temporal").GetBoolean());
+        Assert.False(registros[3].Despues!.Value.GetProperty("temporal").GetBoolean());
+        Assert.Equal("Contrasena", registros[4].Despues!.Value.GetProperty("metodo").GetString());
+        Assert.True(registros[0].Fecha > registros[4].Fecha);
+        var alta = registros[^1];
+        Assert.Equal((OrigenDeRegistro.Consola, "empresa", (Guid?)persona.EmpresaId), (alta.Origen, alta.Entidad, alta.EntidadId));
+        Assert.Null(alta.Usuario);
+        Assert.Equal(persona.Correo, alta.Despues!.Value.GetProperty("direccion").GetProperty("correo").GetString());
+    }
+
+    [Fact]
+    public async Task Crear_una_serie_y_cerrar_sesion_tambien_quedan_en_la_bitacora()
+    {
+        var (cliente, persona) = await DireccionQueVolvioAEntrar();
+        var respuesta = await cliente.PostAsJsonAsync(
+            "/api/v1/nucleo/series", new Zurqen.Nucleo.Aplicacion.Series.CrearSerie(Zurqen.Nucleo.Dominio.Series.TipoDocumento.Factura, "F"), Json);
+        Exigir(respuesta, HttpStatusCode.Created);
+        var serie = (await respuesta.Content.ReadFromJsonAsync<Zurqen.Nucleo.Aplicacion.Series.SerieDto>(Json))!;
+
+        Exigir(await cliente.DeleteAsync(Sesion), HttpStatusCode.NoContent);
+        Exigir(await cliente.DeleteAsync(Sesion), HttpStatusCode.NoContent);
+        fabrica.Reloj.Avanzar(TimeSpan.FromSeconds(AutenticadorTotp.SegundosPorPaso));
+        var otra = await EntrarConSegundoFactor(fabrica, persona);
+
+        var registros = await Consultar(otra);
+
+        Assert.Equal(["sesion.iniciada", "sesion.cerrada", "serie.creada"], registros.Take(3).Select(r => r.Accion));
+        Assert.Equal((persona.UsuarioId, (Guid?)persona.UsuarioId), (registros[1].Usuario!.Id, registros[1].EntidadId));
+        Assert.Equal(("serie", (Guid?)serie.Id), (registros[2].Entidad, registros[2].EntidadId));
+        Assert.Equal("F", registros[2].Despues!.Value.GetProperty("prefijo").GetString());
+        Assert.Equal(1, registros.Count(r => r.Accion == "sesion.cerrada"));
     }
 
     [Fact]
@@ -111,11 +144,11 @@ public sealed class BitacoraApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         var desdeElSegundo = await Consultar(cliente, $"?desde={Uri.EscapeDataString(todos[^2].Fecha.ToString("O"))}");
         var hastaElPrimero = await Consultar(cliente, $"?hasta={Uri.EscapeDataString(masAntiguo.AddTicks(10).ToString("O"))}");
 
-        Assert.Equal(4, todos.Count);
+        Assert.Equal(7, todos.Count);
         Assert.Equal("Beto Pruebas", todos[0].Usuario!.Nombre);
         Assert.Equal(2, deDireccion.Count);
         Assert.All(deDireccion, r => Assert.Equal(("sesion.iniciada", persona.UsuarioId), (r.Accion, r.Usuario!.Id)));
-        Assert.Equal(todos.Take(3).Select(r => r.Id), desdeElSegundo.Select(r => r.Id));
+        Assert.Equal(todos[..^1].Select(r => r.Id), desdeElSegundo.Select(r => r.Id));
         Assert.Equal([todos[^1].Id], hastaElPrimero.Select(r => r.Id));
     }
 
@@ -124,13 +157,13 @@ public sealed class BitacoraApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
     {
         var (cliente, _) = await DireccionQueVolvioAEntrar();
 
-        var primera = (await cliente.GetFromJsonAsync<Pagina<RegistroDeBitacoraDto>>($"{Bitacora}?limite=2", Json))!;
+        var primera = (await cliente.GetFromJsonAsync<Pagina<RegistroDeBitacoraDto>>($"{Bitacora}?limite=4", Json))!;
         var segunda = (await cliente.GetFromJsonAsync<Pagina<RegistroDeBitacoraDto>>(
-            $"{Bitacora}?limite=2&cursor={primera.SiguienteCursor}", Json))!;
+            $"{Bitacora}?limite=4&cursor={primera.SiguienteCursor}", Json))!;
 
-        Assert.Equal(2, primera.Elementos.Count);
+        Assert.Equal(4, primera.Elementos.Count);
         Assert.NotNull(primera.SiguienteCursor);
-        Assert.Equal("sesion.iniciada", Assert.Single(segunda.Elementos).Accion);
+        Assert.Equal(["sesion.iniciada", "empresa.creada"], segunda.Elementos.Select(r => r.Accion));
         Assert.Null(segunda.SiguienteCursor);
     }
 
@@ -143,8 +176,10 @@ public sealed class BitacoraApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         var deA = await Consultar(clienteA);
         var deB = await Consultar(clienteB);
 
-        Assert.All(deA, r => Assert.Equal(a.UsuarioId, r.Usuario!.Id));
-        Assert.All(deB, r => Assert.Equal(b.UsuarioId, r.Usuario!.Id));
+        Assert.All(deA[..^1], r => Assert.Equal(a.UsuarioId, r.Usuario!.Id));
+        Assert.All(deB[..^1], r => Assert.Equal(b.UsuarioId, r.Usuario!.Id));
+        Assert.Equal(a.EmpresaId, deA[^1].EntidadId);
+        Assert.Equal(b.EmpresaId, deB[^1].EntidadId);
         Assert.Empty(deA.Select(r => r.Id).Intersect(deB.Select(r => r.Id)));
     }
 
@@ -192,7 +227,12 @@ public sealed class BitacoraApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
                 new PersonaDeBitacoraDto(ventasId, "Beto Pruebas", correoDeVentas),
             ],
             filtros.Personas);
-        Assert.Equal(["segundo-factor.activado", "sesion.iniciada"], filtros.Acciones);
+        Assert.Equal(
+            [
+                "empresa.creada", "segundo-factor.activacion-iniciada", "segundo-factor.activado", "sesion.iniciada",
+                "usuario.contrasena-cambiada",
+            ],
+            filtros.Acciones);
     }
 
     [Fact]

@@ -13,12 +13,15 @@ public sealed class CrearEmpresaInicialManejadorTests
     private readonly UsuariosEnMemoria usuarios = new();
     private readonly MembresiasEnMemoria membresias = new();
     private readonly UnidadDeTrabajoFalsa unidad = new();
+    private readonly BitacoraEnMemoria bitacora;
+
+    public CrearEmpresaInicialManejadorTests() => bitacora = new BitacoraEnMemoria(empresas);
 
     private static CrearEmpresaInicial Comando(string correo = "ana@empresa.mx") =>
         new("abc010101ab1", "ABC SA DE CV", "601", "64000", correo, "Ana López");
 
     private CrearEmpresaInicialManejador Manejador(UnidadDeTrabajoFalsa? otra = null) =>
-        new(empresas, usuarios, membresias, membresias.Funciones, empresas, new ContrasenasFalsas(), new GeneradorFijo(), otra ?? unidad);
+        new(empresas, usuarios, membresias, membresias.Funciones, empresas, new ContrasenasFalsas(), new GeneradorFijo(), bitacora, otra ?? unidad);
 
     [Fact]
     public async Task Crea_la_empresa_y_a_su_persona_de_Direccion_con_contrasena_temporal()
@@ -38,6 +41,13 @@ public sealed class CrearEmpresaInicialManejadorTests
         Assert.Equal(["Ventas", "Administración", "Dirección"], funciones.Select(f => f.Nombre));
         Assert.Equal([funciones.Single(f => f.EsDireccion).Id], membresia.FuncionIds);
         Assert.Equal(1, unidad.Guardados);
+        var registro = Assert.Single(bitacora.Registros);
+        Assert.Equal(("empresa.creada", "empresa", (Guid?)empresa.Id, (string?)null, (Guid?)empresa.Id),
+            (registro.Accion, registro.Entidad, registro.EntidadId, registro.Antes, registro.Empresa));
+        Assert.Equal(
+            $$$"""{"rfc":"ABC010101AB1","razonSocial":"ABC SA DE CV","regimenFiscal":"601","codigoPostal":"64000","direccion":{"id":"{{{usuario.Id}}}","nombre":"Ana L\u00F3pez","correo":"ana@empresa.mx"}}""",
+            registro.Despues);
+        Assert.DoesNotContain("temp-oral", registro.Despues);
     }
 
     [Fact]
@@ -50,6 +60,7 @@ public sealed class CrearEmpresaInicialManejadorTests
         Assert.Empty(empresas.Guardadas);
         Assert.Null(empresas.Activa);
         Assert.Equal(0, unidad.Guardados);
+        Assert.Empty(bitacora.Registros);
     }
 
     [Theory]
@@ -102,17 +113,32 @@ public sealed class CrearEmpresaInicialManejadorTests
 public sealed class RestablecerContrasenaManejadorTests
 {
     private readonly UsuariosEnMemoria usuarios = new();
+    private readonly MembresiasEnMemoria membresias = new();
+    private readonly EmpresasEnMemoria empresas = new();
     private readonly UnidadDeTrabajoFalsa unidad = new();
+    private readonly BitacoraEnMemoria bitacora;
+    private readonly Guid empresaId = Guid.CreateVersion7();
+
+    public RestablecerContrasenaManejadorTests() => bitacora = new BitacoraEnMemoria(empresas);
 
     private RestablecerContrasenaManejador Manejador(UnidadDeTrabajoFalsa? otra = null) =>
-        new(usuarios, new ContrasenasFalsas(), new GeneradorFijo("nueva-temp-0000-zzzz"), otra ?? unidad);
+        new(usuarios, membresias, empresas, new ContrasenasFalsas(), new GeneradorFijo("nueva-temp-0000-zzzz"),
+            bitacora, otra ?? unidad);
+
+    private Usuario Persona(string contrasena = "la que olvidó")
+    {
+        var usuario = Crear.Usuario(contrasena: contrasena);
+        usuarios.Agregar(usuario);
+        membresias.Agregar(empresaId, usuario.Id, Plantilla.Direccion);
+        return usuario;
+    }
 
     [Fact]
     public async Task Asigna_una_contrasena_temporal_y_desbloquea()
     {
-        var usuario = Crear.Usuario(contrasena: "la que olvidó");
-        usuario.BloquearHasta(DateTimeOffset.UtcNow.AddMinutes(10));
-        usuarios.Agregar(usuario);
+        var usuario = Persona();
+        var hasta = DateTimeOffset.Parse("2026-12-16T20:00:00Z");
+        usuario.BloquearHasta(hasta);
 
         var restablecida = (await Manejador().ManejarAsync(new RestablecerContrasena("ANA@empresa.mx"), default)).Valor;
 
@@ -122,6 +148,25 @@ public sealed class RestablecerContrasenaManejadorTests
         Assert.Null(usuario.BloqueadoHasta);
         Assert.Equal(usuario.Id, usuarios.UsuarioActivado);
         Assert.Equal(1, unidad.Guardados);
+        Assert.Equal(
+            [new RegistroPedido("usuario.contrasena-restablecida", "usuario", usuario.Id,
+                """{"temporal":false,"bloqueadaHasta":"2026-12-16T20:00:00+00:00"}""", """{"temporal":true}""",
+                empresaId)],
+            bitacora.Registros);
+    }
+
+    [Fact]
+    public async Task Sin_membresia_activa_no_la_restablece_porque_no_hay_bitacora_donde_registrarla()
+    {
+        var usuario = Persona();
+        membresias.Guardadas[0].Desactivar();
+
+        var error = (await Manejador().ManejarAsync(new RestablecerContrasena("ana@empresa.mx"), default)).Error;
+
+        Assert.Equal(new ErrorDeRegla(MensajesDeUsuarios.SinAccesoParaLaConsola("ana@empresa.mx")), error);
+        Assert.Equal("cifrada:la que olvidó", usuario.HashDeContrasena);
+        Assert.Empty(bitacora.Registros);
+        Assert.Equal(0, unidad.Guardados);
     }
 
     [Fact]
@@ -145,7 +190,7 @@ public sealed class RestablecerContrasenaManejadorTests
     [Fact]
     public async Task Si_no_se_pudo_guardar_lo_informa()
     {
-        usuarios.Agregar(Crear.Usuario());
+        Persona();
         var falla = new UnidadDeTrabajoFalsa(Resultado.Fallo(new ErrorDeConflicto("Otro cambio.")));
 
         var error = (await Manejador(falla).ManejarAsync(new RestablecerContrasena("ana@empresa.mx"), default)).Error;

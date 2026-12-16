@@ -2,6 +2,8 @@ using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
+using Zurqen.Nucleo.Contratos.Bitacora;
+using Zurqen.Nucleo.Dominio.Bitacora;
 
 namespace Zurqen.Nucleo.Aplicacion.SegundoFactor;
 
@@ -18,6 +20,7 @@ public sealed class IniciarActivacionManejador(
     IUsuarioActual usuarioActual,
     IUsuariosRepositorio usuarios,
     IAutenticadorTotp totp,
+    IBitacora bitacora,
     IUnidadDeTrabajo unidadDeTrabajo)
     : IManejador<IniciarActivacion, ActivacionIniciada>
 {
@@ -34,6 +37,10 @@ public sealed class IniciarActivacionManejador(
         {
             return yaActivo;
         }
+
+        // Sin antes ni después: lo único que cambia es la clave, que nunca va en la bitácora.
+        bitacora.Registrar(
+            AccionesDelNucleo.ActivacionDelSegundoFactorIniciada, AccionesDelNucleo.EntidadUsuario, usuario.Id);
 
         if ((await unidadDeTrabajo.GuardarCambiosAsync(ct)).Error is { } error)
         {

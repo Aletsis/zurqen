@@ -30,5 +30,10 @@ public static class MensajesDeUsuarios
     public const string SegundoFactorDeOtraEmpresa =
         "Esa persona también pertenece a otra empresa: su segundo factor solo se puede restablecer desde la consola.";
 
+    /// <summary>Comandos de consola sobre alguien sin membresía activa: no hay bitácora donde registrarlo.</summary>
+    public static string SinAccesoParaLaConsola(string correo) =>
+        $"{correo} no tiene acceso activo a ninguna empresa: no hay bitácora donde registrar el cambio, y sin acceso "
+        + "tampoco puede entrar.";
+
     public const string CambioSimultaneo = "Alguien más cambió a esta persona al mismo tiempo. Vuelve a intentarlo.";
 }

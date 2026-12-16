@@ -132,6 +132,31 @@ public sealed class ComandosTests
     }
 
     [Fact]
+    public async Task RF_NUC_05_crear_empresa_y_restablecer_contrasena_quedan_en_la_bitacora_como_comandos_de_consola()
+    {
+        var correo = $"worker-{Guid.NewGuid():N}@prueba.mx";
+        var (_, creada, _) = await CrearEmpresa(correo);
+        var (_, restablecida, _) = await Ejecutar("restablecer-contrasena", "--correo", correo);
+
+        var registros = await BitacoraDe(correo);
+
+        Assert.Equal(["empresa.creada", "usuario.contrasena-restablecida"], registros.Select(r => r.Accion));
+        Assert.All(registros, r =>
+        {
+            Assert.Equal(OrigenDeRegistro.Consola, r.Origen);
+            Assert.Null(r.UsuarioId);
+            Assert.Null(r.Ip);
+        });
+        var empresa = JsonDocument.Parse(registros[0].Despues!).RootElement;
+        Assert.Equal("EMPRESA DEL WORKER", empresa.GetProperty("razonSocial").GetString());
+        Assert.Equal(correo, empresa.GetProperty("direccion").GetProperty("correo").GetString());
+        Assert.Equal(registros[0].EmpresaId, registros[0].EntidadId);
+        Assert.True(JsonDocument.Parse(registros[1].Despues!).RootElement.GetProperty("temporal").GetBoolean());
+        Assert.All(new[] { Lineas(creada)[2], Lineas(restablecida)[0] }, linea =>
+            Assert.DoesNotContain(linea.Split(": ")[1], registros[0].Despues + registros[1].Despues));
+    }
+
+    [Fact]
     public async Task Restablecer_contrasena_de_un_correo_que_no_existe_termina_con_1()
     {
         var correo = $"nadie-{Guid.NewGuid():N}@prueba.mx";
@@ -166,7 +191,7 @@ public sealed class ComandosTests
 
         await Ejecutar("restablecer-segundo-factor", "--correo", correo);
 
-        var registro = Assert.Single(await BitacoraDe(correo));
+        var registro = (await BitacoraDe(correo))[^1];
         Assert.Equal("segundo-factor.restablecido", registro.Accion);
         Assert.Equal("usuario", registro.Entidad);
         Assert.Equal(OrigenDeRegistro.Consola, registro.Origen);

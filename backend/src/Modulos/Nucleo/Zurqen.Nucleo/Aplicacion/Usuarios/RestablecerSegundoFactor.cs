@@ -45,9 +45,7 @@ public sealed class RestablecerSegundoFactorManejador(
         var activas = await membresias.ListarActivasAsync(usuario.Id, ct);
         if (activas.Count == 0)
         {
-            return new ErrorDeRegla(
-                $"{correo.Valor.Valor} no tiene acceso activo a ninguna empresa: no hay bitácora donde registrar el "
-                + "cambio, y sin acceso tampoco puede entrar.");
+            return new ErrorDeRegla(MensajesDeUsuarios.SinAccesoParaLaConsola(correo.Valor.Valor));
         }
 
         activacion.Activar(activas[0].EmpresaId);
