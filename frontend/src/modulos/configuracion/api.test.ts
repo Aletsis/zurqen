@@ -7,8 +7,10 @@ import {
   cambiarPermisos,
   crearUsuario,
   desactivarUsuario,
+  listarBitacora,
   listarFuncionesAsignables,
   listarUsuarios,
+  obtenerFiltrosDeBitacora,
   obtenerPermisos,
   restablecerContrasena,
   restablecerSegundoFactor,
@@ -144,5 +146,49 @@ describe('API de usuarios (RF-NUC-03)', () => {
     fetch.mockResolvedValue(Response.json({ detail: 'No puedes quitarte la función de Dirección.' }, { status: 422 }))
 
     await expect(cambiarFunciones('u1', [])).rejects.toThrow('No puedes quitarte la función de Dirección.')
+  })
+})
+
+describe('API de la bitácora (RF-NUC-05)', () => {
+  beforeEach(() => {
+    fetch = vi.spyOn(globalThis, 'fetch')
+  })
+
+  it('lista con los filtros y el cursor indicados', async () => {
+    const pagina = { elementos: [], siguienteCursor: 'c2' }
+    fetch.mockResolvedValue(Response.json(pagina))
+
+    await expect(
+      listarBitacora(
+        { usuario: 'u2', accion: 'sesion.iniciada', desde: '2026-12-01T06:00:00.000Z', hasta: '2026-12-02T06:00:00.000Z' },
+        'c1',
+      ),
+    ).resolves.toEqual(pagina)
+    const url = new URL(peticion().url)
+    expect(peticion().method).toBe('GET')
+    expect(url.pathname).toBe('/api/v1/nucleo/bitacora')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      usuario: 'u2',
+      accion: 'sesion.iniciada',
+      desde: '2026-12-01T06:00:00.000Z',
+      hasta: '2026-12-02T06:00:00.000Z',
+      cursor: 'c1',
+    })
+  })
+
+  it('sin filtros no manda parámetros', async () => {
+    fetch.mockResolvedValue(Response.json({ elementos: [], siguienteCursor: null }))
+
+    await listarBitacora({})
+
+    expect(new URL(peticion().url).search).toBe('')
+  })
+
+  it('obtiene las opciones de los filtros', async () => {
+    const filtros = { personas: [{ id: 'u1', nombre: 'Ana', correo: 'ana@empresa.mx' }], acciones: ['sesion.iniciada'] }
+    fetch.mockResolvedValue(Response.json(filtros))
+
+    await expect(obtenerFiltrosDeBitacora()).resolves.toEqual(filtros)
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/bitacora/filtros')
   })
 })

@@ -48,3 +48,21 @@ export const restablecerContrasena = (id: string): Promise<string> =>
 /** Quita el segundo factor de otra persona y cierra sus sesiones (RF-NUC-02). */
 export const restablecerSegundoFactor = (id: string): Promise<UsuarioDeEmpresa> =>
   exigir(api.POST('/api/v1/nucleo/usuarios/{id}/restablecer-segundo-factor', { params: { path: { id } } }))
+
+export type RegistroDeBitacora = components['schemas']['RegistroDeBitacoraDto']
+export type PaginaDeBitacora = components['schemas']['PaginaOfRegistroDeBitacoraDto']
+export type FiltrosDeBitacora = components['schemas']['FiltrosDeBitacoraDto']
+/** Filtros de la consulta: `desde` se incluye y `hasta` no, en ISO 8601; los ausentes no filtran. */
+export type FiltroDeBitacora = { usuario?: string; accion?: string; desde?: string; hasta?: string }
+
+/** Bitácora de la empresa activa, del más reciente al más antiguo (RF-NUC-05); exige VerBitacora. */
+export const listarBitacora = (
+  filtro: FiltroDeBitacora,
+  cursor?: string,
+  signal?: AbortSignal,
+): Promise<PaginaDeBitacora> =>
+  exigir(api.GET('/api/v1/nucleo/bitacora', { params: { query: { ...filtro, cursor } }, signal }))
+
+/** Personas de la empresa y acciones registradas, para los filtros; exige VerBitacora. */
+export const obtenerFiltrosDeBitacora = (signal?: AbortSignal): Promise<FiltrosDeBitacora> =>
+  exigir(api.GET('/api/v1/nucleo/bitacora/filtros', { signal }))

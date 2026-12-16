@@ -500,3 +500,72 @@ h1 {
   background: var(--error);
   border-color: var(--error);
 }
+
+/* Configuración › Bitácora (S1, PR 8). */
+.filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+
+.filtros select {
+  font: inherit;
+  font-weight: 400;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.registros {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.registro-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.registro-encabezado time,
+.registro-quien {
+  color: var(--text-muted);
+}
+
+.registro-detalle {
+  margin-top: 0.5rem;
+}
+
+.registro-detalle summary {
+  cursor: pointer;
+}
+
+.registro-cambio {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.registro-cambio h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.9rem;
+}
+
+.registro-cambio pre {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
