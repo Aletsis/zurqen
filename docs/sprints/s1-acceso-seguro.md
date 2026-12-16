@@ -175,6 +175,22 @@ cualquier atraso se cubre con los recortes de abajo.
 - Pruebas: `zurqen_app` no puede actualizar ni borrar (error de PostgreSQL), una transacción revertida no deja registro,
   `antes`/`despues` no contienen campos marcados como secretos.
 
+Decisiones al implementarlo:
+
+- Acciones: `sesion.iniciada` (con el método: contraseña, autenticador o código de recuperación), `sesion.cuenta-bloqueada`,
+  `segundo-factor.activado` y `segundo-factor.restablecido`. Con segundo factor, el inicio se registra al verificar el
+  código. Al entrar no hay empresa activa: el caso de uso activa la empresa a la que entra la persona antes de registrar.
+- El bloqueo lo guarda Identity en su propia transacción, así que su registro va en otra. Si el bloqueo es por contraseña,
+  queda en la empresa a la que la persona habría entrado; sin membresía activa no hay bitácora donde registrarlo y queda
+  solo en el registro estructurado.
+- Origen `Web` (persona e IP de la petición) o `Consola` (comandos del Worker, sin persona ni IP). Por eso
+  `restablecer-segundo-factor` exige que la persona tenga una membresía activa: sin ella no hay dónde registrarlo.
+- `ForwardedHeaders` solo acepta proxies de `Zurqen:ProxiesDeConfianza`; con la lista vacía no procesa los encabezados,
+  porque ASP.NET Core confiaría en cualquier origen.
+- Mientras llega `VerBitacora` (PR 6), `GET /bitacora` exige la función Dirección o Administración, como la matriz
+  predeterminada; el PR 6 lo cambia por `RequerirPermiso(Permiso.VerBitacora)`.
+- La transacción compartida con módulos que tienen su propio DbContext queda pendiente para el S2 (ver Arquitectura).
+
 ### PR 6 · `feat/nucleo-permisos` — RF-NUC-03
 
 - `Permiso`, matriz predeterminada (tabla de "Respuestas de Dirección") y candados en el dominio (D5).
