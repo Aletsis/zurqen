@@ -325,6 +325,26 @@ Decisiones al implementarlo:
 - Pruebas: 403 sin el permiso, que la persona restablecida tenga que activarlo de nuevo si su función lo exige, y el
   registro en la bitácora.
 
+Decisiones al implementarlo:
+
+- **Un solo caso de uso para la consola y la pantalla.** `QuitarSegundoFactor` quita el autenticador y los códigos de
+  recuperación, renueva el sello (cierra sus sesiones) y registra `segundo-factor.restablecido` con antes y después.
+  El comando lo usa con un correo y la empresa de su primera membresía activa (origen `Consola`);
+  `POST /usuarios/{id}/restablecer-segundo-factor` lo usa con la empresa activa (origen `Web`, con persona e IP).
+- **Las reglas de restablecer la contraseña** (PR 7), porque quitar el segundo factor también debilita la cuenta: nadie
+  se lo restablece a sí mismo (debe usar un código de recuperación o pedírselo a otra persona), ni a alguien
+  desactivado, y a una persona de Dirección solo se lo quita alguien de Dirección (422). Como el segundo factor es uno
+  para todas las empresas de la persona, a quien también pertenece a otra empresa solo se le restablece con el comando.
+  Sin segundo factor activo no cambia nada ni se registra. La respuesta es la persona actualizada.
+- La pantalla ofrece "Restablecer segundo factor" solo a otra persona que lo tiene activo, y pide confirmarlo.
+- **`GET /bitacora/filtros`** regresa las personas de la empresa (activas o no, por nombre) y las acciones que ya hay
+  en la bitácora. Exige `VerBitacora` y no `AdministrarUsuarios`: Administración revisa la bitácora sin administrar
+  personas. Las acciones salen de los registros, así que las de otros módulos aparecen sin que el Núcleo las conozca.
+- La pantalla nombra en español las acciones que conoce (`ACCIONES_DE_BITACORA` en `textos.ts`) y muestra la clave de
+  las demás; cada módulo agrega las suyas al llegar. Las fechas se eligen por día completo en la hora local: "hasta"
+  incluye ese día, así que se manda la medianoche del día siguiente (el API no la incluye). El antes y el después se
+  muestran como JSON bajo "Ver el cambio".
+
 ## Lista de verificación de cada PR
 
 - [ ] Requisitos citados en el PR y en los nombres o comentarios de las pruebas.
