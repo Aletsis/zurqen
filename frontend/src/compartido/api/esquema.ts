@@ -168,6 +168,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nucleo/permisos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Funciones de la empresa activa con sus permisos, y el catálogo de permisos.
+         * @description El catálogo describe cada permiso con su grupo, nombre y descripción. Para cada función y permiso: si está concedido, el valor de su plantilla y si tiene candado; también si la función exige segundo factor. Requiere el permiso ConfigurarPermisos.
+         */
+        get: operations["ObtenerPermisos"];
+        /**
+         * Cambia los permisos y el segundo factor obligatorio de una o varias funciones.
+         * @description Cada función indicada (por id) queda con exactamente los permisos de la lista; las que no se indican no cambian. Quitarle a Dirección un permiso con candado o el segundo factor responde 422. Cada cambio queda en la bitácora con antes y después. Regresa la matriz resultante.
+         */
+        put: operations["CambiarPermisos"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -182,6 +206,9 @@ export interface components {
         CambiarContrasena: {
             contrasenaActual: null | string;
             contrasenaNueva: null | string;
+        };
+        CambiarPermisos: {
+            funciones: null | components["schemas"]["PermisosDeFuncion"][];
         };
         ConfirmarActivacion: {
             codigo: null | string;
@@ -200,6 +227,14 @@ export interface components {
             estado: string;
             version: string;
             baseDeDatos: string;
+        };
+        FuncionConPermisosDto: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            plantilla: null | components["schemas"]["Plantilla"];
+            permisos: components["schemas"]["PermisoDeFuncionDto"][];
+            segundoFactor: components["schemas"]["SegundoFactorDeFuncionDto"];
         };
         FuncionDeSesionDto: {
             /** Format: uuid */
@@ -225,6 +260,10 @@ export interface components {
             requiereSegundoFactor: boolean;
         };
         JsonElement: unknown;
+        MatrizDePermisosDto: {
+            catalogo: components["schemas"]["PermisoDelCatalogoDto"][];
+            funciones: components["schemas"]["FuncionConPermisosDto"][];
+        };
         /** @enum {unknown} */
         OrigenDeRegistro: "Web" | "Consola";
         PaginaOfRegistroDeBitacoraDto: {
@@ -237,6 +276,26 @@ export interface components {
         };
         /** @enum {unknown} */
         Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarUsuarios" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar";
+        PermisoDeFuncionDto: {
+            permiso: components["schemas"]["Permiso"];
+            concedido: boolean;
+            predeterminado: boolean;
+            conCandado: boolean;
+        };
+        PermisoDelCatalogoDto: {
+            permiso: components["schemas"]["Permiso"];
+            grupo: string;
+            nombre: string;
+            descripcion: string;
+        };
+        PermisosDeFuncion: {
+            /** Format: uuid */
+            funcionId: string;
+            permisos: null | components["schemas"]["Permiso"][];
+            segundoFactorObligatorio: boolean;
+        };
+        /** @enum {unknown} */
+        Plantilla: "Ventas" | "Administracion" | "Direccion" | null;
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -259,6 +318,10 @@ export interface components {
             antes: null | components["schemas"]["JsonElement"];
             despues: null | components["schemas"]["JsonElement"];
             ip: null | string;
+        };
+        SegundoFactorDeFuncionDto: {
+            obligatorio: boolean;
+            conCandado: boolean;
         };
         SegundoFactorDeSesionDto: {
             activo: boolean;
@@ -969,6 +1032,113 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ObtenerPermisos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatrizDePermisosDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CambiarPermisos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambiarPermisos"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatrizDePermisosDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

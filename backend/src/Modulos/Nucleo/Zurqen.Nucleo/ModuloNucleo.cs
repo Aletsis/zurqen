@@ -26,7 +26,7 @@ using Zurqen.Nucleo.Infraestructura.Usuarios;
 
 namespace Zurqen.Nucleo;
 
-/// <summary>Núcleo: empresas, series, multiempresa, usuarios, sesión, segundo factor y bitácora.</summary>
+/// <summary>Núcleo: empresas, series, multiempresa, usuarios, funciones, sesión, segundo factor, permisos y bitácora.</summary>
 public sealed class ModuloNucleo : IModulo
 {
     public string Ruta => "nucleo";
@@ -64,6 +64,8 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IFuncionesRepositorio, FuncionesRepositorioEf>();
         servicios.AddScoped<IAjustesDePermisoRepositorio, AjustesDePermisoRepositorioEf>();
         servicios.AddScoped<IAccesoActual, AccesoActual>();
+        servicios.AddScoped<IManejador<ObtenerPermisos, MatrizDePermisosDto>, ObtenerPermisosManejador>();
+        servicios.AddScoped<IManejador<CambiarPermisos, MatrizDePermisosDto>, CambiarPermisosManejador>();
         servicios.AddScoped<IAutenticador, AutenticadorDeIdentity>();
         servicios.AddScoped<IContrasenas, ContrasenasDeIdentity>();
         servicios.AddSingleton<IGeneradorDeContrasenas, GeneradorDeContrasenas>();
@@ -94,5 +96,6 @@ public sealed class ModuloNucleo : IModulo
         rutas.MapearSesion();
         rutas.MapearSeries();
         rutas.MapearBitacora();
+        rutas.MapearPermisos();
     }
 }
