@@ -148,6 +148,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nucleo/bitacora": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bitácora de la empresa activa, del registro más reciente al más antiguo.
+         * @description Filtros opcionales: usuario (id), accion (exacta, por ejemplo sesion.iniciada), desde (incluida) y hasta (no incluida), en ISO 8601. Mientras llega el permiso VerBitacora, solo para Dirección y Administración.
+         */
+        get: operations["ListarBitacora"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -201,6 +221,13 @@ export interface components {
         InicioDeSesionDto: {
             requiereSegundoFactor: boolean;
         };
+        JsonElement: unknown;
+        /** @enum {unknown} */
+        OrigenDeRegistro: "Web" | "Consola";
+        PaginaOfRegistroDeBitacoraDto: {
+            elementos: components["schemas"]["RegistroDeBitacoraDto"][];
+            siguienteCursor: null | string;
+        };
         PaginaOfSerieDto: {
             elementos: components["schemas"]["SerieDto"][];
             siguienteCursor: null | string;
@@ -212,6 +239,21 @@ export interface components {
             status?: null | number | string;
             detail?: null | string;
             instance?: null | string;
+        };
+        RegistroDeBitacoraDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            fecha: string;
+            usuario: null | components["schemas"]["UsuarioDeBitacoraDto"];
+            origen: components["schemas"]["OrigenDeRegistro"];
+            accion: string;
+            entidad: string;
+            /** Format: uuid */
+            entidadId: null | string;
+            antes: null | components["schemas"]["JsonElement"];
+            despues: null | components["schemas"]["JsonElement"];
+            ip: null | string;
         };
         SegundoFactorDeSesionDto: {
             activo: boolean;
@@ -239,6 +281,12 @@ export interface components {
         TipoDocumento: "Cotizacion" | "Factura" | "NotaCredito" | "Pago";
         UsarCodigoDeRecuperacion: {
             codigo: null | string;
+        };
+        UsuarioDeBitacoraDto: {
+            /** Format: uuid */
+            id: string;
+            nombre: null | string;
+            correo: null | string;
         };
         UsuarioDeSesionDto: {
             /** Format: uuid */
@@ -807,6 +855,60 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListarBitacora: {
+        parameters: {
+            query?: {
+                usuario?: string;
+                accion?: string;
+                desde?: string;
+                hasta?: string;
+                cursor?: string;
+                limite?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaOfRegistroDeBitacoraDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

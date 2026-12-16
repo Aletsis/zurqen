@@ -90,6 +90,10 @@ La configuración llega por variables de entorno del servicio, legibles solo por
 - la cadena de conexión usa `postgres` o `zurqen_owner`, o no dice el usuario: la aplicación solo se conecta con
   `zurqen_app`, que no puede saltarse el aislamiento entre empresas. El Worker hace la misma revisión del rol.
 
+Detrás del proxy HTTPS (S6), `Zurqen:ProxiesDeConfianza` lista sus IPs o redes (`Zurqen__ProxiesDeConfianza__0=10.0.0.5`).
+Solo de ellos se acepta `X-Forwarded-For`, así que la IP de la bitácora y del límite de peticiones es la del cliente;
+sin la lista no se confía en ningún proxy y la IP es la de la conexión. Un valor que no sea IP ni red detiene el arranque.
+
 ## Desarrollo
 
 ```bash
@@ -139,6 +143,11 @@ dotnet run --project backend/src/Zurqen.Worker -- restablecer-segundo-factor --c
 ```
 
 Con un comando desconocido, el Worker lista los disponibles; sin comando, corre como host de tareas.
+`restablecer-segundo-factor` queda en la bitácora de la empresa de la persona como acción de consola (sin persona ni IP);
+por eso exige que tenga una membresía activa.
+
+La bitácora (inicios de sesión, bloqueos y cambios del segundo factor) se consulta en `GET /api/v1/nucleo/bitacora`
+con sesión de Dirección o Administración; la pantalla llega en el S2.
 
 Para móvil: `pnpm tauri android init` / `pnpm tauri ios init` (iOS requiere macOS con Xcode).
 

@@ -11,8 +11,16 @@ public sealed class IniciarSesionManejadorTests
 {
     private readonly AutenticadorFalso autenticador = new();
     private readonly MembresiasEnMemoria membresias = new();
+    private readonly UnidadDeTrabajoFalsa unidadDeTrabajo = new();
+    private DoblesDeBitacora bitacora = null!;
 
-    private IniciarSesionManejador Manejador() => new(autenticador, membresias);
+    /// <summary>Cada manejador lleva su propia bitácora en memoria, que queda en <see cref="bitacora"/>.</summary>
+    private IniciarSesionManejador Manejador(UnidadDeTrabajoFalsa? unidad = null)
+    {
+        unidad ??= unidadDeTrabajo;
+        bitacora = new DoblesDeBitacora(membresias, unidad);
+        return new IniciarSesionManejador(autenticador, membresias, bitacora.Crear(), unidad);
+    }
 
     [Fact]
     public async Task Con_credenciales_correctas_abre_la_sesion_en_su_primera_empresa_activa()
@@ -29,6 +37,101 @@ public sealed class IniciarSesionManejadorTests
         Assert.Equal(new SesionIniciada(usuario.Id, primera, false), sesion);
         Assert.Equal(("ana@empresa.mx", "secreto"), autenticador.Verificado);
         Assert.Equal([(usuario, primera)], autenticador.Abiertas);
+    }
+
+    [Fact]
+    public async Task RF_NUC_05_el_inicio_queda_en_la_bitacora_de_la_empresa_a_la_que_entra()
+    {
+        var usuario = Crear.Usuario();
+        var empresa = Guid.CreateVersion7();
+        membresias.Agregar(empresa, usuario.Id);
+        autenticador.Respuesta = new VerificacionDeCredenciales.Correctas(usuario);
+
+        await Manejador().ManejarAsync(new IniciarSesion("ana@empresa.mx", "secreto"), default);
+
+        Assert.Equal(
+            [new RegistroPedido("sesion.iniciada", "usuario", usuario.Id, null, """{"metodo":"Contrasena"}""", empresa)],
+            bitacora.Bitacora.Registros);
+        Assert.Equal(empresa, bitacora.Empresas.Activa);
+        Assert.Equal(1, unidadDeTrabajo.Guardados);
+    }
+
+    [Fact]
+    public async Task Si_no_puede_guardar_la_bitacora_no_abre_la_sesion()
+    {
+        var usuario = Crear.Usuario();
+        membresias.Agregar(Guid.CreateVersion7(), usuario.Id);
+        autenticador.Respuesta = new VerificacionDeCredenciales.Correctas(usuario);
+        var falla = new ErrorDeConflicto("falló");
+
+        var error = (await Manejador(new UnidadDeTrabajoFalsa(falla))
+            .ManejarAsync(new IniciarSesion("ana@empresa.mx", "secreto"), default)).Error;
+
+        Assert.Equal(falla, error);
+        Assert.Empty(autenticador.Abiertas);
+    }
+
+    [Fact]
+    public async Task Con_segundo_factor_el_inicio_no_se_registra_hasta_verificar_el_codigo()
+    {
+        var usuario = Crear.ConSegundoFactor();
+        membresias.Agregar(Guid.CreateVersion7(), usuario.Id);
+        autenticador.Respuesta = new VerificacionDeCredenciales.Correctas(usuario);
+
+        await Manejador().ManejarAsync(new IniciarSesion("ana@empresa.mx", "x"), default);
+
+        Assert.Empty(bitacora.Bitacora.Registros);
+        Assert.Equal(0, unidadDeTrabajo.Guardados);
+    }
+
+    [Fact]
+    public async Task RF_NUC_05_el_intento_que_bloquea_la_cuenta_queda_en_la_bitacora()
+    {
+        var usuario = Crear.Usuario();
+        membresias.Agregar(Guid.CreateVersion7(), usuario.Id).Desactivar();
+        var empresa = membresias.Agregar(Guid.CreateVersion7(), usuario.Id).EmpresaId;
+        var hasta = new DateTimeOffset(2027, 1, 12, 18, 15, 0, TimeSpan.Zero);
+        autenticador.Respuesta = new VerificacionDeCredenciales.RecienBloqueadas(usuario, hasta);
+
+        var error = (await Manejador().ManejarAsync(new IniciarSesion("ana@empresa.mx", "mala"), default)).Error;
+
+        Assert.Equal(new ErrorDeBloqueo(MensajesDeSesion.CuentaBloqueada, hasta), error);
+        Assert.Equal(
+            [new RegistroPedido("sesion.cuenta-bloqueada", "usuario", usuario.Id, null,
+                """{"motivo":"Contrasena","bloqueadaHasta":"2027-01-12T18:15:00+00:00"}""", empresa)],
+            bitacora.Bitacora.Registros);
+        Assert.Equal(1, unidadDeTrabajo.Guardados);
+        Assert.Empty(autenticador.Abiertas);
+    }
+
+    [Fact]
+    public async Task Sin_membresia_activa_el_bloqueo_no_tiene_bitacora_donde_quedar()
+    {
+        var usuario = Crear.Usuario();
+        var hasta = DateTimeOffset.UtcNow.AddMinutes(15);
+        autenticador.Respuesta = new VerificacionDeCredenciales.RecienBloqueadas(usuario, hasta);
+
+        var error = (await Manejador().ManejarAsync(new IniciarSesion("ana@empresa.mx", "mala"), default)).Error;
+
+        Assert.Equal(new ErrorDeBloqueo(MensajesDeSesion.CuentaBloqueada, hasta), error);
+        Assert.Empty(bitacora.Bitacora.Registros);
+        Assert.Null(bitacora.Empresas.Activa);
+        Assert.Equal(0, unidadDeTrabajo.Guardados);
+    }
+
+    [Fact]
+    public async Task Si_no_puede_guardar_el_bloqueo_en_la_bitacora_lo_informa()
+    {
+        var usuario = Crear.Usuario();
+        membresias.Agregar(Guid.CreateVersion7(), usuario.Id);
+        autenticador.Respuesta = new VerificacionDeCredenciales.RecienBloqueadas(usuario, DateTimeOffset.UtcNow);
+        var falla = new ErrorDeConflicto("falló");
+
+        var error = (await Manejador(new UnidadDeTrabajoFalsa(falla))
+            .ManejarAsync(new IniciarSesion("ana@empresa.mx", "mala"), default)).Error;
+
+        Assert.Equal(falla, error);
+        Assert.Single(bitacora.Bitacora.Registros);
     }
 
     [Fact]
@@ -69,6 +172,7 @@ public sealed class IniciarSesionManejadorTests
             "Tu cuenta está bloqueada por demasiados intentos fallidos. Espera unos minutos y vuelve a intentarlo.",
             hasta), error);
         Assert.Empty(autenticador.Abiertas);
+        Assert.Empty(bitacora.Bitacora.Registros);
     }
 
     [Fact]

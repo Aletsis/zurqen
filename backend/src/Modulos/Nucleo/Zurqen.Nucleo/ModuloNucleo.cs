@@ -4,14 +4,17 @@ using Microsoft.Extensions.DependencyInjection;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Series;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Endpoints;
+using Zurqen.Nucleo.Contratos.Bitacora;
 using Zurqen.Nucleo.Endpoints.Consola;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
+using Zurqen.Nucleo.Infraestructura.Bitacora;
 using Zurqen.Nucleo.Infraestructura.Datos;
 using Zurqen.Nucleo.Infraestructura.Empresas;
 using Zurqen.Nucleo.Infraestructura.Series;
@@ -19,7 +22,7 @@ using Zurqen.Nucleo.Infraestructura.Usuarios;
 
 namespace Zurqen.Nucleo;
 
-/// <summary>Núcleo: empresas, series, multiempresa, usuarios, sesión y segundo factor.</summary>
+/// <summary>Núcleo: empresas, series, multiempresa, usuarios, sesión, segundo factor y bitácora.</summary>
 public sealed class ModuloNucleo : IModulo
 {
     public string Ruta => "nucleo";
@@ -41,6 +44,13 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IManejador<CrearSerie, SerieDto>, CrearSerieManejador>();
         servicios.AddScoped<IManejador<ListarSeries, Pagina<SerieDto>>, ListarSeriesManejador>();
         servicios.AddScoped<IManejador<ObtenerSerie, SerieDto>, ObtenerSerieManejador>();
+
+        // Sin petición HTTP (Worker), HttpContext es null y la bitácora registra el origen como consola.
+        servicios.AddHttpContextAccessor();
+        servicios.AddScoped<IBitacora, BitacoraEf>();
+        servicios.AddScoped<IBitacoraRepositorio, BitacoraRepositorioEf>();
+        servicios.AddScoped<BitacoraDeSesion>();
+        servicios.AddScoped<IManejador<ListarBitacora, Pagina<RegistroDeBitacoraDto>>, ListarBitacoraManejador>();
 
         servicios.AgregarAutenticacion();
         servicios.AddScoped<IEmpresasRepositorio, EmpresasRepositorioEf>();
@@ -76,5 +86,6 @@ public sealed class ModuloNucleo : IModulo
     {
         rutas.MapearSesion();
         rutas.MapearSeries();
+        rutas.MapearBitacora();
     }
 }

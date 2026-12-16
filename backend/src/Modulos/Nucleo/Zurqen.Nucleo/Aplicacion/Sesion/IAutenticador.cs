@@ -50,5 +50,9 @@ public abstract record VerificacionDeCredenciales
     /// <summary>El correo no existe o la contraseña no coincide: no se distingue a propósito.</summary>
     public sealed record Incorrectas : VerificacionDeCredenciales;
 
+    /// <summary>La cuenta ya estaba bloqueada: no se verificó la contraseña.</summary>
     public sealed record Bloqueadas(DateTimeOffset Hasta) : VerificacionDeCredenciales;
+
+    /// <summary>Este intento fallido bloqueó la cuenta (va a la bitácora).</summary>
+    public sealed record RecienBloqueadas(Usuario Usuario, DateTimeOffset Hasta) : VerificacionDeCredenciales;
 }

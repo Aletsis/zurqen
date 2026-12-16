@@ -16,6 +16,9 @@ if (Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
     builder.AgregarLlavesDeProteccion();
 }
 
+// La IP del cliente (bitácora y límite de peticiones) solo se toma de X-Forwarded-For si viene de un proxy de confianza.
+builder.AgregarProxiesDeConfianza();
+
 // El host solo compone módulos; cada uno registra sus servicios y publica sus rutas.
 IModulo[] modulos = [new ModuloNucleo()];
 foreach (var modulo in modulos)
@@ -37,6 +40,8 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .AllowAnyMethod()));
 
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())
 {

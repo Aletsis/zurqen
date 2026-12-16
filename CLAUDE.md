@@ -71,6 +71,9 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Un caso de uso = un `IManejador<TSolicitud, TRespuesta>` que depende de interfaces (repositorio,
   `IUnidadDeTrabajo`); se prueba con dobles en memoria. Los endpoints solo traducen HTTP ↔ caso de uso.
 - Listados con `SolicitudDePagina` / `Pagina<T>` (cursor opaco sobre el id).
+- Acciones sensibles (RF-NUC-05): `IBitacora.Registrar` (`Zurqen.Nucleo.Contratos`) antes de guardar el cambio, con
+  `antes`/`despues`; las propiedades con secretos llevan `[Secreto]` y nunca van en tipos anónimos. La tabla
+  `nucleo.bitacora` solo admite `INSERT`/`SELECT` y un trigger rechaza cambiarla o borrarla.
 
 ## Multiempresa (no romper)
 
