@@ -42,21 +42,46 @@ public sealed class Membresia : EntidadDeEmpresa
             throw new ArgumentException("El id de usuario no puede ser vacío.", nameof(usuarioId));
         }
 
+        var lista = ValidarFunciones(funcionIds);
+        if (lista.Error is { } invalido)
+        {
+            return invalido;
+        }
+
+        return new Membresia(usuarioId, lista.Valor);
+    }
+
+    public bool Tiene(Guid funcionId) => funciones.Any(f => f.FuncionId == funcionId);
+
+    /// <summary>
+    /// Deja exactamente estas funciones: quita las que sobran y agrega las nuevas, sin tocar las que siguen. Las reglas
+    /// de Dirección las revisa antes <see cref="ReglasDeDireccion"/>.
+    /// </summary>
+    public Resultado CambiarFunciones(IEnumerable<Guid> funcionIds)
+    {
+        var lista = ValidarFunciones(funcionIds);
+        if (lista.Error is { } invalido)
+        {
+            return invalido;
+        }
+
+        funciones.RemoveAll(f => !lista.Valor.Contains(f.FuncionId));
+        funciones.AddRange(lista.Valor.Where(id => !Tiene(id)).Select(id => new FuncionDeMembresia(Id, id)));
+        return Resultado.Exito();
+    }
+
+    public void Desactivar() => Activa = false;
+
+    private static Resultado<List<Guid>> ValidarFunciones(IEnumerable<Guid> funcionIds)
+    {
         var lista = funcionIds.Distinct().ToList();
         if (lista.Count == 0)
         {
             return ErrorDeValidacion.EnCampo("funciones", MensajesDeFunciones.SinFunciones);
         }
 
-        if (lista.Contains(Guid.Empty))
-        {
-            return ErrorDeValidacion.EnCampo("funciones", MensajesDeFunciones.FuncionNoExiste);
-        }
-
-        return new Membresia(usuarioId, lista);
+        return lista.Contains(Guid.Empty)
+            ? ErrorDeValidacion.EnCampo("funciones", MensajesDeFunciones.FuncionNoExiste)
+            : lista;
     }
-
-    public bool Tiene(Guid funcionId) => funciones.Any(f => f.FuncionId == funcionId);
-
-    public void Desactivar() => Activa = false;
 }

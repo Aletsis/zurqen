@@ -49,6 +49,36 @@ public sealed class MembresiaTests
     }
 
     [Fact]
+    public void Cambiar_funciones_deja_exactamente_las_pedidas_y_conserva_las_que_siguen()
+    {
+        var administracion = Guid.CreateVersion7();
+        var membresia = Membresia.Crear(Guid.CreateVersion7(), [Ventas, Direccion]).Valor;
+        var ventasOriginal = membresia.Funciones.Single(f => f.FuncionId == Ventas);
+
+        var resultado = membresia.CambiarFunciones([Ventas, administracion, administracion]);
+
+        Assert.True(resultado.EsExito);
+        Assert.Equal(new[] { Ventas, administracion }.Order(), membresia.FuncionIds);
+        Assert.Equal(2, membresia.Funciones.Count);
+        Assert.Same(ventasOriginal, membresia.Funciones.Single(f => f.FuncionId == Ventas));
+        Assert.All(membresia.Funciones, f => Assert.Equal(membresia.Id, f.MembresiaId));
+    }
+
+    [Theory]
+    [InlineData(false, "Elige al menos una función.")]
+    [InlineData(true, "Una de las funciones no existe.")]
+    public void Cambiar_a_funciones_invalidas_no_cambia_nada(bool conVacia, string mensaje)
+    {
+        var membresia = Membresia.Crear(Guid.CreateVersion7(), [Ventas]).Valor;
+
+        var error = Assert.IsType<ErrorDeValidacion>(
+            membresia.CambiarFunciones(conVacia ? [Direccion, Guid.Empty] : []).Error);
+
+        Assert.Equal([mensaje], error.Errores["funciones"]);
+        Assert.Equal([Ventas], membresia.FuncionIds);
+    }
+
+    [Fact]
     public void Una_membresia_se_puede_desactivar()
     {
         var membresia = Membresia.Crear(Guid.CreateVersion7(), [Ventas]).Valor;
