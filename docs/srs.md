@@ -1,6 +1,7 @@
 # SRS · Especificación de requisitos de software
 
-> Copia en Markdown del documento de diseño (15 de diciembre de 2026). Índice: [docs/](README.md).
+> Parte del documento de diseño del 15 de diciembre de 2026 y se actualiza con cada PR que cambia un requisito o una
+> decisión. Índice: [docs/](README.md).
 
 15 de diciembre de 2026 · Alexis Barron Luna
 
@@ -26,6 +27,9 @@ Este SRS traduce el PRD (levantamiento del 15 de diciembre de 2026) a requisitos
 | RESICO | Régimen Simplificado de Confianza (clave 626 del SAT) |
 | Descarga masiva | Servicio del SAT para obtener los CFDI emitidos y recibidos de un periodo |
 | RLS | Row-Level Security de PostgreSQL: filtra las filas por empresa |
+| TOTP | Código de un solo uso que cambia cada 30 segundos, generado por una app de autenticación (RFC 6238); es el segundo factor de ZURQEN |
+| Función | Papel de una persona en una empresa (Ventas, Administración, Dirección); define sus permisos |
+| Bitácora | Registro inmutable de todo movimiento: quién hizo qué, cuándo, desde qué IP y qué cambió |
 
 **Referencias normativas** (verificar la versión vigente en sat.gob.mx antes de implementar)
 
@@ -39,13 +43,15 @@ Este SRS traduce el PRD (levantamiento del 15 de diciembre de 2026) a requisitos
 
 ZURQEN es una aplicación web: una API en .NET 10 con PostgreSQL y una interfaz React que se usa desde el navegador. En la V1 corre en un servidor propio de la empresa, accesible desde la oficina y desde internet; después se migrará a la nube.
 
-**Funciones y permisos** (un usuario puede tener varias funciones; los permisos son una propuesta a validar en el S1)
+**Funciones y permisos** (un usuario puede tener varias funciones). La tabla es la plantilla con la que nace cada
+empresa; desde el S1, Dirección ajusta los permisos de cada función salvo los candados de RF-NUC-03, y cada sprint
+agrega los permisos de sus pantallas.
 
 | Función | Puede | No puede |
 | --- | --- | --- |
 | Ventas | Clientes, catálogo (consulta), cotizaciones | Timbrar, cancelar, ver impuestos |
 | Administración | Clientes, catálogo, cotizaciones, facturas, cancelaciones, cobros, gastos, registro de impuestos pagados | Configurar usuarios, CSD o e.firma |
-| Dirección | Todo lo anterior, más usuarios, CSD, e.firma y configuración de la empresa | — |
+| Dirección | Todo lo anterior, más usuarios, funciones y permisos, CSD, e.firma y configuración de la empresa | Perder los candados: configurar la empresa, sus certificados, los usuarios y los permisos |
 | Despacho externo | Por definir (pregunta abierta del PRD) | — |
 
 **Entorno operativo**
@@ -157,7 +163,7 @@ Toda integración va detrás de una interfaz propia, para cambiar de proveedor, 
 | PAC (por elegir antes de S3) | Timbrado, cancelación y consulta de estatus | `IProveedorTimbrado` | El CFDI queda pendiente de timbrar y se reintenta; nunca se duplica |
 | SAT: descarga masiva | Obtener CFDI recibidos con la e.firma | `IDescargaMasivaSat` | Se reintenta en la siguiente ejecución y se avisa si falla dos veces seguidas |
 | SAT: estatus de CFDI | Confirmar cancelaciones | `IConsultaEstatusSat` | Se muestra el último estatus conocido con su fecha |
-| Autenticación | Usuarios, contraseñas y segundo factor | ASP.NET Core Identity en la V1 (propuesta técnica: más simple de operar en servidor propio que un proveedor OIDC aparte) | Sin sesión no hay acceso |
+| Autenticación | Usuarios, contraseñas y segundo factor | ASP.NET Core Identity con cookie de sesión (decidido en el S1, D3: más simple de operar en servidor propio que un proveedor OIDC aparte) | Sin sesión no hay acceso |
 | Archivos | XML, PDF, logotipo, comprobantes de pago | `IAlmacenArchivos`: disco cifrado del servidor en la V1, almacenamiento S3 en la nube después | La operación que no pudo guardar su archivo se revierte |
 | Llave maestra | Cifrar CSD y e.firma | `IProveedorLlaves`: llave protegida en el servidor en la V1, gestor de secretos en la nube después | No se puede sellar ni descargar del SAT; alerta inmediata |
 

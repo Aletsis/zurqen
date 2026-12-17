@@ -1,6 +1,7 @@
 # PRD · Documento de requisitos de producto
 
-> Copia en Markdown del documento de diseño (15 de diciembre de 2026). Índice: [docs/](README.md).
+> Parte del documento de diseño del 15 de diciembre de 2026 y se actualiza con cada PR que cambia un requisito o una
+> decisión. Índice: [docs/](README.md).
 
 15 de diciembre de 2026 · Alexis Barron Luna
 
