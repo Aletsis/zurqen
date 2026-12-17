@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useId, useState } from 'react'
 import { ApiError } from '../../../compartido/api/errores.ts'
+import Dialogo from '../../../compartido/componentes/Dialogo.tsx'
 import { useSesion } from '../../../compartido/sesion/contexto.ts'
 import {
   type FuncionAsignable,
@@ -125,32 +126,33 @@ function FormularioDeAlta(props: {
   )
 
   return (
-    <form className="card formulario-de-alta" aria-label="Agregar persona" onSubmit={(e) => void enviar(e)}>
-      <h2>Agregar persona</h2>
-      {campo('nombre', 'Nombre', nombre, setNombre)}
-      {campo('correo', 'Correo', correo, setCorreo)}
-      <SelectorDeFunciones
-        funciones={funciones}
-        elegidas={elegidas}
-        bloqueadas={(f) => (f.esDireccion && !soyDireccion ? SOLO_DIRECCION : null)}
-        deshabilitado={enviando}
-        error={errores.funciones?.join(' ')}
-        onCambio={setElegidas}
-      />
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="acciones">
-        <button type="submit" className="boton" disabled={enviando}>
-          {enviando ? 'Dando de alta…' : 'Dar de alta'}
-        </button>
-        <button type="button" className="boton-secundario" disabled={enviando} onClick={onCancelar}>
-          Cancelar
-        </button>
-      </div>
-    </form>
+    <Dialogo titulo="Agregar persona" cerrable={!enviando} onCerrar={onCancelar}>
+      <form aria-label="Agregar persona" onSubmit={(e) => void enviar(e)}>
+        {campo('nombre', 'Nombre', nombre, setNombre)}
+        {campo('correo', 'Correo', correo, setCorreo)}
+        <SelectorDeFunciones
+          funciones={funciones}
+          elegidas={elegidas}
+          bloqueadas={(f) => (f.esDireccion && !soyDireccion ? SOLO_DIRECCION : null)}
+          deshabilitado={enviando}
+          error={errores.funciones?.join(' ')}
+          onCambio={setElegidas}
+        />
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="acciones">
+          <button type="submit" className="boton" disabled={enviando}>
+            {enviando ? 'Dando de alta…' : 'Dar de alta'}
+          </button>
+          <button type="button" className="boton-secundario" disabled={enviando} onClick={onCancelar}>
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </Dialogo>
   )
 }
 
@@ -321,15 +323,15 @@ export default function Usuarios() {
         </p>
       )}
 
-      {agregando ? (
+      {agregando && (
         <FormularioDeAlta
           funciones={lista.funciones}
           soyDireccion={soyDireccion}
           onCreada={creada}
           onCancelar={() => setAgregando(false)}
         />
-      ) : (
-        <div className="acciones">
+      )}
+      <div className="acciones">
           <button
             type="button"
             className="boton"
@@ -341,7 +343,6 @@ export default function Usuarios() {
             Agregar persona
           </button>
         </div>
-      )}
 
       <ul className="personas" aria-label="Personas de la empresa">
         {lista.usuarios.map((persona) => {

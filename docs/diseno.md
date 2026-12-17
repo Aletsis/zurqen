@@ -169,9 +169,10 @@ Toda tabla de negocio lleva `empresa_id`, llaves UUID v7, campos de auditoría (
 | Entidad | Módulo | Campos clave |
 | --- | --- | --- |
 | Empresa | Núcleo | RFC, nombre, régimen fiscal, CP, logotipo, CSD y e.firma cifrados, PAC configurado |
-| Usuario, Función | Núcleo | Un usuario con una o varias de las funciones que define cada empresa; toda empresa nace con Ventas, Administración y Dirección |
+| Usuario, Función | Núcleo | Nombre, apellido paterno, apellido materno (opcional), correo y nombre de usuario (al menos uno de los dos; el nombre de usuario solo en instalación dedicada), con una o varias de las funciones que define cada empresa; toda empresa nace con Ventas, Administración y Dirección |
 | Serie | Núcleo | Tipo de documento, prefijo, siguiente folio |
-| Membresía | Núcleo | Usuario, empresa, activa, funciones: une a una persona (global) con cada empresa en la que trabaja |
+| Membresía | Núcleo | Usuario, empresa, activa, funciones y número de empleado (único en la empresa): une a una persona (global) con cada empresa en la que trabaja |
+| Instalación | Núcleo | Modo (dedicada o compartida) con que se instaló el servidor; una sola fila global, sin `empresa_id` |
 | Bitácora | Núcleo | Usuario, origen (web o consola del Worker), acción, entidad, antes/después sin secretos, IP, fecha; solo se agrega, nunca se edita |
 | Catálogo SAT | Fiscal | Nombre, clave, descripción, vigencia desde/hasta |
 | Cliente | Comercial | RFC, nombre fiscal, régimen, CP, uso de CFDI |
@@ -203,6 +204,9 @@ ZURQEN usa una sola base de datos con aislamiento por fila: cada registro lleva 
 - Funciones: cada empresa define las suyas y nace con Ventas, Administración y Dirección; una persona puede tener
   varias. Cada endpoint exige un permiso por acción (timbrar, cancelar, configurar CSD); los de cada función parten de
   una plantilla y Dirección los ajusta, salvo los candados que le impiden quedarse fuera (RF-NUC-03).
+- Modo de instalación (RNF-SEG-06): dedicada, como la V1 (un solo dueño), o compartida al venderse como SaaS. Lo fija la
+  configuración del servidor y no la petición; en una dedicada también se entra con nombre de usuario, porque no hay
+  clientes ajenos con quienes choquen los nombres (RF-NUC-12).
 - Segundo factor de autenticación (TOTP con códigos de recuperación), obligatorio para Dirección porque ZURQEN se usará
   desde internet; Dirección decide si las demás funciones también lo exigen (RF-NUC-02).
 - El CSD y la e.firma, con sus contraseñas, se guardan cifrados con una llave maestra protegida en el servidor (gestor de secretos al pasar a la nube); nunca viajan al navegador.

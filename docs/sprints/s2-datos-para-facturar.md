@@ -100,6 +100,8 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
   código postal existente en `c_CodigoPostal`, nombre tal como en la constancia (sin "S.A. de C.V." para CFDI 4.0: se avisa en la interfaz).
 - `GET/PUT /api/v1/nucleo/empresa`, `PUT/GET /api/v1/nucleo/empresa/logotipo` (escribir exige `ConfigurarEmpresa`).
 - Frontend: base compartida (D7) y Configuración › Empresa con vista previa del logotipo.
+- El ajuste "El número de empleado es obligatorio" (RF-NUC-11, S1 · PR 10) se mueve de Configuración › Usuarios a
+  Configuración › Empresa.
 - Pruebas: dominio, manejadores con dobles, endpoint de logotipo (tipo y tamaño), almacén en disco con carpeta temporal.
 
 ### PR 3 · `feat/nucleo-certificados` — RF-NUC-07, RF-NUC-08

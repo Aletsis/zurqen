@@ -44,6 +44,18 @@ describe('RutaProtegida', () => {
     expect(screen.getByText('inicio de sesión {"desde":"/ventas"}')).toBeInTheDocument()
   })
 
+  it('si la sesión venció, también recuerda a dónde se quería ir', () => {
+    renderEn('/ventas', { tipo: 'sin-sesion', vencida: true })
+
+    expect(screen.getByText('inicio de sesión {"desde":"/ventas"}')).toBeInTheDocument()
+  })
+
+  it('si la persona cerró su sesión, no recuerda su página: quien entre después llega a Inicio', () => {
+    renderEn('/ventas', { tipo: 'sin-sesion', vencida: false, cerrada: true })
+
+    expect(screen.getByText('inicio de sesión null')).toBeInTheDocument()
+  })
+
   it('con sesión muestra la página', () => {
     renderEn('/ventas', conSesion())
 

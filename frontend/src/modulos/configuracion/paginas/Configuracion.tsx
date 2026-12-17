@@ -63,8 +63,7 @@ function Secciones() {
           </li>
         ))}
         <li className="card pendiente">
-          Datos de la empresa, series de folios, CSD, e.firma y logotipo llegan en los sprints{' '}
-          {CONFIGURACION.sprints}.
+          Datos de la empresa, series de folios, CSD, e.firma y logotipo llegan en el S2.
         </li>
       </ul>
     </>

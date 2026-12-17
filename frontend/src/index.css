@@ -51,7 +51,13 @@ h1 {
   min-height: 100vh;
 }
 
+/* La barra lateral se queda a la altura de la ventana: solo se desplaza el contenido. */
 .sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  overflow-y: auto;
   background: var(--surface);
   border-right: 1px solid var(--border);
   padding: 1rem 0.75rem;
@@ -130,6 +136,8 @@ h1 {
 
   .sidebar {
     position: fixed;
+    top: auto;
+    height: auto;
     bottom: 0;
     left: 0;
     right: 0;
@@ -468,12 +476,23 @@ h1 {
   margin-top: 0.75rem;
 }
 
-.formulario-de-alta {
-  max-width: 32rem;
-  margin-bottom: 1rem;
+/* Diálogo modal (compartido/componentes/Dialogo.tsx). */
+.dialogo {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
 }
 
-.formulario-de-alta h2,
+.dialogo::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.dialogo h2,
 .contrasena-temporal h2 {
   margin-top: 0;
   font-size: 1.1rem;
@@ -540,7 +559,8 @@ h1 {
   color: var(--text-muted);
 }
 
-.registro-sobre {
+.registro-sobre,
+.registro-sesion {
   display: block;
 }
 

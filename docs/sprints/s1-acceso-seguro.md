@@ -95,15 +95,49 @@ revisión, unas tres semanas antes del calendario original. Con ese adelanto, se
 3. El resto del adelanto queda como colchón antes del S3 (PAC) y del S6 (reglas fiscales y salida), que son los sprints
    de más riesgo. El calendario completo está en [Arquitectura y sprints](../arquitectura-y-sprints.md#calendario).
 
+El 16 de diciembre los PRs 6 a 8 entraron a `main`, así que la prueba de punta a punta de la demo se adelantó a ese
+día. Lo que salió de ella se ordenó en cuatro PRs más (ver
+[Ajuste tras la prueba de la demo](#ajuste-tras-la-prueba-de-la-demo-16-de-diciembre)).
+
+## Ajuste tras la prueba de la demo (16 de diciembre)
+
+La prueba en el navegador pasó los pasos 1 a 9 de la demo. Dirección pidió además más datos de las personas, entrar
+con nombre de usuario en una instalación propia y ajustes de pantalla. Para no hacer crecer el PR 8, que ya estaba en
+revisión cuando se hizo la prueba, todo va en PRs aparte, de menor a mayor riesgo:
+
+| PR | Rama | Qué | Requisitos |
+| --- | --- | --- | --- |
+| 9 | `fix/nucleo-ajustes-demo` | Ajustes de pantalla y mensajes; sin migraciones | RF-NUC-05, RF-NUC-01 |
+| 10 | `feat/nucleo-datos-de-personas` | Nombre completo, número de empleado y permiso para editar datos | RF-NUC-11, RF-NUC-03 |
+| 11 | `feat/nucleo-modo-de-instalacion` | Instalación dedicada o compartida, fijada por el servidor | RNF-SEG-06 |
+| 12 | `feat/nucleo-nombre-de-usuario` | Entrar con nombre de usuario en una instalación dedicada | RF-NUC-12, RF-NUC-01 |
+
+Decisiones de Dirección:
+
+- "Local" y "SaaS" se llaman instalación **dedicada** (un solo dueño y sus empresas) y **compartida**. La V1 es
+  dedicada aunque se entre desde internet: lo que importa es que no haya clientes ajenos con quienes choquen los
+  nombres de usuario.
+- En una dedicada puede haber personas sin correo; entonces tienen nombre de usuario.
+- El número de empleado es de cada empresa y único en ella; si es obligatorio lo decide cada empresa.
+- Editar los datos de una persona (nombre completo, número de empleado, funciones) se separa de administrar sus
+  accesos (alta, correo, nombre de usuario, contraseña, segundo factor, desactivar).
+- Se descartó renombrar "funciones" a "roles".
+
+Cada PR sale de `main`. El 10 empieza después del 9 (agrega campos al diálogo de alta) y el 12 después del 10 y el
+11; el 11 no depende de los demás.
+
 Cierre del S1:
 
 | Fecha | Trabajo | PR |
 | --- | --- | --- |
-| jue 17 dic | Revisión y merge del PR 6. Administración de usuarios (API y dominio) | 6 · 7 |
-| vie 18 dic | Pantalla Configuración › Usuarios | 7 |
-| lun 21 dic | Pantalla Configuración › Bitácora y restablecer el segundo factor desde Usuarios | 8 |
+| jue 17 dic | Ajustes de la demo | 9 |
+| vie 18 dic | Datos de las personas | 10 |
+| lun 21 dic | Modo de instalación | 11 |
 | mar 22 dic | Prueba de punta a punta en el navegador con un usuario de cada función, revisión con demo | — |
 | mié 23 dic | Colchón y retrospectiva | — |
+
+El PR 12 va en el colchón antes del S3 (del 12 al 22 de enero): el nombre de usuario solo hace falta cuando ZURQEN se
+instale en el servidor (S6), y el S2 ya está completo. Si el S1 termina antes, empieza el 23 de diciembre.
 
 ## Plan día por día (original)
 
@@ -357,6 +391,53 @@ Decisiones al implementarlo:
   incluye ese día, así que se manda la medianoche del día siguiente (el API no la incluye). El antes y el después se
   muestran como JSON bajo "Ver el cambio".
 
+### PR 9 · `fix/nucleo-ajustes-demo` — RF-NUC-05, RF-NUC-01
+
+- La barra lateral queda a la altura de la ventana; solo se desplaza el contenido.
+- En la bitácora, el inicio de sesión muestra su método en la línea del registro ("con contraseña y código de la
+  app", "con código de recuperación") y no ofrece "Ver el cambio"; igual el cierre de sesión y la cuenta bloqueada.
+- "Agregar persona" abre un diálogo: el foco queda dentro, Esc lo cierra y el foco regresa al botón.
+- Al cerrar sesión no se recuerda la página: quien entra después llega a Inicio. Solo se regresa a la página si la
+  sesión venció.
+- Las respuestas 404 de rutas inexistentes y 400 de cuerpos que no son JSON válido salen en español, con detalle,
+  desde `Zurqen.Compartido` para todos los módulos.
+- Configuración dice que los datos de la empresa, las series, el CSD, la e.firma y el logotipo llegan en el S2.
+
+### PR 10 · `feat/nucleo-datos-de-personas` — RF-NUC-11, RF-NUC-03
+
+- Nombre, apellido paterno y apellido materno (opcional) en `nucleo.usuarios`; los nombres de prueba que ya existen
+  pasan completos a "nombre". Donde hoy aparece el nombre (Usuarios, bitácora, filtros, sesión) va el nombre completo.
+- Número de empleado en `nucleo.membresias`, único por empresa contando a las personas desactivadas.
+- Ajuste de la empresa "El número de empleado es obligatorio", apagado al crearla, que cambia quien tiene
+  `ConfigurarEmpresa` desde Configuración › Usuarios (pasa a Configuración › Empresa cuando llegue en el S2). Encendido,
+  se exige al dar de alta y al editar; quien no lo tiene aparece con "Falta número de empleado" y puede seguir
+  entrando.
+- Permiso nuevo `EditarDatosDePersonas`: nombre completo, número de empleado y funciones (la regla de Dirección de
+  RF-NUC-03 sigue). `AdministrarUsuarios` se queda con los accesos: alta, correo, contraseña, segundo factor y
+  desactivar. Dirección tiene los dos por omisión; Administración ninguno, y Dirección se lo puede conceder.
+- `crear-empresa-inicial` recibe los apellidos. Todo cambio va a la bitácora con antes y después.
+
+### PR 11 · `feat/nucleo-modo-de-instalacion` — RNF-SEG-06
+
+- `Zurqen:Instalacion` (`Dedicada` o `Compartida`), obligatoria fuera de Development; la API y el Worker no arrancan
+  sin ella o con un valor inválido, y dicen por qué (como `SeguridadDelHost`). Nunca se deduce de la petición.
+- Candado en la base: tabla global de una fila, sin `empresa_id` (excepción documentada en `CLAUDE.md`, como los
+  catálogos del SAT), que guarda el modo la primera vez; si la configuración dice otro, el servidor no arranca.
+- Comando del Worker `cambiar-modo-de-instalacion` para cambiarlo a propósito.
+- Endpoint público que solo dice si la instalación acepta nombre de usuario, para la etiqueta de la pantalla de
+  inicio. No cambia todavía el inicio de sesión.
+
+### PR 12 · `feat/nucleo-nombre-de-usuario` — RF-NUC-12, RF-NUC-01 (colchón antes del S3)
+
+- Nombre de usuario en `nucleo.usuarios`, normalizado (minúsculas, letras, números, punto, guion y guion bajo) y único
+  en toda la instalación. En una dedicada el correo es opcional, con la regla de tener al menos uno de los dos.
+- Al entrar: con `@` se busca por correo; sin `@`, por nombre de usuario solo en una dedicada, con una función
+  `SECURITY DEFINER` nueva. En una compartida se rechaza con el mensaje de siempre, sin revelar qué existe; el bloqueo,
+  el límite por IP y el segundo factor aplican igual.
+- Lo cambia solo quien tiene `AdministrarUsuarios` y queda en la bitácora. Donde no hay correo se muestra el nombre
+  de usuario. Los comandos del Worker que piden `--correo` también aceptan `--usuario`.
+- `cambiar-modo-de-instalacion` no pasa a compartida mientras haya personas activas sin correo, y las lista.
+
 ## Lista de verificación de cada PR
 
 - [ ] Requisitos citados en el PR y en los nombres o comentarios de las pruebas.
@@ -372,15 +453,18 @@ Decisiones al implementarlo:
 1. Con `crear-empresa-inicial`, se da de alta la empresa y la persona de Dirección; entra y cambia la contraseña temporal.
 2. ZURQEN le pide activar el segundo factor; lo activa con la app del teléfono y guarda los códigos de recuperación.
 3. Cierra sesión y vuelve a entrar con contraseña y código.
-4. Da de alta a una persona de Ventas y a una con Administración y Dirección a la vez.
+4. Da de alta, en el diálogo "Agregar persona", a una persona de Ventas y a una con Administración y Dirección a la
+   vez, con nombre, apellidos y número de empleado; enciende "El número de empleado es obligatorio".
 5. Ventas entra: no ve Usuarios ni Funciones y permisos, y si llama a la API directamente recibe 403.
 6. Dirección concede a Ventas "ver facturas" y vuelve obligatorio su segundo factor: en su siguiente clic, Ventas tiene
    que activarlo. Intentar quitarle a Dirección "administrar usuarios" se rechaza.
 7. Cinco contraseñas incorrectas bloquean la cuenta; se muestra la hora de desbloqueo.
 8. Dirección restablece el segundo factor de la persona de Ventas desde Usuarios; Ventas tiene que activarlo de nuevo.
-9. Configuración › Bitácora muestra todo lo anterior con usuario, fecha e IP, y se filtra por persona; se muestra en
-   CI que la base rechaza editarla o borrarla.
+9. Configuración › Bitácora muestra todo lo anterior con usuario, fecha e IP, sobre quién fue cada acción y cómo se
+   inició sesión, y se filtra por persona (lo que hizo y lo que se hizo sobre ella); se muestra en CI que la base
+   rechaza editarla o borrarla.
 10. En CI: pruebas de arquitectura en verde y una prueba que falla a propósito si un módulo referencia la implementación de otro.
+11. Sin `Zurqen:Instalacion`, o con un modo distinto del guardado en la base, el servidor no arranca y dice por qué.
 
 ## Riesgos del sprint y qué se recorta
 
@@ -391,15 +475,16 @@ Decisiones al implementarlo:
 | El almacén de usuarios propio de Identity (D4) es más trabajo de lo previsto | Se prueba el día 3 con la función de búsqueda antes de construir endpoints encima; si se atasca, se usa la opción A (usuarios sin RLS) para no frenar el sprint, y C se termina en el S2 |
 | Cookies entre `:5173` y `:5080` en desarrollo | El proxy de Vite (D8) elimina el problema; se configura el día 5 antes que cualquier pantalla |
 
-Si falta tiempo, se recorta en este orden, porque el S2 no lo necesita: (1) el PR 8 completo (pasa al colchón del S2,
-como estaba planeado), (2) filtros de la bitácora (queda listado por fecha), (3) límite de peticiones por IP (queda el bloqueo por cuenta), (4) pantalla de Funciones y permisos (los ajustes
+Si falta tiempo, se recorta en este orden, porque el S2 no lo necesita: (0) el PR 11 (pasa al colchón antes del S3
+con el PR 12), (1) el PR 8 completo (pasa al colchón del S2, como estaba planeado), (2) filtros de la bitácora (queda listado por fecha), (3) límite de peticiones por IP (queda el bloqueo por cuenta), (4) pantalla de Funciones y permisos (los ajustes
 se hacen por API; la matriz predeterminada ya cubre la operación). No se recorta: reestructura y pruebas de arquitectura,
 secretos, inicio de sesión con segundo factor, permisos en el servidor, usuarios y bitácora en la base, que son entradas del S2.
 
 ## Lo que pasa al S2
 
 Nada: la pantalla de Bitácora y restablecer el segundo factor desde Usuarios, que el plan original pasaba al S2,
-regresaron al S1 como PR 8 con el ajuste del 16 de diciembre.
+regresaron al S1 como PR 8 con el ajuste del 16 de diciembre. El PR 12 (nombre de usuario) va al colchón antes del S3,
+no al S2. El S2 hereda el ajuste "El número de empleado es obligatorio", que pasa a Configuración › Empresa.
 
 ## Lo que el S1 deja listo para el S2
 

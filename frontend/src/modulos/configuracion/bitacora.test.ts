@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RegistroDeBitacora } from './api.ts'
-import { SIN_FILTROS, aFiltro, formatearFecha, quien, sobreQuien } from './bitacora.ts'
+import { ACCIONES_DE_SESION, SIN_FILTROS, aFiltro, detalleDeSesion, formatearFecha, quien, sobreQuien } from './bitacora.ts'
 import { nombreDeAccion } from './textos.ts'
 
 const registro = (cambios: Partial<RegistroDeBitacora> = {}): RegistroDeBitacora => ({
@@ -58,6 +58,42 @@ describe('bitácora (RF-NUC-05)', () => {
     )
     expect(sobreQuien(registro())).toBeNull()
     expect(sobreQuien(registro({ entidad: 'serie', entidadId: 's1', personaAfectada: null }))).toBeNull()
+  })
+
+  it.each([
+    [{ metodo: 'Contrasena' }, 'Con contraseña'],
+    [{ metodo: 'Autenticador' }, 'Con contraseña y código de la app'],
+    [{ metodo: 'CodigoDeRecuperacion', codigosDeRecuperacionRestantes: 9 }, 'Con contraseña y código de recuperación (le quedan 9)'],
+    [{ metodo: 'CodigoDeRecuperacion', codigosDeRecuperacionRestantes: 0 }, 'Con contraseña y código de recuperación (le quedan 0)'],
+    [{ metodo: 'Autenticador', codigosDeRecuperacionRestantes: null }, 'Con contraseña y código de la app'],
+    [{ metodo: 'Otro' }, null],
+    [null, null],
+    ['Autenticador', null],
+  ])('el inicio de sesión con %j se lee "%s"', (despues, texto) => {
+    expect(detalleDeSesion(registro({ despues }))).toBe(texto)
+  })
+
+  it('el bloqueo dice el motivo y hasta cuándo', () => {
+    const hasta = '2026-12-17T00:40:26Z'
+    const bloqueo = (despues: unknown) => registro({ accion: 'sesion.cuenta-bloqueada', despues })
+
+    expect(detalleDeSesion(bloqueo({ motivo: 'Contrasena', bloqueadaHasta: hasta }))).toBe(
+      `Por contraseñas incorrectas, hasta el ${formatearFecha(hasta)}`,
+    )
+    expect(detalleDeSesion(bloqueo({ motivo: 'CodigoDelSegundoFactor', bloqueadaHasta: hasta }))).toBe(
+      `Por códigos del segundo factor incorrectos, hasta el ${formatearFecha(hasta)}`,
+    )
+    expect(detalleDeSesion(bloqueo({ motivo: 'Otro', bloqueadaHasta: hasta }))).toBeNull()
+    expect(detalleDeSesion(bloqueo({ motivo: 'Contrasena' }))).toBeNull()
+    expect(detalleDeSesion(bloqueo({ motivo: 'Contrasena', bloqueadaHasta: 5 }))).toBeNull()
+  })
+
+  it('las demás acciones no tienen detalle de sesión, y solo las de sesión se resumen', () => {
+    expect(detalleDeSesion(registro({ accion: 'sesion.cerrada', despues: { metodo: 'Autenticador' } }))).toBeNull()
+    expect(detalleDeSesion(registro({ accion: 'usuario.creado', despues: { metodo: 'Autenticador' } }))).toBeNull()
+    const pareceBloqueo = { motivo: 'Contrasena', bloqueadaHasta: '2026-12-17T00:40:26Z' }
+    expect(detalleDeSesion(registro({ accion: 'usuario.desactivado', despues: pareceBloqueo }))).toBeNull()
+    expect([...ACCIONES_DE_SESION]).toEqual(['sesion.iniciada', 'sesion.cerrada', 'sesion.cuenta-bloqueada'])
   })
 
   it.each([

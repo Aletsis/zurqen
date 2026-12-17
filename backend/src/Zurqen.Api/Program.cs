@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Zurqen.Api.Multiempresa;
 using Zurqen.Api.Seguridad;
 using Zurqen.Compartido.Composicion;
+using Zurqen.Compartido.Endpoints;
 using Zurqen.Nucleo;
 using Zurqen.Nucleo.Infraestructura.Datos;
 
@@ -29,7 +30,7 @@ foreach (var modulo in modulos)
 // Evaluador de políticas por endpoint; las políticas las declara cada módulo.
 builder.Services.AddAuthorization();
 builder.Services.AddOpenApi();
-builder.Services.AddProblemDetails();
+builder.Services.AgregarProblemasEnEspanol();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 

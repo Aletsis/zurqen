@@ -203,6 +203,8 @@ queda como dos colchones antes de los sprints de más riesgo: del 12 al 22 de en
 8 al 12 de marzo antes del S6 (reglas fiscales y salida). El S3 se adelanta una semana, así que el PAC se elige y su
 sandbox se contrata antes del 25 de enero. Las fechas suponen trabajar del 28 al 31 de diciembre; si hay vacaciones, el
 S2 se recorre y lo absorbe el primer colchón. Los feriados del 1 de febrero y el 15 de marzo salen de los colchones.
+El colchón antes del S3 empieza con el nombre de usuario para instalaciones dedicadas (RF-NUC-12, S1 · PR 12), que se
+pidió al probar la demo del S1 y solo hace falta al instalar el servidor en el S6.
 
 ## Sprints
 

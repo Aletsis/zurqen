@@ -6,7 +6,8 @@ export const RUTA_CAMBIAR_CONTRASENA = '/cambiar-contrasena'
 export const RUTA_SEGUNDO_FACTOR = '/segundo-factor'
 
 /**
- * Sin sesión, manda a iniciar sesión y recuerda a dónde se quería ir. Con una contraseña temporal, solo deja
+ * Sin sesión, manda a iniciar sesión y recuerda a dónde se quería ir, salvo si la persona la cerró a propósito: quien
+ * entre después (quizá otra persona, con otros permisos) llega a Inicio. Con una contraseña temporal, solo deja
  * llegar a la pantalla para cambiarla; si su función exige el segundo factor y no lo tiene, solo a la de activarlo
  * (el servidor también niega lo demás).
  */
@@ -23,7 +24,9 @@ export default function RutaProtegida() {
   }
 
   if (estado.tipo !== 'con-sesion') {
-    return <Navigate to={RUTA_INICIAR_SESION} replace state={{ desde: pathname }} />
+    // Stryker disable next-line ConditionalExpression: equivalente; en 'segundo-factor' no existe `cerrada`.
+    const recordar = !(estado.tipo === 'sin-sesion' && estado.cerrada)
+    return <Navigate to={RUTA_INICIAR_SESION} replace state={recordar ? { desde: pathname } : null} />
   }
 
   if (estado.sesion.debeCambiarContrasena) {

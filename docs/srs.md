@@ -57,7 +57,8 @@ agrega los permisos de sus pantallas.
 **Entorno operativo**
 
 - Cliente: versiones actuales de Chrome, Edge, Firefox y Safari. Apps de escritorio y móviles quedan para después de la V2.
-- Servidor V1: equipo propio con .NET 10 y PostgreSQL 17 o posterior, publicado a internet con HTTPS.
+- Servidor V1: equipo propio con .NET 10 y PostgreSQL 17 o posterior, publicado a internet con HTTPS. Es una instalación
+  dedicada (RNF-SEG-06): un solo dueño, aunque se entre desde internet.
 - Empresa inicial: persona física en RESICO (626), factura en pesos mexicanos, menos de 20 facturas al mes.
 
 **Restricciones**
@@ -76,9 +77,9 @@ Cada requisito se verifica con una prueba automatizada o una demo con criterio e
 
 | ID | Requisito | Prioridad | Origen | Sprint |
 | --- | --- | --- | --- | --- |
-| RF-NUC-01 | Autenticar a cada usuario con correo y contraseña, por HTTPS | Debe | HU-NUC-01 | S1 |
+| RF-NUC-01 | Autenticar a cada usuario con correo y contraseña, por HTTPS; en una instalación dedicada, también con su nombre de usuario (RF-NUC-12) | Debe | HU-NUC-01 | S1 |
 | RF-NUC-02 | Pedir un segundo factor al iniciar sesión (código TOTP de una app de autenticación, con 10 códigos de recuperación de un solo uso): obligatorio para Dirección, sin poder quitarlo; para las demás funciones, Dirección lo vuelve obligatorio o no por función. Quien debe tenerlo y no lo ha activado solo puede activarlo; cualquiera puede activarlo aunque no se le exija | Debe | HU-NUC-01 | S1 |
-| RF-NUC-03 | Asignar a un usuario una o varias de las funciones de su empresa y autorizar cada acción según ellas, negando lo no permitido. Cada empresa define sus funciones; nace con Ventas, Administración y Dirección, y la V1 solo usa esas tres. Los permisos de cada función parten de una plantilla y Dirección puede ajustarlos, salvo los candados: Dirección siempre conserva configurar la empresa, sus certificados, los usuarios y los permisos. Solo alguien de Dirección da, quita o cambia a una persona de Dirección, y nadie se quita Dirección ni desactiva su propio acceso, así que siempre queda alguien activo con Dirección | Debe | HU-NUC-02 | S1 |
+| RF-NUC-03 | Asignar a un usuario una o varias de las funciones de su empresa y autorizar cada acción según ellas, negando lo no permitido. Cada empresa define sus funciones; nace con Ventas, Administración y Dirección, y la V1 solo usa esas tres. Los permisos de cada función parten de una plantilla y Dirección puede ajustarlos, salvo los candados: Dirección siempre conserva configurar la empresa, sus certificados, los usuarios y los permisos. Solo alguien de Dirección da, quita o cambia a una persona de Dirección, y nadie se quita Dirección ni desactiva su propio acceso, así que siempre queda alguien activo con Dirección. Los datos de una persona (nombre, número de empleado y funciones) los cambia quien tiene "Editar datos de personas"; sus accesos (darla de alta, correo, nombre de usuario, contraseña, segundo factor y desactivarla) solo quien tiene "Administrar usuarios" | Debe | HU-NUC-02 | S1 |
 | RF-NUC-04 | Aislar los datos por empresa en la base de datos; sin empresa activa ninguna consulta devuelve datos | Debe | HU-NUC-02 | S0 (hecho) |
 | RF-NUC-05 | Registrar en una bitácora inmutable todo movimiento: cada acción que cambia datos de la empresa (por ejemplo timbrar, cancelar, cambiar CSD o e.firma, cambiar permisos o usuarios, registrar un pago de impuestos) y cada inicio y cierre de sesión, con quién, fecha, IP y el antes y el después, sin secretos. Las consultas no se registran | Debe | HU-NUC-02 | S1 |
 | RF-NUC-06 | Registrar los datos fiscales de la empresa: RFC, nombre, régimen fiscal y código postal, validando el formato del RFC | Debe | HU-NUC-03 | S2 |
@@ -86,6 +87,8 @@ Cada requisito se verifica con una prueba automatizada o una demo con criterio e
 | RF-NUC-08 | Recibir la e.firma (.cer, .key y contraseña), comprobar que corresponde al RFC y está vigente, guardarla cifrada y usarla solo para servicios del SAT | Debe | HU-NUC-03 | S2 |
 | RF-NUC-09 | Asignar folios consecutivos por serie sin huecos ni duplicados, aun con varios usuarios emitiendo a la vez | Debe | HU-FAC-02 | S2 |
 | RF-NUC-10 | Guardar el logotipo de la empresa para usarlo en cotizaciones y facturas | Debe | HU-COM-03 | S2 |
+| RF-NUC-11 | Registrar de cada persona su nombre, apellido paterno y apellido materno (opcional) y, en cada empresa a la que pertenece, su número de empleado, único dentro de la empresa. Cada empresa decide si el número de empleado es obligatorio; si lo es, se exige al dar de alta o editar a una persona, sin impedir la entrada a quien aún no lo tiene | Debe | HU-NUC-04 | S1 |
+| RF-NUC-12 | En una instalación dedicada (RNF-SEG-06), dar a cada persona un nombre de usuario único en toda la instalación con el que puede entrar; ahí el correo es opcional, pero cada persona tiene correo o nombre de usuario. En una instalación compartida (SaaS) se entra solo con correo, que es obligatorio. Cambiar el nombre de usuario exige "Administrar usuarios" y queda en la bitácora | Debe | HU-NUC-05 | Colchón antes del S3 |
 
 ### 3.2 Fiscal
 
@@ -178,6 +181,7 @@ Las metas de esta tabla son propuestas técnicas para validar con el negocio; co
 | RNF-SEG-03 | Resguardo de CSD y e.firma | Cifrados con la llave maestra; nunca se envían al navegador ni aparecen en registros | Debe |
 | RNF-SEG-04 | Protección de acceso | Bloqueo temporal tras 5 intentos fallidos (de contraseña o de código del segundo factor); cierre de sesión por inactividad a los 60 minutos | Debe |
 | RNF-SEG-05 | Dependencias | Cero vulnerabilidades altas o críticas conocidas al liberar | Debe |
+| RNF-SEG-06 | Modo de instalación | Dedicada (un solo dueño y sus empresas) o compartida (SaaS). Lo define solo la configuración del servidor (`Zurqen:Instalacion`), nunca la petición; fuera de desarrollo es obligatorio y la API y el Worker no arrancan sin él. La base guarda el modo con que se instaló y el servidor no arranca si la configuración dice otro; cambiarlo es un comando del Worker, que no pasa a compartida mientras haya personas activas sin correo | Debe |
 | RNF-DIS-01 | Respaldos | Copia diaria de base de datos y archivos fuera del servidor, con restauración probada cada mes (responsable: pregunta abierta del PRD) | Debe |
 | RNF-CUM-01 | Conservación | XML, PDF y bitácora conservados al menos 5 años, sin poder borrarse desde la aplicación | Debe |
 | RNF-EXA-01 | Exactitud de importes | Cero diferencias de centavos entre cotización y factura del mismo documento | Debe |
