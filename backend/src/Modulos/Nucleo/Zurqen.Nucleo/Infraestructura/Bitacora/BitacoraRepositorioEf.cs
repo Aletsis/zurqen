@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Dominio.Bitacora;
+using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Infraestructura.Datos;
 
 namespace Zurqen.Nucleo.Infraestructura.Bitacora;
@@ -53,17 +54,19 @@ public sealed class BitacoraRepositorioEf(NucleoDbContext db) : IBitacoraReposit
                 select new
                 {
                     Registro = r,
-                    Nombre = u == null ? null : u.Nombre,
-                    Correo = u == null ? null : u.Correo,
-                    NombreAfectada = a == null ? null : a.Nombre,
-                    CorreoAfectada = a == null ? null : a.Correo,
+                    Usuario = u == null ? null : new { u.Nombre, u.ApellidoPaterno, u.ApellidoMaterno, u.Correo },
+                    Afectada = a == null ? null : new { a.Nombre, a.ApellidoPaterno, a.ApellidoMaterno, a.Correo },
                 })
                 // Stryker restore Conditional
             .Take(pagina.CantidadALeer)
             .ToListAsync(ct);
         return leidos
             .Select(l => new RegistroConUsuario(
-                l.Registro, l.Nombre, l.Correo?.Valor, l.NombreAfectada, l.CorreoAfectada?.Valor))
+                l.Registro,
+                l.Usuario is { } u ? NombreDePersona.Unir(u.Nombre, u.ApellidoPaterno, u.ApellidoMaterno) : null,
+                l.Usuario?.Correo.Valor,
+                l.Afectada is { } a ? NombreDePersona.Unir(a.Nombre, a.ApellidoPaterno, a.ApellidoMaterno) : null,
+                l.Afectada?.Correo.Valor))
             .ToList();
     }
 
@@ -74,10 +77,13 @@ public sealed class BitacoraRepositorioEf(NucleoDbContext db) : IBitacoraReposit
                 from m in db.Membresias.AsNoTracking()
                 join u in db.Usuarios.AsNoTracking() on m.UsuarioId equals u.Id
                 where m.EmpresaId == empresaId
-                orderby u.Nombre, u.Id
-                select new { u.Id, u.Nombre, u.Correo })
+                orderby u.Nombre, u.ApellidoPaterno, u.ApellidoMaterno, u.Id
+                select new { u.Id, u.Nombre, u.ApellidoPaterno, u.ApellidoMaterno, u.Correo })
             .ToListAsync(ct);
-        return leidas.Select(p => new PersonaDeLaBitacora(p.Id, p.Nombre, p.Correo.Valor)).ToList();
+        return leidas
+            .Select(p => new PersonaDeLaBitacora(
+                p.Id, NombreDePersona.Unir(p.Nombre, p.ApellidoPaterno, p.ApellidoMaterno), p.Correo.Valor))
+            .ToList();
     }
 
     public async Task<IReadOnlyList<string>> ListarAccionesAsync(CancellationToken ct) =>

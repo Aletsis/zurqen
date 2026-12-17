@@ -1,14 +1,18 @@
 using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Dominio.Funciones;
+using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Infraestructura.Datos;
+using Zurqen.Nucleo.Infraestructura.Empresas;
 using Zurqen.Nucleo.Infraestructura.Usuarios;
 using Zurqen.Nucleo.Tests.Soporte;
 
 namespace Zurqen.Nucleo.Tests.Integracion;
 
 /// <summary>
-/// RF-NUC-03 y RNF-SEG-02 (S1, PR 7): lo que Configuración › Usuarios lee de PostgreSQL con el rol de la app.
+/// RF-NUC-03, RF-NUC-11 y RNF-SEG-02 (S1, PRs 7 y 10): lo que Configuración › Usuarios lee y guarda en PostgreSQL con
+/// el rol de la app.
 /// </summary>
 public sealed class PersonasDeLaEmpresaTests
 {
@@ -60,6 +64,97 @@ public sealed class PersonasDeLaEmpresaTests
         await using var lectura = BaseDePruebas.Contexto(a);
         var guardada = await lectura.Membresias.SingleAsync(m => m.UsuarioId == beto.Id);
         Assert.Equal(nuevas.Order(), guardada.FuncionIds);
+    }
+
+    private static NumeroDeEmpleado Numero(string texto) => NumeroDeEmpleado.Crear(texto, false).Valor!;
+
+    private static async Task AsignarNumero(Guid empresaId, Guid usuarioId, string? numero, bool desactivar = false)
+    {
+        await using var db = BaseDePruebas.Contexto(empresaId);
+        var membresia = await db.Membresias.SingleAsync(m => m.EmpresaId == empresaId && m.UsuarioId == usuarioId);
+        membresia.CambiarNumeroDeEmpleado(numero is null ? null : Numero(numero));
+        if (desactivar)
+        {
+            membresia.Desactivar();
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task RF_NUC_11_el_numero_de_empleado_es_unico_en_la_empresa_aunque_la_persona_este_desactivada()
+    {
+        var a = await BaseDePruebas.CrearEmpresa();
+        var beto = await BaseDePruebas.CrearPersona(a);
+        var carla = await BaseDePruebas.CrearPersona(a);
+        await AsignarNumero(a, beto.Id, "E-1", desactivar: true);
+
+        await using var db = BaseDePruebas.Contexto(a);
+        var membresia = await db.Membresias.SingleAsync(m => m.UsuarioId == carla.Id);
+        membresia.CambiarNumeroDeEmpleado(Numero("E-1"));
+        var guardado = await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(default);
+
+        Assert.IsType<ErrorDeConflicto>(guardado.Error);
+    }
+
+    [Fact]
+    public async Task RF_NUC_11_varias_personas_pueden_no_tener_numero_y_otra_empresa_puede_repetirlo()
+    {
+        var a = await BaseDePruebas.CrearEmpresa();
+        var b = await BaseDePruebas.CrearEmpresa();
+        await BaseDePruebas.CrearPersona(a);
+        await BaseDePruebas.CrearPersona(a);
+        var deA = await BaseDePruebas.CrearPersona(a);
+        var deB = await BaseDePruebas.CrearPersona(b);
+
+        await AsignarNumero(a, deA.Id, "E-1");
+        await AsignarNumero(b, deB.Id, "E-1");
+
+        await using var db = BaseDePruebas.Contexto(a);
+        Assert.Equal(2, await db.Membresias.CountAsync(m => m.EmpresaId == a && m.NumeroDeEmpleado == null));
+        Assert.Equal("E-1", (await db.Membresias.SingleAsync(m => m.UsuarioId == deA.Id)).NumeroDeEmpleado!.Valor);
+    }
+
+    [Fact]
+    public async Task RF_NUC_11_sabe_si_otra_persona_de_la_empresa_tiene_el_numero_sin_ver_las_de_otra_empresa()
+    {
+        var a = await BaseDePruebas.CrearEmpresa();
+        var b = await BaseDePruebas.CrearEmpresa();
+        var ana = await BaseDePruebas.CrearPersona(a, Plantilla.Direccion);
+        var beto = await BaseDePruebas.CrearPersona(a);
+        var deB = await BaseDePruebas.CrearPersona(b);
+        await AsignarNumero(a, beto.Id, "E-1", desactivar: true);
+        await AsignarNumero(b, deB.Id, "E-2");
+
+        await using var db = BaseDePruebas.Contexto(a, ana.Id);
+        var repositorio = new MembresiasRepositorioEf(db);
+
+        Assert.True(await repositorio.ExisteNumeroDeEmpleadoAsync(a, Numero("E-1"), null, default));
+        Assert.True(await repositorio.ExisteNumeroDeEmpleadoAsync(a, Numero("E-1"), ana.Id, default));
+        Assert.False(await repositorio.ExisteNumeroDeEmpleadoAsync(a, Numero("E-1"), beto.Id, default));
+        Assert.False(await repositorio.ExisteNumeroDeEmpleadoAsync(a, Numero("E-2"), null, default));
+        Assert.False(await repositorio.ExisteNumeroDeEmpleadoAsync(b, Numero("E-2"), null, default));
+    }
+
+    [Fact]
+    public async Task RF_NUC_11_guarda_el_ajuste_de_la_empresa_y_el_nombre_en_tres_partes()
+    {
+        var a = await BaseDePruebas.CrearEmpresa();
+        var ana = await BaseDePruebas.CrearPersona(a, Plantilla.Direccion);
+
+        await using (var db = BaseDePruebas.Contexto(a, ana.Id))
+        {
+            var empresa = await new EmpresasRepositorioEf(db).ObtenerParaCambiarAsync(a, default);
+            empresa!.ExigirNumeroDeEmpleado(true);
+            var usuario = await db.Usuarios.SingleAsync(u => u.Id == ana.Id);
+            usuario.CambiarNombre(NombreDePersona.Crear("Ana", "López", "Paz").Valor);
+            Assert.True((await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(default)).EsExito);
+        }
+
+        await using var lectura = BaseDePruebas.Contexto(a, ana.Id);
+        Assert.True((await new EmpresasRepositorioEf(lectura).ObtenerAsync(a, default))!.NumeroDeEmpleadoObligatorio);
+        var guardada = await lectura.Usuarios.SingleAsync(u => u.Id == ana.Id);
+        Assert.Equal(("Ana", "López", (string?)"Paz"), (guardada.Nombre, guardada.ApellidoPaterno, guardada.ApellidoMaterno));
     }
 
     [Fact]

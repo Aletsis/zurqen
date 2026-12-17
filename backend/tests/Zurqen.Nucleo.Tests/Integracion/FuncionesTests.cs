@@ -71,7 +71,7 @@ public sealed class FuncionesTests
             deB = (await dbB.Funciones.SingleAsync(f => f.Plantilla == Plantilla.Direccion)).Id;
         }
 
-        var persona = Usuario.Crear(BaseDePruebas.CorreoAleatorio(), "Intrusa").Valor;
+        var persona = Usuario.Crear(BaseDePruebas.CorreoAleatorio(), "Intrusa", "Pruebas", null).Valor;
         await using var db = BaseDePruebas.Contexto(a);
         db.Usuarios.Add(persona);
         db.Membresias.Add(Membresia.Crear(persona.Id, [deB]).Valor);

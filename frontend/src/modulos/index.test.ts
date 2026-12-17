@@ -32,6 +32,7 @@ describe('módulos registrados', () => {
         'ConfigurarEmpresa',
         'ConfigurarCertificados',
         'AdministrarUsuarios',
+        'EditarDatosDePersonas',
         'ConfigurarPermisos',
         'AdministrarSeries',
         'VerBitacora',

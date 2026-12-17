@@ -107,7 +107,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   segundo factor.
 - Permisos (RF-NUC-03, D5): cada endpoint declara `.RequerirPermiso(Permiso.X)` (`Permiso` en
   `Zurqen.Nucleo.Contratos`; `RequerirPermiso` en `Zurqen.Compartido`), `AllowAnonymous` o una de las políticas
-  `Sesion`/`ActivarSegundoFactor`; `AutorizacionApiTests` falla si alguno no lo declara. La política `Permiso:<nombre>`
+  `Sesion`/`ActivarSegundoFactor`; `AutorizacionApiTests` falla si alguno no lo declara. Para aceptar cualquiera de
+  varios permisos, `.RequerirAlgunPermiso(Permiso.A, Permiso.B)` (política `Permiso:A|B`). La política `Permiso:<nombre>`
   se arma sobre la predeterminada: no combines `RequireAuthorization()` con un objeto `AuthorizationPolicy`, porque
   ASP.NET Core descarta la predeterminada (y con ella la contraseña temporal y el segundo factor). Los permisos de una
   función son los de su plantilla más los ajustes de `nucleo.permisos_de_funcion`, y se leen en cada petición. Un

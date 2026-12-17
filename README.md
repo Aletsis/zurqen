@@ -153,7 +153,8 @@ puede usar ZURQEN sin él, RF-NUC-02). Si alguien pierde su contraseña, o su te
 
 ```bash
 dotnet run --project backend/src/Zurqen.Worker -- crear-empresa-inicial --rfc ABC010101AB1 --razon-social "ABC SA DE CV" \
-  --regimen-fiscal 601 --codigo-postal 64000 --correo ana@empresa.mx --nombre "Ana López"
+  --regimen-fiscal 601 --codigo-postal 64000 --correo ana@empresa.mx --nombre Ana --apellido-paterno López \
+  --apellido-materno Pérez
 dotnet run --project backend/src/Zurqen.Worker -- restablecer-contrasena --correo ana@empresa.mx
 dotnet run --project backend/src/Zurqen.Worker -- restablecer-segundo-factor --correo ana@empresa.mx
 ```

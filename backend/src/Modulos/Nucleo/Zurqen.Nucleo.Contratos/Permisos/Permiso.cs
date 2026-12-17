@@ -14,6 +14,7 @@ public enum Permiso
     ConfigurarEmpresa,
     ConfigurarCertificados,
     AdministrarUsuarios,
+    EditarDatosDePersonas,
     ConfigurarPermisos,
     VerBitacora,
     AdministrarSeries,

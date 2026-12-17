@@ -3,10 +3,11 @@ import { FUNCIONES, matrizDePrueba } from '../../pruebas/permisos.ts'
 import {
   type PermisosDeFuncion,
   type UsuarioDeEmpresa,
-  cambiarFunciones,
+  cambiarNumeroDeEmpleadoObligatorio,
   cambiarPermisos,
   crearUsuario,
   desactivarUsuario,
+  editarUsuario,
   listarBitacora,
   listarFuncionesAsignables,
   listarUsuarios,
@@ -57,7 +58,11 @@ describe('API de permisos (RF-NUC-03)', () => {
 
 const usuario: UsuarioDeEmpresa = {
   id: 'u2',
-  nombre: 'Beto Ruiz',
+  nombre: 'Beto',
+  apellidoPaterno: 'Ruiz',
+  apellidoMaterno: null,
+  nombreCompleto: 'Beto Ruiz',
+  numeroDeEmpleado: 'E-2',
   correo: 'beto@empresa.mx',
   activo: true,
   funciones: [{ id: FUNCIONES.Ventas.id, nombre: 'Ventas' }],
@@ -100,7 +105,14 @@ describe('API de usuarios (RF-NUC-03)', () => {
   it('da de alta y regresa la contraseña temporal', async () => {
     const creado = { usuario, contrasenaTemporal: 'temp-oral' }
     fetch.mockResolvedValue(Response.json(creado, { status: 201 }))
-    const nuevo = { nombre: 'Beto Ruiz', correo: 'beto@empresa.mx', funciones: [FUNCIONES.Ventas.id] }
+    const nuevo = {
+      nombre: 'Beto',
+      apellidoPaterno: 'Ruiz',
+      apellidoMaterno: '',
+      numeroDeEmpleado: 'E-2',
+      correo: 'beto@empresa.mx',
+      funciones: [FUNCIONES.Ventas.id],
+    }
 
     await expect(crearUsuario(nuevo)).resolves.toEqual(creado)
     expect(peticion().method).toBe('POST')
@@ -109,13 +121,31 @@ describe('API de usuarios (RF-NUC-03)', () => {
     expect(await peticion().json()).toEqual(nuevo)
   })
 
-  it('cambia las funciones de una persona', async () => {
+  it('edita los datos y las funciones de una persona (RF-NUC-11)', async () => {
     fetch.mockResolvedValue(Response.json(usuario))
+    const datos = {
+      nombre: 'Beto',
+      apellidoPaterno: 'Ruiz',
+      apellidoMaterno: '',
+      numeroDeEmpleado: 'E-2',
+      funciones: [FUNCIONES.Ventas.id],
+    }
 
-    await expect(cambiarFunciones('u2', [FUNCIONES.Ventas.id])).resolves.toEqual(usuario)
+    await expect(editarUsuario('u2', datos)).resolves.toEqual(usuario)
     expect(peticion().method).toBe('PUT')
-    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/usuarios/u2/funciones')
-    expect(await peticion().json()).toEqual({ funciones: [FUNCIONES.Ventas.id] })
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/usuarios/u2')
+    expect(peticion().headers.get('X-Zurqen')).toBe('1')
+    expect(await peticion().json()).toEqual(datos)
+  })
+
+  it('cambia si el número de empleado es obligatorio (RF-NUC-11)', async () => {
+    fetch.mockResolvedValue(Response.json({ numeroDeEmpleadoObligatorio: true }))
+
+    await expect(cambiarNumeroDeEmpleadoObligatorio(true)).resolves.toEqual({ numeroDeEmpleadoObligatorio: true })
+    expect(peticion().method).toBe('PUT')
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/empresa/numero-de-empleado-obligatorio')
+    expect(peticion().headers.get('X-Zurqen')).toBe('1')
+    expect(await peticion().json()).toEqual({ obligatorio: true })
   })
 
   it('desactiva a una persona', async () => {
@@ -145,7 +175,9 @@ describe('API de usuarios (RF-NUC-03)', () => {
   it('una regla de Dirección (422) se lanza con el mensaje del servidor', async () => {
     fetch.mockResolvedValue(Response.json({ detail: 'No puedes quitarte la función de Dirección.' }, { status: 422 }))
 
-    await expect(cambiarFunciones('u1', [])).rejects.toThrow('No puedes quitarte la función de Dirección.')
+    const datos = { nombre: 'Ana', apellidoPaterno: 'López', apellidoMaterno: null, numeroDeEmpleado: null, funciones: [] }
+
+    await expect(editarUsuario('u1', datos)).rejects.toThrow('No puedes quitarte la función de Dirección.')
   })
 })
 

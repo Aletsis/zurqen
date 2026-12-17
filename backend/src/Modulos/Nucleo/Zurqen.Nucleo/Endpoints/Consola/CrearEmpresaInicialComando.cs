@@ -7,7 +7,8 @@ using Zurqen.Nucleo.Aplicacion.Usuarios;
 namespace Zurqen.Nucleo.Endpoints.Consola;
 
 /// <summary>
-/// <c>crear-empresa-inicial --rfc … --razon-social … --regimen-fiscal … --codigo-postal … --correo … --nombre …</c>
+/// <c>crear-empresa-inicial --rfc … --razon-social … --regimen-fiscal … --codigo-postal … --correo … --nombre …
+/// --apellido-paterno … [--apellido-materno …]</c>
 /// </summary>
 internal sealed class CrearEmpresaInicialComando : IComandoDeConsola
 {
@@ -15,7 +16,8 @@ internal sealed class CrearEmpresaInicialComando : IComandoDeConsola
 
     public string Descripcion =>
         "Da de alta una empresa y a su primera persona de Dirección con una contraseña temporal. Argumentos: "
-        + "--rfc, --razon-social, --regimen-fiscal, --codigo-postal, --correo y --nombre.";
+        + "--rfc, --razon-social, --regimen-fiscal, --codigo-postal, --correo, --nombre, --apellido-paterno y, si lo "
+        + "tiene, --apellido-materno.";
 
     public async Task<int> EjecutarAsync(
         IServiceProvider servicios, IConfiguration argumentos, TextWriter salida, TextWriter errores, CancellationToken ct)
@@ -28,7 +30,9 @@ internal sealed class CrearEmpresaInicialComando : IComandoDeConsola
                 argumentos["regimen-fiscal"],
                 argumentos["codigo-postal"],
                 argumentos["correo"],
-                argumentos["nombre"]),
+                argumentos["nombre"],
+                argumentos["apellido-paterno"],
+                argumentos["apellido-materno"]),
             ct);
 
         if (resultado.Error is { } error)

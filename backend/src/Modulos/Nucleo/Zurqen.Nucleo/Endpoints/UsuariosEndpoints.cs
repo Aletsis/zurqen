@@ -8,21 +8,33 @@ using Zurqen.Nucleo.Contratos.Permisos;
 
 namespace Zurqen.Nucleo.Endpoints;
 
-/// <summary>Cuerpo de <c>PUT /usuarios/{id}/funciones</c>.</summary>
-public sealed record FuncionesDeUsuario(IReadOnlyList<Guid>? Funciones);
+/// <summary>Cuerpo de <c>PUT /usuarios/{id}</c>: todos los datos editables de la persona.</summary>
+public sealed record DatosDeUsuario(
+    string? Nombre,
+    string? ApellidoPaterno,
+    string? ApellidoMaterno,
+    string? NumeroDeEmpleado,
+    IReadOnlyList<Guid>? Funciones);
 
-/// <summary>RF-NUC-03: las personas de la empresa activa (Configuración › Usuarios).</summary>
+/// <summary>
+/// RF-NUC-03 y RF-NUC-11: las personas de la empresa activa (Configuración › Usuarios). AdministrarUsuarios da los
+/// accesos (alta, contraseña, segundo factor, desactivar) y EditarDatosDePersonas los datos (nombre, número de
+/// empleado y funciones); con cualquiera de los dos se lee la lista.
+/// </summary>
 internal static class UsuariosEndpoints
 {
     private const string ReglasDeDireccion =
-        " Solo alguien de Dirección da, quita o cambia a una persona de Dirección, y nadie se quita Dirección ni se "
-        + "desactiva a sí mismo (422).";
+        " Solo alguien de Dirección da, quita, edita o cambia a una persona de Dirección, y nadie se quita Dirección "
+        + "ni se desactiva a sí mismo (422).";
 
     public static void MapearUsuarios(this IEndpointRouteBuilder rutas)
     {
-        var g = rutas.MapGroup("/usuarios").WithTags("Usuarios").RequerirPermiso(Permiso.AdministrarUsuarios);
+        var g = rutas.MapGroup("/usuarios").WithTags("Usuarios");
+        var lectura = g.MapGroup("/")
+            .RequerirAlgunPermiso(Permiso.AdministrarUsuarios, Permiso.EditarDatosDePersonas);
+        var accesos = g.MapGroup("/").RequerirPermiso(Permiso.AdministrarUsuarios);
 
-        g.MapGet("/", async (
+        lectura.MapGet("/", async (
                 string? cursor,
                 int? limite,
                 IManejador<ListarUsuarios, Pagina<UsuarioDeEmpresaDto>> manejador,
@@ -35,7 +47,7 @@ internal static class UsuariosEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
-        g.MapGet("/funciones", async (
+        lectura.MapGet("/funciones", async (
                 IManejador<ListarFuncionesAsignables, IReadOnlyList<FuncionAsignableDto>> manejador,
                 CancellationToken ct) =>
             (await manejador.ManejarAsync(new ListarFuncionesAsignables(), ct)).AHttp(TypedResults.Ok))
@@ -45,7 +57,7 @@ internal static class UsuariosEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
-        g.MapGet("/{id:guid}", async (
+        lectura.MapGet("/{id:guid}", async (
                 Guid id,
                 IManejador<ObtenerUsuario, UsuarioDeEmpresaDto> manejador,
                 CancellationToken ct) =>
@@ -56,7 +68,7 @@ internal static class UsuariosEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        g.MapPost("/", async (
+        accesos.MapPost("/", async (
                 CrearUsuario comando,
                 IManejador<CrearUsuario, UsuarioCreadoDto> manejador,
                 HttpContext http,
@@ -67,8 +79,9 @@ internal static class UsuariosEndpoints
             .WithSummary("Da de alta a una persona en la empresa activa con una contraseña temporal.")
             .WithDescription(
                 "La contraseña temporal solo se regresa en esta respuesta; al entrar, la persona debe cambiarla. Las "
-                + "funciones se indican por id y deben ser de la empresa (400 si no). Un correo que ya existe responde "
-                + "409." + ReglasDeDireccion + " Queda en la bitácora.")
+                + "funciones se indican por id y deben ser de la empresa (400 si no). El número de empleado es "
+                + "opcional, salvo que la empresa lo exija (400). Un correo, o un número de empleado que ya tiene otra "
+                + "persona de la empresa, responde 409." + ReglasDeDireccion + " Queda en la bitácora.")
             .Produces<UsuarioCreadoDto>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -76,18 +89,30 @@ internal static class UsuariosEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        g.MapPut("/{id:guid}/funciones", async (
+        g.MapPut("/{id:guid}", async (
                 Guid id,
-                FuncionesDeUsuario cuerpo,
-                IManejador<CambiarFuncionesDeUsuario, UsuarioDeEmpresaDto> manejador,
+                DatosDeUsuario cuerpo,
+                IManejador<EditarUsuario, UsuarioDeEmpresaDto> manejador,
                 CancellationToken ct) =>
-            (await manejador.ManejarAsync(new CambiarFuncionesDeUsuario(id, cuerpo.Funciones), ct))
+            (await manejador.ManejarAsync(
+                    new EditarUsuario(
+                        id,
+                        cuerpo.Nombre,
+                        cuerpo.ApellidoPaterno,
+                        cuerpo.ApellidoMaterno,
+                        cuerpo.NumeroDeEmpleado,
+                        cuerpo.Funciones),
+                    ct))
                 .AHttp(TypedResults.Ok))
-            .WithName("CambiarFuncionesDeUsuario")
-            .WithSummary("Deja a la persona con exactamente estas funciones.")
+            .RequerirPermiso(Permiso.EditarDatosDePersonas)
+            .WithName("EditarUsuario")
+            .WithSummary("Cambia el nombre, los apellidos, el número de empleado y las funciones de la persona.")
             .WithDescription(
-                "Aplica en la siguiente petición de la persona, sin cerrar su sesión." + ReglasDeDireccion
-                + " Queda en la bitácora con antes y después.")
+                "Se mandan todos los datos: un apellido materno o un número de empleado vacío se borra. El número es "
+                + "obligatorio si la empresa lo exige (400) y responde 409 si ya lo tiene otra persona de la empresa, "
+                + "aunque esté desactivada. Las funciones aplican en la siguiente petición de la persona, sin cerrar su "
+                + "sesión. Responde 422 si la persona está desactivada." + ReglasDeDireccion
+                + " Si nada cambia no se registra; si cambia, queda en la bitácora con antes y después.")
             .Produces<UsuarioDeEmpresaDto>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -96,7 +121,7 @@ internal static class UsuariosEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        g.MapPost("/{id:guid}/desactivar", async (
+        accesos.MapPost("/{id:guid}/desactivar", async (
                 Guid id,
                 IManejador<DesactivarUsuario, UsuarioDeEmpresaDto> manejador,
                 CancellationToken ct) =>
@@ -113,7 +138,7 @@ internal static class UsuariosEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        g.MapPost("/{id:guid}/restablecer-contrasena", async (
+        accesos.MapPost("/{id:guid}/restablecer-contrasena", async (
                 Guid id,
                 IManejador<RestablecerContrasenaDeUsuario, ContrasenaTemporalDto> manejador,
                 CancellationToken ct) =>
@@ -131,7 +156,7 @@ internal static class UsuariosEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        g.MapPost("/{id:guid}/restablecer-segundo-factor", async (
+        accesos.MapPost("/{id:guid}/restablecer-segundo-factor", async (
                 Guid id,
                 IManejador<RestablecerSegundoFactorDeUsuario, UsuarioDeEmpresaDto> manejador,
                 CancellationToken ct) =>

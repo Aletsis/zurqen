@@ -1037,7 +1037,7 @@
           "Usuarios"
         ],
         "summary": "Da de alta a una persona en la empresa activa con una contraseña temporal.",
-        "description": "La contraseña temporal solo se regresa en esta respuesta; al entrar, la persona debe cambiarla. Las funciones se indican por id y deben ser de la empresa (400 si no). Un correo que ya existe responde 409. Solo alguien de Dirección da, quita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Queda en la bitácora.",
+        "description": "La contraseña temporal solo se regresa en esta respuesta; al entrar, la persona debe cambiarla. Las funciones se indican por id y deben ser de la empresa (400 si no). El número de empleado es opcional, salvo que la empresa lo exija (400). Un correo, o un número de empleado que ya tiene otra persona de la empresa, responde 409. Solo alguien de Dirección da, quita, edita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Queda en la bitácora.",
         "operationId": "CrearUsuario",
         "requestBody": {
           "content": {
@@ -1216,16 +1216,14 @@
             }
           }
         }
-      }
-    },
-    "/api/v1/nucleo/usuarios/{id}/funciones": {
+      },
       "put": {
         "tags": [
           "Usuarios"
         ],
-        "summary": "Deja a la persona con exactamente estas funciones.",
-        "description": "Aplica en la siguiente petición de la persona, sin cerrar su sesión. Solo alguien de Dirección da, quita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Queda en la bitácora con antes y después.",
-        "operationId": "CambiarFuncionesDeUsuario",
+        "summary": "Cambia el nombre, los apellidos, el número de empleado y las funciones de la persona.",
+        "description": "Se mandan todos los datos: un apellido materno o un número de empleado vacío se borra. El número es obligatorio si la empresa lo exige (400) y responde 409 si ya lo tiene otra persona de la empresa, aunque esté desactivada. Las funciones aplican en la siguiente petición de la persona, sin cerrar su sesión. Responde 422 si la persona está desactivada. Solo alguien de Dirección da, quita, edita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Si nada cambia no se registra; si cambia, queda en la bitácora con antes y después.",
+        "operationId": "EditarUsuario",
         "parameters": [
           {
             "name": "id",
@@ -1241,7 +1239,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FuncionesDeUsuario"
+                "$ref": "#/components/schemas/DatosDeUsuario"
               }
             }
           },
@@ -1327,7 +1325,7 @@
           "Usuarios"
         ],
         "summary": "Quita a la persona el acceso a la empresa activa y cierra sus sesiones.",
-        "description": "Conserva sus otras empresas. Desactivar a alguien ya desactivado no cambia nada. Solo alguien de Dirección da, quita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Queda en la bitácora con antes y después.",
+        "description": "Conserva sus otras empresas. Desactivar a alguien ya desactivado no cambia nada. Solo alguien de Dirección da, quita, edita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Queda en la bitácora con antes y después.",
         "operationId": "DesactivarUsuario",
         "parameters": [
           {
@@ -1569,6 +1567,68 @@
           }
         }
       }
+    },
+    "/api/v1/nucleo/empresa/numero-de-empleado-obligatorio": {
+      "put": {
+        "tags": [
+          "Empresa"
+        ],
+        "summary": "Enciende o apaga \"El número de empleado es obligatorio\" en la empresa activa.",
+        "description": "Encendido, el número de empleado se exige al dar de alta y al editar a una persona; a quien aún no lo tiene no se le impide entrar. El valor también viaja en la sesión. Si cambia, queda en la bitácora con antes y después.",
+        "operationId": "CambiarNumeroDeEmpleadoObligatorio",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiarNumeroDeEmpleadoObligatorio"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AjustesDeEmpresaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1602,6 +1662,17 @@
           }
         }
       },
+      "AjustesDeEmpresaDto": {
+        "required": [
+          "numeroDeEmpleadoObligatorio"
+        ],
+        "type": "object",
+        "properties": {
+          "numeroDeEmpleadoObligatorio": {
+            "type": "boolean"
+          }
+        }
+      },
       "CambiarContrasena": {
         "required": [
           "contrasenaActual",
@@ -1619,6 +1690,20 @@
             "type": [
               "null",
               "string"
+            ]
+          }
+        }
+      },
+      "CambiarNumeroDeEmpleadoObligatorio": {
+        "required": [
+          "obligatorio"
+        ],
+        "type": "object",
+        "properties": {
+          "obligatorio": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         }
@@ -1684,6 +1769,9 @@
         "required": [
           "correo",
           "nombre",
+          "apellidoPaterno",
+          "apellidoMaterno",
+          "numeroDeEmpleado",
           "funciones"
         ],
         "type": "object",
@@ -1695,6 +1783,70 @@
             ]
           },
           "nombre": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "apellidoPaterno": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "apellidoMaterno": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numeroDeEmpleado": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "funciones": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "DatosDeUsuario": {
+        "required": [
+          "nombre",
+          "apellidoPaterno",
+          "apellidoMaterno",
+          "numeroDeEmpleado",
+          "funciones"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "apellidoPaterno": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "apellidoMaterno": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numeroDeEmpleado": {
             "type": [
               "null",
               "string"
@@ -1716,7 +1868,8 @@
         "required": [
           "id",
           "rfc",
-          "razonSocial"
+          "razonSocial",
+          "numeroDeEmpleadoObligatorio"
         ],
         "type": "object",
         "properties": {
@@ -1729,6 +1882,9 @@
           },
           "razonSocial": {
             "type": "string"
+          },
+          "numeroDeEmpleadoObligatorio": {
+            "type": "boolean"
           }
         }
       },
@@ -1859,24 +2015,6 @@
           },
           "nombre": {
             "type": "string"
-          }
-        }
-      },
-      "FuncionesDeUsuario": {
-        "required": [
-          "funciones"
-        ],
-        "type": "object",
-        "properties": {
-          "funciones": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
           }
         }
       },
@@ -2055,6 +2193,7 @@
           "ConfigurarEmpresa",
           "ConfigurarCertificados",
           "AdministrarUsuarios",
+          "EditarDatosDePersonas",
           "ConfigurarPermisos",
           "VerBitacora",
           "AdministrarSeries",
@@ -2465,6 +2604,10 @@
         "required": [
           "id",
           "nombre",
+          "apellidoPaterno",
+          "apellidoMaterno",
+          "nombreCompleto",
+          "numeroDeEmpleado",
           "correo",
           "activo",
           "funciones",
@@ -2479,6 +2622,24 @@
           },
           "nombre": {
             "type": "string"
+          },
+          "apellidoPaterno": {
+            "type": "string"
+          },
+          "apellidoMaterno": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nombreCompleto": {
+            "type": "string"
+          },
+          "numeroDeEmpleado": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "correo": {
             "type": "string"
@@ -2554,6 +2715,9 @@
     },
     {
       "name": "Usuarios"
+    },
+    {
+      "name": "Empresa"
     }
   ]
 }

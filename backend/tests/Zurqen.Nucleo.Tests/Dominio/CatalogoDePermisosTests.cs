@@ -34,7 +34,7 @@ public sealed class CatalogoDePermisosTests
     {
         Assert.Equal(
             ["Empresa", "Empresa", "Usuarios y seguridad", "Usuarios y seguridad", "Usuarios y seguridad",
-                "Facturación", "Facturación", "Facturación", "Facturación"],
+                "Usuarios y seguridad", "Facturación", "Facturación", "Facturación", "Facturación"],
             CatalogoDePermisos.Todos.Select(d => d.Grupo));
         Assert.Equal(
             new DescripcionDePermiso(

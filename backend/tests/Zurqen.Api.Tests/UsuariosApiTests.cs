@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Endpoints;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
+using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Contratos.Permisos;
@@ -19,8 +20,8 @@ using static Zurqen.Api.Tests.Sesiones;
 namespace Zurqen.Api.Tests;
 
 /// <summary>
-/// RF-NUC-03 y RF-NUC-05 de punta a punta (S1, PR 7): Dirección administra a las personas de su empresa, la empresa no
-/// se queda sin Dirección y cada cambio queda en la bitácora.
+/// RF-NUC-03, RF-NUC-05 y RF-NUC-11 de punta a punta (S1, PRs 7 y 10): Dirección administra a las personas de su
+/// empresa y sus datos, la empresa no se queda sin Dirección y cada cambio queda en la bitácora.
 /// </summary>
 public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<FabricaConReloj>
 {
@@ -64,10 +65,12 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
     }
 
     private static Task<HttpResponseMessage> Alta(HttpClient cliente, string correo, params Guid[] funciones) =>
-        cliente.PostAsJsonAsync(Usuarios, new CrearUsuario(correo, "Carla Ruiz", funciones), Json);
+        cliente.PostAsJsonAsync(Usuarios, new CrearUsuario(correo, "Carla", "Ruiz", null, null, funciones), Json);
 
+    /// <summary>Edita a la persona con un nombre fijo y estas funciones.</summary>
     private static Task<HttpResponseMessage> CambiarFunciones(HttpClient cliente, Guid usuarioId, params Guid[] funciones) =>
-        cliente.PutAsJsonAsync($"{Usuarios}/{usuarioId}/funciones", new FuncionesDeUsuario(funciones), Json);
+        cliente.PutAsJsonAsync(
+            $"{Usuarios}/{usuarioId}", new DatosDeUsuario("Persona", "Editada", null, null, funciones), Json);
 
     private static async Task<RegistroDeBitacoraDto> UltimoRegistro(HttpClient direccion, string accion) =>
         (await Leer<Pagina<RegistroDeBitacoraDto>>(await direccion.GetAsync($"{Bitacora}?accion={accion}")))
@@ -98,6 +101,91 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         }
     }
 
+    /// <summary>La función Administración queda con exactamente estos permisos.</summary>
+    private static async Task PermisosDeAdministracion(HttpClient direccion, Guid empresaId, params Permiso[] permisos) =>
+        Exigir(await direccion.PutAsJsonAsync("/api/v1/nucleo/permisos", new Zurqen.Nucleo.Aplicacion.Permisos.CambiarPermisos(
+            [new(await FuncionId(empresaId, Plantilla.Administracion), permisos, false)]), Json), HttpStatusCode.OK);
+
+    [Fact]
+    public async Task RF_NUC_03_quien_solo_edita_datos_lee_y_edita_pero_no_da_de_alta_ni_toca_los_accesos()
+    {
+        var (direccion, persona) = await Direccion();
+        await PermisosDeAdministracion(direccion, persona.EmpresaId, Permiso.EditarDatosDePersonas);
+        var (editor, _) = await Entrar(persona.EmpresaId, Plantilla.Administracion);
+        var (_, correoDeVentas) = await Entrar(persona.EmpresaId, Plantilla.Ventas);
+        var ventas = await Buscar(direccion, correoDeVentas);
+        var ventasId = await FuncionId(persona.EmpresaId, Plantilla.Ventas);
+
+        Exigir(await editor.GetAsync(Usuarios), HttpStatusCode.OK);
+        Exigir(await editor.GetAsync($"{Usuarios}/funciones"), HttpStatusCode.OK);
+        var editado = await Leer<UsuarioDeEmpresaDto>(await editor.PutAsJsonAsync(
+            $"{Usuarios}/{ventas.Id}", new DatosDeUsuario("Beto", "Gómez", "Paz", "v-01", [ventasId]), Json));
+
+        Assert.Equal(("Beto Gómez Paz", "V-01"), (editado.NombreCompleto, editado.NumeroDeEmpleado));
+        foreach (var respuesta in new[]
+        {
+            await Alta(editor, CorreoNuevo(), ventasId),
+            await editor.PostAsync($"{Usuarios}/{ventas.Id}/desactivar", null),
+            await editor.PostAsync($"{Usuarios}/{ventas.Id}/restablecer-contrasena", null),
+            await editor.PostAsync($"{Usuarios}/{ventas.Id}/restablecer-segundo-factor", null),
+        })
+        {
+            Assert.Equal(RespuestasDeAutorizacion.SinPermiso, await Problema(respuesta, HttpStatusCode.Forbidden));
+        }
+
+        var registro = await UltimoRegistro(direccion, AccionesDelNucleo.UsuarioEditado);
+        Assert.Equal("V-01", registro.Despues!.Value.GetProperty("numeroDeEmpleado").GetString());
+        Assert.Equal(new UsuarioDeBitacoraDto(ventas.Id, "Beto Gómez Paz", correoDeVentas), registro.PersonaAfectada);
+    }
+
+    [Fact]
+    public async Task RF_NUC_03_quien_solo_administra_usuarios_lee_la_lista_pero_no_edita_datos()
+    {
+        var (direccion, persona) = await Direccion();
+        await PermisosDeAdministracion(direccion, persona.EmpresaId, Permiso.AdministrarUsuarios);
+        var (administrador, _) = await Entrar(persona.EmpresaId, Plantilla.Administracion);
+        var ventasId = await FuncionId(persona.EmpresaId, Plantilla.Ventas);
+        var (_, correoDeVentas) = await Entrar(persona.EmpresaId, Plantilla.Ventas);
+        var ventas = await Buscar(direccion, correoDeVentas);
+
+        Exigir(await administrador.GetAsync(Usuarios), HttpStatusCode.OK);
+        Exigir(await Alta(administrador, CorreoNuevo(), ventasId), HttpStatusCode.Created);
+        Assert.Equal(RespuestasDeAutorizacion.SinPermiso, await Problema(
+            await CambiarFunciones(administrador, ventas.Id, ventasId), HttpStatusCode.Forbidden));
+    }
+
+    [Fact]
+    public async Task RF_NUC_11_con_el_numero_de_empleado_obligatorio_se_exige_al_dar_de_alta_y_no_se_repite()
+    {
+        var (direccion, persona) = await Direccion();
+        var (ventas, correoDeVentas) = await Entrar(persona.EmpresaId, Plantilla.Ventas);
+        var ventasId = await FuncionId(persona.EmpresaId, Plantilla.Ventas);
+        const string Ajuste = "/api/v1/nucleo/empresa/numero-de-empleado-obligatorio";
+
+        Assert.Equal(RespuestasDeAutorizacion.SinPermiso, await Problema(
+            await ventas.PutAsJsonAsync(Ajuste, new CambiarNumeroDeEmpleadoObligatorio(true), Json),
+            HttpStatusCode.Forbidden));
+        var ajustes = await Leer<AjustesDeEmpresaDto>(
+            await direccion.PutAsJsonAsync(Ajuste, new CambiarNumeroDeEmpleadoObligatorio(true), Json));
+
+        Assert.True(ajustes.NumeroDeEmpleadoObligatorio);
+        Assert.True((await Leer<SesionDto>(await ventas.GetAsync(Sesion))).Empresa.NumeroDeEmpleadoObligatorio);
+        var sinNumero = await Leer<HttpValidationProblemDetails>(await Alta(direccion, CorreoNuevo(), ventasId),
+            HttpStatusCode.BadRequest);
+        Assert.Equal([MensajesDeUsuarios.NumeroDeEmpleadoObligatorio], sinNumero.Errors["numeroDeEmpleado"]);
+        Exigir(await direccion.PostAsJsonAsync(
+            Usuarios, new CrearUsuario(CorreoNuevo(), "Carla", "Ruiz", null, "E-7", [ventasId]), Json),
+            HttpStatusCode.Created);
+        Assert.Equal(MensajesDeUsuarios.NumeroDeEmpleadoRepetido, await Problema(await direccion.PostAsJsonAsync(
+            Usuarios, new CrearUsuario(CorreoNuevo(), "Dora", "Ruiz", null, "e-7", [ventasId]), Json),
+            HttpStatusCode.Conflict));
+        // Quien aún no lo tiene sigue entrando: su sesión sigue viva.
+        Exigir(await ventas.GetAsync(Sesion), HttpStatusCode.OK);
+        Assert.Null((await Buscar(direccion, correoDeVentas)).NumeroDeEmpleado);
+        var registro = await UltimoRegistro(direccion, AccionesDelNucleo.AjustesDeEmpresaCambiados);
+        Assert.True(registro.Despues!.Value.GetProperty("numeroDeEmpleadoObligatorio").GetBoolean());
+    }
+
     [Fact]
     public async Task Direccion_da_de_alta_a_una_persona_que_entra_con_su_contrasena_temporal()
     {
@@ -109,7 +197,7 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
 
         var creado = await Leer<UsuarioCreadoDto>(respuesta, HttpStatusCode.Created);
         Assert.Equal($"{Usuarios}/{creado.Usuario.Id}", respuesta.Headers.Location!.OriginalString);
-        Assert.Equal((correo, "Carla Ruiz", true, true), (creado.Usuario.Correo, creado.Usuario.Nombre, creado.Usuario.Activo, creado.Usuario.DebeCambiarContrasena));
+        Assert.Equal((correo, "Carla Ruiz", true, true), (creado.Usuario.Correo, creado.Usuario.NombreCompleto, creado.Usuario.Activo, creado.Usuario.DebeCambiarContrasena));
         Assert.Equal([new FuncionAsignadaDto(ventasId, "Ventas")], creado.Usuario.Funciones);
         Assert.Equivalent(creado.Usuario, await Leer<UsuarioDeEmpresaDto>(await direccion.GetAsync(respuesta.Headers.Location)), strict: true);
         Assert.Equivalent(creado.Usuario, await Buscar(direccion, correo), strict: true);
@@ -174,7 +262,7 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         Assert.Equal(HttpStatusCode.OK, (await ventas.GetAsync(Series)).StatusCode);
         var sesion = await Leer<SesionDto>(await ventas.GetAsync(Sesion));
         Assert.Contains(Permiso.AdministrarSeries, sesion.Permisos);
-        var registro = await UltimoRegistro(direccion, AccionesDelNucleo.FuncionesDeUsuarioCambiadas);
+        var registro = await UltimoRegistro(direccion, AccionesDelNucleo.UsuarioEditado);
         Assert.Equal("Ventas", registro.Antes!.Value.GetProperty("funciones")[0].GetProperty("nombre").GetString());
         Assert.Equal("Administración", registro.Despues!.Value.GetProperty("funciones")[0].GetProperty("nombre").GetString());
     }
@@ -203,7 +291,8 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         var administracionId = await FuncionId(persona.EmpresaId, Plantilla.Administracion);
         var direccionId = await FuncionId(persona.EmpresaId, Plantilla.Direccion);
         Exigir(await direccion.PutAsJsonAsync("/api/v1/nucleo/permisos", new Zurqen.Nucleo.Aplicacion.Permisos.CambiarPermisos(
-            [new(administracionId, [Permiso.AdministrarUsuarios], false)]), Json), HttpStatusCode.OK);
+            [new(administracionId, [Permiso.AdministrarUsuarios, Permiso.EditarDatosDePersonas], false)]), Json),
+            HttpStatusCode.OK);
         var (administracion, correo) = await Entrar(persona.EmpresaId, Plantilla.Administracion);
         var yo = await Buscar(direccion, correo);
 
@@ -339,7 +428,7 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
             $"{Bitacora}?accion={AccionesDelNucleo.SegundoFactorRestablecido}&usuario={persona.UsuarioId}"))).Elementos[0];
         Assert.Equal((usuario.Id, OrigenDeRegistro.Web), (registro.EntidadId!.Value, registro.Origen));
         Assert.Equal(persona.UsuarioId, registro.Usuario!.Id);
-        Assert.Equal(new UsuarioDeBitacoraDto(usuario.Id, usuario.Nombre, correo), registro.PersonaAfectada);
+        Assert.Equal(new UsuarioDeBitacoraDto(usuario.Id, usuario.NombreCompleto, correo), registro.PersonaAfectada);
         // Filtrar por la persona restablecida también lo trae, aunque lo hizo Dirección.
         var sobreElla = await Leer<Pagina<RegistroDeBitacoraDto>>(await direccion.GetAsync(
             $"{Bitacora}?accion={AccionesDelNucleo.SegundoFactorRestablecido}&usuario={usuario.Id}"));

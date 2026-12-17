@@ -22,7 +22,9 @@ public sealed record CrearEmpresaInicial(
     string? RegimenFiscal,
     string? CodigoPostal,
     string? Correo,
-    string? Nombre);
+    string? Nombre,
+    string? ApellidoPaterno,
+    string? ApellidoMaterno);
 
 /// <summary>La empresa recién creada y su persona de Dirección, para la bitácora (RF-NUC-05). Sin la contraseña.</summary>
 public sealed record EmpresaEnBitacora(
@@ -32,7 +34,8 @@ public sealed record EmpresaEnBitacora(
     string CodigoPostal,
     PersonaDeDireccionEnBitacora Direccion);
 
-public sealed record PersonaDeDireccionEnBitacora(Guid Id, string Nombre, string Correo);
+public sealed record PersonaDeDireccionEnBitacora(
+    Guid Id, string Nombre, string ApellidoPaterno, string? ApellidoMaterno, string Correo);
 
 public sealed record EmpresaInicialCreada(Guid EmpresaId, Guid UsuarioId, string Correo, string ContrasenaTemporal);
 
@@ -51,8 +54,8 @@ public sealed class CrearEmpresaInicialManejador(
     public async Task<Resultado<EmpresaInicialCreada>> ManejarAsync(CrearEmpresaInicial comando, CancellationToken ct)
     {
         var empresa = Empresa.Crear(comando.Rfc, comando.RazonSocial, comando.RegimenFiscal, comando.CodigoPostal);
-        var usuario = Usuario.Crear(comando.Correo, comando.Nombre);
-        if (Unir(empresa.Error, usuario.Error) is { } invalido)
+        var usuario = Usuario.Crear(comando.Correo, comando.Nombre, comando.ApellidoPaterno, comando.ApellidoMaterno);
+        if (ErrorDeValidacion.Unir(empresa.Error, usuario.Error) is { } invalido)
         {
             return invalido;
         }
@@ -86,7 +89,7 @@ public sealed class CrearEmpresaInicialManejador(
             null,
             new EmpresaEnBitacora(
                 e.Rfc, e.RazonSocial, e.RegimenFiscal, e.CodigoPostal,
-                new PersonaDeDireccionEnBitacora(u.Id, u.Nombre, u.Correo.Valor)));
+                new PersonaDeDireccionEnBitacora(u.Id, u.Nombre, u.ApellidoPaterno, u.ApellidoMaterno, u.Correo.Valor)));
 
         var guardado = await unidadDeTrabajo.GuardarCambiosAsync(ct);
         return guardado.Error switch
@@ -97,15 +100,5 @@ public sealed class CrearEmpresaInicialManejador(
                 $"Ya existe una empresa con el RFC {empresa.Valor.Rfc} o una persona con el correo {usuario.Valor.Correo}."),
             var otro => otro,
         };
-    }
-
-    /// <summary>Junta los errores de validación de la empresa y de la persona para mostrarlos todos a la vez.</summary>
-    private static ErrorDeValidacion? Unir(Error? deEmpresa, Error? deUsuario)
-    {
-        var errores = new[] { deEmpresa, deUsuario }
-            .OfType<ErrorDeValidacion>()
-            .SelectMany(e => e.Errores)
-            .ToDictionary();
-        return errores.Count > 0 ? new ErrorDeValidacion(errores) : null;
     }
 }

@@ -224,7 +224,7 @@ export interface paths {
         put?: never;
         /**
          * Da de alta a una persona en la empresa activa con una contraseña temporal.
-         * @description La contraseña temporal solo se regresa en esta respuesta; al entrar, la persona debe cambiarla. Las funciones se indican por id y deben ser de la empresa (400 si no). Un correo que ya existe responde 409. Solo alguien de Dirección da, quita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Queda en la bitácora.
+         * @description La contraseña temporal solo se regresa en esta respuesta; al entrar, la persona debe cambiarla. Las funciones se indican por id y deben ser de la empresa (400 si no). El número de empleado es opcional, salvo que la empresa lo exija (400). Un correo, o un número de empleado que ya tiene otra persona de la empresa, responde 409. Solo alguien de Dirección da, quita, edita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Queda en la bitácora.
          */
         post: operations["CrearUsuario"];
         delete?: never;
@@ -258,27 +258,11 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ObtenerUsuario"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/nucleo/usuarios/{id}/funciones": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
         /**
-         * Deja a la persona con exactamente estas funciones.
-         * @description Aplica en la siguiente petición de la persona, sin cerrar su sesión. Solo alguien de Dirección da, quita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Queda en la bitácora con antes y después.
+         * Cambia el nombre, los apellidos, el número de empleado y las funciones de la persona.
+         * @description Se mandan todos los datos: un apellido materno o un número de empleado vacío se borra. El número es obligatorio si la empresa lo exige (400) y responde 409 si ya lo tiene otra persona de la empresa, aunque esté desactivada. Las funciones aplican en la siguiente petición de la persona, sin cerrar su sesión. Responde 422 si la persona está desactivada. Solo alguien de Dirección da, quita, edita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Si nada cambia no se registra; si cambia, queda en la bitácora con antes y después.
          */
-        put: operations["CambiarFuncionesDeUsuario"];
+        put: operations["EditarUsuario"];
         post?: never;
         delete?: never;
         options?: never;
@@ -297,7 +281,7 @@ export interface paths {
         put?: never;
         /**
          * Quita a la persona el acceso a la empresa activa y cierra sus sesiones.
-         * @description Conserva sus otras empresas. Desactivar a alguien ya desactivado no cambia nada. Solo alguien de Dirección da, quita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Queda en la bitácora con antes y después.
+         * @description Conserva sus otras empresas. Desactivar a alguien ya desactivado no cambia nada. Solo alguien de Dirección da, quita, edita o cambia a una persona de Dirección, y nadie se quita Dirección ni se desactiva a sí mismo (422). Queda en la bitácora con antes y después.
          */
         post: operations["DesactivarUsuario"];
         delete?: never;
@@ -346,6 +330,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nucleo/empresa/numero-de-empleado-obligatorio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enciende o apaga "El número de empleado es obligatorio" en la empresa activa.
+         * @description Encendido, el número de empleado se exige al dar de alta y al editar a una persona; a quien aún no lo tiene no se le impide entrar. El valor también viaja en la sesión. Si cambia, queda en la bitácora con antes y después.
+         */
+        put: operations["CambiarNumeroDeEmpleadoObligatorio"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -357,9 +361,15 @@ export interface components {
             uri: string;
             clave: string;
         };
+        AjustesDeEmpresaDto: {
+            numeroDeEmpleadoObligatorio: boolean;
+        };
         CambiarContrasena: {
             contrasenaActual: null | string;
             contrasenaNueva: null | string;
+        };
+        CambiarNumeroDeEmpleadoObligatorio: {
+            obligatorio: null | boolean;
         };
         CambiarPermisos: {
             funciones: null | components["schemas"]["PermisosDeFuncion"][];
@@ -377,6 +387,16 @@ export interface components {
         CrearUsuario: {
             correo: null | string;
             nombre: null | string;
+            apellidoPaterno: null | string;
+            apellidoMaterno: null | string;
+            numeroDeEmpleado: null | string;
+            funciones: null | string[];
+        };
+        DatosDeUsuario: {
+            nombre: null | string;
+            apellidoPaterno: null | string;
+            apellidoMaterno: null | string;
+            numeroDeEmpleado: null | string;
             funciones: null | string[];
         };
         EmpresaDeSesionDto: {
@@ -384,6 +404,7 @@ export interface components {
             id: string;
             rfc: string;
             razonSocial: string;
+            numeroDeEmpleadoObligatorio: boolean;
         };
         EstadoDeSalud: {
             estado: string;
@@ -417,9 +438,6 @@ export interface components {
             /** Format: uuid */
             id: string;
             nombre: string;
-        };
-        FuncionesDeUsuario: {
-            funciones: null | string[];
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -459,7 +477,7 @@ export interface components {
             siguienteCursor: null | string;
         };
         /** @enum {unknown} */
-        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarUsuarios" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar";
+        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar";
         PermisoDeFuncionDto: {
             permiso: components["schemas"]["Permiso"];
             concedido: boolean;
@@ -556,6 +574,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             nombre: string;
+            apellidoPaterno: string;
+            apellidoMaterno: null | string;
+            nombreCompleto: string;
+            numeroDeEmpleado: null | string;
             correo: string;
             activo: boolean;
             funciones: components["schemas"]["FuncionAsignadaDto"][];
@@ -1597,7 +1619,7 @@ export interface operations {
             };
         };
     };
-    CambiarFuncionesDeUsuario: {
+    EditarUsuario: {
         parameters: {
             query?: never;
             header?: never;
@@ -1608,7 +1630,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FuncionesDeUsuario"];
+                "application/json": components["schemas"]["DatosDeUsuario"];
             };
         };
         responses: {
@@ -1869,6 +1891,57 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CambiarNumeroDeEmpleadoObligatorio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambiarNumeroDeEmpleadoObligatorio"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AjustesDeEmpresaDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

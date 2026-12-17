@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
@@ -69,7 +69,17 @@ describe('Configuracion', () => {
     expect(listarUsuarios).toHaveBeenCalled()
   })
 
-  it('sin AdministrarUsuarios, ir directo a Usuarios regresa a Configuración', () => {
+  it('con solo EditarDatosDePersonas muestra y abre Usuarios (RF-NUC-11)', async () => {
+    renderEn('/configuracion', conSesion({ permisos: ['EditarDatosDePersonas'] }))
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Usuarios'])
+
+    fireEvent.click(screen.getByRole('link', { name: 'Usuarios' }))
+
+    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
+    expect(listarUsuarios).toHaveBeenCalled()
+  })
+
+  it('sin AdministrarUsuarios ni EditarDatosDePersonas, ir directo a Usuarios regresa a Configuración', () => {
     renderEn('/configuracion/usuarios', conSesion({ permisos: ['ConfigurarPermisos'] }))
 
     expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()

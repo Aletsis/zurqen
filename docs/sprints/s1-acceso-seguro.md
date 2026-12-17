@@ -417,6 +417,26 @@ Decisiones al implementarlo:
   desactivar. Dirección tiene los dos por omisión; Administración ninguno, y Dirección se lo puede conceder.
 - `crear-empresa-inicial` recibe los apellidos. Todo cambio va a la bitácora con antes y después.
 
+Decisiones al implementarlo:
+
+- **Un solo endpoint para editar**: `PUT /usuarios/{id}` (`EditarDatosDePersonas`) recibe nombre, apellidos, número
+  de empleado y funciones juntos, y reemplaza a `PUT /usuarios/{id}/funciones`. Valida todo a la vez (un 400 trae
+  los errores de todos los campos), aplica la regla de Dirección aunque solo cambie el nombre, y si nada cambió no
+  guarda ni registra. La bitácora registra `usuario.editado` (en lugar de `usuario.funciones-cambiadas`) con la
+  persona completa antes y después. Editar a alguien desactivado responde 422.
+- **Leer la lista con cualquiera de los dos permisos**: `GET /usuarios`, `/usuarios/funciones` y `/usuarios/{id}`
+  piden `AdministrarUsuarios` o `EditarDatosDePersonas`. `RequerirAlgunPermiso` (en `Zurqen.Compartido`) declara la
+  política `Permiso:<a>|<b>`, que el proveedor del Núcleo arma igual sobre la predeterminada; el manejador concede si la
+  persona tiene alguno. La pantalla muestra a cada quien solo los botones de su permiso.
+- **Número de empleado**: hasta 20 letras, números o guiones; se guarda en mayúsculas sin espacios a los lados
+  (`e-9` queda `E-9`). Vacío es "sin número". El índice único `(empresa_id, numero_de_empleado)` cuenta a las
+  desactivadas y deja varios nulos; si dos altas simultáneas chocan, el 409 lo explica y pide volver a intentar.
+- **El ajuste viaja en la sesión**: `GET /sesion` trae `empresa.numeroDeEmpleadoObligatorio`, y
+  `PUT /empresa/numero-de-empleado-obligatorio` (`ConfigurarEmpresa`) lo cambia y registra `empresa.ajustes-cambiados`.
+  La pantalla vuelve a leer la sesión al cambiarlo.
+- **Personas que ya existían**: su nombre completo queda en "nombre" y el apellido paterno vacío; la pantalla las
+  muestra igual y al editarlas pide el apellido.
+
 ### PR 11 · `feat/nucleo-modo-de-instalacion` — RNF-SEG-06
 
 - `Zurqen:Instalacion` (`Dedicada` o `Compartida`), obligatoria fuera de Development; la API y el Worker no arrancan

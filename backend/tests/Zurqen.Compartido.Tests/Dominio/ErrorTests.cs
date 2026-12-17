@@ -21,4 +21,26 @@ public sealed class ErrorTests
         Assert.Equal("b", new ErrorNoEncontrado("b").Mensaje);
         Assert.Equal("c", new ErrorDeRegla("c").Mensaje);
     }
+
+    [Fact]
+    public void Unir_junta_los_errores_de_validacion_por_campo_e_ignora_los_demas()
+    {
+        var unido = ErrorDeValidacion.Unir(
+            ErrorDeValidacion.EnCampo("correo", "Mal correo."),
+            null,
+            new ErrorDeConflicto("Ignorado."),
+            new ErrorDeValidacion(new Dictionary<string, string[]> { ["correo"] = ["Otro."], ["nombre"] = ["Falta."] }));
+
+        Assert.NotNull(unido);
+        Assert.Equal(["correo", "nombre"], unido.Errores.Keys);
+        Assert.Equal(["Mal correo.", "Otro."], unido.Errores["correo"]);
+        Assert.Equal(["Falta."], unido.Errores["nombre"]);
+    }
+
+    [Fact]
+    public void Unir_sin_errores_de_validacion_es_null()
+    {
+        Assert.Null(ErrorDeValidacion.Unir(null, new ErrorDeRegla("Otra cosa.")));
+        Assert.Null(ErrorDeValidacion.Unir());
+    }
 }

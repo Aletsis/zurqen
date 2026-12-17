@@ -28,7 +28,11 @@ public static class AccionesDelNucleo
     /// <summary>Alta de una persona en la empresa desde Configuración › Usuarios (RF-NUC-03).</summary>
     public const string UsuarioCreado = "usuario.creado";
 
-    public const string FuncionesDeUsuarioCambiadas = "usuario.funciones-cambiadas";
+    /// <summary>
+    /// Cambiaron el nombre, el número de empleado o las funciones de la persona (RF-NUC-11). Antes del PR 10 del S1 las
+    /// funciones se registraban aparte, como <c>usuario.funciones-cambiadas</c>; esos registros se conservan.
+    /// </summary>
+    public const string UsuarioEditado = "usuario.editado";
 
     /// <summary>La persona perdió el acceso a la empresa y se cerraron sus sesiones.</summary>
     public const string UsuarioDesactivado = "usuario.desactivado";
@@ -44,6 +48,9 @@ public static class AccionesDelNucleo
 
     /// <summary>Alta de la empresa y de su primera persona de Dirección (comando crear-empresa-inicial).</summary>
     public const string EmpresaCreada = "empresa.creada";
+
+    /// <summary>Cambió un ajuste de la empresa, como el número de empleado obligatorio (RF-NUC-11).</summary>
+    public const string AjustesDeEmpresaCambiados = "empresa.ajustes-cambiados";
 
     /// <summary>Alta de una serie de folios (RF-NUC-04).</summary>
     public const string SerieCreada = "serie.creada";

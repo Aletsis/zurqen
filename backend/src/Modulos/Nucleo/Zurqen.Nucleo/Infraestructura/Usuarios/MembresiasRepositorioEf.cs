@@ -61,5 +61,10 @@ public sealed class MembresiasRepositorioEf(NucleoDbContext db) : IMembresiasRep
         return respuesta.Single();
     }
 
+    public Task<bool> ExisteNumeroDeEmpleadoAsync(
+        Guid empresaId, NumeroDeEmpleado numero, Guid? exceptoUsuarioId, CancellationToken ct) =>
+        db.Membresias.AnyAsync(
+            m => m.EmpresaId == empresaId && m.NumeroDeEmpleado == numero && m.UsuarioId != exceptoUsuarioId, ct);
+
     public void Agregar(Membresia membresia) => db.Membresias.Add(membresia);
 }

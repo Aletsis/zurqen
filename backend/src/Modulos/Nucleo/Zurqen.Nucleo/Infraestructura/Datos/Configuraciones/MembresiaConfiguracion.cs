@@ -12,6 +12,9 @@ internal sealed class MembresiaConfiguracion : IEntityTypeConfiguration<Membresi
     {
         e.ToTable("membresias");
         e.Ignore(x => x.FuncionIds);
+        e.Property(x => x.NumeroDeEmpleado)
+            .HasConversion(n => n!.Valor, v => NumeroDeEmpleado.Reconstituir(v))
+            .HasMaxLength(NumeroDeEmpleado.LongitudMaxima);
         e.HasMany(x => x.Funciones)
             .WithOne()
             .HasForeignKey(x => x.MembresiaId)
@@ -21,6 +24,8 @@ internal sealed class MembresiaConfiguracion : IEntityTypeConfiguration<Membresi
         e.HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
         e.HasIndex(x => new { x.EmpresaId, x.UsuarioId }).IsUnique();
         e.HasIndex(x => x.UsuarioId);
+        // Único en la empresa contando a las personas desactivadas (RF-NUC-11); varias personas pueden no tenerlo.
+        e.HasIndex(x => new { x.EmpresaId, x.NumeroDeEmpleado }).IsUnique();
     }
 }
 
