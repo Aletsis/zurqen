@@ -29,11 +29,11 @@ public sealed class BitacoraTests
     /// <summary>Registra y guarda en su propio contexto; regresa el registro leído de la base.</summary>
     private static async Task<RegistroDeBitacora> Registrar(
         Guid empresaId, Guid? usuarioId = null, string accion = "prueba.accion", object? antes = null,
-        object? despues = null, IHttpContextAccessor? http = null)
+        object? despues = null, IHttpContextAccessor? http = null, string entidad = "prueba", Guid? entidadId = null)
     {
         await using (var db = BaseDePruebas.Contexto(empresaId, usuarioId))
         {
-            Bitacora(db, empresaId, usuarioId, http).Registrar(accion, "prueba", empresaId, antes, despues);
+            Bitacora(db, empresaId, usuarioId, http).Registrar(accion, entidad, entidadId ?? empresaId, antes, despues);
             await db.SaveChangesAsync();
         }
 
@@ -284,5 +284,36 @@ public sealed class BitacoraTests
         Assert.Equal([r4.Id], await Ids(new(null, null, r4.CreadoEn, null)));
         Assert.Equal([r1.Id], await Ids(new(null, null, null, r2.CreadoEn)));
         Assert.Empty(await Ids(new(null, "no.existe", null, null)));
+    }
+
+    [Fact]
+    public async Task La_consulta_trae_a_la_persona_afectada_y_el_filtro_por_persona_incluye_lo_que_se_hizo_sobre_ella()
+    {
+        var empresa = await BaseDePruebas.CrearEmpresa();
+        var ana = await BaseDePruebas.CrearPersona(empresa);
+        var beto = await BaseDePruebas.CrearPersona(empresa);
+        const string usuario = AccionesDelNucleo.EntidadUsuario;
+        var entra = await Registrar(empresa, ana.Id, "sesion.iniciada", entidad: usuario, entidadId: ana.Id);
+        var restablece = await Registrar(
+            empresa, ana.Id, "segundo-factor.restablecido", entidad: usuario, entidadId: beto.Id);
+        var betoEntra = await Registrar(empresa, beto.Id, "sesion.iniciada", entidad: usuario, entidadId: beto.Id);
+        // El mismo id en otra entidad no es una persona: ni se muestra como afectada ni entra en el filtro.
+        var otraEntidad = await Registrar(empresa, ana.Id, "serie.creada", entidad: "serie", entidadId: beto.Id);
+
+        await using var db = BaseDePruebas.Contexto(empresa);
+        var repositorio = new BitacoraRepositorioEf(db);
+        var pagina = SolicitudDePagina.Crear(null, 50).Valor;
+        async Task<IReadOnlyList<RegistroConUsuario>> Listar(Guid? persona) =>
+            await repositorio.ListarAsync(new(persona, null, null, null), pagina, default);
+
+        var todos = (await Listar(null)).ToDictionary(l => l.Registro.Id);
+        Assert.Equal(
+            (ana.Correo.Valor, beto.Correo.Valor),
+            (todos[restablece.Id].Correo, todos[restablece.Id].CorreoDeLaPersonaAfectada));
+        Assert.Equal("Persona de prueba", todos[restablece.Id].NombreDeLaPersonaAfectada);
+        Assert.Equal(ana.Correo.Valor, todos[entra.Id].CorreoDeLaPersonaAfectada);
+        Assert.Equal((null, null), (todos[otraEntidad.Id].NombreDeLaPersonaAfectada, todos[otraEntidad.Id].CorreoDeLaPersonaAfectada));
+        Assert.Equal([betoEntra.Id, restablece.Id], (await Listar(beto.Id)).Select(l => l.Registro.Id));
+        Assert.Equal([otraEntidad.Id, restablece.Id, entra.Id], (await Listar(ana.Id)).Select(l => l.Registro.Id));
     }
 }

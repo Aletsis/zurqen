@@ -29,7 +29,7 @@ internal static class BitacoraEndpoints
             .WithName("ListarBitacora")
             .WithSummary("Bitácora de la empresa activa, del registro más reciente al más antiguo.")
             .WithDescription(
-                "Filtros opcionales: usuario (id), accion (exacta, por ejemplo sesion.iniciada), desde (incluida) y "
+                "Filtros opcionales: usuario (id; lo que hizo la persona y lo que se hizo sobre ella), accion (exacta, por ejemplo sesion.iniciada), desde (incluida) y "
                 + "hasta (no incluida), en ISO 8601. Requiere el permiso VerBitacora.")
             .RequerirPermiso(Permiso.VerBitacora)
             .Produces<Pagina<RegistroDeBitacoraDto>>()

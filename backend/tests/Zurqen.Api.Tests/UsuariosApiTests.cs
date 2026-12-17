@@ -339,6 +339,11 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
             $"{Bitacora}?accion={AccionesDelNucleo.SegundoFactorRestablecido}&usuario={persona.UsuarioId}"))).Elementos[0];
         Assert.Equal((usuario.Id, OrigenDeRegistro.Web), (registro.EntidadId!.Value, registro.Origen));
         Assert.Equal(persona.UsuarioId, registro.Usuario!.Id);
+        Assert.Equal(new UsuarioDeBitacoraDto(usuario.Id, usuario.Nombre, correo), registro.PersonaAfectada);
+        // Filtrar por la persona restablecida también lo trae, aunque lo hizo Dirección.
+        var sobreElla = await Leer<Pagina<RegistroDeBitacoraDto>>(await direccion.GetAsync(
+            $"{Bitacora}?accion={AccionesDelNucleo.SegundoFactorRestablecido}&usuario={usuario.Id}"));
+        Assert.Equal([registro.Id], sobreElla.Elementos.Select(r => r.Id));
         Assert.True(registro.Antes!.Value.GetProperty("activo").GetBoolean());
         Assert.False(registro.Despues!.Value.GetProperty("activo").GetBoolean());
     }

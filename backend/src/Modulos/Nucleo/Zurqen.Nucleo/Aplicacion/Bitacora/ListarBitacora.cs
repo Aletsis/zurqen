@@ -6,8 +6,8 @@ using Zurqen.Nucleo.Dominio.Bitacora;
 namespace Zurqen.Nucleo.Aplicacion.Bitacora;
 
 /// <summary>
-/// RF-NUC-05: consulta de la bitácora, del más reciente al más antiguo, con filtro por persona, acción y fechas
-/// (<paramref name="Desde"/> se incluye, <paramref name="Hasta"/> no). La pantalla es Configuración › Bitácora (S1, PR 8).
+/// RF-NUC-05: consulta de la bitácora, del más reciente al más antiguo, con filtro por persona (lo que hizo y lo que
+/// se hizo sobre ella), acción y fechas (<paramref name="Desde"/> se incluye, <paramref name="Hasta"/> no). La pantalla es Configuración › Bitácora (S1, PR 8).
 /// </summary>
 public sealed record ListarBitacora(
     Guid? UsuarioId = null,
@@ -20,11 +20,15 @@ public sealed record ListarBitacora(
 /// <summary>Quien hizo la acción. <paramref name="Nombre"/> y <paramref name="Correo"/> son null si ya no es visible.</summary>
 public sealed record UsuarioDeBitacoraDto(Guid Id, string? Nombre, string? Correo);
 
-/// <summary>Un registro de la bitácora. <paramref name="Usuario"/> es null cuando lo hizo un comando de consola.</summary>
+/// <summary>
+/// Un registro de la bitácora. <paramref name="Usuario"/> es null cuando lo hizo un comando de consola;
+/// <paramref name="PersonaAfectada"/>, cuando la acción no es sobre una persona (entidad <c>usuario</c>).
+/// </summary>
 public sealed record RegistroDeBitacoraDto(
     Guid Id,
     DateTimeOffset Fecha,
     UsuarioDeBitacoraDto? Usuario,
+    UsuarioDeBitacoraDto? PersonaAfectada,
     OrigenDeRegistro Origen,
     string Accion,
     string Entidad,
@@ -40,6 +44,10 @@ public sealed record RegistroDeBitacoraDto(
             r.Id,
             r.CreadoEn,
             r.UsuarioId is { } id ? new UsuarioDeBitacoraDto(id, leido.Nombre, leido.Correo) : null,
+            r.Entidad == AccionesDelNucleo.EntidadUsuario && r.EntidadId is { } afectada
+                ? new UsuarioDeBitacoraDto(
+                    afectada, leido.NombreDeLaPersonaAfectada, leido.CorreoDeLaPersonaAfectada)
+                : null,
             r.Origen,
             r.Accion,
             r.Entidad,
