@@ -21,7 +21,7 @@ Todo el código, comentarios, mensajes de error y textos de interfaz van en espa
 dotnet build backend
 dotnet test backend                                   # usa la base zurqen_test con el rol zurqen_app
 backend/herramientas/cobertura.sh                     # pruebas + cobertura; falla bajo 80 % de líneas o ramas
-cd backend && dotnet stryker                          # pruebas de mutación; falla bajo 80 % (stryker-config.json)
+backend/herramientas/mutaciones.sh [base|--todo]     # mutación de lo que cambió desde origin/main; falla bajo 80 %
 dotnet run --project backend/src/Zurqen.Api           # http://localhost:5080
 dotnet run --project backend/src/Zurqen.Worker        # host de tareas y comandos de consola (sin endpoints)
 cd backend && dotnet ef migrations add <Nombre> --project src/Modulos/<Modulo>/Zurqen.<Modulo> --output-dir Infraestructura/Datos/Migraciones
@@ -31,7 +31,7 @@ pnpm --dir frontend dev                               # http://localhost:5173
 pnpm --dir frontend api:tipos                         # tipos TS desde backend/openapi/v1.json (lo escribe dotnet build)
 pnpm --dir frontend build && pnpm --dir frontend lint
 pnpm --dir frontend test:cobertura                    # Vitest + cobertura; falla bajo 80 %
-pnpm --dir frontend test:mutaciones                   # StrykerJS; falla bajo 80 %
+pnpm --dir frontend test:mutaciones [-- base|--todo] # StrykerJS, igual que el backend
 pnpm --dir frontend tauri dev                         # app de escritorio
 ```
 
@@ -167,7 +167,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Calidad de las pruebas (RNF-MAN-02): CI exige 80 % de cobertura de líneas y ramas y 80 % de mutantes detectados,
   en backend y frontend. Las pruebas verifican comportamiento y los mensajes que ve el usuario, no solo que el código
   corra. Solo se excluye código generado o de arranque, siempre con su razón: migraciones, `*DbContextFactory`,
-  `Program.cs`/`main.tsx` y la configuración de EF (la cuidan `migraciones.sh verificar` y el contrato OpenAPI).
+  `Program.cs`/`main.tsx`, la configuración de EF y los metadatos OpenAPI de los endpoints (`WithSummary`,
+  `Produces*`…; la cuidan `migraciones.sh verificar` y el contrato OpenAPI).
   No bajes los umbrales para que pase un PR.
 - Secretos: nunca en el repositorio. En desarrollo, `dotnet user-secrets` (Api y Worker comparten el `UserSecretsId`
   `zurqen`); fuera de desarrollo, variables de entorno del servicio. Las llaves de Data Protection van en

@@ -143,14 +143,14 @@ pnpm tauri dev    # app de escritorio
 ```bash
 dotnet test backend                      # pruebas (usan la base zurqen_test) y reglas de arquitectura
 backend/herramientas/cobertura.sh        # además une la cobertura y falla bajo 80 %; reporte en backend/TestResults/cobertura/
-cd backend && dotnet stryker             # pruebas de mutación; reporte en backend/StrykerOutput/
+herramientas/mutaciones.sh               # mutación de lo que cambió; reporte en backend/StrykerOutput/
 ```
 
 ```bash
 cd frontend
 pnpm test                # pruebas con Vitest
 pnpm test:cobertura      # cobertura; falla bajo 80 %; reporte en frontend/coverage/
-pnpm test:mutaciones     # StrykerJS; falla bajo 80 %; reporte en frontend/reports/mutaciones/
+pnpm test:mutaciones     # StrykerJS de lo que cambió; falla bajo 80 %; reporte en frontend/reports/mutaciones/
 ```
 
 El mínimo de cobertura y de mutantes detectados es 80 % en backend y frontend (RNF-MAN-02).
@@ -201,5 +201,7 @@ dotnet build backend -warnaserror && backend/herramientas/migraciones.sh verific
 pnpm --dir frontend build && pnpm --dir frontend lint && pnpm --dir frontend test:cobertura
 ```
 
-Las pruebas de mutación tardan más; córrelas al cerrar el PR (`cd backend && dotnet stryker`,
-`pnpm --dir frontend test:mutaciones`).
+Las pruebas de mutación tardan más; córrelas al cerrar el PR (`backend/herramientas/mutaciones.sh`,
+`pnpm --dir frontend test:mutaciones`). Solo mutan lo que cambió respecto de `origin/main` (en un PR apilado, pasa la
+rama padre: `backend/herramientas/mutaciones.sh feat/otra-rama`, `pnpm --dir frontend test:mutaciones -- feat/otra-rama`);
+lo demás ya pasó en su PR. `--todo` muta todo el código, como CI cada lunes.

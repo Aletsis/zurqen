@@ -1,7 +1,7 @@
 {
   "stryker-config": {
     "solution": "Zurqen.slnx",
-    "coverage-analysis": "all",
+    "coverage-analysis": "perTest",
     "mutate": [
       "!**/Migraciones/**",
       "!**/*DbContextFactory.cs",
@@ -17,7 +17,12 @@
       "MapPatch",
       "MapDelete",
       "WithName",
-      "WithTags"
+      "WithTags",
+      "WithSummary",
+      "WithDescription",
+      "Produces",
+      "ProducesProblem",
+      "ProducesValidationProblem"
     ],
     "reporters": ["progress", "html", "json", "markdown"],
     "thresholds": {

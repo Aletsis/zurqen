@@ -10,7 +10,7 @@
     "lint": "oxlint",
     "test": "vitest run",
     "test:cobertura": "vitest run --coverage",
-    "test:mutaciones": "stryker run",
+    "test:mutaciones": "node herramientas/mutaciones.mjs",
     "preview": "vite preview",
     "tauri": "tauri"
   },
