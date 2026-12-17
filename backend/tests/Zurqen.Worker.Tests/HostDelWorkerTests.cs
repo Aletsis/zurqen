@@ -122,7 +122,10 @@ public sealed class HostDelWorkerTests
         Assert.Equal(1, codigo);
         var lineas = errores.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal("Comando desconocido: foo. Comandos disponibles:", lineas[0]);
-        Assert.StartsWith("  cambiar-modo-de-instalacion: Cambia el modo con que se instaló ZURQEN", lineas[1]);
+        Assert.Equal(
+            "  cambiar-modo-de-instalacion: Cambia el modo con que se instaló ZURQEN: Dedicada (un solo dueño y sus "
+            + "empresas) o Compartida (SaaS). Después cambia Zurqen:Instalacion en la API y el Worker. Argumento: --modo.",
+            lineas[1]);
         Assert.StartsWith("  crear-empresa-inicial: Da de alta una empresa", lineas[2]);
         Assert.StartsWith("  restablecer-contrasena: Genera una contraseña temporal", lineas[3]);
         Assert.StartsWith("  restablecer-segundo-factor: Quita el segundo factor de la persona", lineas[4]);

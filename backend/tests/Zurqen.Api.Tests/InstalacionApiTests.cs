@@ -41,4 +41,22 @@ public sealed class InstalacionApiTests(ZurqenApiFactory desarrollo) : IClassFix
 
         Assert.True(instalacion.GetProperty("aceptaNombreDeUsuario").GetBoolean());
     }
+
+    [Fact]
+    public async Task El_contrato_OpenAPI_explica_el_endpoint_a_quien_lo_consume()
+    {
+        var documento = await desarrollo.CreateClient().GetFromJsonAsync<JsonElement>("/openapi/v1.json");
+
+        var operacion = documento.GetProperty("paths").GetProperty(Instalacion).GetProperty("get");
+        Assert.Equal("ObtenerInstalacion", operacion.GetProperty("operationId").GetString());
+        Assert.Equal("Instalación", operacion.GetProperty("tags")[0].GetString());
+        Assert.Equal(
+            "Dice si en esta instalación se puede entrar con nombre de usuario.",
+            operacion.GetProperty("summary").GetString());
+        Assert.Equal(
+            "Público: la pantalla de inicio lo lee antes de que alguien entre, para la etiqueta del campo. Solo en "
+            + "una instalación dedicada se acepta nombre de usuario; en una compartida (SaaS) se entra con correo. "
+            + "Lo decide la configuración del servidor (Zurqen:Instalacion), nunca la petición.",
+            operacion.GetProperty("description").GetString());
+    }
 }
