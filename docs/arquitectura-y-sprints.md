@@ -7,7 +7,10 @@
 
 ## Arquitectura
 
-ZURQEN es un monolito modular: un solo despliegue con seis módulos que no comparten tablas ni código interno. Si un módulo necesita escalar aparte, se separa como servicio sin reescribir a los demás.
+ZURQEN es un monolito modular: un solo despliegue con módulos que no comparten tablas ni código interno y que cada
+empresa activa según su negocio (ver [Módulos activables](#módulos-activables)). Hoy se planean seis; punto de venta,
+pedidos, almacenes y RRHH llegarán después de la V2 con la misma forma. Si un módulo necesita escalar aparte, se separa
+como servicio sin reescribir a los demás.
 
 ```mermaid
 flowchart TB
@@ -20,6 +23,7 @@ flowchart TB
         facturacion["Facturación"]
         impuestos["Impuestos"]
         contabilidad["Contabilidad (V2)"]
+        futuros["Futuros: punto de venta,<br/>pedidos, almacenes, RRHH"]
     end
     subgraph base [Base compartida]
         nucleo["Núcleo"]
@@ -29,7 +33,7 @@ flowchart TB
     facturacion -->|"lee por Contratos"| comercial
     facturacion -.->|"eventos (outbox)"| impuestos
     facturacion -.->|"eventos (outbox)"| contabilidad
-    nucleo -.->|EmpresaCreada| impuestos
+    nucleo -.->|ModuloActivado| impuestos
     negocio --> base
 ```
 
@@ -53,7 +57,44 @@ Facturación lee clientes, productos y cotizaciones por contrato, y avisa con ev
 | `CfdiCancelado` | Facturación | Impuestos; Contabilidad (V2) | Se recalcula el estimado del mes; en la V2, póliza de reversa |
 | `PagoRegistrado` | Facturación | Impuestos; Contabilidad (V2) | El cobro de un PPD suma al ingreso e IVA cobrados; en la V2, póliza de cobro |
 | `CfdiRecibidoDescargado` | Facturación | Impuestos; Contabilidad (V2) | El IVA del gasto se considera acreditable al pagarse; en la V2, póliza de gasto |
-| `EmpresaCreada` | Núcleo | Impuestos; Contabilidad (V2) | Carga el calendario de obligaciones; en la V2, el catálogo de cuentas base |
+| `ModuloActivado` | Núcleo | El módulo activado | Prepara los datos iniciales de la empresa: Impuestos carga el calendario de obligaciones; en la V2, Contabilidad el catálogo de cuentas base. Reemplaza a `EmpresaCreada`, porque una empresa nueva nace sin esos módulos |
+
+Todo consumidor ignora los eventos de una empresa que no tiene activo su módulo; si lo activa después, `ModuloActivado`
+le da la oportunidad de ponerse al día.
+
+## Módulos activables
+
+Decisión del 17 de diciembre de 2026 (RF-NUC-13, RNF-MAN-03). Activar un módulo es un dato de la empresa, no un cambio
+de esquema: todos los módulos se compilan con la plataforma y sus migraciones se aplican siempre, así que el esquema es
+el mismo para todas las empresas y `migraciones.sh` no depende de qué activó cada una.
+
+- **Manifiesto.** `IModulo` agrega la clave del módulo (la de su ruta), nombre y descripción para la pantalla, las
+  claves de los módulos de los que depende, sus permisos y lo que aporta a las plantillas de funciones. Núcleo y
+  Fiscal se marcan como base (siempre activos). Una prueba de arquitectura verifica que las dependencias del manifiesto
+  coincidan con las referencias a `Contratos`.
+- **Activación.** `nucleo.modulos_de_empresa` (`empresa_id`, clave, activo, fechas), con RLS como toda tabla de
+  negocio. Los casos de uso de activar y desactivar validan dependencias, registran en la bitácora y publican
+  `ModuloActivado`. Exigen el permiso `AdministrarModulos`, candado de Dirección.
+- **API.** Cada grupo de rutas `/api/v1/<modulo>` exige la política `ModuloActivo:<clave>`, que se evalúa en cada
+  petición como los permisos; sin el módulo activo responde 403 con ProblemDetails ("El módulo Facturación no está
+  activo en esta empresa"). Los módulos base no la llevan.
+- **Permisos por módulo.** Cada módulo declara sus permisos en su proyecto `Contratos` y el Núcleo arma el catálogo y
+  las plantillas con lo que publican los manifiestos, sin conocer a ningún módulo. Los nombres de permiso son únicos en
+  toda la plataforma (lo verifica una prueba) y en la base siguen guardándose por nombre, así que mover un permiso de
+  módulo no migra datos. Los permisos de módulos inactivos no aparecen en Funciones ni se conceden.
+- **Worker.** Las tareas por empresa (timbrado, descarga del SAT, recordatorios) recorren solo las empresas con su
+  módulo activo; los consumidores de eventos hacen la misma revisión.
+- **Frontend.** Cada `frontend/src/modulos/<modulo>/` exporta un manifiesto con su clave, rutas y entradas de menú.
+  `GET /api/v1/nucleo/sesion` regresa los módulos activos de la empresa y la app solo monta esos; Configuración ›
+  Módulos los activa y desactiva.
+- **Fuera de alcance por ahora:** módulos de terceros, carga de código en tiempo de ejecución y planes de cobro por
+  módulo (se deciden con el modelo de negocio del SaaS).
+
+**Sucursales** (RF-NUC-14). Viven en el Núcleo (`nucleo.sucursales`, con RLS por empresa). La empresa sigue siendo el
+único límite de RLS: la sucursal es una columna operativa (`sucursal_id`) en lo que pertenece a una sucursal, como las
+series y, después, almacenes y cajas. `IConsultaSucursales` en `Zurqen.Nucleo.Contratos` da a los demás módulos el
+código postal de expedición. Limitar personas a sucursales (RF-NUC-15) se diseña con el primer módulo que opere por
+sucursal.
 
 ## Estructura de la solución
 
@@ -66,7 +107,7 @@ backend/
     Zurqen.Worker/               Host de tareas: outbox, timbrado, descarga SAT, recordatorios
     Compartido/Zurqen.Compartido/  Clases base (Entidad, Resultado, IManejador, Pagina, RLS); no es módulo
     Modulos/
-      Nucleo/                    Empresas, usuarios, funciones, series, CSD, e.firma, bitácora
+      Nucleo/                    Empresas, sucursales, módulos activos, usuarios, funciones, series, CSD, e.firma, bitácora
         Zurqen.Nucleo/
         Zurqen.Nucleo.Contratos/
       Fiscal/Zurqen.Fiscal/      Catálogos SAT y motor de cálculo de impuestos
@@ -82,6 +123,9 @@ backend/
       Contabilidad/              (V2) Cuentas, pólizas, reportes, XML SAT
         Zurqen.Contabilidad/
         Zurqen.Contabilidad.Contratos/
+      <Futuro>/                  Punto de venta, pedidos, almacenes, RRHH: misma forma
+        Zurqen.<Futuro>/
+        Zurqen.<Futuro>.Contratos/
   tests/
     Zurqen.<Modulo>.Tests/       Unitarias de dominio + integración con PostgreSQL real
     Zurqen.Arquitectura.Tests/   Reglas de dependencia entre módulos y capas
@@ -101,7 +145,7 @@ frontend/src/
     facturacion/
     impuestos/
     contabilidad/   (V2)
-    configuracion/  Empresa, usuarios, funciones y permisos, bitácora, series, CSD, e.firma
+    configuracion/  Empresa, sucursales, módulos, usuarios, funciones y permisos, bitácora, series, CSD, e.firma
     inicio/         Pantalla de inicio
   pruebas/          Ayudas de Vitest compartidas
   App.tsx           Rutas y layout
@@ -109,7 +153,7 @@ frontend/src/
 
 Desde el Sprint 1 el Núcleo vive en `Modulos/Nucleo`, con sus tablas en el esquema `nucleo` y su historial de migraciones en `nucleo.__ef_migraciones`; cada módulo nuevo tendrá su propio esquema e historial, y se migra con `backend/herramientas/migraciones.sh`. `Zurqen.Compartido` lleva las clases base que usan todos los módulos; las pruebas de arquitectura lo permiten a todos y le prohíben referenciar módulos.
 
-**Pendiente:** la tabla outbox y su entrega en el Worker se construyen con el primer evento que tenga consumidor (`EmpresaCreada` o `CfdiTimbrado` hacia Impuestos). Hasta entonces, el Worker solo compone módulos y ejecuta comandos de consola.
+**Pendiente:** la tabla outbox y su entrega en el Worker se construyen con el primer evento que tenga consumidor (`ModuloActivado` o `CfdiTimbrado` hacia Impuestos). La activación de módulos del S2 no espera al outbox: los módulos que se activan en la V1 antes del S6 (Comercial, Facturación) no preparan datos iniciales, así que `ModuloActivado` se publica desde que Impuestos lo consume. Hasta entonces, el Worker solo compone módulos y ejecuta comandos de consola.
 
 **Bitácora (S1, PR 5; todo movimiento desde el PR 8):** cada caso de uso que cambia datos registra el movimiento con `IBitacora.Registrar` de `Zurqen.Nucleo.Contratos`, antes de guardar el cambio; quién, desde qué IP y cuándo salen del contexto de la petición. El registro se agrega al `NucleoDbContext`, así que en el Núcleo se guarda en la misma transacción que el cambio. Los datos de `antes` y `despues` que lleven secretos se pasan como tipos con nombre y esas propiedades se marcan con `[Secreto]`.
 
@@ -123,7 +167,7 @@ Estas reglas aplican a todo módulo desde el Sprint 1; una regla que se rompe se
 | --- | --- |
 | Dinero | `decimal` en C#; `numeric(18,6)` para precios unitarios y `numeric(18,2)` para importes. En JSON los montos viajan como texto (`"1234.50"`) para que JavaScript no los redondee. Solo el servidor calcula totales; la interfaz muestra una vista previa. |
 | Impuestos | Un solo motor de cálculo en `Zurqen.Fiscal`, usado por cotización y por CFDI, con las reglas de redondeo del Anexo 20. Cada regla tiene pruebas con casos reales. |
-| Fechas | `timestamptz` en UTC para auditoría. La fecha del CFDI es la hora local del lugar de expedición, calculada desde el código postal de la empresa. |
+| Fechas | `timestamptz` en UTC para auditoría. La fecha del CFDI es la hora local del lugar de expedición, calculada desde el código postal de expedición de la sucursal (RF-NUC-14). |
 | Identificadores | UUID v7 en todas las tablas. Los folios se toman de la serie con bloqueo de fila (`FOR UPDATE`), sin huecos ni duplicados. |
 | Datos | Una base, un esquema por módulo (`nucleo`, `comercial`, `facturacion`, `impuestos`, `contabilidad`), un DbContext y sus propias migraciones por módulo. Toda tabla de negocio con `empresa_id` y RLS. Un módulo nunca consulta tablas de otro. |
 | API | REST en `/api/v1/<modulo>/<recurso>`, errores con ProblemDetails (RFC 9457), paginación por cursor, enums como texto. Las operaciones que no deben repetirse (timbrar, registrar pago) exigen el encabezado `Idempotency-Key`. |
@@ -175,8 +219,8 @@ gantt
     axisFormat %d %b
     section V1 · Facturar e impuestos
     S1 Acceso seguro              :2026-12-15, 2026-12-23
-    S2 Datos para facturar        :2026-12-28, 2027-01-11
-    Colchón antes del S3          :crit, 2027-01-12, 2027-01-22
+    S2 Datos para facturar        :2026-12-28, 2027-01-20
+    Colchón antes del S3          :crit, 2027-01-21, 2027-01-22
     S3 Primera factura timbrada   :2027-01-25, 2027-02-05
     S4 Crédito y cotización       :2027-02-08, 2027-02-19
     S5 Cancelación, gastos, pagos :2027-02-22, 2027-03-05
@@ -203,8 +247,13 @@ queda como dos colchones antes de los sprints de más riesgo: del 12 al 22 de en
 8 al 12 de marzo antes del S6 (reglas fiscales y salida). El S3 se adelanta una semana, así que el PAC se elige y su
 sandbox se contrata antes del 25 de enero. Las fechas suponen trabajar del 28 al 31 de diciembre; si hay vacaciones, el
 S2 se recorre y lo absorbe el primer colchón. Los feriados del 1 de febrero y el 15 de marzo salen de los colchones.
-El colchón antes del S3 empieza con el nombre de usuario para instalaciones dedicadas (RF-NUC-12, S1 · PR 12), que se
-pidió al probar la demo del S1 y solo hace falta al instalar el servidor en el S6.
+**Ajuste del 17 de diciembre de 2026.** ZURQEN pasa a ser una plataforma de módulos activables con sucursales
+(RF-NUC-13, RF-NUC-14). Eso entra al S2, antes de crear Fiscal y Comercial, para que esos módulos nazcan activables y
+las series nazcan por sucursal; corregirlos después costaría más. El S2 crece unos 7 días hábiles y termina el 20 de
+enero; el colchón antes del S3 queda en el 21 y 22 de enero. El nombre de usuario para instalaciones dedicadas
+(RF-NUC-12, S1 · PR 12), que estaba en ese colchón, pasa al colchón antes del S6: solo hace falta al instalar el
+servidor. La fecha de la V1 no cambia, pero ya no queda holgura antes del S3: elegir el PAC y probar su sandbox se hace
+en paralelo durante el S2.
 
 ## Sprints
 
@@ -215,12 +264,12 @@ Cada sprint cita las historias (HU) y los requisitos (RF) que entrega. El S0 (ba
 | Sprint | Fechas | Objetivo | Entrega |
 | --- | --- | --- | --- |
 | S1 | 15–23 dic | Acceso seguro | Reestructura a módulos, usuarios con varias funciones, segundo factor, bitácora, secretos fuera del repositorio, CI (RF-NUC-01 a 05) |
-| S2 | 28 dic–11 ene | Datos para facturar | Empresa con CSD y e.firma cifrados, logotipo, series, catálogos del SAT, clientes y productos (RF-NUC-06 a 10, RF-FIS-01, RF-COM-01 a 03) |
-| — | 12–22 ene | Colchón | Atrasos del S1 y el S2; probar el sandbox del PAC y confirmar las retenciones con el despacho antes de escribir el timbrado |
+| S2 | 28 dic–20 ene | Datos para facturar | Módulos activables, sucursales, empresa con CSD y e.firma cifrados, logotipo, series por sucursal, catálogos del SAT, clientes y productos (RF-NUC-06 a 10, RF-NUC-13 y 14, RF-FIS-01, RF-COM-01 a 03) |
+| — | 21–22 ene | Colchón | Atrasos del S1 y el S2; probar el sandbox del PAC y confirmar las retenciones con el despacho antes de escribir el timbrado |
 | S3 | 25 ene–5 feb | Primera factura timbrada | Motor de impuestos, CFDI de ingreso PUE y PPD, sellado, timbrado en el sandbox del PAC, PDF (RF-FIS-02 a 04, RF-FAC-01 a 06) |
 | S4 | 8–19 feb | Crédito y cotización | Cobros con complemento de pagos, cotización en PDF que se convierte en factura (RF-FAC-07, RF-COM-04 a 06) |
 | S5 | 22 feb–5 mar | Cancelación, gastos y pagos | Cancelación con motivo, descarga del SAT de facturas de proveedores, registro de impuestos pagados, alertas (RF-FAC-08 y 09, RF-IMP-06 a 08) |
-| — | 8–12 mar | Colchón | Atrasos del S3 al S5; confirmar con el despacho los ejemplos de ISR RESICO e IVA y preparar el servidor propio |
+| — | 8–12 mar | Colchón | Nombre de usuario en instalaciones dedicadas (RF-NUC-12); atrasos del S3 al S5; confirmar con el despacho los ejemplos de ISR RESICO e IVA y preparar el servidor propio |
 | S6 | 15–26 mar | Estimados y salida | Estimado de ISR RESICO e IVA, calendario de obligaciones y recordatorios, publicación en el servidor propio con HTTPS y respaldos (RF-IMP-01 a 05) |
 
 ### V2 · Contabilidad y reportes
@@ -244,7 +293,8 @@ El calendario supone un desarrollador de tiempo completo sin otras tareas; cualq
 | --- | --- | --- |
 | Una sola persona desarrolla | Sin respaldo ante ausencias; nadie revisa el código | Pruebas automatizadas, CI obligatorio, documentación en el repositorio, autorrevisión con lista |
 | Reglas fiscales mal interpretadas (retenciones, RESICO) | Facturas o estimados incorrectos | Confirmar con el despacho antes de S3 y S6; ejemplos numéricos como pruebas |
-| Elegir PAC tarde | Se atrasa S3 | Elegir y contratar sandbox antes del 25 de enero; el colchón del 12 al 22 de enero sirve para probarlo |
+| Elegir PAC tarde | Se atrasa S3 | Elegir y contratar sandbox antes del 25 de enero y probarlo en paralelo durante el S2, porque el colchón antes del S3 se redujo a dos días |
+| Más alcance en la V1 por la plataforma modular | Sin holgura antes del S3 | Solo la base (activación, permisos por módulo, sucursales); módulos de terceros, planes por módulo y límites por sucursal quedan fuera de la V1 |
 | Servidor propio expuesto a internet | Robo de CSD, e.firma o datos | Solo HTTPS, base sin acceso externo, segundo factor, llaves cifradas, respaldos fuera del servidor |
 | Cambios del SAT (Anexo 20, descarga masiva) | Rechazos de timbrado o descarga | Integraciones detrás de interfaces; revisar avisos del SAT cada mes |
 | Papel del despacho sin definir | La V2 se diseña sin su forma de trabajo | Definirlo antes de S7 |
