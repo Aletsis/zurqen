@@ -26,10 +26,7 @@ builder.AgregarProxiesDeConfianza();
 
 // El host solo compone módulos; cada uno registra sus servicios y publica sus rutas.
 IModulo[] modulos = [new ModuloNucleo()];
-foreach (var modulo in modulos)
-{
-    modulo.RegistrarServicios(builder.Services, builder.Configuration);
-}
+builder.Services.AgregarModulos(builder.Configuration, modulos);
 
 // El build solo describe los endpoints: no corre las tareas de arranque (como el candado del modo de instalación),
 // que tocarían la base.
@@ -94,7 +91,7 @@ app.MapGet("/health", async (NucleoDbContext db, CancellationToken ct) =>
 var v1 = app.MapGroup("/api/v1");
 foreach (var modulo in modulos)
 {
-    modulo.MapearEndpoints(v1.MapGroup($"/{modulo.Ruta}"));
+    modulo.MapearEndpoints(v1.MapGroup($"/{modulo.Manifiesto.Clave}"));
 }
 
 app.Run();

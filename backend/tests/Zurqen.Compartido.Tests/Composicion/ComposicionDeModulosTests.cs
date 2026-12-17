@@ -1,0 +1,75 @@
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Zurqen.Compartido.Composicion;
+
+namespace Zurqen.Compartido.Tests.Composicion;
+
+/// <summary>RF-NUC-13, RNF-MAN-03: los hosts componen los módulos con sus manifiestos.</summary>
+public sealed class ComposicionDeModulosTests
+{
+    private sealed class ModuloDePrueba(ManifiestoDeModulo manifiesto) : IModulo
+    {
+        public List<string> Registrados { get; } = [];
+
+        public ManifiestoDeModulo Manifiesto => manifiesto;
+
+        public void RegistrarServicios(IServiceCollection servicios, IConfiguration configuracion) =>
+            Registrados.Add(manifiesto.Clave);
+
+        public void MapearEndpoints(IEndpointRouteBuilder rutas) => throw new NotSupportedException();
+    }
+
+    private static ManifiestoDeModulo M(string clave, bool esBase = false, params string[] dependencias) =>
+        new(clave, clave, "Descripción", esBase, dependencias);
+
+    [Fact]
+    public void Registra_los_servicios_de_cada_modulo_y_sus_manifiestos_en_orden()
+    {
+        var nucleo = new ModuloDePrueba(M("nucleo", esBase: true));
+        var comercial = new ModuloDePrueba(M("comercial"));
+        var facturacion = new ModuloDePrueba(M("facturacion", false, "comercial"));
+        var servicios = new ServiceCollection();
+
+        servicios.AgregarModulos(new ConfigurationBuilder().Build(), [nucleo, comercial, facturacion]);
+
+        Assert.Equal(["nucleo"], nucleo.Registrados);
+        Assert.Equal(["comercial"], comercial.Registrados);
+        Assert.Equal(["facturacion"], facturacion.Registrados);
+        var compuestos = servicios.BuildServiceProvider().GetRequiredService<ModulosCompuestos>();
+        Assert.Equal(["nucleo", "comercial", "facturacion"], compuestos.Manifiestos.Select(m => m.Clave));
+    }
+
+    [Fact]
+    public void No_arranca_con_manifiestos_invalidos_ni_registra_nada()
+    {
+        var comercial = new ModuloDePrueba(M("comercial"));
+
+        var error = Assert.Throws<InvalidOperationException>(() => new ServiceCollection()
+            .AgregarModulos(new ConfigurationBuilder().Build(), [comercial, new ModuloDePrueba(M("comercial"))]));
+
+        Assert.Equal("Dos módulos usan la clave comercial.", error.Message);
+        Assert.Empty(comercial.Registrados);
+    }
+
+    [Fact]
+    public void Manifiestos_validos_no_tienen_problema() =>
+        Assert.Null(ComposicionDeModulos.ProblemaConLosManifiestos(
+            [M("nucleo", esBase: true), M("comercial"), M("facturacion", false, "comercial")]));
+
+    [Fact]
+    public void Una_dependencia_que_el_host_no_compone_es_un_problema() =>
+        Assert.Equal(
+            "El módulo facturacion depende de comercial, que el host no compone.",
+            ComposicionDeModulos.ProblemaConLosManifiestos([M("facturacion", false, "comercial")]));
+
+    [Theory]
+    [InlineData("nucleo")]
+    [InlineData("facturacion")]
+    public void No_se_depende_de_un_modulo_base_ni_de_si_mismo(string dependencia) =>
+        Assert.Equal(
+            $"El módulo facturacion no puede depender de {dependencia}: los módulos base siempre están activos y un "
+            + "módulo no depende de sí mismo.",
+            ComposicionDeModulos.ProblemaConLosManifiestos(
+                [M("nucleo", esBase: true), M("facturacion", false, dependencia)]));
+}

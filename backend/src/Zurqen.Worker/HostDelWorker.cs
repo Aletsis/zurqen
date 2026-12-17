@@ -14,10 +14,7 @@ public static class HostDelWorker
         var builder = Host.CreateApplicationBuilder(args);
         builder.ExigirRolDeAplicacion();
         builder.ExigirModoDeInstalacion();
-        foreach (var modulo in Modulos())
-        {
-            modulo.RegistrarServicios(builder.Services, builder.Configuration);
-        }
+        builder.Services.AgregarModulos(builder.Configuration, Modulos());
 
         return builder.Build();
     }

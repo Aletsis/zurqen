@@ -32,7 +32,12 @@ namespace Zurqen.Nucleo;
 /// <summary>Núcleo: empresas, series, multiempresa, usuarios, funciones, sesión, segundo factor, permisos y bitácora.</summary>
 public sealed class ModuloNucleo : IModulo
 {
-    public string Ruta => "nucleo";
+    public ManifiestoDeModulo Manifiesto { get; } = new(
+        "nucleo",
+        "Núcleo",
+        "Empresas, personas, funciones y permisos, sesión segura y bitácora.",
+        EsBase: true,
+        Dependencias: []);
 
     public void RegistrarServicios(IServiceCollection servicios, IConfiguration configuracion)
     {
