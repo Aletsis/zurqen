@@ -243,11 +243,13 @@ public sealed class ObtenerSesionManejadorTests
     private readonly AjustesEnMemoria ajustes = new();
     private readonly AutenticadorFalso autenticador = new();
 
+    private readonly ModulosActivosFijos modulosActivos = new("nucleo", "comercial");
+
     private ObtenerSesionManejador Manejador(Guid? empresaId, Guid? usuarioId)
     {
         var contexto = new ContextoFijo(empresaId, usuarioId);
         var acceso = new AccesoActual(contexto, contexto, usuarios, membresias, membresias.Funciones, ajustes, new PermisosDisponiblesFijos());
-        return new ObtenerSesionManejador(contexto, contexto, acceso, empresas, autenticador);
+        return new ObtenerSesionManejador(contexto, contexto, acceso, empresas, autenticador, modulosActivos);
     }
 
     private (Usuario Usuario, Guid EmpresaId, Membresia Membresia) PersonaConEmpresa()
@@ -290,6 +292,7 @@ public sealed class ObtenerSesionManejadorTests
             ],
             sesion.Funciones);
         Assert.Equal(PermisosDelNucleo.Todos, sesion.Permisos);
+        Assert.Equal(["nucleo", "comercial"], sesion.Modulos);
         Assert.True(sesion.DebeCambiarContrasena);
         Assert.Equal(new SegundoFactorDeSesionDto(false, true, true, 0), sesion.SegundoFactor);
         Assert.Equal(0, autenticador.Cerradas);

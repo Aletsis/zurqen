@@ -983,6 +983,156 @@
         }
       }
     },
+    "/api/v1/nucleo/modulos": {
+      "get": {
+        "tags": [
+          "Módulos"
+        ],
+        "summary": "Módulos de la plataforma y su estado en la empresa activa.",
+        "description": "En el orden del menú. Los base siempre están activos. Cada módulo dice de cuáles depende y si el plan de la empresa lo incluye. Requiere el permiso AdministrarModulos.",
+        "operationId": "ListarModulos",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModuloDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nucleo/modulos/{clave}": {
+      "put": {
+        "tags": [
+          "Módulos"
+        ],
+        "summary": "Activa o desactiva un módulo en la empresa activa.",
+        "description": "Activar exige sus dependencias activas y que el plan lo incluya; desactivar se niega si otro módulo activo depende de él o si es base (422). Desactivar no borra datos. Cada cambio queda en la bitácora. Regresa todos los módulos con su estado nuevo.",
+        "operationId": "CambiarModulo",
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstadoDeModulo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModuloDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/nucleo/usuarios": {
       "get": {
         "tags": [
@@ -1910,6 +2060,20 @@
           }
         }
       },
+      "EstadoDeModulo": {
+        "required": [
+          "activo"
+        ],
+        "type": "object",
+        "properties": {
+          "activo": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
       "EstadoDeSalud": {
         "required": [
           "estado",
@@ -2149,6 +2313,44 @@
             "items": {
               "$ref": "#/components/schemas/FuncionConPermisosDto"
             }
+          }
+        }
+      },
+      "ModuloDto": {
+        "required": [
+          "clave",
+          "nombre",
+          "descripcion",
+          "base",
+          "activo",
+          "dependencias",
+          "contratado"
+        ],
+        "type": "object",
+        "properties": {
+          "clave": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "base": {
+            "type": "boolean"
+          },
+          "activo": {
+            "type": "boolean"
+          },
+          "dependencias": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "contratado": {
+            "type": "boolean"
           }
         }
       },
@@ -2541,6 +2743,7 @@
           "empresa",
           "funciones",
           "permisos",
+          "modulos",
           "debeCambiarContrasena",
           "segundoFactor"
         ],
@@ -2562,6 +2765,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Permiso"
+            }
+          },
+          "modulos": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           },
           "debeCambiarContrasena": {
@@ -2750,6 +2959,9 @@
     },
     {
       "name": "Permisos"
+    },
+    {
+      "name": "Módulos"
     },
     {
       "name": "Usuarios"

@@ -9,12 +9,14 @@ using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.Funciones;
 using Zurqen.Nucleo.Aplicacion.Instalacion;
+using Zurqen.Nucleo.Aplicacion.Modulos;
 using Zurqen.Nucleo.Aplicacion.Permisos;
 using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Series;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Contratos.Bitacora;
+using Zurqen.Nucleo.Contratos.Modulos;
 using Zurqen.Nucleo.Endpoints.Consola;
 using Zurqen.Nucleo.Endpoints;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
@@ -23,9 +25,11 @@ using Zurqen.Nucleo.Infraestructura.Datos;
 using Zurqen.Nucleo.Infraestructura.Empresas;
 using Zurqen.Nucleo.Infraestructura.Funciones;
 using Zurqen.Nucleo.Infraestructura.Instalacion;
+using Zurqen.Nucleo.Infraestructura.Modulos;
 using Zurqen.Nucleo.Infraestructura.Permisos;
 using Zurqen.Nucleo.Infraestructura.Series;
 using Zurqen.Nucleo.Infraestructura.Usuarios;
+using Zurqen.Nucleo.Dominio.Modulos;
 using Zurqen.Nucleo.Dominio.Permisos;
 
 namespace Zurqen.Nucleo;
@@ -87,6 +91,14 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddSingleton(sp => CatalogoDePermisos.De(sp.GetRequiredService<ModulosCompuestos>().Manifiestos
             .Select(m => new PermisosDeModulo(m.Clave, m.EsBase, m.Permisos))));
         servicios.AddScoped<IPermisosDisponibles, PermisosDisponibles>();
+
+        // RF-NUC-13 y RF-NUC-16: módulos activos por empresa.
+        servicios.AddSingleton(sp => new ReglasDeModulos(sp.GetRequiredService<ModulosCompuestos>().Manifiestos));
+        servicios.AddScoped<IModulosDeEmpresaRepositorio, ModulosDeEmpresaRepositorioEf>();
+        servicios.TryAddSingleton<IModulosContratados, TodosLosModulosContratados>();
+        servicios.AddScoped<IModulosActivos, ModulosActivos>();
+        servicios.AddScoped<IManejador<ListarModulos, IReadOnlyList<ModuloDto>>, ListarModulosManejador>();
+        servicios.AddScoped<IManejador<CambiarModulo, IReadOnlyList<ModuloDto>>, CambiarModuloManejador>();
         servicios.AddScoped<IAccesoActual, AccesoActual>();
         servicios.AddScoped<IManejador<ObtenerPermisos, MatrizDePermisosDto>, ObtenerPermisosManejador>();
         servicios.AddScoped<IManejador<CambiarPermisos, MatrizDePermisosDto>, CambiarPermisosManejador>();
@@ -138,6 +150,7 @@ public sealed class ModuloNucleo : IModulo
         rutas.MapearSeries();
         rutas.MapearBitacora();
         rutas.MapearPermisos();
+        rutas.MapearModulos();
         rutas.MapearUsuarios();
         rutas.MapearEmpresa();
     }

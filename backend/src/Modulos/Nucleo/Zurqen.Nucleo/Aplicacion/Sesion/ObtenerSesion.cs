@@ -2,6 +2,7 @@ using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.Permisos;
+using Zurqen.Nucleo.Contratos.Modulos;
 
 namespace Zurqen.Nucleo.Aplicacion.Sesion;
 
@@ -23,13 +24,15 @@ public sealed record FuncionDeSesionDto(Guid Id, string Nombre);
 /// <summary>
 /// Se lee en cada petición (no viaja en la cookie), así que un cambio de funciones o de permisos aplica en el
 /// siguiente clic. <paramref name="Permisos"/> (RF-NUC-03) son los de la matriz efectiva, en el orden del
-/// catálogo: la aplicación web los usa para ocultar lo que la persona no puede usar.
+/// catálogo: la aplicación web los usa para ocultar lo que la persona no puede usar. <paramref name="Modulos"/>
+/// (RF-NUC-13): claves de los módulos activos en la empresa, incluidos los base; la aplicación solo monta esos.
 /// </summary>
 public sealed record SesionDto(
     UsuarioDeSesionDto Usuario,
     EmpresaDeSesionDto Empresa,
     IReadOnlyList<FuncionDeSesionDto> Funciones,
     IReadOnlyList<Permiso> Permisos,
+    IReadOnlyList<string> Modulos,
     bool DebeCambiarContrasena,
     SegundoFactorDeSesionDto SegundoFactor);
 
@@ -47,7 +50,8 @@ public sealed class ObtenerSesionManejador(
     IEmpresaActual empresaActual,
     IAccesoActual accesoActual,
     IEmpresasRepositorio empresas,
-    IAutenticador autenticador)
+    IAutenticador autenticador,
+    IModulosActivos modulosActivos)
     : IManejador<ObtenerSesion, SesionDto>
 {
     public async Task<Resultado<SesionDto>> ManejarAsync(ObtenerSesion consulta, CancellationToken ct)
@@ -73,6 +77,7 @@ public sealed class ObtenerSesionManejador(
             new EmpresaDeSesionDto(empresa.Id, empresa.Rfc, empresa.RazonSocial, empresa.NumeroDeEmpleadoObligatorio),
             acceso.Funciones.Select(f => new FuncionDeSesionDto(f.Id, f.Nombre)).ToList(),
             acceso.Permisos,
+            await modulosActivos.ObtenerAsync(ct),
             usuario.DebeCambiarContrasena,
             new SegundoFactorDeSesionDto(
                 usuario.SegundoFactorActivo,

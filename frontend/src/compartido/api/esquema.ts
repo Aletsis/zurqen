@@ -232,6 +232,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nucleo/modulos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Módulos de la plataforma y su estado en la empresa activa.
+         * @description En el orden del menú. Los base siempre están activos. Cada módulo dice de cuáles depende y si el plan de la empresa lo incluye. Requiere el permiso AdministrarModulos.
+         */
+        get: operations["ListarModulos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nucleo/modulos/{clave}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Activa o desactiva un módulo en la empresa activa.
+         * @description Activar exige sus dependencias activas y que el plan lo incluya; desactivar se niega si otro módulo activo depende de él o si es base (422). Desactivar no borra datos. Cada cambio queda en la bitácora. Regresa todos los módulos con su estado nuevo.
+         */
+        put: operations["CambiarModulo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/nucleo/usuarios": {
         parameters: {
             query?: never;
@@ -426,6 +466,9 @@ export interface components {
             razonSocial: string;
             numeroDeEmpleadoObligatorio: boolean;
         };
+        EstadoDeModulo: {
+            activo: null | boolean;
+        };
         EstadoDeSalud: {
             estado: string;
             version: string;
@@ -484,6 +527,15 @@ export interface components {
         MatrizDePermisosDto: {
             catalogo: components["schemas"]["PermisoDelCatalogoDto"][];
             funciones: components["schemas"]["FuncionConPermisosDto"][];
+        };
+        ModuloDto: {
+            clave: string;
+            nombre: string;
+            descripcion: string;
+            base: boolean;
+            activo: boolean;
+            dependencias: string[];
+            contratado: boolean;
         };
         /** @enum {unknown} */
         OrigenDeRegistro: "Web" | "Consola";
@@ -575,6 +627,7 @@ export interface components {
             empresa: components["schemas"]["EmpresaDeSesionDto"];
             funciones: components["schemas"]["FuncionDeSesionDto"][];
             permisos: components["schemas"]["Permiso"][];
+            modulos: string[];
             debeCambiarContrasena: boolean;
             segundoFactor: components["schemas"]["SegundoFactorDeSesionDto"];
         };
@@ -1429,6 +1482,124 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListarModulos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuloDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CambiarModulo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clave: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstadoDeModulo"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuloDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

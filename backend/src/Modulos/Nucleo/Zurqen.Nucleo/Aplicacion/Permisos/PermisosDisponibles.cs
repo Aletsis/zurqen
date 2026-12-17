@@ -1,4 +1,5 @@
 using Zurqen.Compartido.Dominio;
+using Zurqen.Nucleo.Contratos.Modulos;
 using Zurqen.Nucleo.Dominio.Permisos;
 
 namespace Zurqen.Nucleo.Aplicacion.Permisos;
@@ -9,9 +10,10 @@ public interface IPermisosDisponibles
     Task<IReadOnlyList<DeclaracionDePermiso>> ObtenerAsync(CancellationToken ct);
 }
 
-/// <summary>Mientras no se puedan activar módulos, cuentan los de todos los módulos que compone el host.</summary>
-public sealed class PermisosDisponibles(CatalogoDePermisos catalogo) : IPermisosDisponibles
+/// <summary>Los de los módulos base y los de los módulos activos en la empresa.</summary>
+public sealed class PermisosDisponibles(CatalogoDePermisos catalogo, IModulosActivos modulosActivos)
+    : IPermisosDisponibles
 {
-    public Task<IReadOnlyList<DeclaracionDePermiso>> ObtenerAsync(CancellationToken ct) =>
-        Task.FromResult(catalogo.Todos);
+    public async Task<IReadOnlyList<DeclaracionDePermiso>> ObtenerAsync(CancellationToken ct) =>
+        catalogo.Disponibles((await modulosActivos.ObtenerAsync(ct)).ToHashSet());
 }

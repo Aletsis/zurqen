@@ -222,6 +222,57 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("Zurqen.Nucleo.Dominio.Modulos.ModuloDeEmpresa", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ActivadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activado_en");
+
+                    b.Property<Guid?>("ActivadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activado_por");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<string>("Clave")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("clave");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<DateTimeOffset?>("DesactivadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("desactivado_en");
+
+                    b.Property<Guid?>("DesactivadoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("desactivado_por");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("empresa_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_modulos_de_empresa");
+
+                    b.HasIndex("EmpresaId", "Clave")
+                        .IsUnique()
+                        .HasDatabaseName("ix_modulos_de_empresa_empresa_id_clave");
+
+                    b.ToTable("modulos_de_empresa", "nucleo");
+                });
+
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Permisos.AjusteDePermiso", b =>
                 {
                     b.Property<Guid>("Id")
@@ -496,6 +547,16 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_funciones_empresas_empresa_id");
+                });
+
+            modelBuilder.Entity("Zurqen.Nucleo.Dominio.Modulos.ModuloDeEmpresa", b =>
+                {
+                    b.HasOne("Zurqen.Nucleo.Dominio.Empresas.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_modulos_de_empresa_empresas_empresa_id");
                 });
 
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Permisos.AjusteDePermiso", b =>
