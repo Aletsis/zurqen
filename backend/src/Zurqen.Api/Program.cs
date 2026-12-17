@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Zurqen.Api.Multiempresa;
 using Zurqen.Api.Seguridad;
 using Zurqen.Compartido.Composicion;
@@ -13,7 +14,8 @@ var builder = WebApplication.CreateBuilder(args);
 // instalación (RNF-SEG-06). El build arranca la API como Production solo para escribir el OpenAPI
 // (GetDocument.Insider): ahí no se cifra nada ni se atienden peticiones.
 builder.ExigirRolDeAplicacion();
-if (Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
+var escribiendoOpenApi = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+if (!escribiendoOpenApi)
 {
     builder.AgregarLlavesDeProteccion();
     builder.ExigirModoDeInstalacion();
@@ -27,6 +29,13 @@ IModulo[] modulos = [new ModuloNucleo()];
 foreach (var modulo in modulos)
 {
     modulo.RegistrarServicios(builder.Services, builder.Configuration);
+}
+
+// El build solo describe los endpoints: no corre las tareas de arranque (como el candado del modo de instalación),
+// que tocarían la base.
+if (escribiendoOpenApi)
+{
+    builder.Services.RemoveAll<IHostedService>();
 }
 
 // Evaluador de políticas por endpoint; las políticas las declara cada módulo.

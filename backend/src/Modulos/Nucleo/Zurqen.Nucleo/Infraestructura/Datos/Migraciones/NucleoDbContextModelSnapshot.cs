@@ -193,6 +193,35 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                     b.ToTable("funciones", "nucleo");
                 });
 
+            modelBuilder.Entity("Zurqen.Nucleo.Dominio.Instalacion.InstalacionGuardada", b =>
+                {
+                    b.Property<short>("Id")
+                        .HasColumnType("smallint")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("FijadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fijada_en");
+
+                    b.Property<string>("Modo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("modo");
+
+                    b.Property<DateTimeOffset?>("ModoCambiadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modo_cambiado_en");
+
+                    b.HasKey("Id")
+                        .HasName("pk_instalacion");
+
+                    b.ToTable("instalacion", "nucleo", t =>
+                        {
+                            t.HasCheckConstraint("ck_instalacion_una_sola_fila", "id = 1");
+                        });
+                });
+
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Permisos.AjusteDePermiso", b =>
                 {
                     b.Property<Guid>("Id")

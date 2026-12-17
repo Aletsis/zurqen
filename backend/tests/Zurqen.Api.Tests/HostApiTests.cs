@@ -4,9 +4,12 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Npgsql;
 using Zurqen.Api.Multiempresa;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
+using Zurqen.Nucleo.Infraestructura.Instalacion;
 
 namespace Zurqen.Api.Tests;
 
@@ -20,7 +23,8 @@ public sealed class FabricaDeApi(
     string? cadena = null,
     bool conCarpetaDeLlaves = true,
     int intentosPorMinuto = 10000,
-    string? modoDeInstalacion = "Dedicada")
+    string? modoDeInstalacion = "Dedicada",
+    bool conCandadoDeInstalacion = true)
     : WebApplicationFactory<Program>
 {
     private readonly DirectoryInfo _llaves = Directory.CreateTempSubdirectory("zurqen-llaves-");
@@ -39,6 +43,12 @@ public sealed class FabricaDeApi(
         {
             builder.UseSetting(SeguridadDelHost.ClaveModoDeInstalacion, modoDeInstalacion);
         }
+
+        if (!conCandadoDeInstalacion)
+        {
+            builder.ConfigureTestServices(s =>
+                s.Remove(s.Single(d => d.ImplementationType == typeof(CandadoDeInstalacion))));
+        }
     }
 
     public override async ValueTask DisposeAsync()
@@ -52,6 +62,30 @@ public sealed class FabricaDeApi(
 public sealed class HostApiTests(ZurqenApiFactory desarrollo) : IClassFixture<ZurqenApiFactory>
 {
     private const string Series = "/api/v1/nucleo/series";
+    private const string SinBase = "Host=localhost;Port=1;Database=x;Username=x;Password=x;Timeout=1";
+
+    [Fact]
+    public async Task Sin_base_de_datos_la_API_no_arranca_porque_no_puede_revisar_el_modo_de_instalacion()
+    {
+        await using var sinBase = new FabricaDeApi("Development", SinBase);
+
+        Assert.ThrowsAny<NpgsqlException>(() => sinBase.CreateClient());
+    }
+
+    [Fact]
+    public async Task La_API_no_arranca_si_la_base_se_instalo_con_otro_modo_y_dice_por_que()
+    {
+        desarrollo.CreateClient(); // zurqen_test queda fijada como dedicada, si no lo estaba.
+        await using var compartida = new FabricaDeApi("Development", modoDeInstalacion: "Compartida");
+
+        var error = Assert.Throws<InvalidOperationException>(() => compartida.CreateClient());
+
+        Assert.Equal(
+            "La base de datos se instaló como Dedicada y Zurqen:Instalacion dice Compartida. Si el cambio es a "
+            + "propósito, hazlo primero con el Worker (cambiar-modo-de-instalacion --modo Compartida); si no, corrige "
+            + "Zurqen:Instalacion.",
+            error.Message);
+    }
 
     [Fact]
     public async Task Salud_reporta_la_version_de_la_API()
@@ -61,11 +95,12 @@ public sealed class HostApiTests(ZurqenApiFactory desarrollo) : IClassFixture<Zu
         Assert.Equal("0.1.0", salud.GetProperty("version").GetString());
     }
 
+    /// <summary>Si la base se cae después de arrancar; sin base al arrancar, la API no arranca (RNF-SEG-06).</summary>
     [Fact]
     public async Task Sin_base_de_datos_la_salud_es_503_degradado()
     {
         await using var sinBase = new FabricaDeApi(
-            "Development", "Host=localhost;Port=1;Database=x;Username=x;Password=x;Timeout=1");
+            "Development", SinBase, conCandadoDeInstalacion: false);
 
         var res = await sinBase.CreateClient().GetAsync("/health");
         var salud = await res.Content.ReadFromJsonAsync<JsonElement>();
