@@ -1,6 +1,7 @@
 # ZURQEN — Documento de diseño
 
-> Copia en Markdown del documento de diseño (15 de diciembre de 2026). Índice: [docs/](README.md).
+> Parte del documento de diseño del 15 de diciembre de 2026 y se actualiza con cada PR que cambia un requisito o una
+> decisión. Índice: [docs/](README.md).
 
 15 de diciembre de 2026 · Alexis Barron Luna
 
@@ -170,7 +171,8 @@ Toda tabla de negocio lleva `empresa_id`, llaves UUID v7, campos de auditoría (
 | Empresa | Núcleo | RFC, nombre, régimen fiscal, CP, logotipo, CSD y e.firma cifrados, PAC configurado |
 | Usuario, Función | Núcleo | Un usuario con una o varias de las funciones que define cada empresa; toda empresa nace con Ventas, Administración y Dirección |
 | Serie | Núcleo | Tipo de documento, prefijo, siguiente folio |
-| Bitácora | Núcleo | Usuario, acción, entidad, antes/después, IP, fecha |
+| Membresía | Núcleo | Usuario, empresa, activa, funciones: une a una persona (global) con cada empresa en la que trabaja |
+| Bitácora | Núcleo | Usuario, origen (web o consola del Worker), acción, entidad, antes/después sin secretos, IP, fecha; solo se agrega, nunca se edita |
 | Catálogo SAT | Fiscal | Nombre, clave, descripción, vigencia desde/hasta |
 | Cliente | Comercial | RFC, nombre fiscal, régimen, CP, uso de CFDI |
 | Producto / Servicio | Comercial | Clave SAT, clave de unidad, precio, objeto de impuesto, impuestos por defecto |
@@ -192,13 +194,17 @@ ZURQEN usa una sola base de datos con aislamiento por fila: cada registro lleva 
 
 **Multiempresa**
 
-- El token del usuario indica la empresa activa; el backend fija `app.empresa_id` en cada conexión y las políticas RLS filtran todo.
+- La cookie de sesión indica la empresa activa (claim `empresa_id`); el backend fija `app.empresa_id` en cada conexión y
+  las políticas RLS filtran todo. Sin empresa activa no se ve ninguna fila.
 - Al venderse como SaaS, un usuario podrá tener acceso a varias empresas y cambiar entre ellas sin volver a iniciar sesión.
 
 **Seguridad**
 
-- Funciones: Ventas, Administración y Dirección; una persona puede tener varias. Los permisos por acción (timbrar, cancelar, configurar CSD) se validan en el S1.
-- Segundo factor de autenticación, obligatorio para Dirección, porque ZURQEN se usará desde internet.
+- Funciones: cada empresa define las suyas y nace con Ventas, Administración y Dirección; una persona puede tener
+  varias. Cada endpoint exige un permiso por acción (timbrar, cancelar, configurar CSD); los de cada función parten de
+  una plantilla y Dirección los ajusta, salvo los candados que le impiden quedarse fuera (RF-NUC-03).
+- Segundo factor de autenticación (TOTP con códigos de recuperación), obligatorio para Dirección porque ZURQEN se usará
+  desde internet; Dirección decide si las demás funciones también lo exigen (RF-NUC-02).
 - El CSD y la e.firma, con sus contraseñas, se guardan cifrados con una llave maestra protegida en el servidor (gestor de secretos al pasar a la nube); nunca viajan al navegador.
 - Servidor propio expuesto solo por HTTPS; la base de datos no acepta conexiones de fuera; respaldos diarios fuera del servidor con prueba de restauración mensual.
 - Bitácora inmutable de todo movimiento (RF-NUC-05): inicios y cierres de sesión y cada cambio de datos, como timbrado,
@@ -227,8 +233,9 @@ Después de la V2 se planean las apps de escritorio y móviles, la migración a 
 
 ## Decisiones abiertas
 
-- [ ] Stack: confirmada la opción A (.NET 10 + PostgreSQL + Tauri 2).
-- [x] Interfaz: React + TypeScript dentro de Tauri.
+- [x] Stack: opción A (.NET 10 + PostgreSQL + Tauri 2).
+- [x] Interfaz: React + TypeScript; en la V1 solo en navegador, dentro de Tauri después de la V2.
+- [x] Autenticación: ASP.NET Core Identity con cookie y segundo factor TOTP (D3 y D6 del S1).
 - [x] Hospedaje: servidor propio en la V1, accesible desde internet; nube después.
 - [x] Alcance: V1 facturar e impuestos, V2 contabilidad; solo pesos; cancelación en la V1.
 - [ ] PAC: elegir proveedor según precio por timbre, API y soporte, y contratar sandbox antes del 25 de enero (el S3 se adelantó una semana).
