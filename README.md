@@ -1,12 +1,14 @@
 # ZURQEN
 
-CRM/ERP para empresas mexicanas: cotización, facturación CFDI 4.0 y contabilidad electrónica SAT.
+Plataforma de gestión para PyMEs mexicanas de distintos ramos, con módulos que cada empresa activa y varias sucursales:
+primero cotización, facturación CFDI 4.0, impuestos y contabilidad electrónica SAT; después punto de venta, pedidos,
+almacenes, RRHH y más.
 Diseño, arquitectura, plan de sprints, PRD y SRS: [`docs/`](docs/README.md). Reglas para escribir código:
 [`CLAUDE.md`](CLAUDE.md).
 
 **Estado (diciembre de 2026)**: sprint 1, acceso seguro. Ya funcionan el inicio de sesión con segundo factor, los
-usuarios con varias funciones, los permisos por función y la bitácora, en navegador. Los módulos Fiscal y Comercial
-llegan en el S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
+usuarios con varias funciones, los permisos por función y la bitácora, en navegador. Los módulos activables, las sucursales, Fiscal y
+Comercial llegan en el S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
 
 ## Contenido
 
