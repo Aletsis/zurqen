@@ -84,6 +84,9 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   `empresa_id`: cada quien ve su propia fila (`id = app_usuario_actual()`) y las de quienes tienen membresía en la
   empresa activa. Antes de iniciar sesión, la búsqueda por correo solo pasa por la función `SECURITY DEFINER`
   `nucleo.buscar_usuario_para_inicio_de_sesion(correo)`. No copies este patrón a otras tablas.
+- Excepción (S1 · PR 11, RNF-SEG-06): `nucleo.instalacion` es global, de una sola fila, sin `empresa_id` ni RLS: guarda el
+  modo de instalación, que no es de ninguna empresa. `zurqen_app` solo tiene `SELECT`, `INSERT` y `UPDATE`. No es un
+  patrón para datos de negocio; los catálogos del SAT (S2) serán la otra excepción.
 - `nucleo.membresias` también deja leer las membresías propias en otras empresas: al listar las de la empresa activa,
   filtra por `empresa_id`.
 - `EmpresaRlsInterceptor` fija `app.empresa_id` en cada conexión; sin empresa activa no se ve ninguna fila.
@@ -115,6 +118,11 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   permiso nuevo se agrega al enum, a `CatalogoDePermisos` (grupo, nombre y descripción que muestra la pantalla) y a las
   plantillas de `MatrizDePermisos`, sin migrar datos.
 - Los métodos que cambian estado exigen el encabezado `X-Zurqen` (D8); el cliente del frontend lo agrega solo.
+- Modo de instalación (RNF-SEG-06): `Zurqen:Instalacion` (`Dedicada` o `Compartida`) lo lee `ExigirModoDeInstalacion`
+  al arrancar y lo registra como `InstalacionConfigurada`; nunca se deduce de la petición. `CandadoDeInstalacion`
+  (`IHostedService` del Núcleo) guarda el modo la primera vez y detiene la API y el Worker si después no coincide; los
+  comandos de consola no arrancan el host, así que `cambiar-modo-de-instalacion` corre aunque no coincida. Las
+  pruebas no cambian el modo de `zurqen_test` (dedicada): los hosts que arrancan en paralelo dejarían de arrancar.
 - Comandos de consola del Worker: implementa `IComandoDeConsola` en `Endpoints/Consola/` del módulo y regístralo como
   singleton (`dotnet run --project backend/src/Zurqen.Worker -- <comando> --clave valor`).
 - Los módulos registran autorización con `AddAuthorizationCore`; solo la API agrega `AddAuthorization()`.
@@ -145,7 +153,7 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Secretos: nunca en el repositorio. En desarrollo, `dotnet user-secrets` (Api y Worker comparten el `UserSecretsId`
   `zurqen`); fuera de desarrollo, variables de entorno del servicio. Las llaves de Data Protection van en
   `Zurqen:Llaves:Carpeta`, obligatoria fuera de Development. Los hosts no arrancan fuera de Development con
-  `postgres` o `zurqen_owner` en la cadena (`SeguridadDelHost` en `Zurqen.Compartido`).
+  `postgres` o `zurqen_owner` en la cadena ni sin `Zurqen:Instalacion` (`SeguridadDelHost` en `Zurqen.Compartido`).
 
 ## Git
 

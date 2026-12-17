@@ -447,6 +447,24 @@ Decisiones al implementarlo:
 - Endpoint público que solo dice si la instalación acepta nombre de usuario, para la etiqueta de la pantalla de
   inicio. No cambia todavía el inicio de sesión.
 
+Decisiones al implementarlo:
+
+- **En desarrollo, dedicada**: sin `Zurqen:Instalacion`, Development usa `Dedicada`, como la V1; fuera de Development
+  es obligatorio. Un valor que no es `Dedicada` ni `Compartida` (sin importar mayúsculas) detiene el arranque en
+  cualquier entorno; números y listas no cuentan como modo.
+- **El candado es una tarea de arranque del Núcleo**: `CandadoDeInstalacion` (`IHostedService`) guarda el modo con
+  `INSERT … ON CONFLICT DO NOTHING`, para que la API y el Worker puedan arrancar a la vez, y lo compara con la
+  configuración. Si no coinciden, o si no puede leer la base, el host no arranca. Los comandos del Worker no arrancan el
+  host, así que `cambiar-modo-de-instalacion` corre justo cuando no coinciden. Al escribir el OpenAPI en el build no se
+  corren las tareas de arranque.
+- **`nucleo.instalacion`**: una fila (`CHECK id = 1`) con el modo, cuándo se fijó y cuándo se cambió por última vez.
+  `zurqen_app` tiene `SELECT`, `INSERT` y `UPDATE`; no puede borrarla ni vaciarla, y triggers lo impiden también al
+  dueño.
+- **Sin bitácora**: cambiar el modo no va a la bitácora, que es por empresa; la tabla guarda la fecha del cambio y el
+  comando lo dice en la consola. Pedir el modo que ya tiene termina con 1 sin cambiar nada.
+- **`GET /api/v1/nucleo/instalacion`** (público) responde `{ "aceptaNombreDeUsuario": true }` solo en una dedicada,
+  según la configuración del proceso. Los tipos del frontend ya lo tienen; la pantalla lo usa en el PR 12.
+
 ### PR 12 · `feat/nucleo-nombre-de-usuario` — RF-NUC-12, RF-NUC-01 (colchón antes del S3)
 
 - Nombre de usuario en `nucleo.usuarios`, normalizado (minúsculas, letras, números, punto, guion y guion bajo) y único

@@ -205,8 +205,9 @@ ZURQEN usa una sola base de datos con aislamiento por fila: cada registro lleva 
   varias. Cada endpoint exige un permiso por acción (timbrar, cancelar, configurar CSD); los de cada función parten de
   una plantilla y Dirección los ajusta, salvo los candados que le impiden quedarse fuera (RF-NUC-03).
 - Modo de instalación (RNF-SEG-06): dedicada, como la V1 (un solo dueño), o compartida al venderse como SaaS. Lo fija la
-  configuración del servidor y no la petición; en una dedicada también se entra con nombre de usuario, porque no hay
-  clientes ajenos con quienes choquen los nombres (RF-NUC-12).
+  configuración del servidor y no la petición; la base guarda el modo con que se instaló y el servidor no arranca si la
+  configuración dice otro. En una dedicada también se entra con nombre de usuario, porque no hay clientes ajenos con
+  quienes choquen los nombres (RF-NUC-12).
 - Segundo factor de autenticación (TOTP con códigos de recuperación), obligatorio para Dirección porque ZURQEN se usará
   desde internet; Dirección decide si las demás funciones también lo exigen (RF-NUC-02).
 - El CSD y la e.firma, con sus contraseñas, se guardan cifrados con una llave maestra protegida en el servidor (gestor de secretos al pasar a la nube); nunca viajan al navegador.
