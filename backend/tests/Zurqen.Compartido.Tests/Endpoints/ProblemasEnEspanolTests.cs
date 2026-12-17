@@ -1,5 +1,8 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Zurqen.Compartido.Endpoints;
@@ -61,6 +64,88 @@ public sealed class ProblemasEnEspanolTests
         Assert.Null(problema.Detail);
     }
 
+    private enum Color { Rojo, Verde }
+
+    private static void Endpoint(Color color, Color? opcional, int limite)
+    {
+    }
+
+    private sealed class ExcepcionManejada(Endpoint endpoint) : IExceptionHandlerFeature
+    {
+        public Exception Error => new BadHttpRequestException("x");
+
+        public Endpoint? Endpoint => endpoint;
+    }
+
+    /// <param name="endpoint">En la petición (como en el endpoint mismo) o en la excepción (como en el manejador de
+    /// excepciones, que quita el endpoint de la petición).</param>
+    private static ProblemDetails ConExcepcion(string mensaje, string endpoint = "peticion")
+    {
+        var http = new DefaultHttpContext();
+        var metodo = typeof(ProblemasEnEspanolTests).GetMethod(nameof(Endpoint), BindingFlags.NonPublic | BindingFlags.Static)!;
+        var delEndpoint = new Endpoint(null, new EndpointMetadataCollection(metodo), "prueba");
+        if (endpoint == "peticion")
+        {
+            http.SetEndpoint(delEndpoint);
+        }
+        else if (endpoint == "excepcion")
+        {
+            http.Features.Set<IExceptionHandlerFeature>(new ExcepcionManejada(delEndpoint));
+        }
+
+        var problema = new ProblemDetails { Status = 400, Title = "Bad Request" };
+        ProblemasEnEspanol.Traducir(new ProblemDetailsContext
+        {
+            HttpContext = http,
+            ProblemDetails = problema,
+            Exception = new BadHttpRequestException(mensaje),
+        });
+        return problema;
+    }
+
+    [Theory]
+    [InlineData("color", "Morado", "\"Morado\" no es un valor válido para color. Usa uno de estos: Rojo, Verde.")]
+    [InlineData("opcional", "", "\"\" no es un valor válido para opcional. Usa uno de estos: Rojo, Verde.")]
+    [InlineData("limite", "x", "\"x\" no es un valor válido para limite.")]
+    [InlineData("otro", "x", "\"x\" no es un valor válido para otro.")]
+    public void Un_parametro_con_un_valor_de_otro_tipo_dice_cual_es(string nombre, string valor, string mensaje)
+    {
+        var problema = ConExcepcion($"Failed to bind parameter \"Tipo {nombre}\" from \"{valor}\".");
+
+        Assert.Equal("Petición mal formada", problema.Title);
+        Assert.Equal(mensaje, problema.Detail);
+        var errores = Assert.IsType<Dictionary<string, string[]>>(problema.Extensions["errors"]);
+        Assert.Equal([mensaje], Assert.Single(errores, e => e.Key == nombre).Value);
+    }
+
+    [Fact]
+    public void Sin_endpoint_dice_el_parametro_sin_valores()
+    {
+        var problema = ConExcepcion("Failed to bind parameter \"Color color\" from \"Morado\".", endpoint: "ninguno");
+
+        Assert.Equal("\"Morado\" no es un valor válido para color.", problema.Detail);
+    }
+
+    [Fact]
+    public void En_el_manejador_de_excepciones_lee_el_endpoint_de_la_excepcion()
+    {
+        var problema = ConExcepcion("Failed to bind parameter \"Color color\" from \"Morado\".", endpoint: "excepcion");
+
+        Assert.Equal("\"Morado\" no es un valor válido para color. Usa uno de estos: Rojo, Verde.", problema.Detail);
+    }
+
+    [Theory]
+    [InlineData("Failed to read parameter \"Serie serie\" from the request body as JSON.")]
+    [InlineData("Failed to bind parameter \"Color color\" from \"Morado\". Y algo más")]
+    public void Otra_peticion_mal_formada_usa_el_mensaje_general(string mensaje)
+    {
+        var problema = ConExcepcion(mensaje);
+
+        Assert.Equal("Petición mal formada", problema.Title);
+        Assert.Equal(ProblemasEnEspanol.PeticionMalFormada, problema.Detail);
+        Assert.False(problema.Extensions.ContainsKey("errors"));
+    }
+
     [Fact]
     public void Se_registra_como_personalizacion_de_ProblemDetails()
     {
@@ -73,5 +158,7 @@ public sealed class ProblemasEnEspanolTests
 
         Assert.Equal("No encontrado", problema.Title);
         Assert.NotNull(proveedor.GetService<IProblemDetailsService>());
+        // Fuera de Development también llega la excepción, para explicar el parámetro.
+        Assert.True(proveedor.GetRequiredService<IOptions<RouteHandlerOptions>>().Value.ThrowOnBadRequest);
     }
 }

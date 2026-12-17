@@ -62,12 +62,14 @@ else
     app.UseHttpsRedirection();
 }
 
-// Las peticiones mal formadas (JSON inválido, parámetros) conservan su 400; lo demás es 500.
+// Las peticiones mal formadas (JSON inválido, parámetros) conservan su 400; lo demás es 500. Los 400 no se registran
+// como fallas: son errores de quien llama.
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
     StatusCodeSelector = e => e is BadHttpRequestException malFormada
         ? malFormada.StatusCode
         : StatusCodes.Status500InternalServerError,
+    SuppressDiagnosticsCallback = c => c.Exception is BadHttpRequestException,
 });
 app.UseStatusCodePages();
 app.UseCors();

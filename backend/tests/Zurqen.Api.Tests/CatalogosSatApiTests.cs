@@ -72,6 +72,13 @@ public sealed class CatalogosSatApiTests(ZurqenApiFactory fabrica) : IClassFixtu
         var larga = await ventas.GetAsync($"{FormasDePago}?buscar={new string('a', 101)}");
 
         Assert.Equal(HttpStatusCode.BadRequest, otro.StatusCode);
+        var inexistente = await otro.Content.ReadFromJsonAsync<ValidationProblemDetails>(Json);
+        Assert.Equal(
+            "\"c_Colonia\" no es un valor válido para catalogo. Usa uno de estos: RegimenFiscal, UsoCfdi, ClaveProdServ, "
+            + "ClaveUnidad, CodigoPostal, Estado, FormaPago, MetodoPago, Moneda, Impuesto, TipoFactor, TasaOCuota, ObjetoImp, "
+            + "TipoDeComprobante, Exportacion, TipoRelacion.",
+            inexistente!.Detail);
+        Assert.Equal([inexistente.Detail!], inexistente.Errors["catalogo"]);
         Assert.Equal(HttpStatusCode.BadRequest, larga.StatusCode);
         var problema = await larga.Content.ReadFromJsonAsync<ValidationProblemDetails>(Json);
         Assert.Equal(["La búsqueda no puede pasar de 100 caracteres."], problema!.Errors["buscar"]);
