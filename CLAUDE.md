@@ -1,6 +1,8 @@
 # ZURQEN
 
-CRM/ERP para empresas mexicanas: cotización, facturación CFDI 4.0 y contabilidad electrónica SAT.
+Plataforma de gestión para PyMEs mexicanas de distintos ramos, con módulos que cada empresa activa y varias sucursales:
+primero cotización, facturación CFDI 4.0, impuestos y contabilidad electrónica SAT; después punto de venta, pedidos,
+almacenes, RRHH y más.
 Diseño, arquitectura, plan de sprints, PRD y SRS en `docs/` (copia en el repositorio de
 https://claude.ai/artifact/Hxp2gAEYinXggmwRMQmxwh); un cambio de requisito actualiza `docs/` en el mismo PR.
 Los requisitos tienen ID (`HU-*` en el PRD, `RF-*` / `RNF-*` en el SRS); cítalos en PRs y pruebas.
@@ -41,7 +43,9 @@ dos hosts.
 
 ## Arquitectura: monolito modular
 
-Módulos: Núcleo y Fiscal (base compartida), Comercial, Facturación, Impuestos (V1) y Contabilidad (V2).
+Módulos: Núcleo y Fiscal (base compartida), Comercial, Facturación, Impuestos (V1) y Contabilidad (V2); después de la
+V2, punto de venta, pedidos, almacenes, RRHH y otros, con la misma forma. Un módulo nuevo no cambia el Núcleo ni a los
+demás (RNF-MAN-03).
 Hosts: `Zurqen.Api` (HTTP) y `Zurqen.Worker` (outbox, timbrado, descarga SAT, recordatorios y comandos de consola).
 `Zurqen.Compartido` (`backend/src/Compartido/`) lleva las clases base de todos los módulos; no es módulo: sin tablas,
 endpoints ni entidades de negocio, y no referencia ningún módulo.
@@ -61,6 +65,18 @@ Dentro de un módulo: `Dominio/` (sin EF Core ni ASP.NET), `Aplicacion/` (sin `I
 `/api/v1/<modulo>`); los hosts solo los recorren.
 Estado actual (S1): existen el Núcleo (`backend/src/Modulos/Nucleo/`, esquema `nucleo`, `NucleoDbContext`) y
 `Zurqen.Nucleo.Contratos`; Fiscal y Comercial llegan en el S2.
+
+Plataforma modular (decidida el 17 de diciembre de 2026; se construye en el S2, PRs 1 y 4, ver
+`docs/arquitectura-y-sprints.md#módulos-activables`):
+
+- Activar un módulo es un dato de la empresa (`nucleo.modulos_de_empresa`), nunca un cambio de esquema: las migraciones
+  de todos los módulos se aplican siempre. Núcleo y Fiscal son base y siempre están activos.
+- Cada módulo publica un manifiesto en `IModulo` (clave, dependencias, permisos, aportes a las plantillas). Las rutas
+  de un módulo no base exigen `ModuloActivo:<clave>`; sus tareas y consumidores de eventos ignoran a las empresas que
+  no lo tienen activo. Desactivar nunca borra datos.
+- Sucursales en el Núcleo: toda empresa nace con "Matriz". La empresa sigue siendo el único límite de RLS; lo que es de
+  una sucursal (series y, después, almacenes o cajas) lleva `sucursal_id`. El lugar de expedición del CFDI sale de la
+  sucursal.
 
 Patrones del Núcleo, a seguir en los demás módulos (las clases base están en `Zurqen.Compartido`):
 
@@ -116,7 +132,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   ASP.NET Core descarta la predeterminada (y con ella la contraseña temporal y el segundo factor). Los permisos de una
   función son los de su plantilla más los ajustes de `nucleo.permisos_de_funcion`, y se leen en cada petición. Un
   permiso nuevo se agrega al enum, a `CatalogoDePermisos` (grupo, nombre y descripción que muestra la pantalla) y a las
-  plantillas de `MatrizDePermisos`, sin migrar datos.
+  plantillas de `MatrizDePermisos`, sin migrar datos. Desde el S2 · PR 1 (D9 del S2) cada módulo declara sus permisos en su
+  `Contratos` y en su manifiesto; los nombres son únicos en la plataforma y no se renombran.
 - Los métodos que cambian estado exigen el encabezado `X-Zurqen` (D8); el cliente del frontend lo agrega solo.
 - Modo de instalación (RNF-SEG-06): `Zurqen:Instalacion` (`Dedicada` o `Compartida`) lo lee `ExigirModoDeInstalacion`
   al arrancar y lo registra como `InstalacionConfigurada`; nunca se deduce de la petición. `CandadoDeInstalacion`

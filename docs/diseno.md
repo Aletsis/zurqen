@@ -7,7 +7,11 @@
 
 ## Resumen y alcance
 
-ZURQEN es una plataforma CRM/ERP para empresas mexicanas. Primero la usará la propia empresa (persona física en RESICO, negocio mixto de productos y servicios, de 1 a 3 usuarios) y después se venderá como SaaS; por eso los datos se aíslan por empresa desde el primer día.
+ZURQEN es una plataforma de gestión para pequeñas y medianas empresas mexicanas de distintos ramos, armada con
+módulos que cada empresa activa según su negocio: facturación, impuestos y contabilidad primero, y después punto de
+venta, pedidos, almacenes, recursos humanos y los que vaya pidiendo el mercado. Una empresa puede tener varias
+sucursales. Primero la usará la propia empresa (persona física en RESICO, negocio mixto de productos y servicios, de 1 a
+3 usuarios) y después se venderá como SaaS; por eso los datos se aíslan por empresa desde el primer día.
 
 **V1 · facturar y controlar impuestos** (marzo de 2027, navegador web, servidor propio)
 
@@ -18,7 +22,14 @@ ZURQEN es una plataforma CRM/ERP para empresas mexicanas. Primero la usará la p
 
 **V2 · contabilidad y reportes** (junio de 2027): contabilidad formal completa (catálogo, pólizas, balanza, estados financieros, XML del SAT) y reportes de cómo va el negocio: ingresos contra gastos, cuentas por cobrar y por pagar, flujo de efectivo.
 
-**Después de la V2**: factura global, anticipos, facturas recurrentes, notas de crédito, apps de escritorio y móviles, migración a la nube y venta como SaaS. **Fuera de alcance**: nómina, inventarios, compras con órdenes, Carta Porte, punto de venta y CRM de oportunidades.
+**Desde la V1, como base de la plataforma** (decisión del 17 de diciembre de 2026): módulos que cada empresa activa o
+desactiva, y sucursales con su propio código postal de expedición y sus series de folios. Ver
+[Módulos activables y sucursales](#módulos-activables-y-sucursales).
+
+**Después de la V2**: factura global, anticipos, facturas recurrentes, notas de crédito, apps de escritorio y móviles,
+migración a la nube y venta como SaaS. **Módulos futuros** (sin versión ni orden decididos): punto de venta, pedidos,
+almacenes e inventarios, compras, recursos humanos y nómina, Carta Porte y CRM de oportunidades. Cada uno se diseña
+cuando entre al plan; lo que la V1 deja listo es la forma de agregarlos sin tocar los demás.
 
 ## Plataformas y stack tecnológico
 
@@ -81,6 +92,45 @@ La interfaz habla con la API; solo el worker habla con el PAC y con el SAT, así
 - **Flujo entre módulos**: cotización → CFDI de ingreso → timbrado → cobro (complemento) → estimado de impuestos del mes; en la V2 cada paso genera también su póliza. Los módulos se avisan con eventos (por ejemplo `CfdiTimbrado`), no con llamadas directas.
 - **Capas por módulo**: dominio (reglas e invariantes, sin dependencias), aplicación (casos de uso), infraestructura (EF Core, PAC, SAT) y endpoints.
 - **Clientes**: navegador web en la V1; las apps nativas usarán la misma interfaz y Tauri solo añadirá lo nativo (impresión, archivos, notificaciones).
+
+## Módulos activables y sucursales
+
+ZURQEN crece como Odoo: por módulos que cada empresa activa. A diferencia de Odoo, que crea las tablas de un módulo al
+instalarlo en cada base, aquí todas las empresas comparten una base con RLS, así que **activar un módulo es un dato,
+no un cambio de esquema**: el código y las tablas de todos los módulos están siempre instalados y migrados, y cada
+empresa guarda cuáles tiene activos. Así una migración nunca depende de qué activó cada empresa.
+
+**Módulos**
+
+- Cada módulo declara un manifiesto: clave, nombre, descripción, de qué módulos depende, sus permisos y lo que aporta
+  a las plantillas de funciones (Ventas, Administración, Dirección).
+- Núcleo y Fiscal son la base: siempre activos, no se pueden desactivar. Los demás nacen desactivados en cada empresa
+  nueva y los activa quien tiene el permiso "Administrar módulos" (candado de Dirección).
+- Activar un módulo exige que sus dependencias estén activas (Facturación necesita Comercial; Impuestos necesita
+  Facturación). Desactivarlo se niega mientras otro módulo activo dependa de él.
+- Con el módulo desactivado, sus pantallas desaparecen del menú, sus permisos no se muestran ni aplican, la API
+  rechaza sus rutas con 403 y sus tareas y consumidores de eventos ignoran a esa empresa.
+- **Desactivar nunca borra datos**: los CFDI y demás documentos se conservan (5 años como mínimo) y vuelven a verse
+  al reactivar el módulo.
+- Al activarse, el módulo prepara sus datos iniciales de esa empresa (por ejemplo, Impuestos su calendario de
+  obligaciones y Contabilidad su catálogo de cuentas base) con el evento `ModuloActivado`.
+- Cada cambio de activación queda en la bitácora (RF-NUC-05).
+- Sin módulos de terceros ni carga de código en tiempo de ejecución: todos los módulos se compilan con la plataforma.
+- En el SaaS (instalación compartida) se cobra por paquetes: cada paquete incluye cierta cantidad de módulos y el
+  cliente puede agregar más con un costo por módulo. Una empresa solo activa los módulos que tiene contratados. En una
+  instalación dedicada, como la V1, no hay paquetes: todos los módulos están disponibles.
+
+**Sucursales**
+
+- Cada empresa nace con la sucursal "Matriz" y puede registrar más. La empresa sigue siendo el límite de aislamiento
+  (RLS); la sucursal es un dato operativo dentro de ella.
+- La sucursal tiene nombre, clave y código postal de expedición: el lugar de expedición del CFDI y su hora local salen
+  de la sucursal, no del domicilio fiscal de la empresa.
+- Las series de folios son de una sucursal. Después, los almacenes, las cajas del punto de venta y los empleados de
+  RRHH también colgarán de una sucursal.
+- Limitar a una persona a ciertas sucursales queda para cuando llegue el primer módulo que opere por sucursal (punto de
+  venta o almacenes). Al limitar a una persona se elige el modo: solo no opera en las demás sucursales (las sigue
+  viendo) o tampoco las ve.
 
 ## Clientes, catálogo y cotización
 
@@ -168,9 +218,11 @@ Toda tabla de negocio lleva `empresa_id`, llaves UUID v7, campos de auditoría (
 
 | Entidad | Módulo | Campos clave |
 | --- | --- | --- |
-| Empresa | Núcleo | RFC, nombre, régimen fiscal, CP, logotipo, CSD y e.firma cifrados, PAC configurado |
+| Empresa | Núcleo | RFC, nombre, régimen fiscal, CP del domicilio fiscal, logotipo, CSD y e.firma cifrados, PAC configurado |
 | Usuario, Función | Núcleo | Nombre, apellido paterno, apellido materno (opcional), correo y nombre de usuario (al menos uno de los dos; el nombre de usuario solo en instalación dedicada), con una o varias de las funciones que define cada empresa; toda empresa nace con Ventas, Administración y Dirección |
-| Serie | Núcleo | Tipo de documento, prefijo, siguiente folio |
+| Sucursal | Núcleo | Clave, nombre, código postal de expedición, activa; toda empresa nace con "Matriz" |
+| Módulo de la empresa | Núcleo | Clave del módulo, activo, cuándo y quién lo activó o desactivó |
+| Serie | Núcleo | Sucursal, tipo de documento, prefijo, siguiente folio |
 | Membresía | Núcleo | Usuario, empresa, activa, funciones y número de empleado (único en la empresa): une a una persona (global) con cada empresa en la que trabaja |
 | Instalación | Núcleo | Modo (dedicada o compartida) con que se instaló el servidor; una sola fila global, sin `empresa_id` |
 | Bitácora | Núcleo | Usuario, origen (web o consola del Worker), acción, entidad, antes/después sin secretos, IP, fecha; solo se agrega, nunca se edita |
@@ -203,7 +255,8 @@ ZURQEN usa una sola base de datos con aislamiento por fila: cada registro lleva 
 
 - Funciones: cada empresa define las suyas y nace con Ventas, Administración y Dirección; una persona puede tener
   varias. Cada endpoint exige un permiso por acción (timbrar, cancelar, configurar CSD); los de cada función parten de
-  una plantilla y Dirección los ajusta, salvo los candados que le impiden quedarse fuera (RF-NUC-03).
+  una plantilla y Dirección los ajusta, salvo los candados que le impiden quedarse fuera (RF-NUC-03). Cada módulo
+  declara sus permisos, y solo cuentan los de los módulos activos en la empresa (RF-NUC-13).
 - Modo de instalación (RNF-SEG-06): dedicada, como la V1 (un solo dueño), o compartida al venderse como SaaS. Lo fija la
   configuración del servidor y no la petición; la base guarda el modo con que se instaló y el servidor no arranca si la
   configuración dice otro. En una dedicada también se entra con nombre de usuario, porque no hay clientes ajenos con
@@ -230,11 +283,13 @@ flowchart LR
     s0["S0 · Base técnica<br/>dic 2026"] --> v1["V1 · Facturar e impuestos<br/>26 mar 2027"]
     v1 --> v2["V2 · Contabilidad y reportes<br/>18 jun 2027"]
     v2 --> despues["Después · Apps nativas,<br/>nube y SaaS"]
+    v2 --> modulos["Después · Módulos nuevos:<br/>punto de venta, pedidos,<br/>almacenes, RRHH…"]
 ```
 
-*Primero facturar e impuestos; después contabilidad; al final apps y SaaS.*
+*Primero facturar e impuestos; después contabilidad; al final apps, SaaS y más módulos.*
 
-Después de la V2 se planean las apps de escritorio y móviles, la migración a la nube y la venta como SaaS. El detalle por sprint está en [Arquitectura y sprints](arquitectura-y-sprints.md).
+Después de la V2 se planean las apps de escritorio y móviles, la migración a la nube, la venta como SaaS y los módulos
+nuevos, en el orden que pida el mercado. El detalle por sprint está en [Arquitectura y sprints](arquitectura-y-sprints.md).
 
 ## Decisiones abiertas
 
@@ -243,12 +298,21 @@ Después de la V2 se planean las apps de escritorio y móviles, la migración a 
 - [x] Autenticación: ASP.NET Core Identity con cookie y segundo factor TOTP (D3 y D6 del S1).
 - [x] Hospedaje: servidor propio en la V1, accesible desde internet; nube después.
 - [x] Alcance: V1 facturar e impuestos, V2 contabilidad; solo pesos; cancelación en la V1.
+- [x] Plataforma modular (17 de diciembre de 2026): módulos activables por empresa y sucursales desde la V1, sin
+  cambiar la fecha de la V1; los módulos futuros (punto de venta, pedidos, almacenes, RRHH) llegan después de la V2.
+- [ ] Orden de los módulos futuros y qué ramos atender primero.
+- [x] Personas limitadas a ciertas sucursales (17 de diciembre de 2026): se elige por persona si solo no opera en las
+  demás o tampoco las ve.
+- [x] Cobro del SaaS por módulos (17 de diciembre de 2026): paquetes con cierta cantidad de módulos, más módulos
+  adicionales con costo por módulo.
+- [ ] Paquetes del SaaS: qué módulos incluye cada uno, si también limitan usuarios o timbres, y si cubren a una empresa
+  o a todas las empresas del mismo cliente.
 - [ ] PAC: elegir proveedor según precio por timbre, API y soporte, y contratar sandbox antes del 25 de enero (el S3 se adelantó una semana).
 - [ ] Retenciones al facturar a personas morales: confirmar con el despacho antes del S3.
 - [ ] Responsable y equipo del servidor propio y sus respaldos: antes del S6.
 - [ ] Papel del despacho externo en ZURQEN: antes del S7.
 - [ ] Migración: ¿se importan clientes y catálogo desde las hojas de cálculo actuales?
-- [ ] Modelo de negocio SaaS: precio por empresa, por usuario o por timbre.
+- [ ] Precios del SaaS: cuánto cuesta cada paquete y cada módulo adicional.
 
 Arquitectura detallada, convenciones y plan de sprints por módulo: [Arquitectura y sprints](arquitectura-y-sprints.md).
 

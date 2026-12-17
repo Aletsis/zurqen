@@ -139,6 +139,11 @@ Cierre del S1:
 El PR 12 va en el colchón antes del S3 (del 12 al 22 de enero): el nombre de usuario solo hace falta cuando ZURQEN se
 instale en el servidor (S6), y el S2 ya está completo. Si el S1 termina antes, empieza el 23 de diciembre.
 
+**Ajuste del 17 de diciembre.** Con la decisión de hacer de ZURQEN una plataforma de módulos activables con sucursales,
+el S2 crece hasta el 20 de enero y ocupa casi todo el colchón antes del S3. El PR 12 pasa al colchón antes del S6
+(del 8 al 12 de marzo), todavía a tiempo para instalar el servidor. Ver el
+[plan del S2](s2-datos-para-facturar.md#objetivo).
+
 ## Plan día por día (original)
 
 Plan con el que se arrancó; las fechas reales quedan en "Ajuste del 16 de diciembre".
@@ -465,7 +470,7 @@ Decisiones al implementarlo:
 - **`GET /api/v1/nucleo/instalacion`** (público) responde `{ "aceptaNombreDeUsuario": true }` solo en una dedicada,
   según la configuración del proceso. Los tipos del frontend ya lo tienen; la pantalla lo usa en el PR 12.
 
-### PR 12 · `feat/nucleo-nombre-de-usuario` — RF-NUC-12, RF-NUC-01 (colchón antes del S3)
+### PR 12 · `feat/nucleo-nombre-de-usuario` — RF-NUC-12, RF-NUC-01 (colchón antes del S6)
 
 - Nombre de usuario en `nucleo.usuarios`, normalizado (minúsculas, letras, números, punto, guion y guion bajo) y único
   en toda la instalación. En una dedicada el correo es opcional, con la regla de tener al menos uno de los dos.
@@ -513,7 +518,7 @@ Decisiones al implementarlo:
 | El almacén de usuarios propio de Identity (D4) es más trabajo de lo previsto | Se prueba el día 3 con la función de búsqueda antes de construir endpoints encima; si se atasca, se usa la opción A (usuarios sin RLS) para no frenar el sprint, y C se termina en el S2 |
 | Cookies entre `:5173` y `:5080` en desarrollo | El proxy de Vite (D8) elimina el problema; se configura el día 5 antes que cualquier pantalla |
 
-Si falta tiempo, se recorta en este orden, porque el S2 no lo necesita: (0) el PR 11 (pasa al colchón antes del S3
+Si falta tiempo, se recorta en este orden, porque el S2 no lo necesita: (0) el PR 11 (pasa al colchón antes del S6
 con el PR 12), (1) el PR 8 completo (pasa al colchón del S2, como estaba planeado), (2) filtros de la bitácora (queda listado por fecha), (3) límite de peticiones por IP (queda el bloqueo por cuenta), (4) pantalla de Funciones y permisos (los ajustes
 se hacen por API; la matriz predeterminada ya cubre la operación). No se recorta: reestructura y pruebas de arquitectura,
 secretos, inicio de sesión con segundo factor, permisos en el servidor, usuarios y bitácora en la base, que son entradas del S2.
@@ -521,8 +526,8 @@ secretos, inicio de sesión con segundo factor, permisos en el servidor, usuario
 ## Lo que pasa al S2
 
 Nada: la pantalla de Bitácora y restablecer el segundo factor desde Usuarios, que el plan original pasaba al S2,
-regresaron al S1 como PR 8 con el ajuste del 16 de diciembre. El PR 12 (nombre de usuario) va al colchón antes del S3,
-no al S2. El S2 hereda el ajuste "El número de empleado es obligatorio", que pasa a Configuración › Empresa.
+regresaron al S1 como PR 8 con el ajuste del 16 de diciembre. El PR 12 (nombre de usuario) va al colchón antes del S6
+(ajuste del 17 de diciembre), no al S2. El S2 hereda el ajuste "El número de empleado es obligatorio", que pasa a Configuración › Empresa.
 
 ## Lo que el S1 deja listo para el S2
 
