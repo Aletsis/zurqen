@@ -3,8 +3,11 @@ import type { Sesion } from './api.ts'
 
 export type EstadoDeSesion =
   | { tipo: 'cargando' }
-  /** `vencida`: había una sesión y la API dejó de aceptarla (inactividad, contraseña cambiada en otro lado). */
-  | { tipo: 'sin-sesion'; vencida: boolean }
+  /**
+   * `vencida`: había una sesión y la API dejó de aceptarla (inactividad, contraseña cambiada en otro lado).
+   * `cerrada`: la persona cerró su sesión a propósito; quien entre después no regresa a su página.
+   */
+  | { tipo: 'sin-sesion'; vencida: boolean; cerrada?: true }
   /** La contraseña fue correcta y falta el código del segundo factor (RF-NUC-02); todavía no hay sesión. */
   | { tipo: 'segundo-factor' }
   | { tipo: 'con-sesion'; sesion: Sesion }

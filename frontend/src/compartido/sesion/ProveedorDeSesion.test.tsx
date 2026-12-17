@@ -160,7 +160,7 @@ describe('ProveedorDeSesion', () => {
     expect(result.current.estado).toEqual({ tipo: 'sin-sesion', vencida: false })
   })
 
-  it('cerrar sesión la quita sin aviso de vencimiento', async () => {
+  it('cerrar sesión la quita sin aviso de vencimiento y dice que fue a propósito', async () => {
     obtener.mockResolvedValue(sesionDePrueba())
     const { result } = usar()
     await waitFor(() => expect(result.current.estado.tipo).toBe('con-sesion'))
@@ -168,7 +168,7 @@ describe('ProveedorDeSesion', () => {
     await act(() => result.current.cerrar())
 
     expect(cerrarSesion).toHaveBeenCalled()
-    expect(result.current.estado).toEqual({ tipo: 'sin-sesion', vencida: false })
+    expect(result.current.estado).toEqual({ tipo: 'sin-sesion', vencida: false, cerrada: true })
   })
 
   it('cambiar la contraseña vuelve a leer la sesión', async () => {

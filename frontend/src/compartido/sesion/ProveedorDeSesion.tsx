@@ -59,7 +59,7 @@ export default function ProveedorDeSesion({ children }: { children: ReactNode })
       },
       cerrar: async () => {
         await cerrarSesion()
-        setEstado(SIN_SESION)
+        setEstado({ tipo: 'sin-sesion', vencida: false, cerrada: true })
       },
       cambiarContrasena: async (actual, nueva) => {
         await cambiarContrasena(actual, nueva)
