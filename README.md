@@ -1,23 +1,39 @@
 # ZURQEN
 
 CRM/ERP para empresas mexicanas: cotización, facturación CFDI 4.0 y contabilidad electrónica SAT.
-Diseño, arquitectura, plan de sprints, PRD y SRS: [`docs/`](docs/README.md).
+Diseño, arquitectura, plan de sprints, PRD y SRS: [`docs/`](docs/README.md). Reglas para escribir código:
+[`CLAUDE.md`](CLAUDE.md).
+
+**Estado (diciembre de 2026)**: sprint 1, acceso seguro. Ya funcionan el inicio de sesión con segundo factor, los
+usuarios con varias funciones, los permisos por función y la bitácora, en navegador. Los módulos Fiscal y Comercial
+llegan en el S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
+
+## Contenido
+
+- [Estructura](#estructura)
+- [Requisitos](#requisitos)
+- [Base de datos](#base-de-datos-una-sola-vez) y [secretos](#secretos-una-sola-vez), una sola vez
+- [Desarrollo](#desarrollo): correr, probar y la primera empresa
+- [Integración continua](#integración-continua)
 
 ## Estructura
 
 | Carpeta | Contenido |
 | --- | --- |
-| `frontend/` | Interfaz React + TypeScript + Vite (web): `src/compartido/` y `src/modulos/<modulo>/` |
+| `frontend/` | Interfaz React + TypeScript + Vite (web): `src/compartido/` (API, sesión, componentes) y `src/modulos/<modulo>/` |
+| `frontend/src/modulos/configuracion` | Pantallas de Configuración: usuarios, funciones y permisos, bitácora |
+| `frontend/src/pruebas` | Ayudas de Vitest compartidas (contexto, sesión, permisos) |
 | `frontend/herramientas/tipos-api` | Genera `src/compartido/api/esquema.ts` desde el OpenAPI del backend |
 | `frontend/src-tauri/` | Shell Tauri 2: Windows, macOS, Linux, Android, iOS |
 | `backend/src/Zurqen.Api` | Host HTTP (puerto 5080): solo compone módulos |
 | `backend/src/Zurqen.Worker` | Host de tareas y comandos de consola: solo compone módulos, sin endpoints |
 | `backend/openapi/v1.json` | Documento OpenAPI que escribe cada `dotnet build` |
 | `backend/src/Compartido/Zurqen.Compartido` | Clases base de todos los módulos (`Entidad`, `Resultado`, `IManejador`, `Pagina`, RLS); no es módulo |
-| `backend/src/Modulos/Nucleo/Zurqen.Nucleo` | Módulo Núcleo en capas (`Dominio`, `Aplicacion`, `Infraestructura`, `Endpoints`), esquema `nucleo`: empresas, series, multiempresa con RLS |
+| `backend/src/Modulos/Nucleo/Zurqen.Nucleo` | Módulo Núcleo en capas (`Dominio`, `Aplicacion`, `Infraestructura`, `Endpoints`), esquema `nucleo`: empresas, series, usuarios, sesión y segundo factor, funciones y permisos, bitácora, multiempresa con RLS |
 | `backend/src/Modulos/Nucleo/Zurqen.Nucleo.Contratos` | Lo único del Núcleo que otros módulos pueden referenciar |
 | `backend/herramientas/migraciones.sh` | Aplica o verifica las migraciones de cada módulo, en orden |
-| `backend/tests/` | Unitarias de dominio y casos de uso; integración (RLS, repositorios, API) contra PostgreSQL real; reglas de arquitectura |
+| `backend/herramientas/cobertura.sh` | Corre las pruebas, une la cobertura y falla bajo 80 % |
+| `backend/tests/` | Un proyecto por módulo y por host (`Zurqen.<Nombre>.Tests`): unitarias de dominio y casos de uso; integración (RLS, repositorios, API) contra PostgreSQL real. `Zurqen.Arquitectura.Tests`: reglas de dependencia |
 
 ## Requisitos
 
@@ -146,15 +162,27 @@ Con un comando desconocido, el Worker lista los disponibles; sin comando, corre 
 `restablecer-segundo-factor` queda en la bitácora de la empresa de la persona como acción de consola (sin persona ni IP);
 por eso exige que tenga una membresía activa.
 
-La bitácora (inicios de sesión, bloqueos y cambios del segundo factor) se consulta en `GET /api/v1/nucleo/bitacora`
-con sesión de Dirección o Administración; la pantalla llega en el S2.
+La bitácora registra todo movimiento (RF-NUC-05): inicios y cierres de sesión, bloqueos y cada cambio de datos, con
+quién lo hizo y sobre quién. Se consulta en Configuración › Bitácora, o en `GET /api/v1/nucleo/bitacora`, con el
+permiso Ver la bitácora.
 
-Para móvil: `pnpm tauri android init` / `pnpm tauri ios init` (iOS requiere macOS con Xcode).
+Para móvil: `pnpm tauri android init` / `pnpm tauri ios init` (iOS requiere macOS con Xcode). Las apps nativas llegan
+después de la V2; la V1 es solo web.
 
 ## Integración continua
 
 Cada PR y cada push a `main` corren `.github/workflows/ci.yml`: build sin advertencias, migraciones de cada módulo en
 una base vacía, pruebas contra PostgreSQL 17 con el rol `zurqen_app`, reglas de dependencia entre módulos y capas,
 cobertura y pruebas de mutación con mínimo de 80 % (los reportes quedan como artefactos de la ejecución), contrato
-OpenAPI y tipos del frontend al día, lint y auditoría de dependencias. Dependabot propone actualizaciones cada semana; la plantilla de PR trae la lista
-de autorrevisión de la Definition of Done.
+OpenAPI y tipos del frontend al día, lint y auditoría de dependencias. Dependabot propone actualizaciones cada semana; la
+[plantilla de PR](.github/pull_request_template.md) trae la lista de autorrevisión de la Definition of Done.
+
+Antes de abrir un PR, lo mismo que revisa CI:
+
+```bash
+dotnet build backend -warnaserror && backend/herramientas/migraciones.sh verificar && backend/herramientas/cobertura.sh
+pnpm --dir frontend build && pnpm --dir frontend lint && pnpm --dir frontend test:cobertura
+```
+
+Las pruebas de mutación tardan más; córrelas al cerrar el PR (`cd backend && dotnet stryker`,
+`pnpm --dir frontend test:mutaciones`).

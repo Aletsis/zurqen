@@ -130,5 +130,24 @@ internal static class UsuariosEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        g.MapPost("/{id:guid}/restablecer-segundo-factor", async (
+                Guid id,
+                IManejador<RestablecerSegundoFactorDeUsuario, UsuarioDeEmpresaDto> manejador,
+                CancellationToken ct) =>
+            (await manejador.ManejarAsync(new RestablecerSegundoFactorDeUsuario(id), ct)).AHttp(TypedResults.Ok))
+            .WithName("RestablecerSegundoFactorDeUsuario")
+            .WithSummary("Quita el segundo factor de la persona y cierra sus sesiones.")
+            .WithDescription(
+                "Para quien perdió el teléfono y sus códigos de recuperación. Si su función lo exige, al entrar tendrá "
+                + "que activarlo de nuevo. Sin segundo factor activo no cambia nada. Responde 422 si la persona está "
+                + "desactivada, si es quien lo pide, si es de Dirección y quien lo pide no, o si también pertenece a "
+                + "otra empresa (se restablece desde la consola). Queda en la bitácora.")
+            .Produces<UsuarioDeEmpresaDto>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
     }
 }

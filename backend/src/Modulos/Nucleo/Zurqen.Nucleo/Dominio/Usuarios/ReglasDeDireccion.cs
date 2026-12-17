@@ -62,11 +62,21 @@ public static class ReglasDeDireccion
     /// <summary>
     /// Una contraseña temporal da acceso a la cuenta: a una persona de Dirección solo se la genera alguien de Dirección.
     /// </summary>
-    public static Resultado PuedeRestablecerContrasena(SituacionDeDireccion direccion, Guid quienId, Membresia persona)
+    public static Resultado PuedeRestablecerContrasena(SituacionDeDireccion direccion, Guid quienId, Membresia persona) =>
+        PuedeRestablecer(direccion, quienId, persona, MensajesDeUsuarios.NoPuedesRestablecerTuContrasena);
+
+    /// <summary>
+    /// Quitar el segundo factor debilita la cuenta (RF-NUC-02; S1, PR 8): las mismas reglas que la contraseña.
+    /// </summary>
+    public static Resultado PuedeRestablecerSegundoFactor(SituacionDeDireccion direccion, Guid quienId, Membresia persona) =>
+        PuedeRestablecer(direccion, quienId, persona, MensajesDeUsuarios.NoPuedesRestablecerTuSegundoFactor);
+
+    private static Resultado PuedeRestablecer(
+        SituacionDeDireccion direccion, Guid quienId, Membresia persona, string siEsQuienLoPide)
     {
         if (persona.UsuarioId == quienId)
         {
-            return new ErrorDeRegla(MensajesDeUsuarios.NoPuedesRestablecerTuContrasena);
+            return new ErrorDeRegla(siEsQuienLoPide);
         }
 
         if (!persona.Activa)

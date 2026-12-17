@@ -377,6 +377,7 @@ public sealed class CambiarContrasenaManejadorTests
     private readonly UsuariosEnMemoria usuarios = new();
     private readonly AutenticadorFalso autenticador = new();
     private readonly UnidadDeTrabajoFalsa unidad = new();
+    private readonly BitacoraEnMemoria bitacora = new();
     private readonly Usuario usuario = Crear.Usuario(contrasena: Actual);
     private readonly Guid empresaId = Guid.CreateVersion7();
 
@@ -386,7 +387,7 @@ public sealed class CambiarContrasenaManejadorTests
         Guid? usuarioId = null, bool sinUsuario = false, bool sinEmpresa = false, UnidadDeTrabajoFalsa? otra = null)
     {
         var contexto = new ContextoFijo(sinEmpresa ? null : empresaId, sinUsuario ? null : usuarioId ?? usuario.Id);
-        return new(contexto, contexto, usuarios, new ContrasenasFalsas(), otra ?? unidad, autenticador);
+        return new(contexto, contexto, usuarios, new ContrasenasFalsas(), bitacora, otra ?? unidad, autenticador);
     }
 
     [Fact]
@@ -403,6 +404,10 @@ public sealed class CambiarContrasenaManejadorTests
         Assert.NotEqual(sello, usuario.SelloDeSeguridad);
         Assert.Equal(1, unidad.Guardados);
         Assert.Equal([(usuario, empresaId)], autenticador.Abiertas);
+        Assert.Equal(
+            [new RegistroPedido("usuario.contrasena-cambiada", "usuario", usuario.Id,
+                """{"temporal":true}""", """{"temporal":false}""", null)],
+            bitacora.Registros);
     }
 
     [Theory]
@@ -416,6 +421,7 @@ public sealed class CambiarContrasenaManejadorTests
 
         Assert.Equal(["La contraseña actual no es correcta."], error.Errores["contrasenaActual"]);
         Assert.Equal(0, unidad.Guardados);
+        Assert.Empty(bitacora.Registros);
     }
 
     [Fact]
@@ -468,14 +474,53 @@ public sealed class CambiarContrasenaManejadorTests
 
 public sealed class CerrarSesionManejadorTests
 {
-    [Fact]
-    public async Task Cierra_la_sesion_del_navegador()
-    {
-        var autenticador = new AutenticadorFalso();
+    private readonly AutenticadorFalso autenticador = new();
+    private readonly BitacoraEnMemoria bitacora = new();
+    private readonly Guid usuarioId = Guid.CreateVersion7();
 
-        var resultado = await new CerrarSesionManejador(autenticador).ManejarAsync(new CerrarSesion(), default);
+    private CerrarSesionManejador Manejador(Guid? empresa, Guid? usuario, UnidadDeTrabajoFalsa unidad)
+    {
+        var contexto = new ContextoFijo(empresa, usuario);
+        return new CerrarSesionManejador(autenticador, contexto, contexto, bitacora, unidad);
+    }
+
+    [Fact]
+    public async Task Cierra_la_sesion_del_navegador_y_lo_registra()
+    {
+        var unidad = new UnidadDeTrabajoFalsa();
+
+        var resultado = await Manejador(Guid.CreateVersion7(), usuarioId, unidad)
+            .ManejarAsync(new CerrarSesion(), default);
 
         Assert.Same(SinContenido.Valor, resultado.Valor);
+        Assert.Equal(1, autenticador.Cerradas);
+        Assert.Equal([new RegistroPedido("sesion.cerrada", "usuario", usuarioId, null, null, null)], bitacora.Registros);
+        Assert.Equal(1, unidad.Guardados);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task Sin_sesion_completa_cierra_sin_registrar(bool conEmpresa, bool conUsuario)
+    {
+        var unidad = new UnidadDeTrabajoFalsa();
+
+        await Manejador(conEmpresa ? Guid.CreateVersion7() : null, conUsuario ? usuarioId : null, unidad)
+            .ManejarAsync(new CerrarSesion(), default);
+
+        Assert.Equal(1, autenticador.Cerradas);
+        Assert.Empty(bitacora.Registros);
+        Assert.Equal(0, unidad.Guardados);
+    }
+
+    [Fact]
+    public async Task Si_no_se_pudo_registrar_la_sesion_se_cierra_de_todos_modos()
+    {
+        var resultado = await Manejador(Guid.CreateVersion7(), usuarioId,
+                new UnidadDeTrabajoFalsa(new ErrorDeConflicto("falló")))
+            .ManejarAsync(new CerrarSesion(), default);
+
+        Assert.True(resultado.EsExito);
         Assert.Equal(1, autenticador.Cerradas);
     }
 }

@@ -1,6 +1,7 @@
 # Arquitectura y plan de sprints
 
-> Copia en Markdown del documento de diseño (15 de diciembre de 2026). Índice: [docs/](README.md).
+> Parte del documento de diseño del 15 de diciembre de 2026 y se actualiza con cada PR que cambia un requisito o una
+> decisión. Índice: [docs/](README.md).
 
 15 de diciembre de 2026 · Alexis Barron Luna
 
@@ -100,7 +101,9 @@ frontend/src/
     facturacion/
     impuestos/
     contabilidad/   (V2)
-    configuracion/  Empresa, usuarios, series, CSD, e.firma
+    configuracion/  Empresa, usuarios, funciones y permisos, bitácora, series, CSD, e.firma
+    inicio/         Pantalla de inicio
+  pruebas/          Ayudas de Vitest compartidas
   App.tsx           Rutas y layout
 ```
 
@@ -108,7 +111,7 @@ Desde el Sprint 1 el Núcleo vive en `Modulos/Nucleo`, con sus tablas en el esqu
 
 **Pendiente:** la tabla outbox y su entrega en el Worker se construyen con el primer evento que tenga consumidor (`EmpresaCreada` o `CfdiTimbrado` hacia Impuestos). Hasta entonces, el Worker solo compone módulos y ejecuta comandos de consola.
 
-**Bitácora (S1, PR 5):** los módulos registran acciones sensibles con `IBitacora.Registrar` de `Zurqen.Nucleo.Contratos`, antes de guardar el cambio; quién, desde qué IP y cuándo salen del contexto de la petición. El registro se agrega al `NucleoDbContext`, así que en el Núcleo se guarda en la misma transacción que el cambio. Los datos de `antes` y `despues` que lleven secretos se pasan como tipos con nombre y esas propiedades se marcan con `[Secreto]`.
+**Bitácora (S1, PR 5; todo movimiento desde el PR 8):** cada caso de uso que cambia datos registra el movimiento con `IBitacora.Registrar` de `Zurqen.Nucleo.Contratos`, antes de guardar el cambio; quién, desde qué IP y cuándo salen del contexto de la petición. El registro se agrega al `NucleoDbContext`, así que en el Núcleo se guarda en la misma transacción que el cambio. Los datos de `antes` y `despues` que lleven secretos se pasan como tipos con nombre y esas propiedades se marcan con `[Secreto]`.
 
 **Pendiente para el S2:** el primer módulo con DbContext propio que registre en la bitácora (Fiscal, con el alta de CSD y e.firma) necesita que su cambio y el registro compartan transacción: el `NucleoDbContext` de la petición debe usar la conexión y la transacción del contexto de ese módulo (`Database.UseTransaction`), detrás de una unidad de trabajo común. Se diseña en ese PR, con una prueba de que una transacción revertida en Fiscal no deja registro.
 
@@ -126,7 +129,7 @@ Estas reglas aplican a todo módulo desde el Sprint 1; una regla que se rompe se
 | API | REST en `/api/v1/<modulo>/<recurso>`, errores con ProblemDetails (RFC 9457), paginación por cursor, enums como texto. Las operaciones que no deben repetirse (timbrar, registrar pago) exigen el encabezado `Idempotency-Key`. |
 | Contrato frontend | El cliente TypeScript se genera desde `/openapi/v1.json` en cada build; nadie escribe tipos de la API a mano. |
 | Validación | Errores de entrada y de reglas de negocio regresan como resultado (400/409/422), no como excepción. Las excepciones son para fallas inesperadas. |
-| Pruebas | Dominio: unitarias. Persistencia y RLS: integración con PostgreSQL real. Arquitectura: NetArchTest. CFDI: validación contra XSD del SAT y sandbox del PAC. Flujos críticos de punta a punta: Playwright. Mínimo en CI (RNF-MAN-02): 80 % de cobertura de líneas y ramas, y 80 % de mutantes detectados (Stryker.NET y StrykerJS). |
+| Pruebas | Dominio: unitarias. Persistencia y RLS: integración con PostgreSQL real. Arquitectura: NetArchTest. CFDI: validación contra XSD del SAT y sandbox del PAC. Flujos críticos de punta a punta: Playwright (todavía sin configurar). Mínimo en CI (RNF-MAN-02): 80 % de cobertura de líneas y ramas, y 80 % de mutantes detectados (Stryker.NET y StrykerJS). |
 | Git | Trunk-based: ramas cortas `feat/<modulo>-<tema>` o `fix/...`, PR con autorrevisión y CI en verde para entrar a `main`. Mensajes de commit en español, en imperativo. |
 | CI | Por PR: build, pruebas, lint y migraciones contra una base vacía. En `main`: despliegue al servidor propio tras aprobar el sprint. |
 | Secretos | Nunca en el repositorio. Local: `dotnet user-secrets`. Servidor propio: variables de entorno del servicio, legibles solo por su usuario. Nube: gestor de secretos. |

@@ -55,6 +55,8 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IBitacoraRepositorio, BitacoraRepositorioEf>();
         servicios.AddScoped<BitacoraDeSesion>();
         servicios.AddScoped<IManejador<ListarBitacora, Pagina<RegistroDeBitacoraDto>>, ListarBitacoraManejador>();
+        servicios.AddScoped<IManejador<ObtenerFiltrosDeBitacora, FiltrosDeBitacoraDto>,
+            ObtenerFiltrosDeBitacoraManejador>();
 
         servicios.AgregarAutenticacion();
         servicios.AddScoped<IEmpresasRepositorio, EmpresasRepositorioEf>();
@@ -87,6 +89,8 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IManejador<DesactivarUsuario, UsuarioDeEmpresaDto>, DesactivarUsuarioManejador>();
         servicios.AddScoped<IManejador<RestablecerContrasenaDeUsuario, ContrasenaTemporalDto>,
             RestablecerContrasenaDeUsuarioManejador>();
+        servicios.AddScoped<IManejador<RestablecerSegundoFactorDeUsuario, UsuarioDeEmpresaDto>,
+            RestablecerSegundoFactorDeUsuarioManejador>();
 
         servicios.AddScoped<IAutenticadorTotp, AutenticadorTotp>();
         servicios.AddSingleton<ICodigosDeRecuperacion, CodigosDeRecuperacionAleatorios>();

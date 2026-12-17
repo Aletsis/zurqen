@@ -9,7 +9,7 @@
 
 Al cerrar el S1, cada persona de la empresa entra a ZURQEN desde el navegador con su correo, su contraseña y, si su
 función lo exige, un segundo factor. Solo ve y hace lo que permiten sus funciones, y Dirección puede ajustar qué permite
-cada función. Las acciones sensibles quedan en una bitácora que nadie puede editar. Por dentro, el código queda
+cada función. Todo movimiento queda en una bitácora que nadie puede editar. Por dentro, el código queda
 organizado como monolito modular, con las reglas de dependencia verificadas en CI y sin secretos en el repositorio:
 la base que el S2 pide en sus "Entradas del S1".
 
@@ -324,6 +324,38 @@ Decisiones al implementarlo:
   desde aquí.
 - Pruebas: 403 sin el permiso, que la persona restablecida tenga que activarlo de nuevo si su función lo exige, y el
   registro en la bitácora.
+
+Decisiones al implementarlo:
+
+- **Un solo caso de uso para la consola y la pantalla.** `QuitarSegundoFactor` quita el autenticador y los códigos de
+  recuperación, renueva el sello (cierra sus sesiones) y registra `segundo-factor.restablecido` con antes y después.
+  El comando lo usa con un correo y la empresa de su primera membresía activa (origen `Consola`);
+  `POST /usuarios/{id}/restablecer-segundo-factor` lo usa con la empresa activa (origen `Web`, con persona e IP).
+- **Las reglas de restablecer la contraseña** (PR 7), porque quitar el segundo factor también debilita la cuenta: nadie
+  se lo restablece a sí mismo (debe usar un código de recuperación o pedírselo a otra persona), ni a alguien
+  desactivado, y a una persona de Dirección solo se lo quita alguien de Dirección (422). Como el segundo factor es uno
+  para todas las empresas de la persona, a quien también pertenece a otra empresa solo se le restablece con el comando.
+  Sin segundo factor activo no cambia nada ni se registra. La respuesta es la persona actualizada.
+- La pantalla ofrece "Restablecer segundo factor" solo a otra persona que lo tiene activo, y pide confirmarlo.
+- **`GET /bitacora/filtros`** regresa las personas de la empresa (activas o no, por nombre) y las acciones que ya hay
+  en la bitácora. Exige `VerBitacora` y no `AdministrarUsuarios`: Administración revisa la bitácora sin administrar
+  personas. Las acciones salen de los registros, así que las de otros módulos aparecen sin que el Núcleo las conozca.
+- **Todo movimiento va a la bitácora** (cambio de requisito del 16 de diciembre, aplicado en RF-NUC-05): antes solo se
+  registraban las acciones sensibles. Se agregan `empresa.creada` (comando `crear-empresa-inicial`, con los datos de la
+  empresa y su persona de Dirección), `serie.creada`, `segundo-factor.activacion-iniciada` (sin la clave),
+  `usuario.contrasena-cambiada` (la persona cambió la suya, incluida la temporal), `sesion.cerrada` y
+  `usuario.contrasena-restablecida` también desde el comando `restablecer-contrasena`, que ahora, como
+  `restablecer-segundo-factor`, exige una membresía activa para tener dónde registrarlo. Las consultas no se
+  registran. `sesion.cerrada` solo se registra con la sesión completa (persona y empresa); si no se pudo guardar, la
+  sesión se cierra de todos modos. Los intentos fallidos que no llegan a bloquear la cuenta siguen sin registrarse.
+- **Sobre quién fue la acción** (hallazgo de la prueba en el navegador del 16 de diciembre): cada registro cuya
+  entidad es `usuario` trae `personaAfectada` (id, nombre y correo, o solo el id si ya no es visible en la empresa), y
+  la pantalla muestra "Sobre <persona>" cuando no es quien la hizo; así "Segundo factor restablecido" dice a quién se lo
+  quitaron. El filtro por persona trae lo que hizo y lo que se hizo sobre ella.
+- La pantalla nombra en español las acciones que conoce (`ACCIONES_DE_BITACORA` en `textos.ts`) y muestra la clave de
+  las demás; cada módulo agrega las suyas al llegar. Las fechas se eligen por día completo en la hora local: "hasta"
+  incluye ese día, así que se manda la medianoche del día siguiente (el API no la incluye). El antes y el después se
+  muestran como JSON bajo "Ver el cambio".
 
 ## Lista de verificación de cada PR
 

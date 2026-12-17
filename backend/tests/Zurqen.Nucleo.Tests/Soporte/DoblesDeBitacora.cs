@@ -52,4 +52,19 @@ internal sealed class BitacoraRepositorioFalso : IBitacoraRepositorio
         Consultado = (filtro, pagina);
         return Task.FromResult<IReadOnlyList<RegistroConUsuario>>(Registros.Take(pagina.CantidadALeer).ToList());
     }
+
+    public List<PersonaDeLaBitacora> Personas { get; } = [];
+
+    public List<string> Acciones { get; } = [];
+
+    public Guid? EmpresaConsultada { get; private set; }
+
+    public Task<IReadOnlyList<PersonaDeLaBitacora>> ListarPersonasAsync(Guid empresaId, CancellationToken ct)
+    {
+        EmpresaConsultada = empresaId;
+        return Task.FromResult<IReadOnlyList<PersonaDeLaBitacora>>(Personas);
+    }
+
+    public Task<IReadOnlyList<string>> ListarAccionesAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<string>>(Acciones);
 }

@@ -3,6 +3,8 @@ using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.Funciones;
 using Zurqen.Nucleo.Aplicacion.Sesion;
+using Zurqen.Nucleo.Contratos.Bitacora;
+using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
@@ -22,6 +24,16 @@ public sealed record CrearEmpresaInicial(
     string? Correo,
     string? Nombre);
 
+/// <summary>La empresa recién creada y su persona de Dirección, para la bitácora (RF-NUC-05). Sin la contraseña.</summary>
+public sealed record EmpresaEnBitacora(
+    string Rfc,
+    string RazonSocial,
+    string RegimenFiscal,
+    string CodigoPostal,
+    PersonaDeDireccionEnBitacora Direccion);
+
+public sealed record PersonaDeDireccionEnBitacora(Guid Id, string Nombre, string Correo);
+
 public sealed record EmpresaInicialCreada(Guid EmpresaId, Guid UsuarioId, string Correo, string ContrasenaTemporal);
 
 public sealed class CrearEmpresaInicialManejador(
@@ -32,6 +44,7 @@ public sealed class CrearEmpresaInicialManejador(
     IActivacionDeEmpresa activacion,
     IContrasenas contrasenas,
     IGeneradorDeContrasenas generador,
+    IBitacora bitacora,
     IUnidadDeTrabajo unidadDeTrabajo)
     : IManejador<CrearEmpresaInicial, EmpresaInicialCreada>
 {
@@ -64,6 +77,16 @@ public sealed class CrearEmpresaInicialManejador(
 
         usuarios.Agregar(usuario.Valor);
         membresias.Agregar(membresia);
+        var e = empresa.Valor;
+        var u = usuario.Valor;
+        bitacora.Registrar(
+            AccionesDelNucleo.EmpresaCreada,
+            AccionesDelNucleo.EntidadEmpresa,
+            e.Id,
+            null,
+            new EmpresaEnBitacora(
+                e.Rfc, e.RazonSocial, e.RegimenFiscal, e.CodigoPostal,
+                new PersonaDeDireccionEnBitacora(u.Id, u.Nombre, u.Correo.Valor)));
 
         var guardado = await unidadDeTrabajo.GuardarCambiosAsync(ct);
         return guardado.Error switch

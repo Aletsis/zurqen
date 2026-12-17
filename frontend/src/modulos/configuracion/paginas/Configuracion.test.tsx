@@ -4,7 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
 import { matrizDePrueba } from '../../../pruebas/permisos.ts'
 import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
-import { listarFuncionesAsignables, listarUsuarios, obtenerPermisos } from '../api.ts'
+import {
+  listarBitacora,
+  listarFuncionesAsignables,
+  listarUsuarios,
+  obtenerFiltrosDeBitacora,
+  obtenerPermisos,
+} from '../api.ts'
 import Configuracion from './Configuracion.tsx'
 
 vi.mock('../api.ts', () => ({
@@ -12,6 +18,8 @@ vi.mock('../api.ts', () => ({
   cambiarPermisos: vi.fn(),
   listarUsuarios: vi.fn(),
   listarFuncionesAsignables: vi.fn(),
+  listarBitacora: vi.fn(),
+  obtenerFiltrosDeBitacora: vi.fn(),
 }))
 
 const renderEn = (ruta: string, estado = conSesion()) =>
@@ -30,15 +38,18 @@ describe('Configuracion', () => {
     vi.mocked(obtenerPermisos).mockReset().mockResolvedValue(matrizDePrueba())
     vi.mocked(listarUsuarios).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
     vi.mocked(listarFuncionesAsignables).mockReset().mockResolvedValue([])
+    vi.mocked(listarBitacora).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
+    vi.mocked(obtenerFiltrosDeBitacora).mockReset().mockResolvedValue({ personas: [], acciones: [] })
   })
 
-  it('a Dirección le muestra Usuarios, Funciones y permisos y lo que llega después', () => {
+  it('a Dirección le muestra Usuarios, Funciones y permisos, Bitácora y lo que llega después', () => {
     renderEn('/configuracion')
 
     expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
     expect(screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
       ['Usuarios', '/configuracion/usuarios'],
       ['Funciones y permisos', '/configuracion/permisos'],
+      ['Bitácora', '/configuracion/bitacora'],
     ])
     expect(
       screen.getByText('Datos de la empresa, series de folios, CSD, e.firma y logotipo llegan en los sprints S1 y S2.'),
@@ -95,5 +106,21 @@ describe('Configuracion', () => {
     renderEn('/configuracion/no-existe')
 
     expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
+  })
+
+  it('con solo VerBitacora muestra y abre la Bitácora (RF-NUC-05)', async () => {
+    renderEn('/configuracion', conSesion({ permisos: ['VerBitacora'] }))
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Bitácora'])
+    screen.getByRole('link', { name: 'Bitácora' }).click()
+
+    expect(await screen.findByRole('heading', { name: 'Bitácora' })).toBeInTheDocument()
+    expect(listarBitacora).toHaveBeenCalled()
+  })
+
+  it('sin VerBitacora, ir directo a la Bitácora regresa a Configuración', () => {
+    renderEn('/configuracion/bitacora', conSesion({ permisos: ['AdministrarUsuarios'] }))
+
+    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
+    expect(listarBitacora).not.toHaveBeenCalled()
   })
 })

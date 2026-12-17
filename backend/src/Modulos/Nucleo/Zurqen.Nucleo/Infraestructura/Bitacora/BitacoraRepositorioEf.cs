@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
+using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Infraestructura.Datos;
 
 namespace Zurqen.Nucleo.Infraestructura.Bitacora;
@@ -13,7 +14,8 @@ public sealed class BitacoraRepositorioEf(NucleoDbContext db) : IBitacoraReposit
         var registros = db.Bitacora.AsNoTracking();
         if (filtro.UsuarioId is { } usuarioId)
         {
-            registros = registros.Where(r => r.UsuarioId == usuarioId);
+            registros = registros.Where(r => r.UsuarioId == usuarioId
+                || (r.Entidad == AccionesDelNucleo.EntidadUsuario && r.EntidadId == usuarioId));
         }
 
         if (filtro.Accion is { } accion)
@@ -41,10 +43,43 @@ public sealed class BitacoraRepositorioEf(NucleoDbContext db) : IBitacoraReposit
                 from r in registros
                 join u in db.Usuarios on r.UsuarioId equals u.Id into usuarios
                 from u in usuarios.DefaultIfEmpty()
+                join a in db.Usuarios
+                    on new { Id = r.EntidadId, Entidad = r.Entidad }
+                    equals new { Id = (Guid?)a.Id, Entidad = AccionesDelNucleo.EntidadUsuario } into afectadas
+                from a in afectadas.DefaultIfEmpty()
                 orderby r.Id descending
-                select new { Registro = r, Nombre = u == null ? null : u.Nombre, Correo = u == null ? null : u.Correo })
+                // Stryker disable Conditional : mutantes equivalentes; en el LEFT JOIN de SQL la columna ya es NULL sin
+                // fila, y el "== null" solo existe para el análisis de nulos de C#.
+                select new
+                {
+                    Registro = r,
+                    Nombre = u == null ? null : u.Nombre,
+                    Correo = u == null ? null : u.Correo,
+                    NombreAfectada = a == null ? null : a.Nombre,
+                    CorreoAfectada = a == null ? null : a.Correo,
+                })
+                // Stryker restore Conditional
             .Take(pagina.CantidadALeer)
             .ToListAsync(ct);
-        return leidos.Select(l => new RegistroConUsuario(l.Registro, l.Nombre, l.Correo?.Valor)).ToList();
+        return leidos
+            .Select(l => new RegistroConUsuario(
+                l.Registro, l.Nombre, l.Correo?.Valor, l.NombreAfectada, l.CorreoAfectada?.Valor))
+            .ToList();
     }
+
+    public async Task<IReadOnlyList<PersonaDeLaBitacora>> ListarPersonasAsync(Guid empresaId, CancellationToken ct)
+    {
+        // RLS de membresías también deja ver las propias en otras empresas: se filtra por la empresa activa.
+        var leidas = await (
+                from m in db.Membresias.AsNoTracking()
+                join u in db.Usuarios.AsNoTracking() on m.UsuarioId equals u.Id
+                where m.EmpresaId == empresaId
+                orderby u.Nombre, u.Id
+                select new { u.Id, u.Nombre, u.Correo })
+            .ToListAsync(ct);
+        return leidas.Select(p => new PersonaDeLaBitacora(p.Id, p.Nombre, p.Correo.Valor)).ToList();
+    }
+
+    public async Task<IReadOnlyList<string>> ListarAccionesAsync(CancellationToken ct) =>
+        await db.Bitacora.AsNoTracking().Select(r => r.Accion).Distinct().OrderBy(a => a).ToListAsync(ct);
 }

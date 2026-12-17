@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { useSesion } from '../../../compartido/sesion/contexto.ts'
 import { type Permiso, tieneAlguno } from '../../../compartido/sesion/permisos.ts'
 import { CONFIGURACION } from '../textos.ts'
+import Bitacora from './Bitacora.tsx'
 import FuncionesYPermisos from './FuncionesYPermisos.tsx'
 import Usuarios from './Usuarios.tsx'
 
@@ -29,6 +30,13 @@ const SECCIONES: readonly Seccion[] = [
     descripcion: 'Qué puede hacer cada función en la empresa y a cuáles se exige segundo factor.',
     permisos: ['ConfigurarPermisos'],
     pagina: FuncionesYPermisos,
+  },
+  {
+    ruta: 'bitacora',
+    nombre: 'Bitácora',
+    descripcion: 'Quién hizo qué y cuándo: cada entrada, salida y cambio de datos de la empresa.',
+    permisos: ['VerBitacora'],
+    pagina: Bitacora,
   },
 ]
 

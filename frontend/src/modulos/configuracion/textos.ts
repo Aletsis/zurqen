@@ -8,3 +8,26 @@ export const CONFIGURACION = {
 
 /** Ayuda de una casilla con candado en Funciones y permisos (S1, D5). */
 export const CANDADO = 'Con candado: Dirección siempre lo conserva para que nadie quede fuera de ZURQEN.'
+
+/**
+ * Cómo se lee cada acción de la bitácora (RF-NUC-05). Una acción que no está aquí (por ejemplo, de un módulo nuevo) se
+ * muestra con su clave, así que agregarla al backend no rompe la pantalla.
+ */
+export const ACCIONES_DE_BITACORA: Readonly<Record<string, string>> = {
+  'sesion.iniciada': 'Inicio de sesión',
+  'sesion.cerrada': 'Cierre de sesión',
+  'sesion.cuenta-bloqueada': 'Cuenta bloqueada',
+  'segundo-factor.activacion-iniciada': 'Activación del segundo factor iniciada',
+  'segundo-factor.activado': 'Segundo factor activado',
+  'segundo-factor.restablecido': 'Segundo factor restablecido',
+  'permisos.cambiados': 'Permisos cambiados',
+  'usuario.creado': 'Persona dada de alta',
+  'usuario.funciones-cambiadas': 'Funciones cambiadas',
+  'usuario.desactivado': 'Persona desactivada',
+  'usuario.contrasena-restablecida': 'Contraseña restablecida',
+  'usuario.contrasena-cambiada': 'Contraseña cambiada',
+  'empresa.creada': 'Empresa dada de alta',
+  'serie.creada': 'Serie de folios creada',
+}
+
+export const nombreDeAccion = (accion: string) => ACCIONES_DE_BITACORA[accion] ?? accion

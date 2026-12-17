@@ -22,7 +22,35 @@ public sealed class ListarBitacoraManejadorTests
         var registro = RegistroDeBitacora.Crear(
             usuario, usuario is null ? OrigenDeRegistro.Consola : OrigenDeRegistro.Web, "sesion.iniciada", "usuario",
             usuario, antes, despues, usuario is null ? null : IPAddress.Parse("203.0.113.7")).Valor;
-        return new RegistroConUsuario(registro, nombre, correo);
+        return new RegistroConUsuario(registro, nombre, correo, nombre, correo);
+    }
+
+    private RegistroConUsuario Sobre(string entidad, Guid entidadId, string? nombre, string? correo) =>
+        new(
+            RegistroDeBitacora.Crear(
+                usuarioId, OrigenDeRegistro.Web, "segundo-factor.restablecido", entidad, entidadId, null, null, null).Valor,
+            "Ana López",
+            "ana@empresa.mx",
+            nombre,
+            correo);
+
+    [Fact]
+    public async Task Nombra_a_la_persona_afectada_solo_cuando_la_accion_es_sobre_un_usuario()
+    {
+        var beto = Guid.CreateVersion7();
+        var serie = Guid.CreateVersion7();
+        repositorio.Registros.AddRange([
+            Sobre(AccionesDelNucleo.EntidadUsuario, beto, "Beto Ruiz", "beto@empresa.mx"),
+            Sobre(AccionesDelNucleo.EntidadUsuario, beto, null, null),
+            Sobre(AccionesDelNucleo.EntidadSerie, serie, null, null),
+        ]);
+
+        var elementos = (await Manejador().ManejarAsync(new ListarBitacora(), default)).Valor.Elementos;
+
+        Assert.Equal(new UsuarioDeBitacoraDto(beto, "Beto Ruiz", "beto@empresa.mx"), elementos[0].PersonaAfectada);
+        Assert.Equal(new UsuarioDeBitacoraDto(beto, null, null), elementos[1].PersonaAfectada);
+        Assert.Null(elementos[2].PersonaAfectada);
+        Assert.Equal(new UsuarioDeBitacoraDto(usuarioId, "Ana López", "ana@empresa.mx"), elementos[2].Usuario);
     }
 
     [Fact]
@@ -39,6 +67,7 @@ public sealed class ListarBitacoraManejadorTests
         Assert.Equal(deAna.Registro.Id, ana.Id);
         Assert.Equal(deAna.Registro.CreadoEn, ana.Fecha);
         Assert.Equal(new UsuarioDeBitacoraDto(usuarioId, "Ana López", "ana@empresa.mx"), ana.Usuario);
+        Assert.Equal(ana.Usuario, ana.PersonaAfectada);
         Assert.Equal(OrigenDeRegistro.Web, ana.Origen);
         Assert.Equal(("sesion.iniciada", "usuario", (Guid?)usuarioId), (ana.Accion, ana.Entidad, ana.EntidadId));
         Assert.False(ana.Antes!.Value.GetProperty("activo").GetBoolean());
@@ -46,6 +75,7 @@ public sealed class ListarBitacoraManejadorTests
         Assert.Equal("203.0.113.7", ana.Ip);
         var consola = pagina.Elementos[1];
         Assert.Null(consola.Usuario);
+        Assert.Null(consola.PersonaAfectada);
         Assert.Equal(OrigenDeRegistro.Consola, consola.Origen);
         Assert.Null(consola.Antes);
         Assert.Null(consola.Despues);

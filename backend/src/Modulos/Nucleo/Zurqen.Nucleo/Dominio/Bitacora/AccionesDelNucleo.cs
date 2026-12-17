@@ -1,15 +1,22 @@
 namespace Zurqen.Nucleo.Dominio.Bitacora;
 
 /// <summary>
-/// Acciones que el Núcleo registra en la bitácora (RF-NUC-05). Las de otros módulos (CSD y e.firma en el S2, timbrado
+/// Acciones que el Núcleo registra en la bitácora (RF-NUC-05): todo movimiento que cambia datos o la sesión. Las de
+/// otros módulos (CSD y e.firma en el S2, timbrado
 /// en el S3, cancelación y pago de impuestos en el S5) las define cada módulo con el mismo formato.
 /// </summary>
 public static class AccionesDelNucleo
 {
     public const string SesionIniciada = "sesion.iniciada";
 
+    /// <summary>La persona salió con el botón Cerrar sesión (no se registra una cookie que solo venció).</summary>
+    public const string SesionCerrada = "sesion.cerrada";
+
     /// <summary>La cuenta quedó bloqueada por intentos fallidos de contraseña o de código (RNF-SEG-04).</summary>
     public const string CuentaBloqueada = "sesion.cuenta-bloqueada";
+
+    /// <summary>Se generó una clave nueva para la app; la anterior pendiente deja de servir. Nunca lleva la clave.</summary>
+    public const string ActivacionDelSegundoFactorIniciada = "segundo-factor.activacion-iniciada";
 
     public const string SegundoFactorActivado = "segundo-factor.activado";
 
@@ -26,11 +33,27 @@ public static class AccionesDelNucleo
     /// <summary>La persona perdió el acceso a la empresa y se cerraron sus sesiones.</summary>
     public const string UsuarioDesactivado = "usuario.desactivado";
 
-    /// <summary>Se generó una contraseña temporal para la persona; la contraseña nunca va en la bitácora.</summary>
+    /// <summary>
+    /// Se generó una contraseña temporal para la persona, desde Usuarios o con el comando de consola; la contraseña
+    /// nunca va en la bitácora.
+    /// </summary>
     public const string ContrasenaRestablecida = "usuario.contrasena-restablecida";
+
+    /// <summary>La persona cambió su propia contraseña (también al cambiar la temporal).</summary>
+    public const string ContrasenaCambiada = "usuario.contrasena-cambiada";
+
+    /// <summary>Alta de la empresa y de su primera persona de Dirección (comando crear-empresa-inicial).</summary>
+    public const string EmpresaCreada = "empresa.creada";
+
+    /// <summary>Alta de una serie de folios (RF-NUC-04).</summary>
+    public const string SerieCreada = "serie.creada";
 
     /// <summary>Entidad de las acciones de sesión, segundo factor y usuarios: la persona.</summary>
     public const string EntidadUsuario = "usuario";
+
+    public const string EntidadEmpresa = "empresa";
+
+    public const string EntidadSerie = "serie";
 
     /// <summary>Entidad de <see cref="PermisosCambiados"/>: los permisos de la empresa, que no tienen id propio.</summary>
     public const string EntidadPermisos = "permisos-de-funcion";

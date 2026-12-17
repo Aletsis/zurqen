@@ -29,11 +29,23 @@ internal static class BitacoraEndpoints
             .WithName("ListarBitacora")
             .WithSummary("Bitácora de la empresa activa, del registro más reciente al más antiguo.")
             .WithDescription(
-                "Filtros opcionales: usuario (id), accion (exacta, por ejemplo sesion.iniciada), desde (incluida) y "
+                "Filtros opcionales: usuario (id; lo que hizo la persona y lo que se hizo sobre ella), accion (exacta, por ejemplo sesion.iniciada), desde (incluida) y "
                 + "hasta (no incluida), en ISO 8601. Requiere el permiso VerBitacora.")
             .RequerirPermiso(Permiso.VerBitacora)
             .Produces<Pagina<RegistroDeBitacoraDto>>()
             .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        g.MapGet("/filtros", async (
+                IManejador<ObtenerFiltrosDeBitacora, FiltrosDeBitacoraDto> manejador,
+                CancellationToken ct) =>
+            (await manejador.ManejarAsync(new ObtenerFiltrosDeBitacora(), ct)).AHttp(TypedResults.Ok))
+            .WithName("ObtenerFiltrosDeBitacora")
+            .WithSummary("Personas de la empresa y acciones registradas, para filtrar la bitácora.")
+            .WithDescription("Requiere el permiso VerBitacora; no hace falta AdministrarUsuarios.")
+            .RequerirPermiso(Permiso.VerBitacora)
+            .Produces<FiltrosDeBitacoraDto>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
     }

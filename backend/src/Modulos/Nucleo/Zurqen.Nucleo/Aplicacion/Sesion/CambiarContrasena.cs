@@ -1,6 +1,8 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
+using Zurqen.Nucleo.Contratos.Bitacora;
+using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Dominio.Usuarios;
 
 namespace Zurqen.Nucleo.Aplicacion.Sesion;
@@ -13,6 +15,7 @@ public sealed class CambiarContrasenaManejador(
     IEmpresaActual empresaActual,
     IUsuariosRepositorio usuarios,
     IContrasenas contrasenas,
+    IBitacora bitacora,
     IUnidadDeTrabajo unidadDeTrabajo,
     IAutenticador autenticador)
     : IManejador<CambiarContrasena, SinContenido>
@@ -41,7 +44,14 @@ public sealed class CambiarContrasenaManejador(
             return ErrorDeValidacion.EnCampo("contrasenaNueva", "La contraseña nueva debe ser distinta de la actual.");
         }
 
+        var antes = new ContrasenaEnBitacora(usuario.DebeCambiarContrasena, usuario.BloqueadoHasta);
         usuario.CambiarContrasena(contrasenas.Cifrar(usuario, comando.ContrasenaNueva!));
+        bitacora.Registrar(
+            AccionesDelNucleo.ContrasenaCambiada,
+            AccionesDelNucleo.EntidadUsuario,
+            usuario.Id,
+            antes,
+            new ContrasenaEnBitacora(usuario.DebeCambiarContrasena, usuario.BloqueadoHasta));
         if ((await unidadDeTrabajo.GuardarCambiosAsync(ct)).Error is { } error)
         {
             return error;

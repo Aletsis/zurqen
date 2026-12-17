@@ -27,7 +27,7 @@ public static class CatalogoDePermisos
         new(Permiso.ConfigurarPermisos, UsuariosYSeguridad, "Configurar funciones y permisos",
             "Decidir qué puede hacer cada función y a cuál se le exige segundo factor."),
         new(Permiso.VerBitacora, UsuariosYSeguridad, "Ver la bitácora",
-            "Consultar quién hizo cada acción sensible, cuándo y desde dónde."),
+            "Consultar quién hizo cada movimiento en la empresa, cuándo y desde dónde."),
         new(Permiso.AdministrarSeries, Facturacion, "Administrar series de folios",
             "Crear series y consultar sus folios."),
         new(Permiso.VerFacturas, Facturacion, "Ver facturas",

@@ -10,6 +10,7 @@ import {
   listarFuncionesAsignables,
   listarUsuarios,
   restablecerContrasena,
+  restablecerSegundoFactor,
 } from '../api.ts'
 
 type Lista = { usuarios: UsuarioDeEmpresa[]; siguiente: string | null; funciones: FuncionAsignable[] }
@@ -20,7 +21,10 @@ type Carga = { tipo: 'cargando' } | { tipo: 'error'; mensaje: string } | ({ tipo
 type Temporal = { nombre: string; correo: string; contrasena: string }
 
 /** Qué está haciendo quien administra con una persona de la lista. */
-type Accion = { id: string; tipo: 'funciones'; elegidas: string[] } | { id: string; tipo: 'desactivar' }
+type Accion =
+  | { id: string; tipo: 'funciones'; elegidas: string[] }
+  | { id: string; tipo: 'desactivar' }
+  | { id: string; tipo: 'segundo-factor' }
 
 const SOLO_DIRECCION = 'Solo alguien de Dirección puede dar o quitar Dirección.'
 
@@ -153,6 +157,7 @@ function FormularioDeAlta(props: {
 /**
  * RF-NUC-03 y RF-NUC-05 (S1, PR 7): Configuración › Usuarios. Quien tiene AdministrarUsuarios da de alta personas con
  * una contraseña temporal que se muestra una sola vez, cambia sus funciones, las desactiva y restablece su contraseña.
+ * RF-NUC-02 (S1, PR 8): también quita el segundo factor de otra persona que perdió su teléfono.
  * El servidor revisa las reglas de Dirección; la pantalla solo evita ofrecer lo que de antemano no se puede.
  */
 export default function Usuarios() {
@@ -236,6 +241,15 @@ export default function Usuarios() {
     ejecutar(async () => {
       reemplazar(await desactivarUsuario(persona.id))
       setAviso(`${persona.nombre} ya no tiene acceso a la empresa y se cerraron sus sesiones.`)
+    })
+
+  const quitarSegundoFactor = (persona: UsuarioDeEmpresa) =>
+    ejecutar(async () => {
+      reemplazar(await restablecerSegundoFactor(persona.id))
+      setAviso(
+        `Se quitó el segundo factor de ${persona.nombre} y se cerraron sus sesiones. Si su función lo exige, tendrá ` +
+          'que activarlo de nuevo al entrar.',
+      )
     })
 
   const restablecer = (persona: UsuarioDeEmpresa) =>
@@ -410,6 +424,33 @@ export default function Usuarios() {
                 </div>
               )}
 
+              {editando?.tipo === 'segundo-factor' && (
+                <div className="persona-edicion" role="group" aria-label="Confirmar restablecer el segundo factor">
+                  <p>
+                    {persona.nombre} ya no podrá entrar con su app ni con sus códigos de recuperación y se cerrarán sus
+                    sesiones. Hazlo solo si perdió su teléfono y confirmaste que es quien lo pide.
+                  </p>
+                  <div className="acciones">
+                    <button
+                      type="button"
+                      className="boton peligro"
+                      disabled={ocupado}
+                      onClick={() => void quitarSegundoFactor(persona)}
+                    >
+                      Sí, restablecer
+                    </button>
+                    <button
+                      type="button"
+                      className="boton-secundario"
+                      disabled={ocupado}
+                      onClick={() => setAccion(null)}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {!editando && persona.activo && !intocable && (
                 <div className="acciones">
                   <button
@@ -433,6 +474,19 @@ export default function Usuarios() {
                       >
                         Restablecer contraseña
                       </button>
+                      {persona.segundoFactorActivo && (
+                        <button
+                          type="button"
+                          className="boton-secundario"
+                          disabled={ocupado}
+                          onClick={() => {
+                            limpiar()
+                            setAccion({ id: persona.id, tipo: 'segundo-factor' })
+                          }}
+                        >
+                          Restablecer segundo factor
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="boton-secundario"
