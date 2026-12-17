@@ -52,7 +52,7 @@ describe('Configuracion', () => {
       ['Bitácora', '/configuracion/bitacora'],
     ])
     expect(
-      screen.getByText('Datos de la empresa, series de folios, CSD, e.firma y logotipo llegan en los sprints S1 y S2.'),
+      screen.getByText('Datos de la empresa, series de folios, CSD, e.firma y logotipo llegan en el S2.'),
     ).toBeInTheDocument()
   })
 
