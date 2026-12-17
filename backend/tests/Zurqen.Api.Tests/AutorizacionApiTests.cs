@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Endpoints;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Contratos.Permisos;
@@ -59,6 +60,38 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
     private static bool EsPermisoExistente(string politica, IReadOnlySet<string> existentes) =>
         AutorizacionPorPermiso.PermisosDe(politica) is { } permisos
         && permisos.All(existentes.Contains);
+
+    /// <summary>RF-NUC-13: el host agrega <c>ModuloActivo:&lt;clave&gt;</c> a todo lo de un módulo que no es base.</summary>
+    [Fact]
+    public void Solo_las_rutas_de_los_modulos_que_no_son_base_exigen_que_esten_activos()
+    {
+        var manifiestos = fabrica.Services.GetRequiredService<ModulosCompuestos>().Manifiestos;
+        var endpoints = fabrica.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(e => e.RoutePattern.RawText!.StartsWith("/api/v1/", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.All(endpoints, e =>
+        {
+            var clave = e.RoutePattern.RawText!.Split('/')[3];
+            var manifiesto = Assert.Single(manifiestos, m => m.Clave == clave);
+            var exigeActivo = e.Metadata.GetOrderedMetadata<IAuthorizeData>()
+                .Any(a => a.Policy == AutorizacionPorModulo.PrefijoDePolitica + clave);
+            Assert.Equal(!manifiesto.EsBase, exigeActivo);
+        });
+    }
+
+    [Fact]
+    public void El_modulo_inactivo_se_explica_antes_que_el_permiso_que_falta()
+    {
+        using var alcance = fabrica.Services.CreateScope();
+        var manejadores = alcance.ServiceProvider.GetServices<IAuthorizationHandler>().Select(m => m.GetType()).ToList();
+
+        Assert.True(
+            manejadores.IndexOf(typeof(ManejadorDelSegundoFactor)) < manejadores.IndexOf(typeof(ManejadorDeModuloActivo))
+            && manejadores.IndexOf(typeof(ManejadorDeModuloActivo)) < manejadores.IndexOf(typeof(ManejadorDePermisos)),
+            string.Join(", ", manejadores.Select(m => m.Name)));
+    }
 
     [Fact]
     public void Las_series_exigen_administrar_series_y_la_bitacora_verla()

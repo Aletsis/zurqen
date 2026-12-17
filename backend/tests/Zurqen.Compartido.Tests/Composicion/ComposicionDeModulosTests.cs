@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +20,7 @@ public sealed class ComposicionDeModulosTests
         public void RegistrarServicios(IServiceCollection servicios, IConfiguration configuracion) =>
             Registrados.Add(manifiesto.Clave);
 
-        public void MapearEndpoints(IEndpointRouteBuilder rutas) => throw new NotSupportedException();
+        public void MapearEndpoints(IEndpointRouteBuilder rutas) => rutas.MapGet("/cosas", () => "ok");
     }
 
     private static ManifiestoDeModulo M(string clave, bool esBase = false, params string[] dependencias) =>
@@ -85,5 +87,24 @@ public sealed class ComposicionDeModulosTests
         Assert.Equal(
             "El permiso Timbrar está declarado más de una vez; los nombres de permiso son únicos en la plataforma.",
             ComposicionDeModulos.ProblemaConLosManifiestos([comercial, facturacion]));
+    }
+
+    [Fact]
+    public async Task Publica_cada_modulo_bajo_su_clave_y_exige_activo_el_que_no_es_base()
+    {
+        await using var app = WebApplication.CreateSlimBuilder().Build();
+
+        app.MapGroup("/api/v1").MapearModulos(
+            [new ModuloDePrueba(M("nucleo", esBase: true)), new ModuloDePrueba(M("comercial"))]);
+
+        var endpoints = ((IEndpointRouteBuilder)app).DataSources
+            .SelectMany(d => d.Endpoints)
+            .OfType<RouteEndpoint>()
+            .ToDictionary(
+                e => e.RoutePattern.RawText!,
+                e => e.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(a => a.Policy).ToList());
+        Assert.Equal(["/api/v1/nucleo/cosas", "/api/v1/comercial/cosas"], endpoints.Keys);
+        Assert.Empty(endpoints["/api/v1/nucleo/cosas"]);
+        Assert.Equal(["ModuloActivo:comercial"], endpoints["/api/v1/comercial/cosas"]);
     }
 }

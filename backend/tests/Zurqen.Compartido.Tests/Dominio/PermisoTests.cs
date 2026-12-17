@@ -26,7 +26,7 @@ public sealed class PermisoTests
         var json = JsonSerializer.Serialize(new[] { new Permiso("VerClientes") });
 
         Assert.Equal("[\"VerClientes\"]", json);
-        Assert.Equal([new Permiso("VerClientes")], JsonSerializer.Deserialize<Permiso[]>(json));
+        Assert.Equal([new Permiso("VerClientes")], JsonSerializer.Deserialize<Permiso[]>(json)!);
     }
 
     [Theory]

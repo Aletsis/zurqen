@@ -1,5 +1,8 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Zurqen.Compartido.Endpoints;
 
 namespace Zurqen.Compartido.Composicion;
 
@@ -29,6 +32,26 @@ public static class ComposicionDeModulos
 
         servicios.AddSingleton(new ModulosCompuestos(manifiestos));
         return servicios;
+    }
+
+    /// <summary>
+    /// Publica las rutas de cada módulo bajo <c>/&lt;clave&gt;</c> de <paramref name="v1"/>. Las de un módulo que no es base
+    /// exigen además que esté activo en la empresa (RF-NUC-13): una empresa sin el módulo recibe 403.
+    /// </summary>
+    public static IEndpointRouteBuilder MapearModulos(this IEndpointRouteBuilder v1, IEnumerable<IModulo> modulos)
+    {
+        foreach (var modulo in modulos)
+        {
+            var grupo = v1.MapGroup($"/{modulo.Manifiesto.Clave}");
+            if (!modulo.Manifiesto.EsBase)
+            {
+                grupo.RequerirModuloActivo(modulo.Manifiesto.Clave);
+            }
+
+            modulo.MapearEndpoints(grupo);
+        }
+
+        return v1;
     }
 
     /// <summary>

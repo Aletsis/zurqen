@@ -65,6 +65,9 @@ public static class MensajesDeModulos
 
     public static string NoExiste(string clave) => $"No existe el módulo {clave}.";
 
+    public static string Inactivo(string nombre) =>
+        $"El módulo {nombre} no está activo en esta empresa. Pide a Dirección que lo active en Configuración › Módulos.";
+
     public static string EsBase(string nombre) => $"{nombre} es un módulo base: siempre está activo.";
 
     public static string FaltanDependencias(string nombre, string faltan) =>

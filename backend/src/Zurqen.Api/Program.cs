@@ -87,12 +87,9 @@ app.MapGet("/health", async (NucleoDbContext db, CancellationToken ct) =>
     .Produces<EstadoDeSalud>()
     .Produces<EstadoDeSalud>(StatusCodes.Status503ServiceUnavailable);
 
-// Todo exige sesión salvo lo marcado con AllowAnonymous (política de respaldo del Núcleo, S1 D5).
-var v1 = app.MapGroup("/api/v1");
-foreach (var modulo in modulos)
-{
-    modulo.MapearEndpoints(v1.MapGroup($"/{modulo.Manifiesto.Clave}"));
-}
+// Todo exige sesión salvo lo marcado con AllowAnonymous (política de respaldo del Núcleo, S1 D5), y lo de un módulo
+// que no es base, que esté activo en la empresa (RF-NUC-13).
+app.MapGroup("/api/v1").MapearModulos(modulos);
 
 app.Run();
 
