@@ -1,12 +1,14 @@
 # ZURQEN
 
-CRM/ERP para empresas mexicanas: cotización, facturación CFDI 4.0 y contabilidad electrónica SAT.
+Plataforma de gestión para PyMEs mexicanas de distintos ramos, con módulos que cada empresa activa y varias sucursales:
+primero cotización, facturación CFDI 4.0, impuestos y contabilidad electrónica SAT; después punto de venta, pedidos,
+almacenes, RRHH y más.
 Diseño, arquitectura, plan de sprints, PRD y SRS: [`docs/`](docs/README.md). Reglas para escribir código:
 [`CLAUDE.md`](CLAUDE.md).
 
 **Estado (diciembre de 2026)**: sprint 1, acceso seguro. Ya funcionan el inicio de sesión con segundo factor, los
-usuarios con varias funciones, los permisos por función y la bitácora, en navegador. Los módulos Fiscal y Comercial
-llegan en el S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
+usuarios con varias funciones, los permisos por función y la bitácora, en navegador. Los módulos activables, las sucursales, Fiscal y
+Comercial llegan en el S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
 
 ## Contenido
 
@@ -95,16 +97,30 @@ dotnet user-secrets list --project src/Zurqen.Worker   # la misma cadena
 Las llaves de Data Protection (cifran la cookie de sesión y los tokens de Identity) van en la carpeta de
 `Zurqen:Llaves:Carpeta`. En desarrollo es opcional: sin ella se usa `~/.aspnet/DataProtection-Keys`.
 
+El modo de instalación (RNF-SEG-06) va en `Zurqen:Instalacion`: `Dedicada` (un solo dueño y sus empresas, como la V1)
+o `Compartida` (SaaS). En desarrollo, si falta, es `Dedicada`.
+
 ### Fuera de desarrollo
 
 La configuración llega por variables de entorno del servicio, legibles solo por su usuario
-(`ConnectionStrings__Zurqen`, `Zurqen__Llaves__Carpeta`). La API no arranca, y dice por qué, si:
+(`ConnectionStrings__Zurqen`, `Zurqen__Llaves__Carpeta`, `Zurqen__Instalacion`). La API no arranca, y dice por qué, si:
 
 - falta `Zurqen:Llaves:Carpeta`: sin ella las llaves se perderían al reiniciar y se cerrarían todas las sesiones.
   La carpeta queda fuera del repositorio y solo la lee el usuario del servicio (`chmod 700`), porque en Linux las llaves
   se guardan sin cifrar;
 - la cadena de conexión usa `postgres` o `zurqen_owner`, o no dice el usuario: la aplicación solo se conecta con
-  `zurqen_app`, que no puede saltarse el aislamiento entre empresas. El Worker hace la misma revisión del rol.
+  `zurqen_app`, que no puede saltarse el aislamiento entre empresas. El Worker hace la misma revisión del rol;
+- falta `Zurqen:Instalacion` o no es `Dedicada` ni `Compartida` (en cualquier entorno, si el valor no es ninguno de los
+  dos). El Worker tampoco arranca.
+
+La base guarda el modo con que arrancó la primera vez (`nucleo.instalacion`). Desde entonces, la API y el Worker no
+arrancan si la configuración dice otro, ni si no pueden leer la base para revisarlo. Para cambiarlo a propósito:
+
+```bash
+dotnet run --project backend/src/Zurqen.Worker -- cambiar-modo-de-instalacion --modo Compartida
+```
+
+y después se cambia `Zurqen:Instalacion` en la API y el Worker. El comando corre aunque el modo no coincida.
 
 Detrás del proxy HTTPS (S6), `Zurqen:ProxiesDeConfianza` lista sus IPs o redes (`Zurqen__ProxiesDeConfianza__0=10.0.0.5`).
 Solo de ellos se acepta `X-Forwarded-For`, así que la IP de la bitácora y del límite de peticiones es la del cliente;

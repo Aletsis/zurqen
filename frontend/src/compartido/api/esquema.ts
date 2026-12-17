@@ -20,6 +20,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nucleo/instalacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dice si en esta instalación se puede entrar con nombre de usuario.
+         * @description Público: la pantalla de inicio lo lee antes de que alguien entre, para la etiqueta del campo. Solo en una instalación dedicada se acepta nombre de usuario; en una compartida (SaaS) se entra con correo. Lo decide la configuración del servidor (Zurqen:Instalacion), nunca la petición.
+         */
+        get: operations["ObtenerInstalacion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/nucleo/sesion": {
         parameters: {
             query?: never;
@@ -457,6 +477,9 @@ export interface components {
         InicioDeSesionDto: {
             requiereSegundoFactor: boolean;
         };
+        InstalacionDto: {
+            aceptaNombreDeUsuario: boolean;
+        };
         JsonElement: unknown;
         MatrizDePermisosDto: {
             catalogo: components["schemas"]["PermisoDelCatalogoDto"][];
@@ -627,6 +650,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EstadoDeSalud"];
+                };
+            };
+        };
+    };
+    ObtenerInstalacion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstalacionDto"];
                 };
             };
         };

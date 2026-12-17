@@ -11,6 +11,12 @@ Este PRD resume el levantamiento de requerimientos del 15 de diciembre de 2026. 
 
 ZURQEN se construye primero para uso propio y después se ofrecerá a otras empresas como SaaS. La primera empresa es una persona física en RESICO que vende productos y servicios.
 
+**Visión de plataforma** (decisión del 17 de diciembre de 2026): ZURQEN será una plataforma de gestión para pequeñas y
+medianas empresas de distintos ramos, al estilo de Odoo. Cada empresa activa los módulos que necesita y puede operar
+con varias sucursales. La V1 y la V2 siguen resolviendo los problemas de la primera empresa, pero desde la V1 los
+módulos se activan por empresa y existen las sucursales, para que los módulos futuros (punto de venta, pedidos,
+almacenes, recursos humanos) se agreguen sin rehacer lo construido.
+
 **Situación actual**
 
 - Cotizan en Excel o Word.
@@ -54,9 +60,10 @@ Con un desarrollador de tiempo completo y la meta de facturar en 1 a 3 meses, el
 
 | Versión | Incluye |
 | --- | --- |
-| V1 (meta: 1 a 3 meses) | Acceso por usuario y función; empresa con CSD y e.firma guardados cifrados; clientes y catálogo de productos y servicios; cotización en PDF con logo y conversión a factura; CFDI de ingreso de contado (PUE) y a crédito (PPD) con complemento de pago, todo en pesos mexicanos; cancelación con el motivo del SAT; descarga automática del SAT de facturas de proveedores; control de impuestos (estimado de ISR e IVA, recordatorios, registro de pagos y alertas de faltantes) |
+| V1 (meta: 1 a 3 meses) | Acceso por usuario y función; módulos que cada empresa activa; sucursales con su código postal de expedición y sus series; empresa con CSD y e.firma guardados cifrados; clientes y catálogo de productos y servicios; cotización en PDF con logo y conversión a factura; CFDI de ingreso de contado (PUE) y a crédito (PPD) con complemento de pago, todo en pesos mexicanos; cancelación con el motivo del SAT; descarga automática del SAT de facturas de proveedores; control de impuestos (estimado de ISR e IVA, recordatorios, registro de pagos y alertas de faltantes) |
 | V2 | Contabilidad formal completa (catálogo de cuentas, pólizas, balanza, XML del SAT); reportes de ingresos contra gastos, cuentas por cobrar y por pagar, y flujo de efectivo |
-| Posterior | Factura global para público en general, anticipos, facturas recurrentes, apps de escritorio y móviles, migración a la nube, venta como SaaS |
+| Posterior | Factura global para público en general, anticipos, facturas recurrentes, apps de escritorio y móviles, migración a la nube, venta como SaaS; limitar personas a ciertas sucursales |
+| Módulos futuros (sin orden decidido) | Punto de venta, pedidos, almacenes e inventarios, compras, recursos humanos y nómina, Carta Porte, CRM de oportunidades |
 | No requerido | Envío de cotizaciones por correo, autorización de cotizaciones, seguimiento de estados de cotización, oportunidades de venta |
 
 Las notas de crédito no tienen versión asignada: casi no se hacen correcciones después de facturar.
@@ -71,7 +78,11 @@ Cada historia tiene un ID que el SRS usa para rastrear sus requisitos. El sprint
 | HU-NUC-02 | Como dirección quiero dar acceso a cada persona según sus funciones (ventas, administración, dirección), sabiendo que una persona puede tener varias | V1 | S1 |
 | HU-NUC-03 | Como administración quiero registrar la empresa con su CSD y su e.firma para facturar y descargar del SAT | V1 | S2 |
 | HU-NUC-04 | Como dirección quiero registrar el nombre completo y el número de empleado de cada persona para identificarla sin confusiones | V1 | S1 |
-| HU-NUC-05 | Como persona sin correo de la empresa quiero entrar con mi nombre de usuario cuando ZURQEN está instalado en un servidor de la empresa | V1 | Colchón antes del S3 |
+| HU-NUC-05 | Como persona sin correo de la empresa quiero entrar con mi nombre de usuario cuando ZURQEN está instalado en un servidor de la empresa | V1 | Colchón antes del S6 |
+| HU-NUC-06 | Como dirección quiero activar solo los módulos que usa mi negocio para que el menú y los permisos muestren solo lo que aplica | V1 | S2 |
+| HU-NUC-07 | Como dirección quiero registrar las sucursales de la empresa, cada una con su código postal de expedición y sus series de folios, para facturar desde cada una | V1 | S2 |
+| HU-NUC-08 | Como dirección quiero limitar a una persona a ciertas sucursales, eligiendo si solo no puede operar en las demás o si tampoco las ve, para que trabaje solo en las que le corresponden | Posterior | Con el primer módulo que opere por sucursal |
+| HU-NUC-09 | Como cliente del SaaS quiero contratar un paquete de módulos y agregar módulos sueltos con su costo para pagar solo lo que uso | Posterior | Al vender como SaaS |
 | HU-COM-01 | Como ventas quiero registrar clientes con sus datos fiscales para facturarles sin errores | V1 | S2 |
 | HU-COM-02 | Como ventas quiero un catálogo de productos y servicios con claves SAT para no recapturarlos al cotizar y facturar | V1 | S2 |
 | HU-COM-03 | Como ventas quiero generar una cotización en PDF con el logo de la empresa para entregarla al cliente | V1 | S4 |
@@ -103,6 +114,11 @@ La V1 se considera lista cuando la empresa deja de usar el portal del SAT para f
 
 **Decisiones tomadas en el levantamiento complementario**: la cancelación entra en la V1; se factura solo en pesos mexicanos; una persona puede tener varias funciones; ZURQEN se usará también desde fuera de la oficina, por internet.
 
+**Decisiones del 17 de diciembre de 2026**: ZURQEN será una plataforma de módulos activables por empresa, con soporte
+multisucursal; la activación y las sucursales entran en la V1 sin mover su fecha; los módulos futuros llegan después de
+la V2. Al limitar a una persona a ciertas sucursales se elige si solo no opera en las demás o tampoco las ve. El SaaS se
+cobrará por paquetes con cierta cantidad de módulos, más módulos adicionales con costo por módulo.
+
 **Preguntas abiertas** (se resuelven antes del sprint indicado)
 
 - [ ] Retenciones: ¿qué retenciones de ISR e IVA aplican al facturar a personas morales? Confirmar con el despacho antes de S3.
@@ -110,3 +126,5 @@ La V1 se considera lista cuando la empresa deja de usar el portal del SAT para f
 - [ ] Servidor propio: ¿quién se encarga de los respaldos y qué equipo se usará? Antes de S6.
 - [ ] Despacho externo: ¿trabajará dentro de ZURQEN o recibirá información exportada? Define el alcance de la V2. Antes de S7.
 - [ ] Metas numéricas de éxito (tiempos, porcentajes): por definir.
+- [ ] Módulos futuros: ¿qué ramos se atienden primero y en qué orden llegan punto de venta, pedidos, almacenes y RRHH? Antes de planear lo que sigue a la V2.
+- [ ] Paquetes del SaaS (HU-NUC-09): qué módulos incluye cada uno, sus precios y el de cada módulo adicional, si también limitan usuarios o timbres, y si cubren a una empresa o a todas las del mismo cliente. Antes de vender como SaaS.

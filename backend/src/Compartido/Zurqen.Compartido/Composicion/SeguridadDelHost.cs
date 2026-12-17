@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
+using Zurqen.Compartido.Dominio;
 
 namespace Zurqen.Compartido.Composicion;
 
@@ -54,6 +55,47 @@ public static class SeguridadDelHost
         {
             throw new InvalidOperationException(problema);
         }
+    }
+
+    /// <summary>Modo de instalación (RNF-SEG-06): <c>Dedicada</c> o <c>Compartida</c>.</summary>
+    public const string ClaveModoDeInstalacion = "Zurqen:Instalacion";
+
+    /// <summary>
+    /// Lee el modo de instalación de la configuración. Es obligatorio fuera de desarrollo; en desarrollo, si falta, es
+    /// <see cref="ModoDeInstalacion.Dedicada"/>, como la V1. Un valor que no es ninguno de los dos no sirve en ningún
+    /// entorno. Regresa el modo o por qué no se pudo leer.
+    /// </summary>
+    public static (ModoDeInstalacion? Modo, string? Problema) LeerModoDeInstalacion(
+        string? valor, IHostEnvironment entorno)
+    {
+        if (string.IsNullOrWhiteSpace(valor))
+        {
+            return entorno.IsDevelopment()
+                ? (ModoDeInstalacion.Dedicada, null)
+                : (null, $"Falta {ClaveModoDeInstalacion}: el modo de instalación, Dedicada (un solo dueño y sus "
+                    + "empresas) o Compartida (SaaS). Defínelo en la configuración del servidor; ZURQEN nunca lo "
+                    + "deduce de la petición.");
+        }
+
+        return ModosDeInstalacion.Interpretar(valor) is { } modo
+            ? (modo, null)
+            : (null, $"{ClaveModoDeInstalacion} vale \"{valor}\"; debe ser Dedicada o Compartida.");
+    }
+
+    /// <summary>
+    /// Detiene el arranque si el modo de instalación falta o no es válido, y lo registra como
+    /// <see cref="InstalacionConfigurada"/>. Que la base diga lo mismo lo revisa el Núcleo al arrancar.
+    /// </summary>
+    public static void ExigirModoDeInstalacion(this IHostApplicationBuilder builder)
+    {
+        var (modo, problema) =
+            LeerModoDeInstalacion(builder.Configuration[ClaveModoDeInstalacion], builder.Environment);
+        if (problema is not null)
+        {
+            throw new InvalidOperationException(problema);
+        }
+
+        builder.Services.AddSingleton(new InstalacionConfigurada(modo!.Value));
     }
 
     /// <summary>

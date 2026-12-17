@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.Funciones;
+using Zurqen.Nucleo.Aplicacion.Instalacion;
 using Zurqen.Nucleo.Aplicacion.Permisos;
 using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Series;
@@ -20,6 +22,7 @@ using Zurqen.Nucleo.Infraestructura.Bitacora;
 using Zurqen.Nucleo.Infraestructura.Datos;
 using Zurqen.Nucleo.Infraestructura.Empresas;
 using Zurqen.Nucleo.Infraestructura.Funciones;
+using Zurqen.Nucleo.Infraestructura.Instalacion;
 using Zurqen.Nucleo.Infraestructura.Permisos;
 using Zurqen.Nucleo.Infraestructura.Series;
 using Zurqen.Nucleo.Infraestructura.Usuarios;
@@ -43,6 +46,15 @@ public sealed class ModuloNucleo : IModulo
             NucleoDbContext.Esquema,
             sp.GetRequiredService<IUsuarioActual>()));
         servicios.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajoEf>();
+
+        // RNF-SEG-06: el host no arranca si la base se instaló con otro modo.
+        servicios.TryAddSingleton(TimeProvider.System);
+        servicios.AddScoped<IInstalacionRepositorio, InstalacionRepositorioEf>();
+        servicios.AddScoped<IManejador<ComprobarInstalacion, SinContenido>, ComprobarInstalacionManejador>();
+        servicios.AddScoped<IManejador<CambiarModoDeInstalacion, ModoDeInstalacionCambiado>,
+            CambiarModoDeInstalacionManejador>();
+        servicios.AddScoped<IManejador<ObtenerInstalacion, InstalacionDto>, ObtenerInstalacionManejador>();
+        servicios.AddHostedService<CandadoDeInstalacion>();
 
         servicios.AddScoped<ISeriesRepositorio, SeriesRepositorioEf>();
         servicios.AddScoped<IManejador<CrearSerie, SerieDto>, CrearSerieManejador>();
@@ -104,12 +116,14 @@ public sealed class ModuloNucleo : IModulo
             RestablecerSegundoFactorManejador>();
 
         servicios.AddSingleton<IComandoDeConsola, CrearEmpresaInicialComando>();
+        servicios.AddSingleton<IComandoDeConsola, CambiarModoDeInstalacionComando>();
         servicios.AddSingleton<IComandoDeConsola, RestablecerContrasenaComando>();
         servicios.AddSingleton<IComandoDeConsola, RestablecerSegundoFactorComando>();
     }
 
     public void MapearEndpoints(IEndpointRouteBuilder rutas)
     {
+        rutas.MapearInstalacion();
         rutas.MapearSesion();
         rutas.MapearSeries();
         rutas.MapearBitacora();

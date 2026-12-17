@@ -35,6 +35,28 @@
         }
       }
     },
+    "/api/v1/nucleo/instalacion": {
+      "get": {
+        "tags": [
+          "Instalación"
+        ],
+        "summary": "Dice si en esta instalación se puede entrar con nombre de usuario.",
+        "description": "Público: la pantalla de inicio lo lee antes de que alguien entre, para la etiqueta del campo. Solo en una instalación dedicada se acepta nombre de usuario; en una compartida (SaaS) se entra con correo. Lo decide la configuración del servidor (Zurqen:Instalacion), nunca la petición.",
+        "operationId": "ObtenerInstalacion",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalacionDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/nucleo/sesion": {
       "post": {
         "tags": [
@@ -2097,6 +2119,17 @@
           }
         }
       },
+      "InstalacionDto": {
+        "required": [
+          "aceptaNombreDeUsuario"
+        ],
+        "type": "object",
+        "properties": {
+          "aceptaNombreDeUsuario": {
+            "type": "boolean"
+          }
+        }
+      },
       "JsonElement": { },
       "MatrizDePermisosDto": {
         "required": [
@@ -2700,6 +2733,9 @@
   "tags": [
     {
       "name": "Zurqen.Api"
+    },
+    {
+      "name": "Instalación"
     },
     {
       "name": "Sesión"
