@@ -143,9 +143,9 @@ public sealed class AccesoActualTests
         Assert.True(acceso.DebeActivarSegundoFactor);
     }
 
-    private static async Task<AuthorizationHandlerContext> Evaluar(IAccesoActual acceso, string permiso)
+    private static async Task<AuthorizationHandlerContext> Evaluar(IAccesoActual acceso, params string[] permisos)
     {
-        var requisito = new RequisitoDePermiso(permiso);
+        var requisito = new RequisitoDePermiso(permisos);
         var contexto = new AuthorizationHandlerContext([requisito], new ClaimsPrincipal(), null);
         await new ManejadorDePermisos(acceso).HandleAsync(contexto);
         return contexto;
@@ -187,6 +187,27 @@ public sealed class AccesoActualTests
         Persona(Plantilla.Direccion);
 
         var contexto = await Evaluar(Acceso(empresaId, null), "VerBitacora");
+
+        Assert.True(contexto.HasFailed);
+    }
+
+    [Theory]
+    [InlineData("ConfigurarPermisos", "VerBitacora")]
+    [InlineData("VerBitacora", "ConfigurarPermisos")]
+    [InlineData("NoExiste", "VerBitacora")]
+    public async Task Con_varios_permisos_basta_con_tener_uno(string primero, string segundo)
+    {
+        var (usuario, _) = Persona(Plantilla.Administracion);
+
+        Assert.True((await Evaluar(Acceso(empresaId, usuario.Id), primero, segundo)).HasSucceeded);
+    }
+
+    [Fact]
+    public async Task Con_varios_permisos_sin_ninguno_se_niega()
+    {
+        var (usuario, _) = Persona(Plantilla.Ventas);
+
+        var contexto = await Evaluar(Acceso(empresaId, usuario.Id), "AdministrarUsuarios", "EditarDatosDePersonas");
 
         Assert.True(contexto.HasFailed);
     }

@@ -12,6 +12,20 @@ public sealed record ErrorDeValidacion(IReadOnlyDictionary<string, string[]> Err
 {
     public static ErrorDeValidacion EnCampo(string campo, string mensaje) =>
         new(new Dictionary<string, string[]> { [campo] = [mensaje] });
+
+    /// <summary>
+    /// Junta los errores de validación de varias partes para mostrarlos todos a la vez; null si ninguna los tiene. Los
+    /// errores de otro tipo se ignoran: quien llama los revisa antes o después.
+    /// </summary>
+    public static ErrorDeValidacion? Unir(params Error?[] errores)
+    {
+        var porCampo = errores
+            .OfType<ErrorDeValidacion>()
+            .SelectMany(e => e.Errores)
+            .GroupBy(par => par.Key)
+            .ToDictionary(g => g.Key, g => g.SelectMany(par => par.Value).ToArray());
+        return porCampo.Count > 0 ? new ErrorDeValidacion(porCampo) : null;
+    }
 }
 
 /// <summary>La operación choca con el estado actual (por ejemplo, un registro duplicado).</summary>

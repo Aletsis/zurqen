@@ -52,8 +52,8 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
     }
 
     private static bool EsPermisoExistente(string politica) =>
-        politica.StartsWith(AutorizacionPorPermiso.PrefijoDePolitica, StringComparison.Ordinal)
-        && Enum.GetNames<Permiso>().Contains(politica[AutorizacionPorPermiso.PrefijoDePolitica.Length..]);
+        AutorizacionPorPermiso.PermisosDe(politica) is { } permisos
+        && permisos.All(Enum.GetNames<Permiso>().Contains);
 
     [Fact]
     public void Las_series_exigen_administrar_series_y_la_bitacora_verla()
