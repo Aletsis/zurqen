@@ -1,5 +1,4 @@
 using Zurqen.Compartido.Dominio;
-using Zurqen.Nucleo.Contratos.Permisos;
 
 namespace Zurqen.Nucleo.Dominio.Permisos;
 
@@ -25,7 +24,8 @@ public sealed class AjusteDePermiso : EntidadDeEmpresa
     public Guid FuncionId { get; private set; }
 
     /// <summary>
-    /// Por nombre: legible en SQL y estable si cambia el orden del enum. Un nombre que ya no existe se ignora al leer.
+    /// Por nombre: legible en SQL y estable si cambia el orden del enum. Un nombre que no está disponible en la empresa
+    /// (de un módulo inactivo o retirado) se ignora al leer, pero no se borra.
     /// </summary>
     public string Permiso { get; private set; }
 

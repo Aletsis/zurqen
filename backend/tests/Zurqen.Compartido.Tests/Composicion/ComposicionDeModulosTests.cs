@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Zurqen.Compartido.Composicion;
+using Zurqen.Compartido.Dominio;
 
 namespace Zurqen.Compartido.Tests.Composicion;
 
@@ -21,7 +22,9 @@ public sealed class ComposicionDeModulosTests
     }
 
     private static ManifiestoDeModulo M(string clave, bool esBase = false, params string[] dependencias) =>
-        new(clave, clave, "Descripción", esBase, dependencias);
+        new(clave, clave, "Descripción", esBase, dependencias, [Declaracion(clave + "Ver")]);
+
+    private static DeclaracionDePermiso Declaracion(string nombre) => new(new Permiso(nombre), "Grupo", nombre, "Texto.");
 
     [Fact]
     public void Registra_los_servicios_de_cada_modulo_y_sus_manifiestos_en_orden()
@@ -72,4 +75,15 @@ public sealed class ComposicionDeModulosTests
             + "módulo no depende de sí mismo.",
             ComposicionDeModulos.ProblemaConLosManifiestos(
                 [M("nucleo", esBase: true), M("facturacion", false, dependencia)]));
+
+    [Fact]
+    public void Un_permiso_declarado_en_dos_modulos_es_un_problema()
+    {
+        var comercial = M("comercial") with { Permisos = [Declaracion("Timbrar")] };
+        var facturacion = M("facturacion") with { Permisos = [Declaracion("Timbrar")] };
+
+        Assert.Equal(
+            "El permiso Timbrar está declarado más de una vez; los nombres de permiso son únicos en la plataforma.",
+            ComposicionDeModulos.ProblemaConLosManifiestos([comercial, facturacion]));
+    }
 }

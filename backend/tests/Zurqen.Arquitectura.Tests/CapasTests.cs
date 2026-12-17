@@ -92,6 +92,22 @@ public sealed class CapasTests
     }
 
     /// <summary>
+    /// RNF-MAN-03 (S2, D9): cada módulo declara sus permisos y los nombres son únicos en la plataforma, porque las
+    /// funciones los guardan por nombre.
+    /// </summary>
+    [Fact]
+    public void Los_nombres_de_permiso_son_unicos_entre_todos_los_modulos()
+    {
+        var nombres = Solucion.Componentes
+            .Where(c => c.Tipo == TipoDeComponente.Implementacion)
+            .SelectMany(c => Manifiesto(c).Permisos.Select(d => d.Permiso.Nombre))
+            .ToList();
+
+        Assert.NotEmpty(nombres);
+        Assert.Empty(nombres.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key));
+    }
+
+    /// <summary>
     /// RF-NUC-13: si un módulo usa los contratos de otro que no es base, lo declara como dependencia, para que no se
     /// pueda activar sin él. Puede declarar más (por ejemplo, uno del que solo consume eventos).
     /// </summary>

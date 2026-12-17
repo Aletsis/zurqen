@@ -2225,6 +2225,7 @@
         "enum": [
           "ConfigurarEmpresa",
           "ConfigurarCertificados",
+          "AdministrarModulos",
           "AdministrarUsuarios",
           "EditarDatosDePersonas",
           "ConfigurarPermisos",
@@ -2233,7 +2234,8 @@
           "VerFacturas",
           "Timbrar",
           "Cancelar"
-        ]
+        ],
+        "type": "string"
       },
       "PermisoDeFuncionDto": {
         "required": [

@@ -1,3 +1,4 @@
+using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.Funciones;
@@ -152,6 +153,15 @@ internal sealed class AjustesEnMemoria : IAjustesDePermisoRepositorio
     public void Agregar(AjusteDePermiso ajuste) => Guardados.Add(ajuste);
 
     public void Quitar(AjusteDePermiso ajuste) => Guardados.Remove(ajuste);
+}
+
+/// <summary>Los permisos del Núcleo, o los que indique la prueba (RF-NUC-13).</summary>
+internal sealed class PermisosDisponiblesFijos(IReadOnlyList<DeclaracionDePermiso>? disponibles = null)
+    : IPermisosDisponibles
+{
+    public IReadOnlyList<DeclaracionDePermiso> Disponibles { get; set; } = disponibles ?? DeclaracionesDelNucleo.Todas;
+
+    public Task<IReadOnlyList<DeclaracionDePermiso>> ObtenerAsync(CancellationToken ct) => Task.FromResult(Disponibles);
 }
 
 internal sealed class EmpresasEnMemoria : IEmpresasRepositorio, IActivacionDeEmpresa

@@ -13,7 +13,8 @@ internal static class PermisosEndpoints
 {
     public static void MapearPermisos(this IEndpointRouteBuilder rutas)
     {
-        var g = rutas.MapGroup("/permisos").WithTags("Permisos").RequerirPermiso(Permiso.ConfigurarPermisos);
+        var g = rutas.MapGroup("/permisos").WithTags("Permisos")
+            .RequerirPermiso(PermisoDelNucleo.ConfigurarPermisos);
 
         g.MapGet("/", async (IManejador<ObtenerPermisos, MatrizDePermisosDto> manejador, CancellationToken ct) =>
                 (await manejador.ManejarAsync(new ObtenerPermisos(), ct)).AHttp(TypedResults.Ok))

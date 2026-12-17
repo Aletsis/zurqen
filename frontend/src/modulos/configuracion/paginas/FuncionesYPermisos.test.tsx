@@ -118,7 +118,7 @@ describe('FuncionesYPermisos (RF-NUC-03)', () => {
     const candado = casilla('Administrar usuarios')
     expect(candado).toBeDisabled()
     expect(candado.closest('label')).toHaveAttribute('title', expect.stringContaining('Dirección siempre lo conserva'))
-    expect(screen.getAllByText('Con candado')).toHaveLength(5)
+    expect(screen.getAllByText('Con candado')).toHaveLength(6)
     expect(casilla('Segundo factor obligatorio')).toBeDisabled()
     expect(casilla('Segundo factor obligatorio').closest('label')).toHaveAttribute('title')
     expect(casilla('Timbrar facturas')).toBeEnabled()

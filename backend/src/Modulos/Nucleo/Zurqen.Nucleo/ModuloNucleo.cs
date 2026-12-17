@@ -26,6 +26,7 @@ using Zurqen.Nucleo.Infraestructura.Instalacion;
 using Zurqen.Nucleo.Infraestructura.Permisos;
 using Zurqen.Nucleo.Infraestructura.Series;
 using Zurqen.Nucleo.Infraestructura.Usuarios;
+using Zurqen.Nucleo.Dominio.Permisos;
 
 namespace Zurqen.Nucleo;
 
@@ -37,7 +38,8 @@ public sealed class ModuloNucleo : IModulo
         "Núcleo",
         "Empresas, personas, funciones y permisos, sesión segura y bitácora.",
         EsBase: true,
-        Dependencias: []);
+        Dependencias: [],
+        Permisos: DeclaracionesDelNucleo.Todas);
 
     public void RegistrarServicios(IServiceCollection servicios, IConfiguration configuracion)
     {
@@ -82,6 +84,9 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IMembresiasRepositorio, MembresiasRepositorioEf>();
         servicios.AddScoped<IFuncionesRepositorio, FuncionesRepositorioEf>();
         servicios.AddScoped<IAjustesDePermisoRepositorio, AjustesDePermisoRepositorioEf>();
+        servicios.AddSingleton(sp => CatalogoDePermisos.De(sp.GetRequiredService<ModulosCompuestos>().Manifiestos
+            .Select(m => new PermisosDeModulo(m.Clave, m.EsBase, m.Permisos))));
+        servicios.AddScoped<IPermisosDisponibles, PermisosDisponibles>();
         servicios.AddScoped<IAccesoActual, AccesoActual>();
         servicios.AddScoped<IManejador<ObtenerPermisos, MatrizDePermisosDto>, ObtenerPermisosManejador>();
         servicios.AddScoped<IManejador<CambiarPermisos, MatrizDePermisosDto>, CambiarPermisosManejador>();

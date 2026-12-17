@@ -1,3 +1,4 @@
+using Zurqen.Compartido.Dominio;
 using System.Net.Http.Json;
 using System.Net;
 using Microsoft.AspNetCore.Authorization;
@@ -37,12 +38,15 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
             .OfType<RouteEndpoint>()
             .Where(e => e.RoutePattern.RawText!.StartsWith("/api/v1/", StringComparison.Ordinal))
             .ToList();
+        var permisos = fabrica.Services.GetRequiredService<CatalogoDePermisos>().Todos
+            .Select(d => d.Permiso.Nombre)
+            .ToHashSet();
 
         var sinDeclarar = endpoints
             .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is null)
             .Where(e => !e.Metadata.GetOrderedMetadata<IAuthorizeData>().Any(a =>
                 a.Policy is { } politica
-                && (PoliticasDeSesion.Contains(politica) || EsPermisoExistente(politica))))
+                && (PoliticasDeSesion.Contains(politica) || EsPermisoExistente(politica, permisos))))
             .Select(e => $"{string.Join(",", e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [])} "
                 + e.RoutePattern.RawText)
             .ToList();
@@ -51,9 +55,10 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
         Assert.True(sinDeclarar.Count == 0, "Endpoints sin permiso ni AllowAnonymous: " + string.Join("; ", sinDeclarar));
     }
 
-    private static bool EsPermisoExistente(string politica) =>
+    /// <summary>Que cada permiso de la política lo publique el manifiesto de algún módulo (RNF-MAN-03).</summary>
+    private static bool EsPermisoExistente(string politica, IReadOnlySet<string> existentes) =>
         AutorizacionPorPermiso.PermisosDe(politica) is { } permisos
-        && permisos.All(Enum.GetNames<Permiso>().Contains);
+        && permisos.All(existentes.Contains);
 
     [Fact]
     public void Las_series_exigen_administrar_series_y_la_bitacora_verla()
@@ -139,7 +144,7 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
         Assert.Equal(HttpStatusCode.OK, (await administracion.GetAsync(Bitacora)).StatusCode);
         var sesion = await administracion.GetFromJsonAsync<SesionDto>(Sesion, Json);
         Assert.Equal(
-            [Permiso.VerBitacora, Permiso.AdministrarSeries, Permiso.VerFacturas, Permiso.Timbrar, Permiso.Cancelar],
+            [PermisosDelNucleo.VerBitacora, PermisosDelNucleo.AdministrarSeries, PermisosDelNucleo.VerFacturas, PermisosDelNucleo.Timbrar, PermisosDelNucleo.Cancelar],
             sesion!.Permisos);
     }
 
@@ -149,10 +154,10 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
         var (ventas, empresaId) = await Entrar(Plantilla.Ventas);
         Assert.Equal(HttpStatusCode.Forbidden, (await ventas.GetAsync(Bitacora)).StatusCode);
 
-        await Ajustar(empresaId, Plantilla.Ventas, Permiso.VerBitacora, true);
+        await Ajustar(empresaId, Plantilla.Ventas, PermisosDelNucleo.VerBitacora, true);
 
         Assert.Equal(HttpStatusCode.OK, (await ventas.GetAsync(Bitacora)).StatusCode);
-        Assert.Equal([Permiso.VerBitacora], (await ventas.GetFromJsonAsync<SesionDto>(Sesion, Json))!.Permisos);
+        Assert.Equal([PermisosDelNucleo.VerBitacora], (await ventas.GetFromJsonAsync<SesionDto>(Sesion, Json))!.Permisos);
     }
 
     [Fact]
@@ -161,7 +166,7 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
         var (administracion, empresaId) = await Entrar(Plantilla.Administracion);
         Assert.Equal(HttpStatusCode.OK, (await administracion.GetAsync(Series)).StatusCode);
 
-        await Ajustar(empresaId, Plantilla.Administracion, Permiso.AdministrarSeries, false);
+        await Ajustar(empresaId, Plantilla.Administracion, PermisosDelNucleo.AdministrarSeries, false);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await administracion.GetAsync(Series)).StatusCode);
     }
@@ -170,7 +175,7 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
     public async Task Si_la_empresa_vuelve_obligatorio_el_segundo_factor_de_Ventas_en_su_siguiente_clic_debe_activarlo()
     {
         var (ventas, empresaId) = await Entrar(Plantilla.Ventas);
-        await Ajustar(empresaId, Plantilla.Ventas, Permiso.VerBitacora, true);
+        await Ajustar(empresaId, Plantilla.Ventas, PermisosDelNucleo.VerBitacora, true);
         Assert.Equal(HttpStatusCode.OK, (await ventas.GetAsync(Bitacora)).StatusCode);
 
         await ExigirSegundoFactor(empresaId, Plantilla.Ventas);
@@ -201,7 +206,7 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
         var (ventas, _) = await Entrar(Plantilla.Ventas);
         var otra = await CrearEmpresaConDireccion(fabrica);
 
-        await Ajustar(otra.EmpresaId, Plantilla.Ventas, Permiso.VerBitacora, true);
+        await Ajustar(otra.EmpresaId, Plantilla.Ventas, PermisosDelNucleo.VerBitacora, true);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await ventas.GetAsync(Bitacora)).StatusCode);
     }

@@ -14,7 +14,8 @@ internal static class SeriesEndpoints
     public static void MapearSeries(this IEndpointRouteBuilder rutas)
     {
         // RF-NUC-03: todas las rutas de series exigen AdministrarSeries.
-        var g = rutas.MapGroup("/series").WithTags("Series").RequerirPermiso(Permiso.AdministrarSeries);
+        var g = rutas.MapGroup("/series").WithTags("Series")
+            .RequerirPermiso(PermisoDelNucleo.AdministrarSeries);
 
         g.MapGet("/", async (
                 string? cursor,

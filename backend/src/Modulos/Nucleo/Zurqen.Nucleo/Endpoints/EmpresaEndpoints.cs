@@ -16,7 +16,8 @@ internal static class EmpresaEndpoints
 {
     public static void MapearEmpresa(this IEndpointRouteBuilder rutas)
     {
-        var g = rutas.MapGroup("/empresa").WithTags("Empresa").RequerirPermiso(Permiso.ConfigurarEmpresa);
+        var g = rutas.MapGroup("/empresa").WithTags("Empresa")
+            .RequerirPermiso(PermisoDelNucleo.ConfigurarEmpresa);
 
         g.MapPut("/numero-de-empleado-obligatorio", async (
                 CambiarNumeroDeEmpleadoObligatorio comando,

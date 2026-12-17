@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Zurqen.Api.Multiempresa;
 using Zurqen.Compartido.Composicion;
@@ -194,6 +195,27 @@ public sealed class HostApiTests(ZurqenApiFactory desarrollo) : IClassFixture<Zu
         Assert.Equal(HttpStatusCode.OK, enDesarrollo.StatusCode);
         Assert.Contains("\"/api/v1/nucleo/series\"", await enDesarrollo.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.NotFound, enProduccion.StatusCode);
+    }
+
+    /// <summary>
+    /// RNF-MAN-03 (S2, D9): el frontend genera el tipo <c>Permiso</c> con los permisos que publican los manifiestos.
+    /// </summary>
+    [Fact]
+    public async Task El_OpenAPI_describe_los_permisos_de_los_manifiestos_como_texto()
+    {
+        using var documento = JsonDocument.Parse(await desarrollo.CreateClient().GetStringAsync("/openapi/v1.json"));
+        var esquemas = documento.RootElement.GetProperty("components").GetProperty("schemas");
+        var declarados = desarrollo.Services.GetRequiredService<ModulosCompuestos>().Manifiestos
+            .SelectMany(m => m.Permisos)
+            .Select(d => d.Permiso.Nombre);
+
+        var permiso = esquemas.GetProperty("Permiso");
+        Assert.Equal("string", permiso.GetProperty("type").GetString());
+        Assert.Equal(declarados, permiso.GetProperty("enum").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal(
+            "#/components/schemas/Permiso",
+            esquemas.GetProperty("SesionDto").GetProperty("properties").GetProperty("permisos")
+                .GetProperty("items").GetProperty("$ref").GetString());
     }
 
     [Theory]

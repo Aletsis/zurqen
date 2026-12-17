@@ -1,3 +1,4 @@
+using Zurqen.Compartido.Dominio;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Zurqen.Nucleo.Contratos.Permisos;
@@ -19,7 +20,7 @@ public sealed class PermisosDeFuncionTests
         var empresaId = await BaseDePruebas.CrearEmpresa();
         await using var db = BaseDePruebas.Contexto(empresaId);
         var ventas = await db.Funciones.SingleAsync(f => f.Plantilla == Plantilla.Ventas);
-        var ajuste = AjusteDePermiso.Crear(ventas.Id, Permiso.VerFacturas, true);
+        var ajuste = AjusteDePermiso.Crear(ventas.Id, PermisosDelNucleo.VerFacturas, true);
         new AjustesDePermisoRepositorioEf(db).Agregar(ajuste);
         await db.SaveChangesAsync();
         return (empresaId, ventas.Id, ajuste);
@@ -56,7 +57,7 @@ public sealed class PermisosDeFuncionTests
     {
         var a = await EmpresaConAjuste();
         var b = await EmpresaConAjuste();
-        var ajeno = AjusteDePermiso.Crear(b.VentasId, Permiso.Timbrar, true);
+        var ajeno = AjusteDePermiso.Crear(b.VentasId, PermisosDelNucleo.Timbrar, true);
         ajeno.AsignarEmpresa(b.EmpresaId);
 
         await using var db = BaseDePruebas.Contexto(a.EmpresaId);
@@ -73,7 +74,7 @@ public sealed class PermisosDeFuncionTests
         var b = await EmpresaConAjuste();
 
         await using var db = BaseDePruebas.Contexto(a.EmpresaId);
-        db.PermisosDeFuncion.Add(AjusteDePermiso.Crear(b.VentasId, Permiso.Timbrar, true));
+        db.PermisosDeFuncion.Add(AjusteDePermiso.Crear(b.VentasId, PermisosDelNucleo.Timbrar, true));
 
         var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
         Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, Assert.IsType<PostgresException>(ex.InnerException).SqlState);
@@ -103,7 +104,7 @@ public sealed class PermisosDeFuncionTests
 
         await using (var db = BaseDePruebas.Contexto(a.EmpresaId))
         {
-            db.PermisosDeFuncion.Add(AjusteDePermiso.Crear(a.VentasId, Permiso.VerFacturas, false));
+            db.PermisosDeFuncion.Add(AjusteDePermiso.Crear(a.VentasId, PermisosDelNucleo.VerFacturas, false));
             var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
             Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(ex.InnerException).SqlState);
         }

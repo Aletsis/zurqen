@@ -12,7 +12,7 @@ namespace Zurqen.Nucleo.Tests.Aplicacion;
 public sealed class PermisosManejadoresTests
 {
     private static readonly Permiso[] DeAdministracion =
-        [Permiso.VerBitacora, Permiso.AdministrarSeries, Permiso.VerFacturas, Permiso.Timbrar, Permiso.Cancelar];
+        [PermisosDelNucleo.VerBitacora, PermisosDelNucleo.AdministrarSeries, PermisosDelNucleo.VerFacturas, PermisosDelNucleo.Timbrar, PermisosDelNucleo.Cancelar];
 
     private readonly FuncionesEnMemoria funciones = new();
     private readonly AjustesEnMemoria ajustes = new();
@@ -28,7 +28,9 @@ public sealed class PermisosManejadoresTests
 
     private Funcion Direccion => funciones.De(empresaId, Plantilla.Direccion);
 
-    private CambiarPermisosManejador Cambiar() => new(funciones, ajustes, bitacora, unidad);
+    private readonly PermisosDisponiblesFijos disponibles = new();
+
+    private CambiarPermisosManejador Cambiar() => new(funciones, ajustes, bitacora, unidad, disponibles);
 
     private static PermisosDeFuncion Pedir(Funcion funcion, bool segundoFactor, params Permiso[] permisos) =>
         new(funcion.Id, permisos, segundoFactor);
@@ -42,33 +44,33 @@ public sealed class PermisosManejadoresTests
     [Fact]
     public async Task Obtener_regresa_el_catalogo_y_cada_funcion_con_su_plantilla_y_sus_candados()
     {
-        ajustes.Agregar(AjusteDePermiso.Crear(Ventas.Id, Permiso.VerFacturas, true));
+        ajustes.Agregar(AjusteDePermiso.Crear(Ventas.Id, PermisosDelNucleo.VerFacturas, true));
         var almacen = Funcion.Crear("Almacén", null).Valor;
         almacen.AsignarEmpresa(empresaId);
         funciones.Agregar(almacen);
 
-        var matriz = (await new ObtenerPermisosManejador(funciones, ajustes)
+        var matriz = (await new ObtenerPermisosManejador(funciones, ajustes, disponibles)
             .ManejarAsync(new ObtenerPermisos(), default)).Valor;
 
         Assert.Equal(
-            CatalogoDePermisos.Todos.Select(d => new PermisoDelCatalogoDto(d.Permiso, d.Grupo, d.Nombre, d.Descripcion)),
+            DeclaracionesDelNucleo.Todas.Select(d => new PermisoDelCatalogoDto(d.Permiso, d.Grupo, d.Nombre, d.Descripcion)),
             matriz.Catalogo);
         Assert.Equal(
             [("Ventas", Plantilla.Ventas), ("Administración", Plantilla.Administracion), ("Dirección", Plantilla.Direccion), ("Almacén", (Plantilla?)null)],
             matriz.Funciones.Select(f => (f.Nombre, f.Plantilla)));
-        Assert.All(matriz.Funciones, f => Assert.Equal(Enum.GetValues<Permiso>(), f.Permisos.Select(p => p.Permiso)));
+        Assert.All(matriz.Funciones, f => Assert.Equal(PermisosDelNucleo.Todos, f.Permisos.Select(p => p.Permiso)));
         var ventas = De(matriz, Ventas);
         Assert.Equal(
-            new PermisoDeFuncionDto(Permiso.VerFacturas, true, false, false),
-            ventas.Permisos.Single(p => p.Permiso == Permiso.VerFacturas));
+            new PermisoDeFuncionDto(PermisosDelNucleo.VerFacturas, true, false, false),
+            ventas.Permisos.Single(p => p.Permiso == PermisosDelNucleo.VerFacturas));
         Assert.Equal(new SegundoFactorDeFuncionDto(false, false), ventas.SegundoFactor);
         var direccion = De(matriz, Direccion);
         Assert.Equal(
-            new PermisoDeFuncionDto(Permiso.ConfigurarPermisos, true, true, true),
-            direccion.Permisos.Single(p => p.Permiso == Permiso.ConfigurarPermisos));
+            new PermisoDeFuncionDto(PermisosDelNucleo.ConfigurarPermisos, true, true, true),
+            direccion.Permisos.Single(p => p.Permiso == PermisosDelNucleo.ConfigurarPermisos));
         Assert.Equal(
-            new PermisoDeFuncionDto(Permiso.Timbrar, true, true, false),
-            direccion.Permisos.Single(p => p.Permiso == Permiso.Timbrar));
+            new PermisoDeFuncionDto(PermisosDelNucleo.Timbrar, true, true, false),
+            direccion.Permisos.Single(p => p.Permiso == PermisosDelNucleo.Timbrar));
         Assert.Equal(new SegundoFactorDeFuncionDto(true, true), direccion.SegundoFactor);
         Assert.Equal(DeAdministracion, Concedidos(De(matriz, Administracion)));
         Assert.Empty(Concedidos(De(matriz, almacen)));
@@ -78,10 +80,10 @@ public sealed class PermisosManejadoresTests
     public async Task Conceder_un_permiso_y_el_segundo_factor_guarda_y_registra_con_antes_y_despues()
     {
         var resultado = await Cambiar().ManejarAsync(
-            new CambiarPermisos([Pedir(Ventas, true, Permiso.VerFacturas)]), default);
+            new CambiarPermisos([Pedir(Ventas, true, PermisosDelNucleo.VerFacturas)]), default);
 
         var ventas = De(resultado.Valor, Ventas);
-        Assert.Equal([Permiso.VerFacturas], Concedidos(ventas));
+        Assert.Equal([PermisosDelNucleo.VerFacturas], Concedidos(ventas));
         Assert.True(ventas.SegundoFactor.Obligatorio);
         Assert.True(Ventas.SegundoFactorObligatorio);
         Assert.Equal(
@@ -103,8 +105,8 @@ public sealed class PermisosManejadoresTests
     [Fact]
     public async Task Volver_a_la_plantilla_quita_los_ajustes_de_esa_funcion()
     {
-        var verFacturas = AjusteDePermiso.Crear(Ventas.Id, Permiso.VerFacturas, true);
-        var deAdministracion = AjusteDePermiso.Crear(Administracion.Id, Permiso.Timbrar, false);
+        var verFacturas = AjusteDePermiso.Crear(Ventas.Id, PermisosDelNucleo.VerFacturas, true);
+        var deAdministracion = AjusteDePermiso.Crear(Administracion.Id, PermisosDelNucleo.Timbrar, false);
         ajustes.Agregar(verFacturas);
         ajustes.Agregar(deAdministracion);
 
@@ -112,7 +114,7 @@ public sealed class PermisosManejadoresTests
 
         Assert.Equal([deAdministracion], ajustes.Guardados);
         Assert.Empty(Concedidos(De(resultado.Valor, Ventas)));
-        Assert.DoesNotContain(Permiso.Timbrar, Concedidos(De(resultado.Valor, Administracion)));
+        Assert.DoesNotContain(PermisosDelNucleo.Timbrar, Concedidos(De(resultado.Valor, Administracion)));
         var registro = Assert.Single(bitacora.Registros);
         Assert.Contains("\"VerFacturas\"", registro.Antes);
         Assert.DoesNotContain("Administración", registro.Antes);
@@ -121,15 +123,15 @@ public sealed class PermisosManejadoresTests
     [Fact]
     public async Task Un_ajuste_que_sigue_igual_no_se_quita_ni_se_vuelve_a_agregar()
     {
-        var verFacturas = AjusteDePermiso.Crear(Ventas.Id, Permiso.VerFacturas, true);
+        var verFacturas = AjusteDePermiso.Crear(Ventas.Id, PermisosDelNucleo.VerFacturas, true);
         ajustes.Agregar(verFacturas);
 
         var resultado = await Cambiar().ManejarAsync(
-            new CambiarPermisos([Pedir(Ventas, false, Permiso.VerFacturas, Permiso.Timbrar)]), default);
+            new CambiarPermisos([Pedir(Ventas, false, PermisosDelNucleo.VerFacturas, PermisosDelNucleo.Timbrar)]), default);
 
         Assert.Same(verFacturas, ajustes.Guardados[0]);
         Assert.Equal(["VerFacturas", "Timbrar"], ajustes.Guardados.Select(a => a.Permiso));
-        Assert.Equal([Permiso.VerFacturas, Permiso.Timbrar], Concedidos(De(resultado.Valor, Ventas)));
+        Assert.Equal([PermisosDelNucleo.VerFacturas, PermisosDelNucleo.Timbrar], Concedidos(De(resultado.Valor, Ventas)));
     }
 
     [Fact]
@@ -144,6 +146,32 @@ public sealed class PermisosManejadoresTests
         Assert.Equal(1, unidad.Guardados);
     }
 
+    /// <summary>RF-NUC-13: desactivar un módulo no borra datos; al reactivarlo, sus permisos vuelven como estaban.</summary>
+    [Fact]
+    public async Task Conserva_los_ajustes_de_permisos_de_modulos_inactivos()
+    {
+        var deComercial = AjusteDePermiso.Crear(Ventas.Id, new Permiso("VerClientes"), true);
+        ajustes.Agregar(deComercial);
+        ajustes.Agregar(AjusteDePermiso.Crear(Ventas.Id, PermisosDelNucleo.VerFacturas, true));
+
+        var resultado = await Cambiar().ManejarAsync(new CambiarPermisos([Pedir(Ventas, false)]), default);
+
+        Assert.True(resultado.EsExito);
+        Assert.Equal([deComercial], ajustes.Guardados);
+        Assert.Empty(Concedidos(De(resultado.Valor, Ventas)));
+        Assert.DoesNotContain(resultado.Valor.Catalogo, p => p.Permiso == new Permiso("VerClientes"));
+    }
+
+    [Fact]
+    public async Task No_concede_un_permiso_de_un_modulo_inactivo()
+    {
+        var error = Assert.IsType<ErrorDeValidacion>((await Cambiar().ManejarAsync(
+            new CambiarPermisos([Pedir(Ventas, false, new Permiso("VerClientes"))]), default)).Error);
+
+        Assert.Equal(["Uno de los permisos no existe."], error.Errores["funciones"]);
+        Assert.Equal(0, ajustes.Lecturas);
+    }
+
     [Fact]
     public async Task Solo_registra_las_funciones_que_cambiaron()
     {
@@ -151,7 +179,7 @@ public sealed class PermisosManejadoresTests
             new CambiarPermisos(
             [
                 Pedir(Administracion, false, DeAdministracion),
-                Pedir(Direccion, true, [.. Enum.GetValues<Permiso>().Where(p => p != Permiso.Cancelar)]),
+                Pedir(Direccion, true, [.. PermisosDelNucleo.Todos.Where(p => p != PermisosDelNucleo.Cancelar)]),
             ]),
             default);
 
@@ -161,8 +189,8 @@ public sealed class PermisosManejadoresTests
         Assert.Equal(1, despues.GetArrayLength());
         Assert.Equal("Dirección", despues[0].GetProperty("nombre").GetString());
         Assert.Equal(
-            ["ConfigurarEmpresa", "ConfigurarCertificados", "AdministrarUsuarios", "EditarDatosDePersonas",
-                "ConfigurarPermisos", "VerBitacora",
+            ["ConfigurarEmpresa", "ConfigurarCertificados", "AdministrarModulos", "AdministrarUsuarios",
+                "EditarDatosDePersonas", "ConfigurarPermisos", "VerBitacora",
                 "AdministrarSeries", "VerFacturas", "Timbrar"],
             despues[0].GetProperty("permisos").EnumerateArray().Select(p => p.GetString()));
     }
@@ -185,8 +213,8 @@ public sealed class PermisosManejadoresTests
         var resultado = await Cambiar().ManejarAsync(
             new CambiarPermisos(
             [
-                Pedir(Ventas, true, Permiso.VerFacturas),
-                Pedir(Direccion, true, Permiso.ConfigurarEmpresa, Permiso.ConfigurarCertificados, Permiso.ConfigurarPermisos),
+                Pedir(Ventas, true, PermisosDelNucleo.VerFacturas),
+                Pedir(Direccion, true, PermisosDelNucleo.ConfigurarEmpresa, PermisosDelNucleo.ConfigurarCertificados, PermisosDelNucleo.ConfigurarPermisos),
             ]),
             default);
 
@@ -201,7 +229,7 @@ public sealed class PermisosManejadoresTests
     public async Task Quitar_el_segundo_factor_a_Direccion_responde_422_sin_cambiar_las_demas()
     {
         var resultado = await Cambiar().ManejarAsync(
-            new CambiarPermisos([Pedir(Ventas, true), Pedir(Direccion, false, Enum.GetValues<Permiso>())]), default);
+            new CambiarPermisos([Pedir(Ventas, true), Pedir(Direccion, false, [.. PermisosDelNucleo.Todos])]), default);
 
         Assert.Equal(new ErrorDeRegla("El segundo factor siempre es obligatorio para Dirección."), resultado.Error);
         Assert.False(Ventas.SegundoFactorObligatorio);
@@ -216,7 +244,7 @@ public sealed class PermisosManejadoresTests
         funciones.EmpresaActiva = empresaId;
 
         var ajena = Assert.IsType<ErrorDeValidacion>((await Cambiar().ManejarAsync(
-            new CambiarPermisos([Pedir(deOtra, false, Permiso.Timbrar)]), default)).Error);
+            new CambiarPermisos([Pedir(deOtra, false, PermisosDelNucleo.Timbrar)]), default)).Error);
         var inexistente = Assert.IsType<ErrorDeValidacion>((await Cambiar().ManejarAsync(
             new CambiarPermisos([new PermisosDeFuncion(Guid.CreateVersion7(), [], false)]), default)).Error);
 
@@ -241,7 +269,7 @@ public sealed class PermisosManejadoresTests
         1 => new CambiarPermisos([]),
         2 => new CambiarPermisos([new PermisosDeFuncion(Ventas.Id, null, false)]),
         3 => new CambiarPermisos([null!]),
-        4 => new CambiarPermisos([new PermisosDeFuncion(Ventas.Id, [(Permiso)99], false)]),
+        4 => new CambiarPermisos([new PermisosDeFuncion(Ventas.Id, [new Permiso("NoExiste")], false)]),
         _ => new CambiarPermisos([Pedir(Ventas, false), Pedir(Ventas, true)]),
     };
 
@@ -261,7 +289,7 @@ public sealed class PermisosManejadoresTests
         unidad = new UnidadDeTrabajoFalsa(new ErrorDeConflicto("El registro ya existe."));
 
         var resultado = await Cambiar().ManejarAsync(
-            new CambiarPermisos([Pedir(Ventas, false, Permiso.Timbrar)]), default);
+            new CambiarPermisos([Pedir(Ventas, false, PermisosDelNucleo.Timbrar)]), default);
 
         Assert.Equal(
             new ErrorDeConflicto(
@@ -276,7 +304,7 @@ public sealed class PermisosManejadoresTests
         unidad = new UnidadDeTrabajoFalsa(falla);
 
         var resultado = await Cambiar().ManejarAsync(
-            new CambiarPermisos([Pedir(Ventas, false, Permiso.Timbrar)]), default);
+            new CambiarPermisos([Pedir(Ventas, false, PermisosDelNucleo.Timbrar)]), default);
 
         Assert.Same(falla, resultado.Error);
     }

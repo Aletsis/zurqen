@@ -1,3 +1,4 @@
+using Zurqen.Compartido.Dominio;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Zurqen.Compartido.Endpoints;
@@ -22,7 +23,7 @@ public sealed class AccesoActualTests
     private AccesoActual Acceso(Guid? empresa, Guid? usuario)
     {
         var contexto = new ContextoFijo(empresa, usuario);
-        return new AccesoActual(contexto, contexto, usuarios, membresias, membresias.Funciones, ajustes);
+        return new AccesoActual(contexto, contexto, usuarios, membresias, membresias.Funciones, ajustes, new PermisosDisponiblesFijos());
     }
 
     private (Usuario Usuario, Membresia Membresia) Persona(params Plantilla[] funciones)
@@ -37,7 +38,7 @@ public sealed class AccesoActualTests
     {
         var (usuario, membresia) = Persona(Plantilla.Ventas);
         var ventas = membresias.Funciones.De(empresaId, Plantilla.Ventas);
-        ajustes.Agregar(AjusteDePermiso.Crear(ventas.Id, Permiso.Timbrar, true));
+        ajustes.Agregar(AjusteDePermiso.Crear(ventas.Id, PermisosDelNucleo.Timbrar, true));
 
         var acceso = (await Acceso(empresaId, usuario.Id).ObtenerAsync(default))!;
 
@@ -45,9 +46,9 @@ public sealed class AccesoActualTests
         Assert.Same(membresia, acceso.Membresia);
         Assert.True(acceso.Vigente);
         Assert.Equal([ventas], acceso.Funciones);
-        Assert.Equal([Permiso.Timbrar], acceso.Permisos);
-        Assert.True(acceso.Puede(Permiso.Timbrar));
-        Assert.False(acceso.Puede(Permiso.VerFacturas));
+        Assert.Equal([PermisosDelNucleo.Timbrar], acceso.Permisos);
+        Assert.True(acceso.Puede(PermisosDelNucleo.Timbrar));
+        Assert.False(acceso.Puede(PermisosDelNucleo.VerFacturas));
         Assert.False(acceso.SegundoFactorObligatorio);
         Assert.False(acceso.DebeActivarSegundoFactor);
     }
@@ -111,8 +112,8 @@ public sealed class AccesoActualTests
 
         Assert.False(deMembresia.Vigente);
         Assert.False(dePersona.Vigente);
-        Assert.False(deMembresia.Puede(Permiso.ConfigurarPermisos));
-        Assert.False(dePersona.Puede(Permiso.ConfigurarPermisos));
+        Assert.False(deMembresia.Puede(PermisosDelNucleo.ConfigurarPermisos));
+        Assert.False(dePersona.Puede(PermisosDelNucleo.ConfigurarPermisos));
     }
 
     [Fact]
@@ -147,7 +148,7 @@ public sealed class AccesoActualTests
     {
         var requisito = new RequisitoDePermiso(permisos);
         var contexto = new AuthorizationHandlerContext([requisito], new ClaimsPrincipal(), null);
-        await new ManejadorDePermisos(acceso).HandleAsync(contexto);
+        await new ManejadorDePermisos(acceso, PermisosDelNucleo.Catalogo).HandleAsync(contexto);
         return contexto;
     }
 

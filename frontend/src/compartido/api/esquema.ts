@@ -499,8 +499,8 @@ export interface components {
             elementos: components["schemas"]["UsuarioDeEmpresaDto"][];
             siguienteCursor: null | string;
         };
-        /** @enum {unknown} */
-        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar";
+        /** @enum {string} */
+        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar";
         PermisoDeFuncionDto: {
             permiso: components["schemas"]["Permiso"];
             concedido: boolean;

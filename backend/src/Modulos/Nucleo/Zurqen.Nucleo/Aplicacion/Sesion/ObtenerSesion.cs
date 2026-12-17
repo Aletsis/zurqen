@@ -2,7 +2,6 @@ using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.Permisos;
-using Zurqen.Nucleo.Contratos.Permisos;
 
 namespace Zurqen.Nucleo.Aplicacion.Sesion;
 
@@ -23,8 +22,8 @@ public sealed record FuncionDeSesionDto(Guid Id, string Nombre);
 
 /// <summary>
 /// Se lee en cada petición (no viaja en la cookie), así que un cambio de funciones o de permisos aplica en el
-/// siguiente clic. <paramref name="Permisos"/> (RF-NUC-03) son los de la matriz efectiva, en el orden de
-/// <see cref="Permiso"/>: la aplicación web los usa para ocultar lo que la persona no puede usar.
+/// siguiente clic. <paramref name="Permisos"/> (RF-NUC-03) son los de la matriz efectiva, en el orden del
+/// catálogo: la aplicación web los usa para ocultar lo que la persona no puede usar.
 /// </summary>
 public sealed record SesionDto(
     UsuarioDeSesionDto Usuario,
@@ -73,7 +72,7 @@ public sealed class ObtenerSesionManejador(
             new UsuarioDeSesionDto(usuario.Id, usuario.Correo.Valor, usuario.NombreCompleto),
             new EmpresaDeSesionDto(empresa.Id, empresa.Rfc, empresa.RazonSocial, empresa.NumeroDeEmpleadoObligatorio),
             acceso.Funciones.Select(f => new FuncionDeSesionDto(f.Id, f.Nombre)).ToList(),
-            acceso.Permisos.Order().ToList(),
+            acceso.Permisos,
             usuario.DebeCambiarContrasena,
             new SegundoFactorDeSesionDto(
                 usuario.SegundoFactorActivo,

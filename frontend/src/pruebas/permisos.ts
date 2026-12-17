@@ -13,6 +13,12 @@ export const CATALOGO: MatrizDePermisos['catalogo'] = [
     descripcion: 'Certificados del SAT.',
   },
   {
+    permiso: 'AdministrarModulos',
+    grupo: 'Empresa',
+    nombre: 'Administrar módulos',
+    descripcion: 'Activar y desactivar módulos.',
+  },
+  {
     permiso: 'AdministrarUsuarios',
     grupo: 'Usuarios y seguridad',
     nombre: 'Administrar usuarios',
@@ -51,6 +57,7 @@ export const FUNCIONES: Readonly<Record<Plantilla, { id: string; nombre: string 
 const CANDADOS: readonly Permiso[] = [
   'ConfigurarEmpresa',
   'ConfigurarCertificados',
+  'AdministrarModulos',
   'AdministrarUsuarios',
   'ConfigurarPermisos',
 ]

@@ -10,8 +10,8 @@ public static class ComposicionDeModulos
 {
     /// <summary>
     /// Registra los servicios de cada módulo y sus manifiestos (<see cref="ModulosCompuestos"/>). Los dos hosts componen
-    /// así los mismos módulos. No arranca si dos módulos usan la misma clave o si uno depende de un módulo que el host
-    /// no compone.
+    /// así los mismos módulos. No arranca si dos módulos usan la misma clave, si un permiso se declara dos veces o si uno
+    /// depende de un módulo que el host no compone.
     /// </summary>
     public static IServiceCollection AgregarModulos(
         this IServiceCollection servicios, IConfiguration configuracion, IReadOnlyList<IModulo> modulos)
@@ -31,12 +31,21 @@ public static class ComposicionDeModulos
         return servicios;
     }
 
-    /// <summary>null si las claves son únicas y cada dependencia es un módulo compuesto que no es base.</summary>
+    /// <summary>
+    /// null si las claves y los nombres de permiso son únicos, y cada dependencia es un módulo compuesto que no es base.
+    /// </summary>
     public static string? ProblemaConLosManifiestos(IReadOnlyList<ManifiestoDeModulo> manifiestos)
     {
         if (manifiestos.GroupBy(m => m.Clave).FirstOrDefault(g => g.Count() > 1) is { } repetida)
         {
             return $"Dos módulos usan la clave {repetida.Key}.";
+        }
+
+        if (manifiestos.SelectMany(m => m.Permisos).GroupBy(d => d.Permiso).FirstOrDefault(g => g.Count() > 1)
+            is { } permiso)
+        {
+            return $"El permiso {permiso.Key} está declarado más de una vez; los nombres de permiso son únicos en la "
+                + "plataforma.";
         }
 
         var porClave = manifiestos.ToDictionary(m => m.Clave);

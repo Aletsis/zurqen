@@ -1,42 +1,43 @@
-using Zurqen.Nucleo.Contratos.Permisos;
+using Zurqen.Compartido.Dominio;
 
 namespace Zurqen.Nucleo.Dominio.Permisos;
 
-/// <summary>Cómo se presenta un permiso en Configuración › Funciones y permisos.</summary>
-public sealed record DescripcionDePermiso(Permiso Permiso, string Grupo, string Nombre, string Descripcion);
+/// <summary>Los permisos que publica un módulo en su manifiesto.</summary>
+/// <param name="EsBase">Los permisos de un módulo base cuentan en todas las empresas.</param>
+public sealed record PermisosDeModulo(string Modulo, bool EsBase, IReadOnlyList<DeclaracionDePermiso> Permisos);
 
 /// <summary>
-/// Nombre, grupo y descripción de cada permiso (RF-NUC-03). La pantalla los dibuja tal como llegan, así que un permiso
-/// nuevo se agrega solo aquí y en las plantillas; una prueba falla si alguno no tiene su descripción.
+/// Todos los permisos de la plataforma, armados con los manifiestos de los módulos que compone el host (RF-NUC-03,
+/// RNF-MAN-03; S2, D9). El Núcleo no conoce los permisos de otros módulos: solo los junta. En el orden de los
+/// módulos y, dentro de cada uno, en el que los declaró.
 /// </summary>
-public static class CatalogoDePermisos
+public sealed class CatalogoDePermisos
 {
-    public const string Empresa = "Empresa";
-    public const string UsuariosYSeguridad = "Usuarios y seguridad";
-    public const string Facturacion = "Facturación";
+    private readonly IReadOnlyList<PermisosDeModulo> modulos;
 
-    /// <summary>En el orden en que se muestran: por grupo y, dentro de cada grupo, como en <see cref="Permiso"/>.</summary>
-    public static readonly IReadOnlyList<DescripcionDePermiso> Todos =
-    [
-        new(Permiso.ConfigurarEmpresa, Empresa, "Configurar la empresa",
-            "Datos fiscales, logotipo y preferencias de la empresa."),
-        new(Permiso.ConfigurarCertificados, Empresa, "Configurar CSD y e.firma",
-            "Subir y reemplazar los certificados para timbrar y para descargar del SAT."),
-        new(Permiso.AdministrarUsuarios, UsuariosYSeguridad, "Administrar usuarios",
-            "Dar de alta personas, restablecer su contraseña y su segundo factor, y desactivarlas."),
-        new(Permiso.EditarDatosDePersonas, UsuariosYSeguridad, "Editar datos de personas",
-            "Cambiar el nombre, los apellidos, el número de empleado y las funciones de las personas."),
-        new(Permiso.ConfigurarPermisos, UsuariosYSeguridad, "Configurar funciones y permisos",
-            "Decidir qué puede hacer cada función y a cuál se le exige segundo factor."),
-        new(Permiso.VerBitacora, UsuariosYSeguridad, "Ver la bitácora",
-            "Consultar quién hizo cada movimiento en la empresa, cuándo y desde dónde."),
-        new(Permiso.AdministrarSeries, Facturacion, "Administrar series de folios",
-            "Crear series y consultar sus folios."),
-        new(Permiso.VerFacturas, Facturacion, "Ver facturas",
-            "Consultar las facturas emitidas y descargar su XML y su PDF."),
-        new(Permiso.Timbrar, Facturacion, "Timbrar facturas",
-            "Sellar las facturas y enviarlas al PAC."),
-        new(Permiso.Cancelar, Facturacion, "Cancelar facturas",
-            "Solicitar ante el SAT la cancelación de facturas."),
-    ];
+    private CatalogoDePermisos(IReadOnlyList<PermisosDeModulo> modulos)
+    {
+        this.modulos = modulos;
+    }
+
+    public static CatalogoDePermisos De(IEnumerable<PermisosDeModulo> modulos)
+    {
+        var lista = modulos.ToList();
+        if (lista.SelectMany(m => m.Permisos).GroupBy(d => d.Permiso).FirstOrDefault(g => g.Count() > 1) is { } repetido)
+        {
+            throw new InvalidOperationException($"El permiso {repetido.Key} está declarado más de una vez.");
+        }
+
+        return new CatalogoDePermisos(lista);
+    }
+
+    /// <summary>Los de todos los módulos, activos o no.</summary>
+    public IReadOnlyList<DeclaracionDePermiso> Todos => modulos.SelectMany(m => m.Permisos).ToList();
+
+    /// <summary>
+    /// Los que cuentan en una empresa: los de los módulos base y los de <paramref name="modulosActivos"/>. Los de un
+    /// módulo inactivo no se muestran ni se conceden (RF-NUC-13).
+    /// </summary>
+    public IReadOnlyList<DeclaracionDePermiso> Disponibles(IReadOnlySet<string> modulosActivos) =>
+        modulos.Where(m => m.EsBase || modulosActivos.Contains(m.Modulo)).SelectMany(m => m.Permisos).ToList();
 }

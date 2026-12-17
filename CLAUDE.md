@@ -124,16 +124,17 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   Dirección. Las membresías apuntan a ellas por id (`nucleo.funciones_de_membresia`); nunca compares funciones por
   nombre. La función con plantilla Dirección es la de sistema: una por empresa, conserva los candados y siempre exige
   segundo factor.
-- Permisos (RF-NUC-03, D5): cada endpoint declara `.RequerirPermiso(Permiso.X)` (`Permiso` en
-  `Zurqen.Nucleo.Contratos`; `RequerirPermiso` en `Zurqen.Compartido`), `AllowAnonymous` o una de las políticas
+- Permisos (RF-NUC-03, D5): cada endpoint declara `.RequerirPermiso(PermisoDelNucleo.X)` (el enum de permisos de su
+  módulo, en su `Contratos`; `Permiso` y `RequerirPermiso` en `Zurqen.Compartido`), `AllowAnonymous` o una de las políticas
   `Sesion`/`ActivarSegundoFactor`; `AutorizacionApiTests` falla si alguno no lo declara. Para aceptar cualquiera de
   varios permisos, `.RequerirAlgunPermiso(Permiso.A, Permiso.B)` (política `Permiso:A|B`). La política `Permiso:<nombre>`
   se arma sobre la predeterminada: no combines `RequireAuthorization()` con un objeto `AuthorizationPolicy`, porque
   ASP.NET Core descarta la predeterminada (y con ella la contraseña temporal y el segundo factor). Los permisos de una
   función son los de su plantilla más los ajustes de `nucleo.permisos_de_funcion`, y se leen en cada petición. Un
-  permiso nuevo se agrega al enum, a `CatalogoDePermisos` (grupo, nombre y descripción que muestra la pantalla) y a las
-  plantillas de `MatrizDePermisos`, sin migrar datos. Desde el S2 · PR 1 (D9 del S2) cada módulo declara sus permisos en su
-  `Contratos` y en su manifiesto; los nombres son únicos en la plataforma y no se renombran.
+  permiso nuevo se agrega al enum del módulo y a su manifiesto (`DeclaracionDePermiso`: grupo, nombre y descripción que
+  muestra la pantalla, y las plantillas que lo tienen por omisión; Dirección los tiene todos), sin migrar datos (D9 del
+  S2). Los nombres son únicos en la plataforma (lo verifican el arranque y `Zurqen.Arquitectura.Tests`) y no se
+  renombran: así se guardan. Solo cuentan los permisos de los módulos activos; los ajustes de los demás se conservan.
 - Los métodos que cambian estado exigen el encabezado `X-Zurqen` (D8); el cliente del frontend lo agrega solo.
 - Modo de instalación (RNF-SEG-06): `Zurqen:Instalacion` (`Dedicada` o `Compartida`) lo lee `ExigirModoDeInstalacion`
   al arrancar y lo registra como `InstalacionConfigurada`; nunca se deduce de la petición. `CandadoDeInstalacion`

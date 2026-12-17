@@ -37,7 +37,7 @@ if (escribiendoOpenApi)
 
 // Evaluador de políticas por endpoint; las políticas las declara cada módulo.
 builder.Services.AddAuthorization();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(o => o.AgregarEsquemasDeZurqen());
 builder.Services.AgregarProblemasEnEspanol();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));

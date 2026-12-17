@@ -1,3 +1,5 @@
+using Zurqen.Compartido.Dominio;
+
 namespace Zurqen.Compartido.Composicion;
 
 /// <summary>
@@ -11,9 +13,14 @@ namespace Zurqen.Compartido.Composicion;
 /// <param name="Dependencias">
 /// Claves de los módulos que deben estar activos para activar este. No incluye los módulos base, que siempre lo están.
 /// </param>
+/// <param name="Permisos">
+/// Los permisos que exigen sus endpoints, en el orden en que se muestran. Solo cuentan en las empresas que tienen el
+/// módulo activo.
+/// </param>
 public sealed record ManifiestoDeModulo(
     string Clave,
     string Nombre,
     string Descripcion,
     bool EsBase,
-    IReadOnlyList<string> Dependencias);
+    IReadOnlyList<string> Dependencias,
+    IReadOnlyList<DeclaracionDePermiso> Permisos);

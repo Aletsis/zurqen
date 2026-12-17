@@ -246,7 +246,7 @@ public sealed class ObtenerSesionManejadorTests
     private ObtenerSesionManejador Manejador(Guid? empresaId, Guid? usuarioId)
     {
         var contexto = new ContextoFijo(empresaId, usuarioId);
-        var acceso = new AccesoActual(contexto, contexto, usuarios, membresias, membresias.Funciones, ajustes);
+        var acceso = new AccesoActual(contexto, contexto, usuarios, membresias, membresias.Funciones, ajustes, new PermisosDisponiblesFijos());
         return new ObtenerSesionManejador(contexto, contexto, acceso, empresas, autenticador);
     }
 
@@ -289,7 +289,7 @@ public sealed class ObtenerSesionManejadorTests
                 new FuncionDeSesionDto(membresias.Funciones.De(empresaId, Plantilla.Direccion).Id, "Dirección"),
             ],
             sesion.Funciones);
-        Assert.Equal(Enum.GetValues<Permiso>(), sesion.Permisos);
+        Assert.Equal(PermisosDelNucleo.Todos, sesion.Permisos);
         Assert.True(sesion.DebeCambiarContrasena);
         Assert.Equal(new SegundoFactorDeSesionDto(false, true, true, 0), sesion.SegundoFactor);
         Assert.Equal(0, autenticador.Cerradas);
@@ -334,13 +334,13 @@ public sealed class ObtenerSesionManejadorTests
         empresas.Agregar(empresa);
         membresias.Agregar(empresa.Id, usuario.Id, Plantilla.Ventas);
         var ventas = membresias.Funciones.De(empresa.Id, Plantilla.Ventas);
-        ajustes.Agregar(AjusteDePermiso.Crear(ventas.Id, Permiso.VerFacturas, true));
-        ajustes.Agregar(AjusteDePermiso.Crear(ventas.Id, Permiso.VerBitacora, true));
+        ajustes.Agregar(AjusteDePermiso.Crear(ventas.Id, PermisosDelNucleo.VerFacturas, true));
+        ajustes.Agregar(AjusteDePermiso.Crear(ventas.Id, PermisosDelNucleo.VerBitacora, true));
         ventas.ExigirSegundoFactor(true);
 
         var sesion = (await Manejador(empresa.Id, usuario.Id).ManejarAsync(new ObtenerSesion(), default)).Valor;
 
-        Assert.Equal([Permiso.VerBitacora, Permiso.VerFacturas], sesion.Permisos);
+        Assert.Equal([PermisosDelNucleo.VerBitacora, PermisosDelNucleo.VerFacturas], sesion.Permisos);
         Assert.Equal(new SegundoFactorDeSesionDto(false, true, true, 0), sesion.SegundoFactor);
     }
 
