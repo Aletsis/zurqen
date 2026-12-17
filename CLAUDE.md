@@ -63,7 +63,7 @@ por carpeta: `src/Modulos/<Modulo>/Zurqen.<Modulo>[.Contratos]/`):
 Dentro de un módulo: `Dominio/` (sin EF Core ni ASP.NET), `Aplicacion/` (sin `Infraestructura` ni `Endpoints`),
 `Infraestructura/`, `Endpoints/`. Cada módulo implementa `IModulo` (registra servicios y rutas bajo
 `/api/v1/<modulo>`); los hosts solo los recorren.
-Estado actual (S1): existen el Núcleo (`backend/src/Modulos/Nucleo/`, esquema `nucleo`, `NucleoDbContext`) y
+Estado actual (S2): existen el Núcleo (`backend/src/Modulos/Nucleo/`, esquema `nucleo`, `NucleoDbContext`) y
 `Zurqen.Nucleo.Contratos`; Fiscal y Comercial llegan en el S2.
 
 Plataforma modular (decidida el 17 de diciembre de 2026; se construye en el S2, PRs 1 y 4, ver
@@ -72,8 +72,9 @@ Plataforma modular (decidida el 17 de diciembre de 2026; se construye en el S2, 
 - Activar un módulo es un dato de la empresa (`nucleo.modulos_de_empresa`), nunca un cambio de esquema: las migraciones
   de todos los módulos se aplican siempre. Núcleo y Fiscal son base y siempre están activos.
 - Cada módulo publica un manifiesto en `IModulo` (clave, dependencias, permisos, aportes a las plantillas). Las rutas
-  de un módulo no base exigen `ModuloActivo:<clave>`; sus tareas y consumidores de eventos ignoran a las empresas que
-  no lo tienen activo. Desactivar nunca borra datos.
+  de un módulo no base exigen `ModuloActivo:<clave>`, que agrega el host (`MapearModulos`), no el módulo; sus tareas y
+  consumidores de eventos ignoran a las empresas que no lo tienen activo (`IModulosActivos` en
+  `Zurqen.Nucleo.Contratos`). Desactivar nunca borra datos.
 - Sucursales en el Núcleo: toda empresa nace con "Matriz". La empresa sigue siendo el único límite de RLS; lo que es de
   una sucursal (series y, después, almacenes o cajas) lleva `sucursal_id`. El lugar de expedición del CFDI sale de la
   sucursal.

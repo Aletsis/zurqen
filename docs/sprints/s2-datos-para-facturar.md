@@ -101,14 +101,14 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 
 - `IModulo` suma el manifiesto: clave (la de su ruta), nombre y descripción, si es base, claves de los módulos de los
   que depende, permisos que declara y su valor en cada plantilla de función. Prueba de arquitectura: las dependencias
-  del manifiesto coinciden con las referencias a `Contratos`, el Núcleo no conoce ningún módulo y ningún nombre de
+  del manifiesto incluyen las referencias a `Contratos`, el Núcleo no conoce ningún módulo y ningún nombre de
   permiso se repite.
 - Permisos por módulo (D9): el Núcleo arma `CatalogoDePermisos` y `MatrizDePermisos` con lo que publican los
   manifiestos. Los permisos que ya existen conservan su nombre; los de Facturación siguen en el Núcleo hasta el S3.
   Permiso nuevo `AdministrarModulos`, candado de Dirección.
 - `nucleo.modulos_de_empresa` (`empresa_id`, clave, activo, activado y desactivado en/por) con RLS, `FORCE`, permisos y
   prueba de aislamiento. Las empresas nuevas nacen solo con la base; el comando de consola que crea empresas acepta
-  `--modulos`.
+  `--modulos` desde que existe el primer módulo que se activa (Comercial, PR 7).
 - Activar pregunta a `IModulosContratados` (RF-NUC-16); en el S2 solo existe la implementación de la instalación
   dedicada, que permite todos. Activar exige dependencias activas (422 con la lista que falta); desactivar se niega si otro módulo activo depende
   (422 con la lista). Ambos quedan en la bitácora. Desactivar no borra datos.
@@ -123,6 +123,32 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
   confirmación al desactivar.
 - Pruebas: dependencias en ambos sentidos, 403 de un módulo inactivo, permisos de un módulo inactivo que no conceden,
   menú del frontend con y sin módulo.
+
+Decisiones al implementarlo:
+
+- **`Permiso` es un nombre**: `Permiso` pasa a `Zurqen.Compartido` como un valor con el nombre del permiso; cada módulo
+  tiene su enum en su `Contratos` (`PermisoDelNucleo`) y declara cada permiso en su manifiesto con grupo, nombre,
+  descripción y las plantillas que lo tienen por omisión (Dirección, todos). El arranque y una prueba de arquitectura
+  rechazan nombres repetidos. El OpenAPI describe `Permiso` como texto con los nombres de todos los manifiestos, así que
+  el frontend sigue generando su tipo.
+- **Sin fila, inactivo**: `nucleo.modulos_de_empresa` solo tiene filas de módulos que se activaron alguna vez; desactivar
+  marca la fila y `zurqen_app` no tiene `DELETE`. Activar y desactivar bloquean la fila de la empresa hasta guardar,
+  para que dos cambios simultáneos no dejen un módulo activo sin su dependencia. Pedir el estado que ya tiene no cambia
+  nada ni va a la bitácora (`modulo.activado`, `modulo.desactivado`, con clave, nombre y estado).
+- **`IModulosActivos` en `Zurqen.Nucleo.Contratos`**: las claves activas de la empresa (incluidas las base), leídas una
+  vez por petición; las usan la sesión, los permisos disponibles y la política, y las usarán las tareas y consumidores
+  de los demás módulos. `IModulosContratados` responde que sí a todo en la instalación dedicada.
+- **La política la pone el host**: `MapearModulos` (Compartido) publica cada módulo bajo `/api/v1/<clave>` y agrega
+  `ModuloActivo:<clave>` al grupo de los que no son base; un módulo no la declara por su cuenta. El 403 nombra al módulo
+  y se evalúa después del segundo factor y antes que el permiso.
+- **Ajustes de módulos inactivos**: la matriz solo cuenta los permisos disponibles; los ajustes guardados de un módulo
+  inactivo se conservan y vuelven a aplicar al reactivarlo. Pedir un permiso de un módulo inactivo es un 400.
+- **Frontend**: cada definición dice a qué módulo del servidor pertenece (Configuración, al Núcleo). El menú muestra
+  los activos en la sesión; los que aún no tienen página siguen como aviso de lo que viene. Configuración › Módulos
+  explica qué impide activar o desactivar cada uno antes del clic, y el servidor igual lo valida.
+- **`ModuloActivado` todavía no se publica**: no hay outbox ni consumidor; llega con Impuestos, como dice la
+  arquitectura. Las pruebas de punta a punta usan dos módulos de prueba (sin rutas) que solo existen en la fábrica de la
+  API.
 
 ### PR 2 · `feat/fiscal-catalogos` — RF-FIS-01
 
