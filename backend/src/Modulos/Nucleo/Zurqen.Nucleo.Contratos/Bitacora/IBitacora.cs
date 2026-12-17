@@ -1,7 +1,7 @@
 namespace Zurqen.Nucleo.Contratos.Bitacora;
 
 /// <summary>
-/// Bitácora inmutable de acciones sensibles (RF-NUC-05, RNF-CUM-01; S1, D7). El registro se agrega a la transacción
+/// Bitácora inmutable de todo movimiento (RF-NUC-05, RNF-CUM-01; S1, D7). El registro se agrega a la transacción
 /// del cambio: se guarda con él o no se guarda.
 /// </summary>
 public interface IBitacora

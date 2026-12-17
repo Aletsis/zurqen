@@ -4,7 +4,7 @@ using Zurqen.Compartido.Dominio;
 namespace Zurqen.Nucleo.Dominio.Bitacora;
 
 /// <summary>
-/// Una acción sensible: quién, qué, sobre qué dato, cómo estaba antes y después, desde dónde y cuándo (RF-NUC-05).
+/// Un movimiento en la empresa: quién, qué, sobre qué dato, cómo estaba antes y después, desde dónde y cuándo (RF-NUC-05).
 /// Inmutable: sin métodos que la cambien, y la base de datos rechaza actualizarla o borrarla (RNF-CUM-01).
 /// </summary>
 public sealed class RegistroDeBitacora : EntidadDeEmpresa
