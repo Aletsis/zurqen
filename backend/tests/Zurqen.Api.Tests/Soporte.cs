@@ -111,7 +111,9 @@ internal static class Sesiones
                 "601",
                 "64000",
                 $"direccion-{Guid.NewGuid():N}@prueba.mx",
-                "Ana Dirección"),
+                "Ana",
+                "Dirección",
+                null),
             CancellationToken.None)).Valor;
         return new PersonaDePrueba(creada.EmpresaId, creada.UsuarioId, creada.Correo, creada.ContrasenaTemporal);
     }
@@ -185,7 +187,7 @@ internal static class Sesiones
     /// </summary>
     public static async Task<string> AgregarPersona(Guid empresaId, string contrasena, params Plantilla[] funciones)
     {
-        var usuario = Usuario.Crear($"persona-{Guid.NewGuid():N}@prueba.mx", "Beto Pruebas").Valor;
+        var usuario = Usuario.Crear($"persona-{Guid.NewGuid():N}@prueba.mx", "Beto", "Pruebas", null).Valor;
         usuario.CambiarContrasena(new ContrasenasDeIdentity(new PasswordHasher<UsuarioDeIdentidad>())
             .Cifrar(usuario, contrasena));
         await using var db = Contexto(empresaId);

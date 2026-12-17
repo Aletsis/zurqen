@@ -18,7 +18,7 @@ public sealed class CrearEmpresaInicialManejadorTests
     public CrearEmpresaInicialManejadorTests() => bitacora = new BitacoraEnMemoria(empresas);
 
     private static CrearEmpresaInicial Comando(string correo = "ana@empresa.mx") =>
-        new("abc010101ab1", "ABC SA DE CV", "601", "64000", correo, "Ana López");
+        new("abc010101ab1", "ABC SA DE CV", "601", "64000", correo, "Ana", "López", "Paz");
 
     private CrearEmpresaInicialManejador Manejador(UnidadDeTrabajoFalsa? otra = null) =>
         new(empresas, usuarios, membresias, membresias.Funciones, empresas, new ContrasenasFalsas(), new GeneradorFijo(), bitacora, otra ?? unidad);
@@ -45,7 +45,7 @@ public sealed class CrearEmpresaInicialManejadorTests
         Assert.Equal(("empresa.creada", "empresa", (Guid?)empresa.Id, (string?)null, (Guid?)empresa.Id),
             (registro.Accion, registro.Entidad, registro.EntidadId, registro.Antes, registro.Empresa));
         Assert.Equal(
-            $$$"""{"rfc":"ABC010101AB1","razonSocial":"ABC SA DE CV","regimenFiscal":"601","codigoPostal":"64000","direccion":{"id":"{{{usuario.Id}}}","nombre":"Ana L\u00F3pez","correo":"ana@empresa.mx"}}""",
+            $$$"""{"rfc":"ABC010101AB1","razonSocial":"ABC SA DE CV","regimenFiscal":"601","codigoPostal":"64000","direccion":{"id":"{{{usuario.Id}}}","nombre":"Ana","apellidoPaterno":"L\u00F3pez","apellidoMaterno":"Paz","correo":"ana@empresa.mx"}}""",
             registro.Despues);
         Assert.DoesNotContain("temp-oral", registro.Despues);
     }
@@ -54,9 +54,9 @@ public sealed class CrearEmpresaInicialManejadorTests
     public async Task Informa_juntos_los_errores_de_la_empresa_y_de_la_persona()
     {
         var error = Assert.IsType<ErrorDeValidacion>((await Manejador().ManejarAsync(
-            new CrearEmpresaInicial("X", "ABC", "601", "64000", "no-es-correo", " "), default)).Error);
+            new CrearEmpresaInicial("X", "ABC", "601", "64000", "no-es-correo", " ", null, null), default)).Error);
 
-        Assert.Equal(["rfc", "correo"], error.Errores.Keys);
+        Assert.Equal(["rfc", "correo", "nombre", "apellidoPaterno"], error.Errores.Keys);
         Assert.Empty(empresas.Guardadas);
         Assert.Null(empresas.Activa);
         Assert.Equal(0, unidad.Guardados);
@@ -69,7 +69,7 @@ public sealed class CrearEmpresaInicialManejadorTests
     public async Task Un_solo_dato_invalido_tambien_detiene_el_alta(string rfc, string correo, string campo)
     {
         var error = Assert.IsType<ErrorDeValidacion>((await Manejador().ManejarAsync(
-            new CrearEmpresaInicial(rfc, "ABC", "601", "64000", correo, "Ana"), default)).Error);
+            new CrearEmpresaInicial(rfc, "ABC", "601", "64000", correo, "Ana", "López", null), default)).Error);
 
         Assert.Equal([campo], error.Errores.Keys);
         Assert.Equal(0, unidad.Guardados);

@@ -9,8 +9,6 @@ namespace Zurqen.Nucleo.Dominio.Usuarios;
 /// </summary>
 public sealed class Usuario : Entidad
 {
-    public const int LongitudMaximaDelNombre = 200;
-
     private List<string> codigosDeRecuperacion = [];
 
     /// <summary>Para EF Core.</summary>
@@ -18,19 +16,31 @@ public sealed class Usuario : Entidad
     {
         Correo = null!;
         Nombre = null!;
+        ApellidoPaterno = null!;
         SelloDeSeguridad = null!;
     }
 
-    private Usuario(CorreoElectronico correo, string nombre)
+    private Usuario(CorreoElectronico correo, NombreDePersona nombre)
     {
         Correo = correo;
-        Nombre = nombre;
+        Nombre = nombre.Nombre;
+        ApellidoPaterno = nombre.ApellidoPaterno;
+        ApellidoMaterno = nombre.ApellidoMaterno;
         SelloDeSeguridad = NuevoSello();
     }
 
     public CorreoElectronico Correo { get; private set; }
 
+    /// <summary>Nombre o nombres de pila (RF-NUC-11). Antes del PR 10 del S1 guardaba el nombre completo.</summary>
     public string Nombre { get; private set; }
+
+    /// <summary>Vacío solo en personas dadas de alta antes del PR 10 del S1, hasta que alguien lo capture.</summary>
+    public string ApellidoPaterno { get; private set; }
+
+    public string? ApellidoMaterno { get; private set; }
+
+    /// <summary>Nombre y apellidos, como se muestra en pantalla.</summary>
+    public string NombreCompleto => NombreDePersona.Unir(Nombre, ApellidoPaterno, ApellidoMaterno);
 
     /// <summary>Una persona desactivada no puede iniciar sesión en ninguna empresa.</summary>
     public bool Activo { get; private set; } = true;
@@ -64,22 +74,34 @@ public sealed class Usuario : Entidad
     /// <summary>Cifrado de los códigos de recuperación que quedan sin usar; nunca se guardan en claro.</summary>
     public IReadOnlyList<string> CodigosDeRecuperacion => codigosDeRecuperacion;
 
-    public static Resultado<Usuario> Crear(string? correo, string? nombre)
+    /// <summary>Regresa juntos los errores del correo y del nombre (400).</summary>
+    public static Resultado<Usuario> Crear(
+        string? correo, string? nombre, string? apellidoPaterno, string? apellidoMaterno)
     {
         var correoValido = CorreoElectronico.Crear(correo);
-        if (correoValido.Error is { } errorDeCorreo)
+        var nombreValido = NombreDePersona.Crear(nombre, apellidoPaterno, apellidoMaterno);
+        if (ErrorDeValidacion.Unir(correoValido.Error, nombreValido.Error) is { } invalido)
         {
-            return errorDeCorreo;
+            return invalido;
         }
 
-        var nombreLimpio = nombre?.Trim() ?? string.Empty;
-        if (nombreLimpio.Length is 0 or > LongitudMaximaDelNombre)
+        return new Usuario(correoValido.Valor, nombreValido.Valor);
+    }
+
+    /// <summary>Cambia nombre y apellidos; regresa si algo cambió.</summary>
+    public bool CambiarNombre(NombreDePersona nombre)
+    {
+        if (Nombre == nombre.Nombre
+            && ApellidoPaterno == nombre.ApellidoPaterno
+            && ApellidoMaterno == nombre.ApellidoMaterno)
         {
-            return ErrorDeValidacion.EnCampo(
-                "nombre", $"El nombre es obligatorio y admite hasta {LongitudMaximaDelNombre} caracteres.");
+            return false;
         }
 
-        return new Usuario(correoValido.Valor, nombreLimpio);
+        Nombre = nombre.Nombre;
+        ApellidoPaterno = nombre.ApellidoPaterno;
+        ApellidoMaterno = nombre.ApellidoMaterno;
+        return true;
     }
 
     /// <summary>

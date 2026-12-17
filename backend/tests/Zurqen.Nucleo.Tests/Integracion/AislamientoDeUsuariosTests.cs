@@ -104,7 +104,7 @@ public sealed class AislamientoDeUsuariosTests
         }
 
         await using var dbB = BaseDePruebas.Contexto(b.Empresa);
-        Assert.Equal("Persona de prueba", (await dbB.Usuarios.SingleAsync(u => u.Id == b.Persona.Id)).Nombre);
+        Assert.Equal("Persona de prueba", (await dbB.Usuarios.SingleAsync(u => u.Id == b.Persona.Id)).NombreCompleto);
         Assert.True((await dbB.Membresias.SingleAsync()).Activa);
     }
 
@@ -128,7 +128,7 @@ public sealed class AislamientoDeUsuariosTests
     public async Task Sin_empresa_no_se_puede_dar_de_alta_a_una_persona()
     {
         await using var db = BaseDePruebas.Contexto(null);
-        db.Usuarios.Add(Usuario.Crear(BaseDePruebas.CorreoAleatorio(), "Sin empresa").Valor);
+        db.Usuarios.Add(Usuario.Crear(BaseDePruebas.CorreoAleatorio(), "Sin empresa", "Pruebas", null).Valor);
 
         var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, Assert.IsType<PostgresException>(ex.InnerException).SqlState);
@@ -153,7 +153,7 @@ public sealed class AislamientoDeUsuariosTests
         var b = await BaseDePruebas.CrearEmpresa();
 
         await using var db = BaseDePruebas.Contexto(b);
-        db.Usuarios.Add(Usuario.Crear(a.Persona.Correo.Valor, "Duplicada").Valor);
+        db.Usuarios.Add(Usuario.Crear(a.Persona.Correo.Valor, "Duplicada", "Pruebas", null).Valor);
 
         var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
         Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(ex.InnerException).SqlState);

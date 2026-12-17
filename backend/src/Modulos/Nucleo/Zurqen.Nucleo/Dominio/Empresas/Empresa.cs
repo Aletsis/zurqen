@@ -28,6 +28,24 @@ public sealed class Empresa : Entidad
     /// <summary>Código postal del domicilio fiscal (lugar de expedición).</summary>
     public string CodigoPostal { get; private set; }
 
+    /// <summary>
+    /// Ajuste de la empresa (RF-NUC-11): si está encendido, el número de empleado se exige al dar de alta y al editar
+    /// a una persona; a quien aún no lo tiene no se le impide entrar. Nace apagado.
+    /// </summary>
+    public bool NumeroDeEmpleadoObligatorio { get; private set; }
+
+    /// <summary>Regresa si cambió.</summary>
+    public bool ExigirNumeroDeEmpleado(bool obligatorio)
+    {
+        if (NumeroDeEmpleadoObligatorio == obligatorio)
+        {
+            return false;
+        }
+
+        NumeroDeEmpleadoObligatorio = obligatorio;
+        return true;
+    }
+
     public static Resultado<Empresa> Crear(string? rfc, string? razonSocial, string? regimenFiscal, string? codigoPostal)
     {
         var errores = new Dictionary<string, string[]>();

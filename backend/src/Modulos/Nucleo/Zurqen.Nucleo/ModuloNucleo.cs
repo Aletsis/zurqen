@@ -84,8 +84,9 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IManejador<ListarFuncionesAsignables, IReadOnlyList<FuncionAsignableDto>>,
             ListarFuncionesAsignablesManejador>();
         servicios.AddScoped<IManejador<CrearUsuario, UsuarioCreadoDto>, CrearUsuarioManejador>();
-        servicios.AddScoped<IManejador<CambiarFuncionesDeUsuario, UsuarioDeEmpresaDto>,
-            CambiarFuncionesDeUsuarioManejador>();
+        servicios.AddScoped<IManejador<EditarUsuario, UsuarioDeEmpresaDto>, EditarUsuarioManejador>();
+        servicios.AddScoped<IManejador<CambiarNumeroDeEmpleadoObligatorio, AjustesDeEmpresaDto>,
+            CambiarNumeroDeEmpleadoObligatorioManejador>();
         servicios.AddScoped<IManejador<DesactivarUsuario, UsuarioDeEmpresaDto>, DesactivarUsuarioManejador>();
         servicios.AddScoped<IManejador<RestablecerContrasenaDeUsuario, ContrasenaTemporalDto>,
             RestablecerContrasenaDeUsuarioManejador>();
@@ -114,5 +115,6 @@ public sealed class ModuloNucleo : IModulo
         rutas.MapearBitacora();
         rutas.MapearPermisos();
         rutas.MapearUsuarios();
+        rutas.MapearEmpresa();
     }
 }

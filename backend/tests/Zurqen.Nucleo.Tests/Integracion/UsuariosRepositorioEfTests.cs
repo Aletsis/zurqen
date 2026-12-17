@@ -59,7 +59,7 @@ public sealed class UsuariosRepositorioEfTests
         var usuarioActual = new UsuarioActual();
         var empresa = Nucleo.Dominio.Empresas.Empresa.Crear(
             "ALT" + Guid.NewGuid().ToString("N")[..9], "ALTA CONJUNTA", "601", "64000").Valor;
-        var persona = Usuario.Crear(BaseDePruebas.CorreoAleatorio(), "Nueva").Valor;
+        var persona = Usuario.Crear(BaseDePruebas.CorreoAleatorio(), "Nueva", "Pruebas", null).Valor;
         var funciones = Funcion.DeSistema();
         var membresia = Membresia.Crear(persona.Id, [funciones[2].Id]).Valor;
 
@@ -187,7 +187,7 @@ public sealed class AlmacenDeUsuariosTests
     public async Task Una_persona_sin_contrasena_no_tiene_contrasena()
     {
         var (almacen, _) = Almacen();
-        var nueva = new UsuarioDeIdentidad(Usuario.Crear("nueva@empresa.mx", "Nueva").Valor);
+        var nueva = new UsuarioDeIdentidad(Usuario.Crear("nueva@empresa.mx", "Nueva", "Pruebas", null).Valor);
 
         Assert.False(await almacen.HasPasswordAsync(nueva, default));
         Assert.Null(await almacen.GetPasswordHashAsync(nueva, default));
@@ -197,7 +197,7 @@ public sealed class AlmacenDeUsuariosTests
     public async Task Altas_bajas_y_cambio_de_correo_van_por_los_casos_de_uso()
     {
         var (almacen, _) = Almacen();
-        var usuario = new UsuarioDeIdentidad(Usuario.Crear("nueva@empresa.mx", "Nueva").Valor);
+        var usuario = new UsuarioDeIdentidad(Usuario.Crear("nueva@empresa.mx", "Nueva", "Pruebas", null).Valor);
 
         var alta = await Assert.ThrowsAsync<NotSupportedException>(() => almacen.CreateAsync(usuario, default));
         var baja = await Assert.ThrowsAsync<NotSupportedException>(() => almacen.DeleteAsync(usuario, default));
@@ -244,7 +244,7 @@ public sealed class AutenticacionTests
     public void Cifra_y_verifica_con_el_algoritmo_de_Identity()
     {
         var contrasenas = new ContrasenasDeIdentity(new PasswordHasher<UsuarioDeIdentidad>());
-        var usuario = Usuario.Crear("ana@empresa.mx", "Ana").Valor;
+        var usuario = Usuario.Crear("ana@empresa.mx", "Ana", "Pruebas", null).Valor;
 
         Assert.False(contrasenas.Verificar(usuario, "una frase de prueba"));
         usuario.CambiarContrasena(contrasenas.Cifrar(usuario, "una frase de prueba"));

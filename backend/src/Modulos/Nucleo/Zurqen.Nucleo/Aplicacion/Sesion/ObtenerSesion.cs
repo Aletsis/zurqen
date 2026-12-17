@@ -9,9 +9,14 @@ namespace Zurqen.Nucleo.Aplicacion.Sesion;
 /// <summary>La sesión de la petición: quién es, en qué empresa y con qué funciones.</summary>
 public sealed record ObtenerSesion;
 
+/// <summary><paramref name="Nombre"/>: nombre y apellidos, como se muestra (RF-NUC-11).</summary>
 public sealed record UsuarioDeSesionDto(Guid Id, string Correo, string Nombre);
 
-public sealed record EmpresaDeSesionDto(Guid Id, string Rfc, string RazonSocial);
+/// <summary>
+/// <paramref name="NumeroDeEmpleadoObligatorio"/>: ajuste de la empresa (RF-NUC-11) que Usuarios usa para exigir el
+/// número y marcar a quien no lo tiene.
+/// </summary>
+public sealed record EmpresaDeSesionDto(Guid Id, string Rfc, string RazonSocial, bool NumeroDeEmpleadoObligatorio);
 
 /// <summary>Una función de la persona en la empresa activa; cada empresa define las suyas (RF-NUC-03).</summary>
 public sealed record FuncionDeSesionDto(Guid Id, string Nombre);
@@ -65,8 +70,8 @@ public sealed class ObtenerSesionManejador(
 
         var usuario = acceso.Usuario;
         return new SesionDto(
-            new UsuarioDeSesionDto(usuario.Id, usuario.Correo.Valor, usuario.Nombre),
-            new EmpresaDeSesionDto(empresa.Id, empresa.Rfc, empresa.RazonSocial),
+            new UsuarioDeSesionDto(usuario.Id, usuario.Correo.Valor, usuario.NombreCompleto),
+            new EmpresaDeSesionDto(empresa.Id, empresa.Rfc, empresa.RazonSocial, empresa.NumeroDeEmpleadoObligatorio),
             acceso.Funciones.Select(f => new FuncionDeSesionDto(f.Id, f.Nombre)).ToList(),
             acceso.Permisos.Order().ToList(),
             usuario.DebeCambiarContrasena,

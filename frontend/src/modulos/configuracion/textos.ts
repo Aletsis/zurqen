@@ -22,11 +22,14 @@ export const ACCIONES_DE_BITACORA: Readonly<Record<string, string>> = {
   'segundo-factor.restablecido': 'Segundo factor restablecido',
   'permisos.cambiados': 'Permisos cambiados',
   'usuario.creado': 'Persona dada de alta',
+  'usuario.editado': 'Datos de la persona cambiados',
+  // Antes del PR 10 del S1 las funciones se registraban aparte; esos registros se conservan.
   'usuario.funciones-cambiadas': 'Funciones cambiadas',
   'usuario.desactivado': 'Persona desactivada',
   'usuario.contrasena-restablecida': 'Contraseña restablecida',
   'usuario.contrasena-cambiada': 'Contraseña cambiada',
   'empresa.creada': 'Empresa dada de alta',
+  'empresa.ajustes-cambiados': 'Ajustes de la empresa cambiados',
   'serie.creada': 'Serie de folios creada',
 }
 

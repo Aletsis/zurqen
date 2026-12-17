@@ -58,6 +58,11 @@ internal sealed class MembresiasEnMemoria : IMembresiasRepositorio
     /// <summary>Personas que también pertenecen a otra empresa.</summary>
     public HashSet<Guid> ConOtrasEmpresas { get; } = [];
 
+    public Task<bool> ExisteNumeroDeEmpleadoAsync(
+        Guid empresaId, NumeroDeEmpleado numero, Guid? exceptoUsuarioId, CancellationToken ct) =>
+        Task.FromResult(Guardadas.Exists(m =>
+            m.EmpresaId == empresaId && m.NumeroDeEmpleado == numero && m.UsuarioId != exceptoUsuarioId));
+
     public Task<IReadOnlyList<PersonaDeLaEmpresa>> ListarPersonasAsync(
         Guid empresaId, SolicitudDePagina pagina, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<PersonaDeLaEmpresa>>((
@@ -157,6 +162,8 @@ internal sealed class EmpresasEnMemoria : IEmpresasRepositorio, IActivacionDeEmp
 
     public Task<Empresa?> ObtenerAsync(Guid id, CancellationToken ct) =>
         Task.FromResult(Guardadas.SingleOrDefault(e => e.Id == id));
+
+    public Task<Empresa?> ObtenerParaCambiarAsync(Guid id, CancellationToken ct) => ObtenerAsync(id, ct);
 
     public void Agregar(Empresa empresa) => Guardadas.Add(empresa);
 

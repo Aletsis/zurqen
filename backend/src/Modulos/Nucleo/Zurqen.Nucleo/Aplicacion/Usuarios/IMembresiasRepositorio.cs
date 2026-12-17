@@ -33,5 +33,12 @@ public interface IMembresiasRepositorio
     /// </summary>
     Task<bool> TieneOtrasEmpresasAsync(Guid usuarioId, CancellationToken ct);
 
+    /// <summary>
+    /// Si otra persona de la empresa, activa o desactivada, ya tiene ese número de empleado (RF-NUC-11).
+    /// <paramref name="exceptoUsuarioId"/>: la persona que se edita, que puede conservar el suyo.
+    /// </summary>
+    Task<bool> ExisteNumeroDeEmpleadoAsync(
+        Guid empresaId, NumeroDeEmpleado numero, Guid? exceptoUsuarioId, CancellationToken ct);
+
     void Agregar(Membresia membresia);
 }

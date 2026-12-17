@@ -35,5 +35,17 @@ public static class MensajesDeUsuarios
         $"{correo} no tiene acceso activo a ninguna empresa: no hay bitácora donde registrar el cambio, y sin acceso "
         + "tampoco puede entrar.";
 
+    public const string NumeroDeEmpleadoObligatorio = "El número de empleado es obligatorio en esta empresa.";
+
+    public const string NumeroDeEmpleadoInvalido =
+        "El número de empleado admite hasta 20 letras, números o guiones, por ejemplo E-0042.";
+
+    public const string NumeroDeEmpleadoRepetido =
+        "Ya hay otra persona con ese número de empleado en la empresa (puede estar desactivada).";
+
+    public const string AltaSimultanea =
+        "Alguien más dio de alta al mismo tiempo a una persona con ese correo o ese número de empleado. Revisa la lista "
+        + "y vuelve a intentarlo.";
+
     public const string CambioSimultaneo = "Alguien más cambió a esta persona al mismo tiempo. Vuelve a intentarlo.";
 }

@@ -15,7 +15,7 @@ internal static class Crear
 
     public static Usuario Usuario(string correo = "ana@empresa.mx", string? contrasena = null)
     {
-        var usuario = Nucleo.Dominio.Usuarios.Usuario.Crear(correo, "Ana López").Valor;
+        var usuario = Nucleo.Dominio.Usuarios.Usuario.Crear(correo, "Ana", "López", null).Valor;
         if (contrasena is not null)
         {
             usuario.CambiarContrasena(new ContrasenasFalsas().Cifrar(usuario, contrasena));

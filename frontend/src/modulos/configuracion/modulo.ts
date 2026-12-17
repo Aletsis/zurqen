@@ -10,6 +10,7 @@ export const configuracion: DefinicionDeModulo = {
     'ConfigurarEmpresa',
     'ConfigurarCertificados',
     'AdministrarUsuarios',
+    'EditarDatosDePersonas',
     'ConfigurarPermisos',
     'AdministrarSeries',
     'VerBitacora',

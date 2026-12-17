@@ -113,6 +113,10 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("creado_en");
 
+                    b.Property<bool>("NumeroDeEmpleadoObligatorio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("numero_de_empleado_obligatorio");
+
                     b.Property<string>("RazonSocial")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -326,6 +330,11 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("empresa_id");
 
+                    b.Property<string>("NumeroDeEmpleado")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("numero_de_empleado");
+
                     b.Property<Guid>("UsuarioId")
                         .HasColumnType("uuid")
                         .HasColumnName("usuario_id");
@@ -335,6 +344,10 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
 
                     b.HasIndex("UsuarioId")
                         .HasDatabaseName("ix_membresias_usuario_id");
+
+                    b.HasIndex("EmpresaId", "NumeroDeEmpleado")
+                        .IsUnique()
+                        .HasDatabaseName("ix_membresias_empresa_id_numero_de_empleado");
 
                     b.HasIndex("EmpresaId", "UsuarioId")
                         .IsUnique()
@@ -353,6 +366,17 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                     b.Property<bool>("Activo")
                         .HasColumnType("boolean")
                         .HasColumnName("activo");
+
+                    b.Property<string>("ApellidoMaterno")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("apellido_materno");
+
+                    b.Property<string>("ApellidoPaterno")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("apellido_paterno");
 
                     b.Property<DateTimeOffset?>("BloqueadoHasta")
                         .HasColumnType("timestamp with time zone")

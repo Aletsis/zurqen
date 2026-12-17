@@ -17,9 +17,14 @@ export type UsuarioDeEmpresa = components['schemas']['UsuarioDeEmpresaDto']
 export type FuncionAsignable = components['schemas']['FuncionAsignableDto']
 export type PaginaDeUsuarios = components['schemas']['PaginaOfUsuarioDeEmpresaDto']
 export type UsuarioCreado = components['schemas']['UsuarioCreadoDto']
-export type NuevoUsuario = { correo: string; nombre: string; funciones: string[] }
+export type NuevoUsuario = components['schemas']['CrearUsuario']
+export type DatosDeUsuario = components['schemas']['DatosDeUsuario']
+export type AjustesDeEmpresa = components['schemas']['AjustesDeEmpresaDto']
 
-/** Personas de la empresa activa, activas o no, en orden de alta (RF-NUC-03); exige AdministrarUsuarios. */
+/**
+ * Personas de la empresa activa, activas o no, en orden de alta (RF-NUC-03); exige AdministrarUsuarios o
+ * EditarDatosDePersonas.
+ */
 export const listarUsuarios = (cursor?: string, signal?: AbortSignal): Promise<PaginaDeUsuarios> =>
   exigir(api.GET('/api/v1/nucleo/usuarios', { params: { query: { cursor } }, signal }))
 
@@ -31,9 +36,16 @@ export const listarFuncionesAsignables = (signal?: AbortSignal): Promise<Funcion
 export const crearUsuario = (nuevo: NuevoUsuario): Promise<UsuarioCreado> =>
   exigir(api.POST('/api/v1/nucleo/usuarios', { body: nuevo }))
 
-/** La persona queda con exactamente estas funciones. */
-export const cambiarFunciones = (id: string, funciones: string[]): Promise<UsuarioDeEmpresa> =>
-  exigir(api.PUT('/api/v1/nucleo/usuarios/{id}/funciones', { params: { path: { id } }, body: { funciones } }))
+/**
+ * Nombre, apellidos, número de empleado y exactamente estas funciones (RF-NUC-11); exige EditarDatosDePersonas. Se
+ * mandan todos los datos: un campo vacío borra el apellido materno o el número.
+ */
+export const editarUsuario = (id: string, datos: DatosDeUsuario): Promise<UsuarioDeEmpresa> =>
+  exigir(api.PUT('/api/v1/nucleo/usuarios/{id}', { params: { path: { id } }, body: datos }))
+
+/** Enciende o apaga "El número de empleado es obligatorio" en la empresa activa; exige ConfigurarEmpresa. */
+export const cambiarNumeroDeEmpleadoObligatorio = (obligatorio: boolean): Promise<AjustesDeEmpresa> =>
+  exigir(api.PUT('/api/v1/nucleo/empresa/numero-de-empleado-obligatorio', { body: { obligatorio } }))
 
 /** Le quita el acceso a la empresa y cierra sus sesiones. */
 export const desactivarUsuario = (id: string): Promise<UsuarioDeEmpresa> =>

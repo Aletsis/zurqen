@@ -20,8 +20,8 @@ const SECCIONES: readonly Seccion[] = [
   {
     ruta: 'usuarios',
     nombre: 'Usuarios',
-    descripcion: 'Quién entra a la empresa, con qué funciones, y sus contraseñas temporales.',
-    permisos: ['AdministrarUsuarios'],
+    descripcion: 'Quién entra a la empresa, sus datos, con qué funciones, y sus contraseñas temporales.',
+    permisos: ['AdministrarUsuarios', 'EditarDatosDePersonas'],
     pagina: Usuarios,
   },
   {

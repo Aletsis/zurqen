@@ -70,7 +70,7 @@ internal static class BaseDePruebas
     /// <summary>Da de alta a una persona con membresía en la empresa y con <see cref="Contrasena"/>.</summary>
     public static async Task<Usuario> CrearPersona(Guid empresaId, params Plantilla[] funciones)
     {
-        var usuario = Nucleo.Dominio.Usuarios.Usuario.Crear(CorreoAleatorio(), "Persona de prueba").Valor;
+        var usuario = Nucleo.Dominio.Usuarios.Usuario.Crear(CorreoAleatorio(), "Persona", "de prueba", null).Valor;
         usuario.CambiarContrasena(new ContrasenasDeIdentity(new PasswordHasher<UsuarioDeIdentidad>())
             .Cifrar(usuario, Contrasena));
         await using var db = Contexto(empresaId);

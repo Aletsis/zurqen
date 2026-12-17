@@ -16,9 +16,10 @@ public sealed class Membresia : EntidadDeEmpresa
     {
     }
 
-    private Membresia(Guid usuarioId, IEnumerable<Guid> funcionIds)
+    private Membresia(Guid usuarioId, IEnumerable<Guid> funcionIds, NumeroDeEmpleado? numeroDeEmpleado)
     {
         UsuarioId = usuarioId;
+        NumeroDeEmpleado = numeroDeEmpleado;
         funciones.AddRange(funcionIds.Select(id => new FuncionDeMembresia(Id, id)));
     }
 
@@ -32,10 +33,17 @@ public sealed class Membresia : EntidadDeEmpresa
     public bool Activa { get; private set; } = true;
 
     /// <summary>
+    /// Número de empleado en esta empresa (RF-NUC-11); null si no lo tiene. La base lo hace único en la empresa,
+    /// contando las membresías desactivadas.
+    /// </summary>
+    public NumeroDeEmpleado? NumeroDeEmpleado { get; private set; }
+
+    /// <summary>
     /// <paramref name="funcionIds"/> deben ser de funciones de la empresa: la llave foránea
     /// (<c>empresa_id</c>, <c>funcion_id</c>) rechaza las de otra.
     /// </summary>
-    public static Resultado<Membresia> Crear(Guid usuarioId, IEnumerable<Guid> funcionIds)
+    public static Resultado<Membresia> Crear(
+        Guid usuarioId, IEnumerable<Guid> funcionIds, NumeroDeEmpleado? numeroDeEmpleado = null)
     {
         if (usuarioId == Guid.Empty)
         {
@@ -48,7 +56,7 @@ public sealed class Membresia : EntidadDeEmpresa
             return invalido;
         }
 
-        return new Membresia(usuarioId, lista.Valor);
+        return new Membresia(usuarioId, lista.Valor, numeroDeEmpleado);
     }
 
     public bool Tiene(Guid funcionId) => funciones.Any(f => f.FuncionId == funcionId);
@@ -68,6 +76,18 @@ public sealed class Membresia : EntidadDeEmpresa
         funciones.RemoveAll(f => !lista.Valor.Contains(f.FuncionId));
         funciones.AddRange(lista.Valor.Where(id => !Tiene(id)).Select(id => new FuncionDeMembresia(Id, id)));
         return Resultado.Exito();
+    }
+
+    /// <summary>Regresa si cambió. La unicidad en la empresa la revisa antes el caso de uso, y al final la base.</summary>
+    public bool CambiarNumeroDeEmpleado(NumeroDeEmpleado? numero)
+    {
+        if (NumeroDeEmpleado == numero)
+        {
+            return false;
+        }
+
+        NumeroDeEmpleado = numero;
+        return true;
     }
 
     public void Desactivar() => Activa = false;

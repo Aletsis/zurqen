@@ -70,7 +70,8 @@ public sealed class ComandosTests
         "--regimen-fiscal", "601",
         "--codigo-postal", "64000",
         "--correo", correo,
-        "--nombre", "Dirección del Worker");
+        "--nombre", "Dirección",
+        "--apellido-paterno", "del Worker");
 
     [Fact]
     public async Task Crear_empresa_inicial_imprime_la_contrasena_temporal()

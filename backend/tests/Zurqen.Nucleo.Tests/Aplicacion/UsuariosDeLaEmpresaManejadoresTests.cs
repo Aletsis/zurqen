@@ -1,13 +1,14 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
+using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Tests.Soporte;
 
 namespace Zurqen.Nucleo.Tests.Aplicacion;
 
-/// <summary>RF-NUC-03 y RF-NUC-05 (S1, PR 7): Configuración › Usuarios.</summary>
+/// <summary>RF-NUC-03, RF-NUC-05 y RF-NUC-11 (S1, PRs 7 y 10): Configuración › Usuarios.</summary>
 public sealed class UsuariosDeLaEmpresaManejadoresTests
 {
     private const string Temporal = "temp-oral-1234-abcd";
@@ -17,7 +18,9 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
 
     private const string AdministracionEnJson = "Administraci\\u00F3n";
 
-    private readonly Guid empresaId = Guid.CreateVersion7();
+    private readonly Empresa empresa = Crear.Empresa();
+    private readonly EmpresasEnMemoria empresas = new();
+    private readonly Guid empresaId;
     private readonly UsuariosEnMemoria usuarios = new();
     private readonly MembresiasEnMemoria membresias = new();
     private readonly BitacoraEnMemoria bitacora = new();
@@ -30,6 +33,8 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
 
     public UsuariosDeLaEmpresaManejadoresTests()
     {
+        empresaId = empresa.Id;
+        empresas.Agregar(empresa);
         membresias.Usuarios = usuarios;
         membresias.Funciones.EmpresaActiva = empresaId;
         ana = Persona("ana@empresa.mx", Plantilla.Direccion);
@@ -61,7 +66,7 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
     private PersonasDeLaEmpresa Personas()
     {
         var contexto = new ContextoFijo(empresaId, Quien);
-        return new PersonasDeLaEmpresa(contexto, contexto, usuarios, membresias, membresias.Funciones);
+        return new PersonasDeLaEmpresa(contexto, contexto, usuarios, membresias, membresias.Funciones, empresas);
     }
 
     private static void EsRegla(string mensaje, Resultado resultado) =>
@@ -83,6 +88,7 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
     {
         var carla = Persona("carla@empresa.mx", Plantilla.Direccion, Plantilla.Ventas);
         MembresiaDe(carla).Desactivar();
+        MembresiaDe(beto).CambiarNumeroDeEmpleado(NumeroDeEmpleado.Crear("E-2", false).Valor);
         Persona("de-otra@empresa.mx", Guid.CreateVersion7(), Plantilla.Ventas);
 
         var pagina = (await new ListarUsuariosManejador(membresias, Personas())
@@ -92,11 +98,11 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
         Assert.Equal(
             new UsuarioDeEmpresaDto[]
             {
-                new UsuarioDeEmpresaDto(ana.Id, "Ana López", "ana@empresa.mx", true,
+                new UsuarioDeEmpresaDto(ana.Id, "Ana", "López", null, "Ana López", null, "ana@empresa.mx", true,
                     [new FuncionAsignadaDto(Direccion.Id, "Dirección")], false, false),
-                new UsuarioDeEmpresaDto(beto.Id, "Ana López", "beto@empresa.mx", true,
+                new UsuarioDeEmpresaDto(beto.Id, "Ana", "López", null, "Ana López", "E-2", "beto@empresa.mx", true,
                     [new FuncionAsignadaDto(Ventas.Id, "Ventas")], false, false),
-                new UsuarioDeEmpresaDto(carla.Id, "Ana López", "carla@empresa.mx", false,
+                new UsuarioDeEmpresaDto(carla.Id, "Ana", "López", null, "Ana López", null, "carla@empresa.mx", false,
                     [new FuncionAsignadaDto(Ventas.Id, "Ventas"), new FuncionAsignadaDto(Direccion.Id, "Dirección")],
                     false, false),
             }.OrderBy(u => u.Id),
@@ -184,34 +190,94 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
     public async Task Da_de_alta_con_contrasena_temporal_y_lo_registra_sin_la_contrasena()
     {
         var creado = (await Alta().ManejarAsync(
-            new CrearUsuario(" Carla@Empresa.MX ", " Carla Ruiz ", [Administracion.Id, Ventas.Id, Ventas.Id]),
+            new CrearUsuario(
+                " Carla@Empresa.MX ", " Carla  Sofía ", " Ruiz ", " ", " e-07 ",
+                [Administracion.Id, Ventas.Id, Ventas.Id]),
             default)).Valor;
 
         var usuario = usuarios.Guardados.Single(u => u.Id == creado.Usuario.Id);
+        var dto = creado.Usuario;
         Assert.Equal(Temporal, creado.ContrasenaTemporal);
-        Assert.Equal(("carla@empresa.mx", "Carla Ruiz", true), (creado.Usuario.Correo, creado.Usuario.Nombre, creado.Usuario.Activo));
-        Assert.True(creado.Usuario.DebeCambiarContrasena);
-        Assert.Equal(["Ventas", "Administración"], creado.Usuario.Funciones.Select(f => f.Nombre));
+        Assert.Equal(("carla@empresa.mx", true), (dto.Correo, dto.Activo));
+        Assert.Equal(
+            ("Carla Sofía", "Ruiz", (string?)null, "Carla Sofía Ruiz", (string?)"E-07"),
+            (dto.Nombre, dto.ApellidoPaterno, dto.ApellidoMaterno, dto.NombreCompleto, dto.NumeroDeEmpleado));
+        Assert.True(dto.DebeCambiarContrasena);
+        Assert.Equal(["Ventas", "Administración"], dto.Funciones.Select(f => f.Nombre));
         Assert.Equal($"cifrada:{Temporal}", usuario.HashDeContrasena);
         Assert.Equal(new[] { Ventas.Id, Administracion.Id }.Order(), membresias.Guardadas.Last().FuncionIds);
         Assert.Equal(usuario.Id, membresias.Guardadas.Last().UsuarioId);
+        Assert.Equal("E-07", membresias.Guardadas.Last().NumeroDeEmpleado?.Valor);
         Assert.Equal([Direccion.Id], membresias.Bloqueos);
         Assert.Equal(1, unidad.Guardados);
         var registro = Assert.Single(bitacora.Registros);
         Assert.Equal(("usuario.creado", "usuario", (Guid?)usuario.Id), (registro.Accion, registro.Entidad, registro.EntidadId));
         Assert.Null(registro.Antes);
         Assert.Equal(
-            $$"""{"id":"{{usuario.Id}}","nombre":"Carla Ruiz","correo":"carla@empresa.mx","activo":true,"funciones":[{"id":"{{Ventas.Id}}","nombre":"Ventas"},{"id":"{{Administracion.Id}}","nombre":"{{AdministracionEnJson}}"}]}""",
+            $$"""{"id":"{{usuario.Id}}","nombre":"Carla Sof\u00EDa","apellidoPaterno":"Ruiz","numeroDeEmpleado":"E-07","correo":"carla@empresa.mx","activo":true,"funciones":[{"id":"{{Ventas.Id}}","nombre":"Ventas"},{"id":"{{Administracion.Id}}","nombre":"{{AdministracionEnJson}}"}]}""",
             registro.Despues);
+    }
+
+    [Fact]
+    public async Task Sin_numero_de_empleado_se_da_de_alta_si_la_empresa_no_lo_exige()
+    {
+        var creado = (await Alta().ManejarAsync(
+            new CrearUsuario("carla@empresa.mx", "Carla", "Ruiz", "Soto", "", [Ventas.Id]), default)).Valor;
+
+        Assert.Null(creado.Usuario.NumeroDeEmpleado);
+        Assert.Equal("Carla Ruiz Soto", creado.Usuario.NombreCompleto);
+        Assert.Null(membresias.Guardadas.Last().NumeroDeEmpleado);
+    }
+
+    [Fact]
+    public async Task Si_la_empresa_exige_el_numero_de_empleado_no_se_da_de_alta_sin_el()
+    {
+        empresa.ExigirNumeroDeEmpleado(true);
+
+        var error = Assert.IsType<ErrorDeValidacion>((await Alta().ManejarAsync(
+            new CrearUsuario("carla@empresa.mx", "Carla", "", null, " ", [Ventas.Id]), default)).Error);
+
+        Assert.Equal(["apellidoPaterno", "numeroDeEmpleado"], error.Errores.Keys);
+        Assert.Equal([MensajesDeUsuarios.NumeroDeEmpleadoObligatorio], error.Errores["numeroDeEmpleado"]);
+        Assert.Empty(membresias.Bloqueos);
+        NadaCambio();
+    }
+
+    [Fact]
+    public async Task Un_numero_de_empleado_que_ya_tiene_otra_persona_de_la_empresa_responde_conflicto()
+    {
+        MembresiaDe(beto).CambiarNumeroDeEmpleado(NumeroDeEmpleado.Crear("E-07", false).Valor);
+        MembresiaDe(beto).Desactivar();
+
+        var resultado = await Alta().ManejarAsync(
+            new CrearUsuario("carla@empresa.mx", "Carla", "Ruiz", null, "e-07", [Ventas.Id]), default);
+
+        Assert.Equal(
+            MensajesDeUsuarios.NumeroDeEmpleadoRepetido, Assert.IsType<ErrorDeConflicto>(resultado.Error).Mensaje);
+        Assert.Equal(2, usuarios.Guardados.Count);
+        NadaCambio();
+    }
+
+    [Fact]
+    public async Task El_mismo_numero_de_empleado_en_otra_empresa_no_es_conflicto()
+    {
+        var deOtra = Persona("de-otra@empresa.mx", Guid.CreateVersion7(), Plantilla.Ventas);
+        membresias.Guardadas.Single(m => m.UsuarioId == deOtra.Id)
+            .CambiarNumeroDeEmpleado(NumeroDeEmpleado.Crear("E-07", false).Valor);
+
+        var resultado = await Alta().ManejarAsync(
+            new CrearUsuario("carla@empresa.mx", "Carla", "Ruiz", null, "E-07", [Ventas.Id]), default);
+
+        Assert.True(resultado.EsExito);
     }
 
     [Fact]
     public async Task Informa_juntos_los_errores_de_la_persona_y_de_las_funciones()
     {
         var error = Assert.IsType<ErrorDeValidacion>((await Alta().ManejarAsync(
-            new CrearUsuario("no-es-correo", "Carla", []), default)).Error);
+            new CrearUsuario("no-es-correo", "Carla", null, null, null, []), default)).Error);
 
-        Assert.Equal(["correo", "funciones"], error.Errores.Keys);
+        Assert.Equal(["correo", "apellidoPaterno", "funciones"], error.Errores.Keys);
         Assert.Equal(["Elige al menos una función."], error.Errores["funciones"]);
         Assert.Empty(membresias.Bloqueos);
         NadaCambio();
@@ -221,14 +287,14 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
     public async Task Sin_lista_de_funciones_se_pide_elegir_una()
     {
         EsValidacion("funciones", "Elige al menos una función.",
-            await Alta().ManejarAsync(new CrearUsuario("carla@empresa.mx", "Carla", null), default));
+            await Alta().ManejarAsync(new CrearUsuario("carla@empresa.mx", "Carla", "Ruiz", null, null, null), default));
     }
 
     [Fact]
     public async Task Solo_un_error_de_la_persona_tambien_detiene_el_alta()
     {
         EsValidacion("nombre", "El nombre es obligatorio y admite hasta 200 caracteres.",
-            await Alta().ManejarAsync(new CrearUsuario("carla@empresa.mx", " ", [Ventas.Id]), default));
+            await Alta().ManejarAsync(new CrearUsuario("carla@empresa.mx", " ", "Ruiz", null, null, [Ventas.Id]), default));
         NadaCambio();
     }
 
@@ -238,7 +304,7 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
         var deOtra = membresias.Funciones.De(Guid.CreateVersion7(), Plantilla.Ventas);
 
         EsValidacion("funciones", "Una de las funciones no existe.", await Alta().ManejarAsync(
-            new CrearUsuario("carla@empresa.mx", "Carla", [Ventas.Id, deOtra.Id]), default));
+            new CrearUsuario("carla@empresa.mx", "Carla", "Ruiz", null, null, [Ventas.Id, deOtra.Id]), default));
         NadaCambio();
     }
 
@@ -248,7 +314,7 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
         Quien = beto.Id;
 
         EsRegla(MensajesDeUsuarios.SoloDireccion, await Alta().ManejarAsync(
-            new CrearUsuario("carla@empresa.mx", "Carla", [Direccion.Id]), default));
+            new CrearUsuario("carla@empresa.mx", "Carla", "Ruiz", null, null, [Direccion.Id]), default));
         Assert.Equal(2, usuarios.Guardados.Count);
         NadaCambio();
     }
@@ -258,7 +324,7 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
     {
         Quien = beto.Id;
 
-        var creado = await Alta().ManejarAsync(new CrearUsuario("carla@empresa.mx", "Carla", [Ventas.Id]), default);
+        var creado = await Alta().ManejarAsync(new CrearUsuario("carla@empresa.mx", "Carla", "Ruiz", null, null, [Ventas.Id]), default);
 
         Assert.True(creado.EsExito);
     }
@@ -268,20 +334,20 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
     {
         Persona("carla@empresa.mx", Guid.CreateVersion7(), Plantilla.Direccion);
 
-        var resultado = await Alta().ManejarAsync(new CrearUsuario("CARLA@empresa.mx", "Carla", [Ventas.Id]), default);
+        var resultado = await Alta().ManejarAsync(new CrearUsuario("CARLA@empresa.mx", "Carla", "Ruiz", null, null, [Ventas.Id]), default);
 
         Assert.Equal(MensajesDeUsuarios.CorreoRegistrado, Assert.IsType<ErrorDeConflicto>(resultado.Error).Mensaje);
         NadaCambio();
     }
 
     [Fact]
-    public async Task Un_conflicto_al_guardar_es_el_mismo_correo_dado_de_alta_al_mismo_tiempo()
+    public async Task Un_conflicto_al_guardar_es_otra_alta_simultanea_con_el_mismo_correo_o_numero()
     {
         unidad = new UnidadDeTrabajoFalsa(new ErrorDeConflicto("El registro ya existe."));
 
-        var resultado = await Alta().ManejarAsync(new CrearUsuario("carla@empresa.mx", "Carla", [Ventas.Id]), default);
+        var resultado = await Alta().ManejarAsync(new CrearUsuario("carla@empresa.mx", "Carla", "Ruiz", null, null, [Ventas.Id]), default);
 
-        Assert.Equal(MensajesDeUsuarios.CorreoRegistrado, Assert.IsType<ErrorDeConflicto>(resultado.Error).Mensaje);
+        Assert.Equal(MensajesDeUsuarios.AltaSimultanea, Assert.IsType<ErrorDeConflicto>(resultado.Error).Mensaje);
     }
 
     [Fact]
@@ -290,64 +356,172 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
         var falla = new ErrorDeRegla("Falla inesperada.");
         unidad = new UnidadDeTrabajoFalsa(falla);
 
-        var resultado = await Alta().ManejarAsync(new CrearUsuario("carla@empresa.mx", "Carla", [Ventas.Id]), default);
+        var resultado = await Alta().ManejarAsync(new CrearUsuario("carla@empresa.mx", "Carla", "Ruiz", null, null, [Ventas.Id]), default);
 
         Assert.Same(falla, resultado.Error);
     }
 
-    // ---- Cambiar funciones ----
+    // ---- Editar datos y funciones ----
 
-    private CambiarFuncionesDeUsuarioManejador CambiarFunciones() => new(Personas(), bitacora, unidad);
+    private EditarUsuarioManejador Editar() => new(Personas(), bitacora, unidad);
+
+    /// <summary>Los datos de Beto tal como están, con las funciones indicadas.</summary>
+    private EditarUsuario Funciones(Usuario persona, params Guid[] funciones) =>
+        new(persona.Id, persona.Nombre, persona.ApellidoPaterno, persona.ApellidoMaterno,
+            MembresiaDe(persona).NumeroDeEmpleado?.Valor, funciones);
 
     [Fact]
-    public async Task Cambia_las_funciones_y_lo_registra_con_antes_y_despues()
+    public async Task Edita_nombre_numero_y_funciones_y_lo_registra_con_antes_y_despues()
     {
-        var resultado = (await CambiarFunciones().ManejarAsync(
-            new CambiarFuncionesDeUsuario(beto.Id, [Administracion.Id, Direccion.Id]), default)).Valor;
+        var resultado = (await Editar().ManejarAsync(
+            new EditarUsuario(beto.Id, " Alberto ", " Gómez ", " Paz ", " e-9 ", [Administracion.Id, Direccion.Id]),
+            default)).Valor;
 
+        Assert.Equal(
+            ("Alberto", "Gómez", (string?)"Paz", "Alberto Gómez Paz", (string?)"E-9"),
+            (resultado.Nombre, resultado.ApellidoPaterno, resultado.ApellidoMaterno, resultado.NombreCompleto,
+                resultado.NumeroDeEmpleado));
+        Assert.Equal("Alberto Gómez Paz", beto.NombreCompleto);
+        Assert.Equal("E-9", MembresiaDe(beto).NumeroDeEmpleado?.Valor);
         Assert.Equal(["Administración", "Dirección"], resultado.Funciones.Select(f => f.Nombre));
         Assert.Equal(new[] { Administracion.Id, Direccion.Id }.Order(), MembresiaDe(beto).FuncionIds);
         Assert.Equal([Direccion.Id], membresias.Bloqueos);
         Assert.Equal(1, unidad.Guardados);
         var registro = Assert.Single(bitacora.Registros);
+        Assert.Equal(("usuario.editado", "usuario", (Guid?)beto.Id), (registro.Accion, registro.Entidad, registro.EntidadId));
         Assert.Equal(
-            ("usuario.funciones-cambiadas", "usuario", (Guid?)beto.Id),
-            (registro.Accion, registro.Entidad, registro.EntidadId));
-        Assert.Contains($$"""{"id":"{{Ventas.Id}}","nombre":"Ventas"}""", registro.Antes);
-        Assert.DoesNotContain(DireccionEnJson, registro.Antes);
-        Assert.Contains($$"""{"id":"{{Direccion.Id}}","nombre":"{{DireccionEnJson}}"}""", registro.Despues);
-        Assert.DoesNotContain("\"Ventas\"", registro.Despues);
+            $$"""{"id":"{{beto.Id}}","nombre":"Ana","apellidoPaterno":"L\u00F3pez","correo":"beto@empresa.mx","activo":true,"funciones":[{"id":"{{Ventas.Id}}","nombre":"Ventas"}]}""",
+            registro.Antes);
+        Assert.Equal(
+            $$"""{"id":"{{beto.Id}}","nombre":"Alberto","apellidoPaterno":"G\u00F3mez","apellidoMaterno":"Paz","numeroDeEmpleado":"E-9","correo":"beto@empresa.mx","activo":true,"funciones":[{"id":"{{Administracion.Id}}","nombre":"{{AdministracionEnJson}}"},{"id":"{{Direccion.Id}}","nombre":"{{DireccionEnJson}}"}]}""",
+            registro.Despues);
+    }
+
+    [Theory]
+    [InlineData("Nombre")]
+    [InlineData("ApellidoPaterno")]
+    [InlineData("ApellidoMaterno")]
+    [InlineData("NumeroDeEmpleado")]
+    [InlineData("Funciones")]
+    public async Task Basta_un_cambio_para_guardar_y_registrar(string campo)
+    {
+        var comando = Funciones(beto, Ventas.Id);
+        comando = campo switch
+        {
+            "Nombre" => comando with { Nombre = "Alberto" },
+            "ApellidoPaterno" => comando with { ApellidoPaterno = "Gómez" },
+            "ApellidoMaterno" => comando with { ApellidoMaterno = "Paz" },
+            "NumeroDeEmpleado" => comando with { NumeroDeEmpleado = "E-9" },
+            _ => comando with { Funciones = [Administracion.Id] },
+        };
+
+        Assert.True((await Editar().ManejarAsync(comando, default)).EsExito);
+
+        Assert.Equal(1, unidad.Guardados);
+        Assert.Equal("usuario.editado", Assert.Single(bitacora.Registros).Accion);
     }
 
     [Fact]
-    public async Task Las_mismas_funciones_en_otro_orden_no_guardan_ni_registran()
+    public async Task Los_mismos_datos_y_funciones_en_otro_orden_no_guardan_ni_registran()
     {
         MembresiaDe(beto).CambiarFunciones([Ventas.Id, Administracion.Id]);
+        MembresiaDe(beto).CambiarNumeroDeEmpleado(NumeroDeEmpleado.Crear("E-9", false).Valor);
 
-        var resultado = await CambiarFunciones().ManejarAsync(
-            new CambiarFuncionesDeUsuario(beto.Id, [Administracion.Id, Ventas.Id, Ventas.Id]), default);
+        var resultado = await Editar().ManejarAsync(
+            new EditarUsuario(beto.Id, " Ana ", "López", "", "e-9", [Administracion.Id, Ventas.Id, Ventas.Id]), default);
 
         Assert.Equal(["Ventas", "Administración"], resultado.Valor.Funciones.Select(f => f.Nombre));
         NadaCambio();
     }
 
     [Fact]
-    public async Task Cambiar_funciones_a_una_persona_de_otra_empresa_no_la_encuentra()
+    public async Task Vaciar_el_apellido_materno_y_el_numero_los_borra()
+    {
+        beto.CambiarNombre(NombreDePersona.Crear("Ana", "López", "Paz").Valor);
+        MembresiaDe(beto).CambiarNumeroDeEmpleado(NumeroDeEmpleado.Crear("E-9", false).Valor);
+
+        var resultado = (await Editar().ManejarAsync(
+            new EditarUsuario(beto.Id, "Ana", "López", " ", null, [Ventas.Id]), default)).Valor;
+
+        Assert.Equal(((string?)null, (string?)null), (resultado.ApellidoMaterno, resultado.NumeroDeEmpleado));
+        Assert.Null(MembresiaDe(beto).NumeroDeEmpleado);
+    }
+
+    [Fact]
+    public async Task Informa_juntos_los_errores_del_nombre_del_numero_y_de_las_funciones()
+    {
+        var error = Assert.IsType<ErrorDeValidacion>((await Editar().ManejarAsync(
+            new EditarUsuario(beto.Id, "", "López", null, "E 9", []), default)).Error);
+
+        Assert.Equal(["nombre", "funciones", "numeroDeEmpleado"], error.Errores.Keys);
+        Assert.Equal([MensajesDeUsuarios.NumeroDeEmpleadoInvalido], error.Errores["numeroDeEmpleado"]);
+        Assert.Empty(membresias.Bloqueos);
+        NadaCambio();
+    }
+
+    [Fact]
+    public async Task Si_la_empresa_exige_el_numero_de_empleado_no_se_guarda_sin_el()
+    {
+        empresa.ExigirNumeroDeEmpleado(true);
+
+        EsValidacion("numeroDeEmpleado", MensajesDeUsuarios.NumeroDeEmpleadoObligatorio,
+            await Editar().ManejarAsync(Funciones(beto, Administracion.Id), default));
+        Assert.Equal([Ventas.Id], MembresiaDe(beto).FuncionIds);
+        NadaCambio();
+    }
+
+    [Fact]
+    public async Task Un_numero_que_ya_tiene_otra_persona_de_la_empresa_responde_conflicto()
+    {
+        MembresiaDe(ana).CambiarNumeroDeEmpleado(NumeroDeEmpleado.Crear("E-1", false).Valor);
+
+        var resultado = await Editar().ManejarAsync(Funciones(beto, Ventas.Id) with { NumeroDeEmpleado = "e-1" }, default);
+
+        Assert.Equal(
+            MensajesDeUsuarios.NumeroDeEmpleadoRepetido, Assert.IsType<ErrorDeConflicto>(resultado.Error).Mensaje);
+        Assert.Null(MembresiaDe(beto).NumeroDeEmpleado);
+        NadaCambio();
+    }
+
+    [Fact]
+    public async Task La_persona_conserva_su_propio_numero_al_editar_lo_demas()
+    {
+        MembresiaDe(beto).CambiarNumeroDeEmpleado(NumeroDeEmpleado.Crear("E-9", false).Valor);
+
+        var resultado = await Editar().ManejarAsync(Funciones(beto, Administracion.Id), default);
+
+        Assert.Equal("E-9", resultado.Valor.NumeroDeEmpleado);
+        Assert.Equal(1, unidad.Guardados);
+    }
+
+    [Fact]
+    public async Task Editar_a_una_persona_de_otra_empresa_no_la_encuentra()
     {
         var deOtra = Persona("de-otra@empresa.mx", Guid.CreateVersion7(), Plantilla.Ventas);
 
-        var resultado = await CambiarFunciones().ManejarAsync(
-            new CambiarFuncionesDeUsuario(deOtra.Id, [Ventas.Id]), default);
+        var resultado = await Editar().ManejarAsync(
+            new EditarUsuario(deOtra.Id, "Otra", "Persona", null, null, [Ventas.Id]), default);
 
-        Assert.IsType<ErrorNoEncontrado>(resultado.Error);
+        Assert.Equal(MensajesDeUsuarios.NoExiste, Assert.IsType<ErrorNoEncontrado>(resultado.Error).Mensaje);
+        NadaCambio();
+    }
+
+    [Fact]
+    public async Task No_se_edita_a_una_persona_desactivada()
+    {
+        MembresiaDe(beto).Desactivar();
+
+        EsRegla(MensajesDeUsuarios.Desactivada,
+            await Editar().ManejarAsync(Funciones(beto, Ventas.Id) with { Nombre = "Alberto" }, default));
+        Assert.Equal("Ana", beto.Nombre);
         NadaCambio();
     }
 
     [Fact]
     public async Task Cambiar_a_funciones_que_no_son_de_la_empresa_es_un_error_de_validacion()
     {
-        EsValidacion("funciones", "Una de las funciones no existe.", await CambiarFunciones().ManejarAsync(
-            new CambiarFuncionesDeUsuario(beto.Id, [Guid.CreateVersion7()]), default));
+        EsValidacion("funciones", "Una de las funciones no existe.",
+            await Editar().ManejarAsync(Funciones(beto, Guid.CreateVersion7()), default));
         Assert.Empty(membresias.Bloqueos);
         NadaCambio();
     }
@@ -355,10 +529,18 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
     [Fact]
     public async Task La_ultima_persona_de_Direccion_no_se_quita_Direccion()
     {
-        EsRegla(MensajesDeUsuarios.NoPuedesQuitarteDireccion, await CambiarFunciones().ManejarAsync(
-            new CambiarFuncionesDeUsuario(ana.Id, [Ventas.Id]), default));
+        EsRegla(MensajesDeUsuarios.NoPuedesQuitarteDireccion,
+            await Editar().ManejarAsync(Funciones(ana, Ventas.Id), default));
         Assert.Equal([Direccion.Id], MembresiaDe(ana).FuncionIds);
         NadaCambio();
+    }
+
+    [Fact]
+    public async Task Cada_quien_puede_corregir_su_propio_nombre()
+    {
+        var resultado = await Editar().ManejarAsync(Funciones(ana, Direccion.Id) with { Nombre = "Ana María" }, default);
+
+        Assert.Equal("Ana María López", resultado.Valor.NombreCompleto);
     }
 
     [Fact]
@@ -366,30 +548,49 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
     {
         Quien = beto.Id;
 
-        EsRegla(MensajesDeUsuarios.SoloDireccion, await CambiarFunciones().ManejarAsync(
-            new CambiarFuncionesDeUsuario(ana.Id, [Ventas.Id]), default));
+        EsRegla(MensajesDeUsuarios.SoloDireccion, await Editar().ManejarAsync(Funciones(ana, Ventas.Id), default));
         NadaCambio();
     }
 
     [Fact]
-    public async Task Un_conflicto_al_guardar_las_funciones_es_un_cambio_simultaneo()
+    public async Task Sin_Direccion_tampoco_se_cambia_el_nombre_de_una_persona_de_Direccion()
+    {
+        Quien = beto.Id;
+
+        EsRegla(MensajesDeUsuarios.SoloDireccion,
+            await Editar().ManejarAsync(Funciones(ana, Direccion.Id) with { Nombre = "Otra" }, default));
+        Assert.Equal("Ana", ana.Nombre);
+        NadaCambio();
+    }
+
+    [Fact]
+    public async Task Sin_Direccion_se_edita_a_alguien_sin_Direccion()
+    {
+        var carla = Persona("carla@empresa.mx", Plantilla.Ventas);
+        Quien = beto.Id;
+
+        var resultado = await Editar().ManejarAsync(Funciones(carla, Administracion.Id) with { Nombre = "Carla" }, default);
+
+        Assert.Equal("Carla López", resultado.Valor.NombreCompleto);
+    }
+
+    [Fact]
+    public async Task Un_conflicto_al_guardar_la_edicion_es_un_cambio_simultaneo()
     {
         unidad = new UnidadDeTrabajoFalsa(new ErrorDeConflicto("El registro ya existe."));
 
-        var resultado = await CambiarFunciones().ManejarAsync(
-            new CambiarFuncionesDeUsuario(beto.Id, [Administracion.Id]), default);
+        var resultado = await Editar().ManejarAsync(Funciones(beto, Administracion.Id), default);
 
         Assert.Equal(MensajesDeUsuarios.CambioSimultaneo, Assert.IsType<ErrorDeConflicto>(resultado.Error).Mensaje);
     }
 
     [Fact]
-    public async Task Otro_error_al_guardar_las_funciones_se_regresa_tal_cual()
+    public async Task Otro_error_al_guardar_la_edicion_se_regresa_tal_cual()
     {
         var falla = new ErrorDeRegla("Falla inesperada.");
         unidad = new UnidadDeTrabajoFalsa(falla);
 
-        var resultado = await CambiarFunciones().ManejarAsync(
-            new CambiarFuncionesDeUsuario(beto.Id, [Administracion.Id]), default);
+        var resultado = await Editar().ManejarAsync(Funciones(beto, Administracion.Id), default);
 
         Assert.Same(falla, resultado.Error);
     }
@@ -668,9 +869,17 @@ public sealed class UsuariosDeLaEmpresaManejadoresTests
     public async Task Sin_empresa_activa_es_un_error_de_programacion()
     {
         var contexto = new ContextoFijo(null, ana.Id);
-        var personas = new PersonasDeLaEmpresa(contexto, contexto, usuarios, membresias, membresias.Funciones);
+        var personas = new PersonasDeLaEmpresa(contexto, contexto, usuarios, membresias, membresias.Funciones, empresas);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => personas.ObtenerAsync(beto.Id, default));
+    }
+
+    [Fact]
+    public async Task Sin_la_empresa_activa_en_la_base_es_un_error_de_programacion()
+    {
+        empresas.Guardadas.Clear();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Personas().ExigeNumeroDeEmpleadoAsync(default));
     }
 
     [Fact]

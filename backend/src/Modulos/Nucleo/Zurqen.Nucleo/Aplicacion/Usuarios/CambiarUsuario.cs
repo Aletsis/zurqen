@@ -7,8 +7,17 @@ using Zurqen.Nucleo.Dominio.Usuarios;
 
 namespace Zurqen.Nucleo.Aplicacion.Usuarios;
 
-/// <summary>Deja a la persona con exactamente estas funciones de la empresa (RF-NUC-03).</summary>
-public sealed record CambiarFuncionesDeUsuario(Guid UsuarioId, IReadOnlyList<Guid>? Funciones);
+/// <summary>
+/// Datos de la persona en la empresa activa (RF-NUC-11, RF-NUC-03): nombre, apellidos, número de empleado y
+/// exactamente estas funciones. Se mandan todos: un campo vacío borra el apellido materno o el número de empleado.
+/// </summary>
+public sealed record EditarUsuario(
+    Guid UsuarioId,
+    string? Nombre,
+    string? ApellidoPaterno,
+    string? ApellidoMaterno,
+    string? NumeroDeEmpleado,
+    IReadOnlyList<Guid>? Funciones);
 
 /// <summary>Le quita el acceso a la empresa activa y cierra sus sesiones (RF-NUC-03).</summary>
 public sealed record DesactivarUsuario(Guid UsuarioId);
@@ -26,20 +35,25 @@ public sealed record ContrasenaTemporalDto(string ContrasenaTemporal);
 public sealed record ContrasenaEnBitacora(bool Temporal, DateTimeOffset? BloqueadaHasta);
 
 /// <summary>
-/// Los permisos se leen en cada petición, así que el cambio aplica en el siguiente clic sin cerrar sesión. Si nada
-/// cambia, no guarda ni registra. Queda en la bitácora con antes y después (RF-NUC-05).
+/// Lo pide quien tiene EditarDatosDePersonas (RF-NUC-03). Los permisos se leen en cada petición, así que un cambio de
+/// funciones aplica en el siguiente clic sin cerrar sesión. Con las reglas de Dirección: a una persona de Dirección
+/// solo la edita alguien de Dirección, aunque solo cambie su nombre, y nadie se quita Dirección. No edita a personas
+/// desactivadas. Si la empresa exige el número de empleado, no se guarda sin él. Si nada cambia, no guarda ni
+/// registra; si algo cambia, queda en la bitácora con antes y después (RF-NUC-05).
 /// </summary>
-public sealed class CambiarFuncionesDeUsuarioManejador(
+public sealed class EditarUsuarioManejador(
     PersonasDeLaEmpresa personas,
     IBitacora bitacora,
     IUnidadDeTrabajo unidadDeTrabajo)
-    : IManejador<CambiarFuncionesDeUsuario, UsuarioDeEmpresaDto>
+    : IManejador<EditarUsuario, UsuarioDeEmpresaDto>
 {
-    public async Task<Resultado<UsuarioDeEmpresaDto>> ManejarAsync(CambiarFuncionesDeUsuario comando, CancellationToken ct)
+    public async Task<Resultado<UsuarioDeEmpresaDto>> ManejarAsync(EditarUsuario comando, CancellationToken ct)
     {
         var funciones = await personas.FuncionesAsync(ct);
+        var nombre = NombreDePersona.Crear(comando.Nombre, comando.ApellidoPaterno, comando.ApellidoMaterno);
         var pedidas = PersonasDeLaEmpresa.ValidarFunciones(comando.Funciones, funciones);
-        if (pedidas.Error is { } invalido)
+        var numero = NumeroDeEmpleado.Crear(comando.NumeroDeEmpleado, await personas.ExigeNumeroDeEmpleadoAsync(ct));
+        if (ErrorDeValidacion.Unir(nombre.Error, pedidas.Error, numero.Error) is { } invalido)
         {
             return invalido;
         }
@@ -50,10 +64,9 @@ public sealed class CambiarFuncionesDeUsuarioManejador(
             return new ErrorNoEncontrado(MensajesDeUsuarios.NoExiste);
         }
 
-        var antes = UsuarioDeEmpresaDto.Desde(persona, funciones);
-        if (persona.Membresia.FuncionIds.SequenceEqual(pedidas.Valor.Order()))
+        if (!persona.Membresia.Activa)
         {
-            return antes;
+            return new ErrorDeRegla(MensajesDeUsuarios.Desactivada);
         }
 
         var regla = ReglasDeDireccion.PuedeCambiarFunciones(direccion, personas.QuienId, persona.Membresia, pedidas.Valor);
@@ -62,10 +75,26 @@ public sealed class CambiarFuncionesDeUsuarioManejador(
             return rechazo;
         }
 
+        if (numero.Valor is { } numeroPedido
+            && numeroPedido != persona.Membresia.NumeroDeEmpleado
+            && await personas.ExisteNumeroDeEmpleadoAsync(numeroPedido, persona.Usuario.Id, ct))
+        {
+            return new ErrorDeConflicto(MensajesDeUsuarios.NumeroDeEmpleadoRepetido);
+        }
+
+        var antes = UsuarioDeEmpresaDto.Desde(persona, funciones);
+        var cambioElNombre = persona.Usuario.CambiarNombre(nombre.Valor);
+        var cambioElNumero = persona.Membresia.CambiarNumeroDeEmpleado(numero.Valor);
+        var cambiaronLasFunciones = !persona.Membresia.FuncionIds.SequenceEqual(pedidas.Valor.Order());
+        if (!(cambioElNombre || cambioElNumero || cambiaronLasFunciones))
+        {
+            return antes;
+        }
+
         persona.Membresia.CambiarFunciones(pedidas.Valor);
         var despues = UsuarioDeEmpresaDto.Desde(persona, funciones);
         bitacora.Registrar(
-            AccionesDelNucleo.FuncionesDeUsuarioCambiadas,
+            AccionesDelNucleo.UsuarioEditado,
             AccionesDelNucleo.EntidadUsuario,
             persona.Usuario.Id,
             PersonaEnBitacora.Desde(antes),

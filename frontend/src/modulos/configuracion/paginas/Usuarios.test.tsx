@@ -8,9 +8,10 @@ import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
 import {
   type FuncionAsignable,
   type UsuarioDeEmpresa,
-  cambiarFunciones,
+  cambiarNumeroDeEmpleadoObligatorio,
   crearUsuario,
   desactivarUsuario,
+  editarUsuario,
   listarFuncionesAsignables,
   listarUsuarios,
   restablecerContrasena,
@@ -22,7 +23,8 @@ vi.mock('../api.ts', () => ({
   listarUsuarios: vi.fn(),
   listarFuncionesAsignables: vi.fn(),
   crearUsuario: vi.fn(),
-  cambiarFunciones: vi.fn(),
+  editarUsuario: vi.fn(),
+  cambiarNumeroDeEmpleadoObligatorio: vi.fn(),
   desactivarUsuario: vi.fn(),
   restablecerContrasena: vi.fn(),
   restablecerSegundoFactor: vi.fn(),
@@ -31,7 +33,8 @@ vi.mock('../api.ts', () => ({
 const listar = vi.mocked(listarUsuarios)
 const funcionesAsignables = vi.mocked(listarFuncionesAsignables)
 const crear = vi.mocked(crearUsuario)
-const cambiar = vi.mocked(cambiarFunciones)
+const editar = vi.mocked(editarUsuario)
+const cambiarAjuste = vi.mocked(cambiarNumeroDeEmpleadoObligatorio)
 const desactivarApi = vi.mocked(desactivarUsuario)
 const restablecer = vi.mocked(restablecerContrasena)
 const quitarSegundoFactor = vi.mocked(restablecerSegundoFactor)
@@ -44,7 +47,11 @@ const FUNCIONES_ASIGNABLES: FuncionAsignable[] = [
 
 const persona = (cambios: Partial<UsuarioDeEmpresa> = {}): UsuarioDeEmpresa => ({
   id: 'u2',
-  nombre: 'Beto Ruiz',
+  nombre: 'Beto',
+  apellidoPaterno: 'Ruiz',
+  apellidoMaterno: null,
+  nombreCompleto: 'Beto Ruiz',
+  numeroDeEmpleado: null,
   correo: 'beto@empresa.mx',
   activo: true,
   funciones: [FUNCIONES.Ventas],
@@ -56,7 +63,9 @@ const persona = (cambios: Partial<UsuarioDeEmpresa> = {}): UsuarioDeEmpresa => (
 /** Quien tiene la sesión de prueba (u1, Dirección). */
 const ANA = persona({
   id: 'u1',
-  nombre: 'Ana López',
+  nombre: 'Ana',
+  apellidoPaterno: 'López',
+  nombreCompleto: 'Ana López',
   correo: 'ana@empresa.mx',
   funciones: [FUNCIONES.Direccion],
   segundoFactorActivo: true,
@@ -64,17 +73,24 @@ const ANA = persona({
 const BETO = persona()
 const CARLA = persona({
   id: 'u3',
-  nombre: 'Carla Díaz',
+  nombre: 'Carla',
+  apellidoPaterno: 'Díaz',
+  nombreCompleto: 'Carla Díaz',
   correo: 'carla@empresa.mx',
   activo: false,
   funciones: [FUNCIONES.Administracion, FUNCIONES.Direccion],
 })
 
-/** Sesión de alguien de Administración (u4) con AdministrarUsuarios, sin Dirección. */
+/** Sesión de alguien de Administración (u4) con AdministrarUsuarios y EditarDatosDePersonas, sin Dirección. */
 const SIN_DIRECCION = conSesion({
   usuario: { id: 'u4', correo: 'diana@empresa.mx', nombre: 'Diana' },
   funciones: [FUNCIONES.Administracion],
-  permisos: ['AdministrarUsuarios'],
+  permisos: ['AdministrarUsuarios', 'EditarDatosDePersonas'],
+})
+
+/** Sesión de Dirección en una empresa que exige el número de empleado (RF-NUC-11). */
+const CON_NUMERO_OBLIGATORIO = conSesion({
+  empresa: { id: 'e1', rfc: 'ABC010101AB1', razonSocial: 'ABC SA DE CV', numeroDeEmpleadoObligatorio: true },
 })
 
 function renderCon(estado: EstadoDeSesion = conSesion()): ContextoDeSesion {
@@ -94,12 +110,13 @@ const casilla = (nombre: string, dentro: HTMLElement) =>
   within(dentro).getByRole<HTMLInputElement>('checkbox', { name: nombre })
 const cargada = () => screen.findByRole('list', { name: 'Personas de la empresa' })
 
-describe('Usuarios (RF-NUC-03)', () => {
+describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
   beforeEach(() => {
     listar.mockReset().mockResolvedValue({ elementos: [ANA, BETO, CARLA], siguienteCursor: null })
     funcionesAsignables.mockReset().mockResolvedValue(FUNCIONES_ASIGNABLES)
     crear.mockReset()
-    cambiar.mockReset()
+    editar.mockReset()
+    cambiarAjuste.mockReset()
     desactivarApi.mockReset()
     restablecer.mockReset()
     quitarSegundoFactor.mockReset()
@@ -117,14 +134,15 @@ describe('Usuarios (RF-NUC-03)', () => {
     const ana = tarjeta('Ana López')
     expect(within(ana).getByText('Ana López (tú)')).toBeInTheDocument()
     expect(within(ana).getByText('Segundo factor activo')).toBeInTheDocument()
-    expect(within(ana).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cambiar funciones'])
+    expect(within(ana).getAllByRole('button').map((b) => b.textContent)).toEqual(['Editar datos'])
     const beto = tarjeta('Beto Ruiz')
     expect(within(beto).getByText('beto@empresa.mx')).toBeInTheDocument()
     expect(within(beto).getAllByRole('button').map((b) => b.textContent)).toEqual([
-      'Cambiar funciones',
+      'Editar datos',
       'Restablecer contraseña',
       'Desactivar',
     ])
+    expect(within(beto).queryByText(/Número de empleado/)).not.toBeInTheDocument()
     const carla = tarjeta('Carla Díaz')
     expect(within(carla).getByText('Administración, Dirección')).toBeInTheDocument()
     expect(within(carla).getByText('Desactivada')).toBeInTheDocument()
@@ -136,7 +154,7 @@ describe('Usuarios (RF-NUC-03)', () => {
 
   it('marca a quien aún tiene contraseña temporal', async () => {
     listar.mockResolvedValue({
-      elementos: [persona({ debeCambiarContrasena: true }), persona({ id: 'u5', nombre: 'Eva', activo: false, debeCambiarContrasena: true })],
+      elementos: [persona({ debeCambiarContrasena: true }), persona({ id: 'u5', nombreCompleto: 'Eva', activo: false, debeCambiarContrasena: true })],
       siguienteCursor: null,
     })
     renderCon()
@@ -191,11 +209,13 @@ describe('Usuarios (RF-NUC-03)', () => {
 
     it('da de alta y muestra la contraseña temporal una sola vez', async () => {
       crear.mockResolvedValue({
-        usuario: persona({ id: 'u9', nombre: 'Eva Mora', correo: 'eva@empresa.mx' }),
+        usuario: persona({ id: 'u9', nombre: 'Eva', apellidoPaterno: 'Mora', nombreCompleto: 'Eva Mora', correo: 'eva@empresa.mx' }),
         contrasenaTemporal: 'temp-oral-1234',
       })
       await abrir()
-      escribir('Nombre', 'Eva Mora')
+      escribir('Nombre', 'Eva')
+      escribir('Apellido paterno', 'Mora')
+      escribir('Número de empleado (opcional)', 'e-9')
       escribir('Correo', 'eva@empresa.mx')
       fireEvent.click(casilla('Administración', formulario()))
       fireEvent.click(casilla('Ventas', formulario()))
@@ -205,7 +225,14 @@ describe('Usuarios (RF-NUC-03)', () => {
 
       expect(boton('Dando de alta…')).toBeDisabled()
       const temporal = await screen.findByRole('region', { name: 'Contraseña temporal de Eva Mora' })
-      expect(crear).toHaveBeenCalledWith({ nombre: 'Eva Mora', correo: 'eva@empresa.mx', funciones: [FUNCIONES.Ventas.id] })
+      expect(crear).toHaveBeenCalledWith({
+        nombre: 'Eva',
+        apellidoPaterno: 'Mora',
+        apellidoMaterno: '',
+        numeroDeEmpleado: 'e-9',
+        correo: 'eva@empresa.mx',
+        funciones: [FUNCIONES.Ventas.id],
+      })
       expect(within(temporal).getByText(/Compártela con Eva Mora \(eva@empresa\.mx\)/)).toBeInTheDocument()
       expect(within(temporal).getByRole('status', { name: 'Contraseña temporal' })).toHaveTextContent('temp-oral-1234')
       expect(screen.queryByRole('form')).not.toBeInTheDocument()
@@ -224,6 +251,7 @@ describe('Usuarios (RF-NUC-03)', () => {
       )
       await abrir()
       escribir('Nombre', 'Eva')
+      escribir('Apellido paterno', 'Mora')
       escribir('Correo', 'eva@empresa')
 
       fireEvent.click(boton('Dar de alta'))
@@ -243,6 +271,7 @@ describe('Usuarios (RF-NUC-03)', () => {
       crear.mockRejectedValue(new ApiError(409, 'Ya existe una persona con ese correo.'))
       await abrir()
       escribir('Nombre', 'Eva')
+      escribir('Apellido paterno', 'Mora')
       escribir('Correo', 'beto@empresa.mx')
 
       fireEvent.click(boton('Dar de alta'))
@@ -251,11 +280,18 @@ describe('Usuarios (RF-NUC-03)', () => {
       expect(within(formulario()).getByRole('group', { name: 'Funciones' })).not.toHaveAccessibleDescription()
     })
 
-    it('abre con los campos vacíos y el correo como correo', async () => {
+    it('abre con los campos vacíos, el correo como correo y solo el apellido materno y el número opcionales', async () => {
       await abrir()
 
       expect(within(formulario()).getByLabelText('Nombre')).toHaveValue('')
       expect(within(formulario()).getByLabelText('Nombre')).toHaveAttribute('type', 'text')
+      expect(within(formulario()).getByLabelText('Nombre')).toBeRequired()
+      expect(within(formulario()).getByLabelText('Apellido paterno')).toBeRequired()
+      expect(within(formulario()).getByLabelText('Apellido materno (opcional)')).not.toBeRequired()
+      const numero = within(formulario()).getByLabelText('Número de empleado (opcional)')
+      expect(numero).not.toBeRequired()
+      expect(numero).toHaveAccessibleDescription('Hasta 20 letras, números o guiones; no se repite en la empresa.')
+      expect(within(formulario()).getByLabelText('Correo')).toBeRequired()
       expect(within(formulario()).getByLabelText('Correo')).toHaveValue('')
       expect(within(formulario()).getByLabelText('Correo')).toHaveAttribute('type', 'email')
       expect(within(formulario()).getAllByRole('checkbox').every((c) => !(c as HTMLInputElement).checked)).toBe(true)
@@ -270,6 +306,7 @@ describe('Usuarios (RF-NUC-03)', () => {
         .mockRejectedValueOnce(new ApiError(422, 'Solo alguien con la función de Dirección puede hacerlo.'))
       await abrir()
       escribir('Nombre', 'E')
+      escribir('Apellido paterno', 'Mora')
       escribir('Correo', 'eva@empresa.mx')
 
       fireEvent.click(boton('Dar de alta'))
@@ -313,6 +350,7 @@ describe('Usuarios (RF-NUC-03)', () => {
       crear.mockReturnValue(new Promise(() => {}))
       await abrir()
       escribir('Nombre', 'Eva Mora')
+      escribir('Apellido paterno', 'Mora')
       escribir('Correo', 'eva@empresa.mx')
       fireEvent.click(boton('Dar de alta'))
 
@@ -337,70 +375,168 @@ describe('Usuarios (RF-NUC-03)', () => {
 
       expect(casilla('Dirección', formulario())).toBeEnabled()
     })
+
+    it('si la empresa exige el número de empleado, el campo es obligatorio (RF-NUC-11)', async () => {
+      crear.mockRejectedValue(
+        new ApiError(400, 'Revisa los datos.', {
+          errors: { numeroDeEmpleado: ['El número de empleado es obligatorio en esta empresa.'] },
+        }),
+      )
+      await abrir(CON_NUMERO_OBLIGATORIO)
+      const numero = within(formulario()).getByLabelText('Número de empleado')
+      expect(numero).toBeRequired()
+
+      // El navegador no deja enviar sin él; si llegara vacío, el servidor responde 400 y se muestra en el campo.
+      fireEvent.submit(formulario())
+
+      expect(await within(formulario()).findByText('El número de empleado es obligatorio en esta empresa.')).toBeInTheDocument()
+      expect(numero).toHaveAttribute('aria-invalid', 'true')
+      expect(numero).toHaveAccessibleDescription(
+        'El número de empleado es obligatorio en esta empresa. Hasta 20 letras, números o guiones; no se repite en la empresa.',
+      )
+    })
   })
 
-  describe('funciones', () => {
-    async function editar(nombre: string, estado?: EstadoDeSesion) {
+  describe('editar datos', () => {
+    const formulario = (nombre = 'Beto Ruiz') => screen.getByRole('form', { name: `Editar a ${nombre}` })
+    const campo = (etiqueta: string | RegExp, nombre?: string) => within(formulario(nombre)).getByLabelText(etiqueta)
+    const escribir = (etiqueta: string | RegExp, valor: string, nombre?: string) =>
+      fireEvent.change(campo(etiqueta, nombre), { target: { value: valor } })
+
+    async function abrir(nombre: string, estado?: EstadoDeSesion) {
       const contexto = renderCon(estado)
       await cargada()
-      fireEvent.click(boton('Cambiar funciones', tarjeta(nombre)))
+      fireEvent.click(boton('Editar datos', tarjeta(nombre)))
       return contexto
     }
 
-    it('cambia las funciones y actualiza la tarjeta', async () => {
-      cambiar.mockResolvedValue(persona({ funciones: [FUNCIONES.Administracion] }))
-      const { recargar } = await editar('Beto Ruiz')
-      const beto = tarjeta('Beto Ruiz')
-      expect(casilla('Ventas', beto).checked).toBe(true)
+    it('abre un diálogo con los datos actuales y sin correo', async () => {
+      listar.mockResolvedValue({
+        elementos: [ANA, persona({ apellidoMaterno: 'Paz', nombreCompleto: 'Beto Ruiz', numeroDeEmpleado: 'E-2' })],
+        siguienteCursor: null,
+      })
+      await abrir('Beto Ruiz')
 
-      fireEvent.click(casilla('Ventas', beto))
-      fireEvent.click(casilla('Administración', beto))
-      fireEvent.click(boton('Guardar funciones', beto))
+      expect(screen.getByRole('dialog', { name: 'Editar a Beto Ruiz' })).toBeInTheDocument()
+      expect(campo('Nombre')).toHaveValue('Beto')
+      expect(campo('Apellido paterno')).toHaveValue('Ruiz')
+      expect(campo(/Apellido materno/)).toHaveValue('Paz')
+      expect(campo(/Número de empleado/)).toHaveValue('E-2')
+      expect(within(formulario()).queryByLabelText('Correo')).not.toBeInTheDocument()
+      expect(casilla('Ventas', formulario()).checked).toBe(true)
+      expect(casilla('Administración', formulario()).checked).toBe(false)
+    })
 
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'Funciones de Beto Ruiz guardadas. Aplican en su siguiente clic.',
+    it('guarda nombre, número y funciones y actualiza la tarjeta', async () => {
+      editar.mockResolvedValue(
+        persona({ nombre: 'Alberto', nombreCompleto: 'Alberto Ruiz', numeroDeEmpleado: 'E-9', funciones: [FUNCIONES.Administracion] }),
       )
-      expect(cambiar).toHaveBeenCalledWith('u2', [FUNCIONES.Administracion.id])
-      expect(within(beto).getByText('Administración')).toBeInTheDocument()
-      expect(within(beto).queryByRole('checkbox')).not.toBeInTheDocument()
+      const { recargar } = await abrir('Beto Ruiz')
+      escribir('Nombre', 'Alberto')
+      escribir(/Número de empleado/, 'e-9')
+      fireEvent.click(casilla('Ventas', formulario()))
+      fireEvent.click(casilla('Administración', formulario()))
+
+      fireEvent.click(boton('Guardar', formulario()))
+
+      expect(boton('Guardando…', formulario())).toBeDisabled()
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Datos de Alberto Ruiz guardados. Sus funciones aplican en su siguiente clic.',
+      )
+      expect(editar).toHaveBeenCalledWith('u2', {
+        nombre: 'Alberto',
+        apellidoPaterno: 'Ruiz',
+        apellidoMaterno: '',
+        numeroDeEmpleado: 'e-9',
+        funciones: [FUNCIONES.Administracion.id],
+      })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      const alberto = tarjeta('Alberto Ruiz')
+      expect(within(alberto).getByText('Administración')).toBeInTheDocument()
+      expect(within(alberto).getByText('Número de empleado: E-9')).toBeInTheDocument()
       expect(recargar).not.toHaveBeenCalled()
     })
 
-    it('al cambiar las propias funciones vuelve a leer la sesión', async () => {
-      cambiar.mockResolvedValue({ ...ANA, funciones: [FUNCIONES.Ventas, FUNCIONES.Direccion] })
-      const { recargar } = await editar('Ana López')
-      const ana = tarjeta('Ana López')
+    it('al editar sus propios datos vuelve a leer la sesión', async () => {
+      editar.mockResolvedValue({ ...ANA, funciones: [FUNCIONES.Ventas, FUNCIONES.Direccion] })
+      const { recargar } = await abrir('Ana López')
 
-      fireEvent.click(casilla('Ventas', ana))
-      fireEvent.click(boton('Guardar funciones', ana))
+      fireEvent.click(casilla('Ventas', formulario('Ana López')))
+      fireEvent.click(boton('Guardar', formulario('Ana López')))
 
       await waitFor(() => expect(recargar).toHaveBeenCalled())
-      expect(cambiar).toHaveBeenCalledWith('u1', [FUNCIONES.Direccion.id, FUNCIONES.Ventas.id])
+      expect(editar).toHaveBeenCalledWith('u1', expect.objectContaining({
+        funciones: [FUNCIONES.Direccion.id, FUNCIONES.Ventas.id],
+      }))
+    })
+
+    it('muestra los errores de cada campo y deja corregir', async () => {
+      editar.mockRejectedValue(
+        new ApiError(400, 'Revisa los datos.', {
+          errors: { numeroDeEmpleado: ['El número de empleado admite hasta 20 letras, números o guiones.'] },
+        }),
+      )
+      await abrir('Beto Ruiz')
+
+      fireEvent.click(boton('Guardar', formulario()))
+
+      expect(
+        await within(formulario()).findByText('El número de empleado admite hasta 20 letras, números o guiones.'),
+      ).toBeInTheDocument()
+      expect(campo(/Número de empleado/)).toHaveAttribute('aria-invalid', 'true')
+      expect(campo('Nombre')).not.toHaveAttribute('aria-invalid')
+      expect(boton('Guardar', formulario())).toBeEnabled()
+    })
+
+    it('un rechazo del servidor se muestra en el diálogo, que sigue abierto', async () => {
+      editar.mockRejectedValue(new ApiError(409, 'Ya hay otra persona con ese número de empleado en la empresa.'))
+      await abrir('Beto Ruiz')
+
+      fireEvent.click(boton('Guardar', formulario()))
+
+      expect(await within(formulario()).findByRole('alert')).toHaveTextContent(
+        'Ya hay otra persona con ese número de empleado en la empresa.',
+      )
+      expect(boton('Guardar', formulario())).toBeEnabled()
+    })
+
+    it('cancelar o Esc cierra sin guardar y el foco regresa a "Editar datos"', async () => {
+      await abrir('Beto Ruiz')
+      fireEvent.click(boton('Cancelar', formulario()))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+      boton('Editar datos', tarjeta('Beto Ruiz')).focus()
+      fireEvent.click(boton('Editar datos', tarjeta('Beto Ruiz')))
+      fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(boton('Editar datos', tarjeta('Beto Ruiz'))).toHaveFocus()
+      expect(editar).not.toHaveBeenCalled()
     })
 
     it('nadie puede quitarse Dirección desde la pantalla', async () => {
-      await editar('Ana López')
+      await abrir('Ana López')
 
-      const direccion = casilla('Dirección', tarjeta('Ana López'))
+      const direccion = casilla('Dirección', formulario('Ana López'))
       expect(direccion).toBeDisabled()
       expect(direccion.checked).toBe(true)
       expect(direccion).toHaveAccessibleDescription('No puedes quitarte Dirección.')
     })
 
     it('Dirección puede dar o quitar Dirección a otra persona', async () => {
-      await editar('Beto Ruiz')
+      await abrir('Beto Ruiz')
 
-      expect(casilla('Dirección', tarjeta('Beto Ruiz'))).toBeEnabled()
+      expect(casilla('Dirección', formulario())).toBeEnabled()
     })
 
     it('Dirección puede quitarle Dirección a otra persona de Dirección', async () => {
       listar.mockResolvedValue({
-        elementos: [ANA, persona({ nombre: 'Fer', funciones: [FUNCIONES.Ventas, FUNCIONES.Direccion] })],
+        elementos: [ANA, persona({ nombreCompleto: 'Fer', funciones: [FUNCIONES.Ventas, FUNCIONES.Direccion] })],
         siguienteCursor: null,
       })
-      await editar('Fer', conSesion({ funciones: [FUNCIONES.Ventas, FUNCIONES.Direccion] }))
+      await abrir('Fer', conSesion({ funciones: [FUNCIONES.Ventas, FUNCIONES.Direccion] }))
 
-      const direccion = casilla('Dirección', tarjeta('Fer'))
+      const direccion = casilla('Dirección', formulario('Fer'))
       expect(direccion.checked).toBe(true)
       expect(direccion).toBeEnabled()
       expect(direccion).not.toHaveAccessibleDescription()
@@ -408,44 +544,132 @@ describe('Usuarios (RF-NUC-03)', () => {
 
     it('quien no es de Dirección se puede dar otras funciones, pero no Dirección', async () => {
       listar.mockResolvedValue({
-        elementos: [persona({ id: 'u4', nombre: 'Diana', funciones: [FUNCIONES.Administracion] })],
+        elementos: [persona({ id: 'u4', nombreCompleto: 'Diana', funciones: [FUNCIONES.Administracion] })],
         siguienteCursor: null,
       })
-      await editar('Diana', SIN_DIRECCION)
+      await abrir('Diana', SIN_DIRECCION)
 
-      expect(casilla('Dirección', tarjeta('Diana'))).toBeDisabled()
-      expect(casilla('Ventas', tarjeta('Diana'))).toBeEnabled()
+      expect(casilla('Dirección', formulario('Diana'))).toBeDisabled()
+      expect(casilla('Ventas', formulario('Diana'))).toBeEnabled()
     })
 
-    it('un rechazo del servidor se muestra y deja la edición abierta', async () => {
-      cambiar.mockRejectedValue(new ApiError(422, 'Debe quedar alguien de Dirección.'))
-      await editar('Beto Ruiz')
+    it('si la empresa exige el número de empleado, el campo es obligatorio', async () => {
+      await abrir('Beto Ruiz', CON_NUMERO_OBLIGATORIO)
 
-      fireEvent.click(boton('Guardar funciones', tarjeta('Beto Ruiz')))
+      expect(campo('Número de empleado')).toBeRequired()
+    })
+  })
 
-      expect(await screen.findByRole('alert')).toHaveTextContent('Debe quedar alguien de Dirección.')
-      expect(boton('Guardar funciones', tarjeta('Beto Ruiz'))).toBeEnabled()
+  describe('permisos separados (RF-NUC-03)', () => {
+    it('quien solo edita datos no da de alta ni toca los accesos', async () => {
+      renderCon(conSesion({ permisos: ['EditarDatosDePersonas'] }))
+      await cargada()
+
+      expect(screen.queryByRole('button', { name: 'Agregar persona' })).not.toBeInTheDocument()
+      expect(within(tarjeta('Beto Ruiz')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Editar datos'])
+      expect(within(tarjeta('Ana López')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Editar datos'])
     })
 
-    it('cancelar descarta la edición', async () => {
-      await editar('Beto Ruiz')
+    it('quien solo administra usuarios no edita datos ni ve acciones sobre sí', async () => {
+      renderCon(conSesion({ permisos: ['AdministrarUsuarios'] }))
+      await cargada()
 
-      fireEvent.click(boton('Cancelar', tarjeta('Beto Ruiz')))
+      expect(boton('Agregar persona')).toBeInTheDocument()
+      expect(within(tarjeta('Beto Ruiz')).getAllByRole('button').map((b) => b.textContent)).toEqual([
+        'Restablecer contraseña',
+        'Desactivar',
+      ])
+      expect(within(tarjeta('Ana López')).queryByRole('button')).not.toBeInTheDocument()
+      expect(within(tarjeta('Ana López')).queryByText(/Solo alguien de Dirección/)).not.toBeInTheDocument()
+    })
+  })
 
-      expect(within(tarjeta('Beto Ruiz')).queryByRole('checkbox')).not.toBeInTheDocument()
-      expect(cambiar).not.toHaveBeenCalled()
+  describe('número de empleado (RF-NUC-11)', () => {
+    const ajuste = () => screen.getByRole('region', { name: 'Número de empleado' })
+    const interruptor = () => within(ajuste()).getByRole<HTMLInputElement>('checkbox', {
+      name: 'El número de empleado es obligatorio',
     })
 
-    it('mientras guarda deshabilita la edición', async () => {
-      cambiar.mockReturnValue(new Promise(() => {}))
-      await editar('Beto Ruiz')
+    it('si la empresa lo exige, marca a las personas activas que no lo tienen', async () => {
+      listar.mockResolvedValue({
+        elementos: [ANA, persona({ numeroDeEmpleado: 'E-2' }), CARLA],
+        siguienteCursor: null,
+      })
+      renderCon(CON_NUMERO_OBLIGATORIO)
+      await cargada()
 
-      fireEvent.click(boton('Guardar funciones', tarjeta('Beto Ruiz')))
+      expect(within(tarjeta('Ana López')).getByText('Falta número de empleado')).toBeInTheDocument()
+      expect(within(tarjeta('Beto Ruiz')).queryByText('Falta número de empleado')).not.toBeInTheDocument()
+      expect(within(tarjeta('Beto Ruiz')).getByText('Número de empleado: E-2')).toBeInTheDocument()
+      expect(within(tarjeta('Carla Díaz')).queryByText('Falta número de empleado')).not.toBeInTheDocument()
+    })
 
-      expect(boton('Guardar funciones', tarjeta('Beto Ruiz'))).toBeDisabled()
-      expect(boton('Cancelar', tarjeta('Beto Ruiz'))).toBeDisabled()
-      expect(casilla('Ventas', tarjeta('Beto Ruiz'))).toBeDisabled()
-      expect(boton('Cambiar funciones', tarjeta('Ana López'))).toBeDisabled()
+    it('si no lo exige, no marca a nadie', async () => {
+      renderCon()
+      await cargada()
+
+      expect(screen.queryByText('Falta número de empleado')).not.toBeInTheDocument()
+    })
+
+    it('quien configura la empresa lo enciende y se vuelve a leer la sesión', async () => {
+      cambiarAjuste.mockResolvedValue({ numeroDeEmpleadoObligatorio: true })
+      const { recargar } = renderCon()
+      await cargada()
+      expect(interruptor().checked).toBe(false)
+      expect(interruptor()).toHaveAccessibleDescription(
+        'Se pide al dar de alta y al editar a una persona. Quien aún no lo tiene puede seguir entrando.',
+      )
+
+      fireEvent.click(interruptor())
+
+      expect(interruptor()).toBeDisabled()
+      await waitFor(() => expect(recargar).toHaveBeenCalled())
+      expect(cambiarAjuste).toHaveBeenCalledWith(true)
+      await waitFor(() => expect(interruptor()).toBeEnabled())
+    })
+
+    it('encendido se puede apagar', async () => {
+      cambiarAjuste.mockResolvedValue({ numeroDeEmpleadoObligatorio: false })
+      renderCon(CON_NUMERO_OBLIGATORIO)
+      await cargada()
+      expect(interruptor().checked).toBe(true)
+
+      fireEvent.click(interruptor())
+
+      await waitFor(() => expect(cambiarAjuste).toHaveBeenCalledWith(false))
+    })
+
+    it('si no se pudo cambiar lo dice y deja reintentar', async () => {
+      cambiarAjuste.mockRejectedValue(new ApiError(403, 'No tienes permiso para realizar esta acción.'))
+      const { recargar } = renderCon()
+      await cargada()
+
+      fireEvent.click(interruptor())
+
+      expect(await within(ajuste()).findByRole('alert')).toHaveTextContent('No tienes permiso para realizar esta acción.')
+      expect(interruptor()).toBeEnabled()
+      expect(recargar).not.toHaveBeenCalled()
+    })
+
+    it('al reintentar borra el error anterior', async () => {
+      cambiarAjuste.mockRejectedValueOnce(new ApiError(500, 'Falla.')).mockResolvedValueOnce({
+        numeroDeEmpleadoObligatorio: true,
+      })
+      renderCon()
+      await cargada()
+      fireEvent.click(interruptor())
+      await within(ajuste()).findByRole('alert')
+
+      fireEvent.click(interruptor())
+
+      await waitFor(() => expect(within(ajuste()).queryByRole('alert')).not.toBeInTheDocument())
+    })
+
+    it('sin ConfigurarEmpresa no se muestra el ajuste', async () => {
+      renderCon(SIN_DIRECCION)
+      await cargada()
+
+      expect(screen.queryByRole('region', { name: 'Número de empleado' })).not.toBeInTheDocument()
     })
   })
 
@@ -529,14 +753,14 @@ describe('Usuarios (RF-NUC-03)', () => {
       const beto = tarjeta('Beto Ruiz')
       expect(within(beto).queryByText('Segundo factor activo')).not.toBeInTheDocument()
       expect(within(beto).getAllByRole('button').map((b) => b.textContent)).toEqual([
-        'Cambiar funciones',
+        'Editar datos',
         'Restablecer contraseña',
         'Desactivar',
       ])
     })
 
     it('un aviso anterior se borra al pedir restablecerlo', async () => {
-      desactivarApi.mockResolvedValue(persona({ id: 'u3', nombre: 'Carla Díaz', activo: false }))
+      desactivarApi.mockResolvedValue(persona({ id: 'u3', nombreCompleto: 'Carla Díaz', activo: false }))
       listar.mockResolvedValue({
         elementos: [ANA, CON_SEGUNDO_FACTOR, { ...CARLA, activo: true, funciones: [FUNCIONES.Ventas] }],
         siguienteCursor: null,
@@ -596,13 +820,13 @@ describe('Usuarios (RF-NUC-03)', () => {
     fireEvent.click(boton('Sí, desactivar'))
     await screen.findByText(/ya no tiene acceso/)
 
-    fireEvent.click(boton('Cambiar funciones', tarjeta('Ana López')))
+    fireEvent.click(boton('Editar datos', tarjeta('Ana López')))
 
     expect(screen.queryByText(/ya no tiene acceso/)).not.toBeInTheDocument()
   })
 
   it('quien no es de Dirección no ve acciones sobre alguien de Dirección', async () => {
-    listar.mockResolvedValue({ elementos: [ANA, BETO, CARLA, { ...CARLA, id: 'u6', nombre: 'Gaby', activo: true }], siguienteCursor: null })
+    listar.mockResolvedValue({ elementos: [ANA, BETO, CARLA, { ...CARLA, id: 'u6', nombreCompleto: 'Gaby', activo: true }], siguienteCursor: null })
     renderCon(SIN_DIRECCION)
     await cargada()
     expect(within(tarjeta('Gaby')).queryByRole('button')).not.toBeInTheDocument()

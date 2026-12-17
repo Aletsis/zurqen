@@ -261,6 +261,19 @@ public sealed class ObtenerSesionManejadorTests
     }
 
     [Fact]
+    public async Task RF_NUC_11_la_sesion_trae_el_nombre_completo_y_si_la_empresa_exige_el_numero_de_empleado()
+    {
+        var (usuario, empresaId, _) = PersonaConEmpresa();
+        usuario.CambiarNombre(NombreDePersona.Crear("Ana", "López", "Paz").Valor);
+        empresas.Guardadas.Single().ExigirNumeroDeEmpleado(true);
+
+        var sesion = (await Manejador(empresaId, usuario.Id).ManejarAsync(new ObtenerSesion(), default)).Valor;
+
+        Assert.Equal("Ana López Paz", sesion.Usuario.Nombre);
+        Assert.True(sesion.Empresa.NumeroDeEmpleadoObligatorio);
+    }
+
+    [Fact]
     public async Task Regresa_la_persona_la_empresa_y_sus_funciones()
     {
         var (usuario, empresaId, _) = PersonaConEmpresa();
@@ -269,7 +282,7 @@ public sealed class ObtenerSesionManejadorTests
         var sesion = (await Manejador(empresaId, usuario.Id).ManejarAsync(new ObtenerSesion(), default)).Valor;
 
         Assert.Equal(new UsuarioDeSesionDto(usuario.Id, "ana@empresa.mx", "Ana López"), sesion.Usuario);
-        Assert.Equal(new EmpresaDeSesionDto(empresaId, "ABC010101AB1", "ABC SA DE CV"), sesion.Empresa);
+        Assert.Equal(new EmpresaDeSesionDto(empresaId, "ABC010101AB1", "ABC SA DE CV", false), sesion.Empresa);
         Assert.Equal(
             [
                 new FuncionDeSesionDto(membresias.Funciones.De(empresaId, Plantilla.Administracion).Id, "Administración"),

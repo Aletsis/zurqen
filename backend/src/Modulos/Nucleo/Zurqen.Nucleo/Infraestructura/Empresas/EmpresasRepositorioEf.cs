@@ -10,5 +10,8 @@ public sealed class EmpresasRepositorioEf(NucleoDbContext db) : IEmpresasReposit
     public Task<Empresa?> ObtenerAsync(Guid id, CancellationToken ct) =>
         db.Empresas.AsNoTracking().SingleOrDefaultAsync(e => e.Id == id, ct);
 
+    public Task<Empresa?> ObtenerParaCambiarAsync(Guid id, CancellationToken ct) =>
+        db.Empresas.SingleOrDefaultAsync(e => e.Id == id, ct);
+
     public void Agregar(Empresa empresa) => db.Empresas.Add(empresa);
 }
