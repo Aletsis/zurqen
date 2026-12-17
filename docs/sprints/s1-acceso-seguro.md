@@ -348,6 +348,10 @@ Decisiones al implementarlo:
   `restablecer-segundo-factor`, exige una membresía activa para tener dónde registrarlo. Las consultas no se
   registran. `sesion.cerrada` solo se registra con la sesión completa (persona y empresa); si no se pudo guardar, la
   sesión se cierra de todos modos. Los intentos fallidos que no llegan a bloquear la cuenta siguen sin registrarse.
+- **Sobre quién fue la acción** (hallazgo de la prueba en el navegador del 16 de diciembre): cada registro cuya
+  entidad es `usuario` trae `personaAfectada` (id, nombre y correo, o solo el id si ya no es visible en la empresa), y
+  la pantalla muestra "Sobre <persona>" cuando no es quien la hizo; así "Segundo factor restablecido" dice a quién se lo
+  quitaron. El filtro por persona trae lo que hizo y lo que se hizo sobre ella.
 - La pantalla nombra en español las acciones que conoce (`ACCIONES_DE_BITACORA` en `textos.ts`) y muestra la clave de
   las demás; cada módulo agrega las suyas al llegar. Las fechas se eligen por día completo en la hora local: "hasta"
   incluye ese día, así que se manda la medianoche del día siguiente (el API no la incluye). El antes y el después se
