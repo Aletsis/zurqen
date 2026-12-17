@@ -51,7 +51,13 @@ h1 {
   min-height: 100vh;
 }
 
+/* La barra lateral se queda a la altura de la ventana: solo se desplaza el contenido. */
 .sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  overflow-y: auto;
   background: var(--surface);
   border-right: 1px solid var(--border);
   padding: 1rem 0.75rem;
@@ -130,6 +136,8 @@ h1 {
 
   .sidebar {
     position: fixed;
+    top: auto;
+    height: auto;
     bottom: 0;
     left: 0;
     right: 0;
