@@ -1,15 +1,18 @@
 import { type MockInstance, beforeEach, describe, expect, it, vi } from 'vitest'
+import { modulosDePrueba } from '../../pruebas/modulos.ts'
 import { FUNCIONES, matrizDePrueba } from '../../pruebas/permisos.ts'
 import {
   type PermisosDeFuncion,
   type UsuarioDeEmpresa,
   cambiarNumeroDeEmpleadoObligatorio,
+  cambiarModulo,
   cambiarPermisos,
   crearUsuario,
   desactivarUsuario,
   editarUsuario,
   listarBitacora,
   listarFuncionesAsignables,
+  listarModulos,
   listarUsuarios,
   obtenerFiltrosDeBitacora,
   obtenerPermisos,
@@ -222,5 +225,37 @@ describe('API de la bitácora (RF-NUC-05)', () => {
 
     await expect(obtenerFiltrosDeBitacora()).resolves.toEqual(filtros)
     expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/bitacora/filtros')
+  })
+})
+
+describe('API de módulos (RF-NUC-13)', () => {
+  beforeEach(() => {
+    fetch = vi.spyOn(globalThis, 'fetch')
+  })
+
+  it('lista los módulos con su estado', async () => {
+    fetch.mockResolvedValue(Response.json(modulosDePrueba()))
+
+    await expect(listarModulos()).resolves.toEqual(modulosDePrueba())
+    expect(peticion().method).toBe('GET')
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/modulos')
+  })
+
+  it('activa o desactiva uno por su clave con el encabezado anti-CSRF y regresa todos', async () => {
+    fetch.mockResolvedValue(Response.json(modulosDePrueba(['comercial'])))
+
+    await expect(cambiarModulo('comercial', true)).resolves.toEqual(modulosDePrueba(['comercial']))
+    expect(peticion().method).toBe('PUT')
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/modulos/comercial')
+    expect(peticion().headers.get('X-Zurqen')).toBe('1')
+    expect(await peticion().json()).toEqual({ activo: true })
+  })
+
+  it('un 422 llega con el mensaje del servidor', async () => {
+    fetch.mockResolvedValue(
+      Response.json({ title: 'Regla', detail: 'Para activar Facturación primero activa: Comercial.' }, { status: 422 }),
+    )
+
+    await expect(cambiarModulo('facturacion', true)).rejects.toThrow('Para activar Facturación primero activa: Comercial.')
   })
 })

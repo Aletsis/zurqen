@@ -5,8 +5,8 @@ import type { DefinicionDeModulo } from '../modulos/definicion.ts'
 import Navegacion from './Navegacion.tsx'
 
 const modulos: DefinicionDeModulo[] = [
-  { ruta: '/ventas', nombre: 'Ventas', descripcion: '', version: 'V1', sprints: 'S2' },
-  { ruta: '/libros', nombre: 'Libros', descripcion: '', version: 'V2', sprints: 'S9' },
+  { clave: 'ventas', ruta: '/ventas', nombre: 'Ventas', descripcion: '', version: 'V1', sprints: 'S2' },
+  { clave: 'libros', ruta: '/libros', nombre: 'Libros', descripcion: '', version: 'V2', sprints: 'S9' },
 ]
 
 const renderEn = (ruta: string) =>

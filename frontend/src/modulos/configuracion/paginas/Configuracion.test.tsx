@@ -2,11 +2,13 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
+import { modulosDePrueba } from '../../../pruebas/modulos.ts'
 import { matrizDePrueba } from '../../../pruebas/permisos.ts'
 import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
 import {
   listarBitacora,
   listarFuncionesAsignables,
+  listarModulos,
   listarUsuarios,
   obtenerFiltrosDeBitacora,
   obtenerPermisos,
@@ -20,6 +22,8 @@ vi.mock('../api.ts', () => ({
   listarFuncionesAsignables: vi.fn(),
   listarBitacora: vi.fn(),
   obtenerFiltrosDeBitacora: vi.fn(),
+  listarModulos: vi.fn(),
+  cambiarModulo: vi.fn(),
 }))
 
 const renderEn = (ruta: string, estado = conSesion()) =>
@@ -40,15 +44,17 @@ describe('Configuracion', () => {
     vi.mocked(listarFuncionesAsignables).mockReset().mockResolvedValue([])
     vi.mocked(listarBitacora).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
     vi.mocked(obtenerFiltrosDeBitacora).mockReset().mockResolvedValue({ personas: [], acciones: [] })
+    vi.mocked(listarModulos).mockReset().mockResolvedValue(modulosDePrueba())
   })
 
-  it('a Dirección le muestra Usuarios, Funciones y permisos, Bitácora y lo que llega después', () => {
+  it('a Dirección le muestra Usuarios, Funciones y permisos, Módulos, Bitácora y lo que llega después', () => {
     renderEn('/configuracion')
 
     expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
     expect(screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
       ['Usuarios', '/configuracion/usuarios'],
       ['Funciones y permisos', '/configuracion/permisos'],
+      ['Módulos', '/configuracion/modulos'],
       ['Bitácora', '/configuracion/bitacora'],
     ])
     expect(
@@ -132,5 +138,21 @@ describe('Configuracion', () => {
 
     expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
     expect(listarBitacora).not.toHaveBeenCalled()
+  })
+
+  it('con AdministrarModulos muestra y abre Módulos (RF-NUC-13)', async () => {
+    renderEn('/configuracion', conSesion({ permisos: ['AdministrarModulos'] }))
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Módulos'])
+    fireEvent.click(screen.getByRole('link', { name: 'Módulos' }))
+
+    expect(await screen.findByRole('listitem', { name: 'Comercial' })).toBeInTheDocument()
+    expect(listarModulos).toHaveBeenCalled()
+  })
+
+  it('sin AdministrarModulos, ir directo a Módulos regresa a Configuración', () => {
+    renderEn('/configuracion/modulos', conSesion({ permisos: ['VerBitacora'] }))
+
+    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
+    expect(listarModulos).not.toHaveBeenCalled()
   })
 })

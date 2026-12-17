@@ -31,6 +31,8 @@ export const ACCIONES_DE_BITACORA: Readonly<Record<string, string>> = {
   'empresa.creada': 'Empresa dada de alta',
   'empresa.ajustes-cambiados': 'Ajustes de la empresa cambiados',
   'serie.creada': 'Serie de folios creada',
+  'modulo.activado': 'Módulo activado',
+  'modulo.desactivado': 'Módulo desactivado',
 }
 
 export const nombreDeAccion = (accion: string) => ACCIONES_DE_BITACORA[accion] ?? accion

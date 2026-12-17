@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import ModuloInactivo from './compartido/componentes/ModuloInactivo.tsx'
 import ModuloPendiente from './compartido/componentes/ModuloPendiente.tsx'
 import Navegacion from './compartido/componentes/Navegacion.tsx'
 import ActivarSegundoFactor from './compartido/sesion/ActivarSegundoFactor.tsx'
@@ -8,7 +9,8 @@ import IniciarSesion from './compartido/sesion/IniciarSesion.tsx'
 import MenuDeUsuario from './compartido/sesion/MenuDeUsuario.tsx'
 import ProveedorDeSesion from './compartido/sesion/ProveedorDeSesion.tsx'
 import { useSesion } from './compartido/sesion/contexto.ts'
-import { tieneAlguno } from './compartido/sesion/permisos.ts'
+import type { DefinicionDeModulo } from './compartido/modulos/definicion.ts'
+import { estaActivo, modulosDelMenu } from './compartido/modulos/disponibles.ts'
 import RutaProtegida, {
   RUTA_CAMBIAR_CONTRASENA,
   RUTA_INICIAR_SESION,
@@ -18,8 +20,8 @@ import { modulos } from './modulos/index.ts'
 import Inicio from './modulos/inicio/paginas/Inicio.tsx'
 
 /**
- * Menú lateral y contenido: todo lo que se ve con una sesión. El menú oculta los módulos para los que la persona no
- * tiene permiso (RF-NUC-03). Cada cambio de página vuelve a leer la sesión, así un cambio de permisos o un segundo
+ * Menú lateral y contenido: todo lo que se ve con una sesión. El menú oculta los módulos que la empresa no tiene
+ * activos (RF-NUC-13) y aquellos para los que la persona no tiene permiso (RF-NUC-03). Cada cambio de página vuelve a leer la sesión, así un cambio de permisos o un segundo
  * factor que se volvió obligatorio aplica en el siguiente clic.
  */
 function Principal() {
@@ -36,7 +38,7 @@ function Principal() {
     recargar().catch(() => {})
   }, [pathname, recargar])
 
-  const visibles = estado.tipo === 'con-sesion' ? modulos.filter((m) => tieneAlguno(estado.sesion, m.permisos)) : []
+  const visibles = estado.tipo === 'con-sesion' ? modulosDelMenu(estado.sesion, modulos) : []
 
   return (
     <div className="app">
@@ -46,6 +48,15 @@ function Principal() {
       </main>
     </div>
   )
+}
+
+/** La página del módulo si está activo en la empresa; si no, la explicación (la sesión se lee en cada clic). */
+function PaginaDeModulo({ modulo }: { modulo: DefinicionDeModulo }) {
+  const { estado } = useSesion()
+  const { pagina: Pagina } = modulo
+  if (!Pagina) return <ModuloPendiente {...modulo} />
+  if (estado.tipo === 'con-sesion' && !estaActivo(estado.sesion, modulo)) return <ModuloInactivo nombre={modulo.nombre} />
+  return <Pagina />
 }
 
 export default function App() {
@@ -58,8 +69,8 @@ export default function App() {
           <Route path={RUTA_SEGUNDO_FACTOR} element={<ActivarSegundoFactor />} />
           <Route element={<Principal />}>
             <Route path="/" element={<Inicio />} />
-            {modulos.map(({ pagina: Pagina, ...m }) => (
-              <Route key={m.ruta} path={`${m.ruta}/*`} element={Pagina ? <Pagina /> : <ModuloPendiente {...m} />} />
+            {modulos.map((m) => (
+              <Route key={m.ruta} path={`${m.ruta}/*`} element={<PaginaDeModulo modulo={m} />} />
             ))}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

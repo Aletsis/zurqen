@@ -78,3 +78,16 @@ export const listarBitacora = (
 /** Personas de la empresa y acciones registradas, para los filtros; exige VerBitacora. */
 export const obtenerFiltrosDeBitacora = (signal?: AbortSignal): Promise<FiltrosDeBitacora> =>
   exigir(api.GET('/api/v1/nucleo/bitacora/filtros', { signal }))
+
+export type Modulo = components['schemas']['ModuloDto']
+
+/** Módulos de la plataforma con su estado en la empresa activa (RF-NUC-13); exige AdministrarModulos. */
+export const listarModulos = (signal?: AbortSignal): Promise<Modulo[]> =>
+  exigir(api.GET('/api/v1/nucleo/modulos', { signal }))
+
+/**
+ * Activa o desactiva un módulo; regresa todos con su estado nuevo. El servidor exige las dependencias activas para
+ * activar y ningún dependiente activo para desactivar (422 con la lista).
+ */
+export const cambiarModulo = (clave: string, activo: boolean): Promise<Modulo[]> =>
+  exigir(api.PUT('/api/v1/nucleo/modulos/{clave}', { params: { path: { clave } }, body: { activo } }))
