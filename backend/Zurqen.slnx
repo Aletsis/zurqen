@@ -10,10 +10,14 @@
     <Project Path="src/Modulos/Nucleo/Zurqen.Nucleo/Zurqen.Nucleo.csproj" />
     <Project Path="src/Modulos/Nucleo/Zurqen.Nucleo.Contratos/Zurqen.Nucleo.Contratos.csproj" />
   </Folder>
+  <Folder Name="/src/Modulos/Fiscal/">
+    <Project Path="src/Modulos/Fiscal/Zurqen.Fiscal/Zurqen.Fiscal.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Zurqen.Api.Tests/Zurqen.Api.Tests.csproj" />
     <Project Path="tests/Zurqen.Arquitectura.Tests/Zurqen.Arquitectura.Tests.csproj" />
     <Project Path="tests/Zurqen.Compartido.Tests/Zurqen.Compartido.Tests.csproj" />
+    <Project Path="tests/Zurqen.Fiscal.Tests/Zurqen.Fiscal.Tests.csproj" />
     <Project Path="tests/Zurqen.Nucleo.Tests/Zurqen.Nucleo.Tests.csproj" />
     <Project Path="tests/Zurqen.Worker.Tests/Zurqen.Worker.Tests.csproj" />
   </Folder>

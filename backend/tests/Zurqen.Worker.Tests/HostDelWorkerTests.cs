@@ -5,6 +5,7 @@ using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Fiscal;
 using Zurqen.Nucleo;
 using Zurqen.Nucleo.Infraestructura.Datos;
 using Zurqen.Nucleo.Infraestructura.Instalacion;
@@ -60,7 +61,8 @@ public sealed class HostDelWorkerTests
     [Fact]
     public void Compone_los_mismos_modulos_que_la_API()
     {
-        Assert.Collection(HostDelWorker.Modulos(), m => Assert.IsType<ModuloNucleo>(m));
+        Assert.Collection(
+            HostDelWorker.Modulos(), m => Assert.IsType<ModuloNucleo>(m), m => Assert.IsType<ModuloFiscal>(m));
     }
 
     [Fact]
@@ -127,9 +129,10 @@ public sealed class HostDelWorkerTests
             + "empresas) o Compartida (SaaS). Después cambia Zurqen:Instalacion en la API y el Worker. Argumento: --modo.",
             lineas[1]);
         Assert.StartsWith("  crear-empresa-inicial: Da de alta una empresa", lineas[2]);
-        Assert.StartsWith("  restablecer-contrasena: Genera una contraseña temporal", lineas[3]);
-        Assert.StartsWith("  restablecer-segundo-factor: Quita el segundo factor de la persona", lineas[4]);
-        Assert.Equal(5, lineas.Length);
+        Assert.StartsWith("  importar-catalogos: Importa los catálogos del SAT", lineas[3]);
+        Assert.StartsWith("  restablecer-contrasena: Genera una contraseña temporal", lineas[4]);
+        Assert.StartsWith("  restablecer-segundo-factor: Quita el segundo factor de la persona", lineas[5]);
+        Assert.Equal(6, lineas.Length);
     }
 
     [Fact]
