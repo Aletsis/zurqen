@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Lo único de Fiscal que otros módulos pueden referenciar: sus permisos y, después, sus interfaces de consulta.
+       La consulta de catálogos del SAT vive en Zurqen.Compartido (ICatalogosSat, S2 D2) para que el Núcleo la use sin
+       depender de Fiscal. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Compartido\Zurqen.Compartido\Zurqen.Compartido.csproj" />
+  </ItemGroup>
+
+</Project>

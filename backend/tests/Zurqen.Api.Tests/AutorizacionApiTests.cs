@@ -177,7 +177,10 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
         Assert.Equal(HttpStatusCode.OK, (await administracion.GetAsync(Bitacora)).StatusCode);
         var sesion = await administracion.GetFromJsonAsync<SesionDto>(Sesion, Json);
         Assert.Equal(
-            [PermisosDelNucleo.VerBitacora, PermisosDelNucleo.AdministrarSeries, PermisosDelNucleo.VerFacturas, PermisosDelNucleo.Timbrar, PermisosDelNucleo.Cancelar],
+            [
+                PermisosDelNucleo.VerBitacora, PermisosDelNucleo.AdministrarSeries, PermisosDelNucleo.VerFacturas,
+                PermisosDelNucleo.Timbrar, PermisosDelNucleo.Cancelar, PermisosDelNucleo.VerCatalogosSat,
+            ],
             sesion!.Permisos);
     }
 
@@ -190,7 +193,9 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
         await Ajustar(empresaId, Plantilla.Ventas, PermisosDelNucleo.VerBitacora, true);
 
         Assert.Equal(HttpStatusCode.OK, (await ventas.GetAsync(Bitacora)).StatusCode);
-        Assert.Equal([PermisosDelNucleo.VerBitacora], (await ventas.GetFromJsonAsync<SesionDto>(Sesion, Json))!.Permisos);
+        Assert.Equal(
+            [PermisosDelNucleo.VerBitacora, PermisosDelNucleo.VerCatalogosSat],
+            (await ventas.GetFromJsonAsync<SesionDto>(Sesion, Json))!.Permisos);
     }
 
     [Fact]

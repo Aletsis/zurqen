@@ -12,6 +12,7 @@
   </Folder>
   <Folder Name="/src/Modulos/Fiscal/">
     <Project Path="src/Modulos/Fiscal/Zurqen.Fiscal/Zurqen.Fiscal.csproj" />
+    <Project Path="src/Modulos/Fiscal/Zurqen.Fiscal.Contratos/Zurqen.Fiscal.Contratos.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Zurqen.Api.Tests/Zurqen.Api.Tests.csproj" />

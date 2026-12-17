@@ -1,0 +1,38 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Dominio.CatalogosSat;
+using Zurqen.Compartido.Endpoints;
+using Zurqen.Fiscal.Aplicacion.Catalogos;
+using Zurqen.Fiscal.Contratos.Permisos;
+
+namespace Zurqen.Fiscal.Endpoints;
+
+/// <summary>Consulta de los catálogos del SAT (RF-FIS-01): solo traduce HTTP al caso de uso y de regreso.</summary>
+internal static class CatalogosEndpoints
+{
+    public static void MapearCatalogos(this IEndpointRouteBuilder rutas)
+    {
+        rutas.MapGet("/catalogos/{catalogo}", async (
+                CatalogoSat catalogo,
+                string? buscar,
+                DateOnly? vigentesAl,
+                bool? todas,
+                string? cursor,
+                int? limite,
+                IManejador<ListarClavesSat, Pagina<ClaveSat>> manejador,
+                CancellationToken ct) =>
+            (await manejador.ManejarAsync(
+                new ListarClavesSat(catalogo, buscar, vigentesAl, todas ?? false, cursor, limite), ct))
+            .AHttp(TypedResults.Ok))
+            .WithTags("Catálogos del SAT")
+            .WithName("ListarClavesSat")
+            .WithSummary("Claves de un catálogo del SAT, vigentes hoy salvo que se pida otra fecha o todas.")
+            .RequerirPermiso(PermisoFiscal.VerCatalogosSat)
+            .Produces<Pagina<ClaveSat>>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+    }
+}

@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\Compartido\Zurqen.Compartido\Zurqen.Compartido.csproj" />
+    <ProjectReference Include="..\Zurqen.Fiscal.Contratos\Zurqen.Fiscal.Contratos.csproj" />
   </ItemGroup>
 
   <ItemGroup>

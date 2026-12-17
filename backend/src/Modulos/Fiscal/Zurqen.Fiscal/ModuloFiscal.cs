@@ -3,11 +3,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using Zurqen.Compartido.Aplicacion.CatalogosSat;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Composicion;
+using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Fiscal.Aplicacion.Catalogos;
+using Zurqen.Fiscal.Dominio.Permisos;
 using Zurqen.Fiscal.Endpoints.Consola;
+using Zurqen.Fiscal.Endpoints;
 using Zurqen.Fiscal.Infraestructura.Catalogos;
 using Zurqen.Fiscal.Infraestructura.Datos;
 
@@ -22,7 +26,7 @@ public sealed class ModuloFiscal : IModulo
         "Catálogos del SAT y reglas fiscales que comparten los demás módulos.",
         EsBase: true,
         Dependencias: [],
-        Permisos: []);
+        Permisos: DeclaracionesFiscales.Todas);
 
     public void RegistrarServicios(IServiceCollection servicios, IConfiguration configuracion)
     {
@@ -37,7 +41,10 @@ public sealed class ModuloFiscal : IModulo
             sp.GetRequiredService<IUsuarioActual>()));
         servicios.TryAddSingleton(TimeProvider.System);
 
-        // RF-FIS-01: la importación escribe con zurqen_catalogos.
+        // RF-FIS-01: consulta con el rol de la aplicación, importación con zurqen_catalogos.
+        servicios.AddScoped<IConsultaDeCatalogos, ConsultaDeCatalogosEf>();
+        servicios.AddScoped<ICatalogosSat, CatalogosSat>();
+        servicios.AddScoped<IManejador<ListarClavesSat, Pagina<ClaveSat>>, ListarClavesSatManejador>();
         servicios.AddSingleton(new ConexionDeCatalogos(configuracion.GetConnectionString(ConexionDeCatalogos.Nombre)));
         servicios.AddScoped<IAlmacenDeCatalogos, AlmacenDeCatalogosEf>();
         servicios.AddSingleton<ILibroDeCatalogos, LibroDeExcel>();
@@ -45,8 +52,5 @@ public sealed class ModuloFiscal : IModulo
         servicios.AddSingleton<IComandoDeConsola, ImportarCatalogosComando>();
     }
 
-    // Todavía sin endpoints: la importación corre como comando del Worker.
-    public void MapearEndpoints(IEndpointRouteBuilder rutas)
-    {
-    }
+    public void MapearEndpoints(IEndpointRouteBuilder rutas) => rutas.MapearCatalogos();
 }
