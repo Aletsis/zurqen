@@ -44,3 +44,44 @@ export function sobreQuien(r: RegistroDeBitacora): string | null {
   if (afectada.nombre === null) return 'Sobre una persona que ya no está en la empresa'
   return `Sobre ${afectada.nombre} (${afectada.correo})`
 }
+
+/** Inicios, cierres y bloqueos de sesión: no cambian datos, así que se resumen en una línea y no en "Ver el cambio". */
+export const ACCIONES_DE_SESION: ReadonlySet<string> = new Set([
+  'sesion.iniciada',
+  'sesion.cerrada',
+  'sesion.cuenta-bloqueada',
+])
+
+const METODOS_DE_INICIO: Readonly<Record<string, string>> = {
+  Contrasena: 'Con contraseña',
+  Autenticador: 'Con contraseña y código de la app',
+  CodigoDeRecuperacion: 'Con contraseña y código de recuperación',
+}
+
+const MOTIVOS_DE_BLOQUEO: Readonly<Record<string, string>> = {
+  Contrasena: 'Por contraseñas incorrectas',
+  CodigoDelSegundoFactor: 'Por códigos del segundo factor incorrectos',
+}
+
+/** Lee un campo del "después"; si no es un objeto (null, texto, número) no tiene el campo. */
+const campo = (despues: unknown, nombre: string): unknown => (Object(despues) as Record<string, unknown>)[nombre]
+
+/**
+ * Cómo fue el inicio o por qué se bloqueó la cuenta, para la línea del registro; null en las demás acciones o si el
+ * registro no trae lo que se espera (así un cambio del backend no muestra textos a medias).
+ */
+export function detalleDeSesion(r: RegistroDeBitacora): string | null {
+  if (r.accion === 'sesion.iniciada') {
+    const metodo = METODOS_DE_INICIO[String(campo(r.despues, 'metodo'))]
+    const restantes = campo(r.despues, 'codigosDeRecuperacionRestantes')
+    if (!metodo) return null
+    return typeof restantes === 'number' ? `${metodo} (le quedan ${restantes})` : metodo
+  }
+  if (r.accion === 'sesion.cuenta-bloqueada') {
+    const motivo = MOTIVOS_DE_BLOQUEO[String(campo(r.despues, 'motivo'))]
+    const hasta = campo(r.despues, 'bloqueadaHasta')
+    if (!motivo || typeof hasta !== 'string') return null
+    return `${motivo}, hasta el ${formatearFecha(hasta)}`
+  }
+  return null
+}

@@ -87,11 +87,15 @@ describe('Bitácora (RF-NUC-05)', () => {
     const despues = within(restablecido).getByRole('heading', { name: 'Después' }).nextElementSibling
     expect(despues).toHaveTextContent('"activo": false')
     expect(within(restablecido).getByText('Ver el cambio')).toBeInTheDocument()
+    // Sin detalle de sesión no queda ni la línea vacía.
+    expect(restablecido.querySelector('.registro-sesion')).toBeNull()
 
     const inicio = within(lista).getByRole('listitem', { name: etiqueta(registro(), 'Inicio de sesión') })
     // Sobre sí misma no se repite el nombre: ni siquiera queda la línea vacía.
     expect(inicio.querySelector('.registro-sobre')).toBeNull()
-    expect(within(inicio).getByRole('heading', { name: 'Antes' }).nextElementSibling).toHaveTextContent('Nada')
+    // Un inicio de sesión no cambia datos: dice cómo se entró en su línea, sin "Ver el cambio".
+    expect(within(inicio).getByText('Con contraseña y código de la app')).toBeInTheDocument()
+    expect(within(inicio).queryByText('Ver el cambio')).not.toBeInTheDocument()
 
     const consola = within(lista).getByRole('listitem', { name: etiqueta(DE_CONSOLA, 'csd.cargado') })
     expect(within(consola).getByText('Consola del servidor')).toBeInTheDocument()
@@ -112,15 +116,34 @@ describe('Bitácora (RF-NUC-05)', () => {
     expect(opciones('Acción')).toEqual(['Todas', 'Segundo factor restablecido', 'Inicio de sesión'])
   })
 
-  it('un registro con solo el antes también se puede abrir', async () => {
-    const soloAntes = registro({ antes: { activo: true }, despues: null })
-    listar.mockResolvedValue({ elementos: [soloAntes], siguienteCursor: null })
+  it('un cambio con solo el antes o solo el después también se puede abrir', async () => {
+    const soloAntes = registro({ id: 'r4', accion: 'usuario.desactivado', antes: { activo: true }, despues: null })
+    const soloDespues = registro({ id: 'r5', accion: 'usuario.creado', antes: null, despues: { activo: true } })
+    listar.mockResolvedValue({ elementos: [soloAntes, soloDespues], siguienteCursor: null })
+    render(<Bitacora />)
+    const [desactivado, creado] = within(await registros()).getAllByRole('listitem')
+
+    expect(within(desactivado).getByText('Ver el cambio')).toBeInTheDocument()
+    expect(within(desactivado).getByRole('heading', { name: 'Antes' }).nextElementSibling).toHaveTextContent(
+      '"activo": true',
+    )
+    expect(within(desactivado).getByRole('heading', { name: 'Después' }).nextElementSibling).toHaveTextContent('Nada')
+    expect(within(creado).getByRole('heading', { name: 'Antes' }).nextElementSibling).toHaveTextContent('Nada')
+  })
+
+  it('un bloqueo de cuenta dice por qué y hasta cuándo, sin "Ver el cambio"', async () => {
+    const hasta = '2026-12-17T00:40:26Z'
+    const bloqueo = registro({
+      id: 'r6',
+      accion: 'sesion.cuenta-bloqueada',
+      despues: { motivo: 'Contrasena', bloqueadaHasta: hasta },
+    })
+    listar.mockResolvedValue({ elementos: [bloqueo], siguienteCursor: null })
     render(<Bitacora />)
     const item = within(await registros()).getByRole('listitem')
 
-    expect(within(item).getByText('Ver el cambio')).toBeInTheDocument()
-    expect(within(item).getByRole('heading', { name: 'Antes' }).nextElementSibling).toHaveTextContent('"activo": true')
-    expect(within(item).getByRole('heading', { name: 'Después' }).nextElementSibling).toHaveTextContent('Nada')
+    expect(within(item).getByText(`Por contraseñas incorrectas, hasta el ${formatearFecha(hasta)}`)).toBeInTheDocument()
+    expect(within(item).queryByText('Ver el cambio')).not.toBeInTheDocument()
   })
 
   it('sin registros lo dice', async () => {

@@ -7,7 +7,16 @@ import {
   listarBitacora,
   obtenerFiltrosDeBitacora,
 } from '../api.ts'
-import { type Formulario, SIN_FILTROS, aFiltro, formatearFecha, quien, sobreQuien } from '../bitacora.ts'
+import {
+  ACCIONES_DE_SESION,
+  type Formulario,
+  SIN_FILTROS,
+  aFiltro,
+  detalleDeSesion,
+  formatearFecha,
+  quien,
+  sobreQuien,
+} from '../bitacora.ts'
 import { nombreDeAccion } from '../textos.ts'
 
 type Lista = { opciones: FiltrosDeBitacora; registros: RegistroDeBitacora[]; siguiente: string | null }
@@ -21,6 +30,8 @@ const json = (valor: unknown) => JSON.stringify(valor, null, 2)
 function Registro({ registro }: { registro: RegistroDeBitacora }) {
   const { antes, despues } = registro
   const sobre = sobreQuien(registro)
+  const detalle = detalleDeSesion(registro)
+  const conCambio = !ACCIONES_DE_SESION.has(registro.accion) && (antes !== null || despues !== null)
   return (
     <li className="card registro" aria-label={`${nombreDeAccion(registro.accion)}, ${formatearFecha(registro.fecha)}`}>
       <div className="registro-encabezado">
@@ -32,7 +43,8 @@ function Registro({ registro }: { registro: RegistroDeBitacora }) {
         {registro.ip && ` · IP ${registro.ip}`}
       </span>
       {sobre && <span className="registro-sobre">{sobre}</span>}
-      {(antes !== null || despues !== null) && (
+      {detalle && <span className="registro-sesion">{detalle}</span>}
+      {conCambio && (
         <details className="registro-detalle">
           <summary>Ver el cambio</summary>
           <div className="registro-cambio">

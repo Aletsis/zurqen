@@ -548,7 +548,8 @@ h1 {
   color: var(--text-muted);
 }
 
-.registro-sobre {
+.registro-sobre,
+.registro-sesion {
   display: block;
 }
 
