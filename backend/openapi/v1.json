@@ -2055,6 +2055,7 @@
           "ConfigurarEmpresa",
           "ConfigurarCertificados",
           "AdministrarUsuarios",
+          "EditarDatosDePersonas",
           "ConfigurarPermisos",
           "VerBitacora",
           "AdministrarSeries",

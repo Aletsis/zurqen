@@ -199,7 +199,7 @@ public sealed class MatrizDePermisosTests
     {
         var ajustes = MatrizDePermisos.AjustesPara(Direccion, Candados.ToHashSet()).Valor;
 
-        Assert.Equal(5, ajustes.Count);
+        Assert.Equal(6, ajustes.Count);
         Assert.All(ajustes, a => Assert.False(a.Concedido));
     }
 }

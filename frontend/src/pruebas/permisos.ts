@@ -19,6 +19,12 @@ export const CATALOGO: MatrizDePermisos['catalogo'] = [
     descripcion: 'Altas y bajas.',
   },
   {
+    permiso: 'EditarDatosDePersonas',
+    grupo: 'Usuarios y seguridad',
+    nombre: 'Editar datos de personas',
+    descripcion: 'Nombre, número de empleado y funciones.',
+  },
+  {
     permiso: 'ConfigurarPermisos',
     grupo: 'Usuarios y seguridad',
     nombre: 'Configurar funciones y permisos',

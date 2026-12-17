@@ -459,7 +459,7 @@ export interface components {
             siguienteCursor: null | string;
         };
         /** @enum {unknown} */
-        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarUsuarios" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar";
+        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar";
         PermisoDeFuncionDto: {
             permiso: components["schemas"]["Permiso"];
             concedido: boolean;

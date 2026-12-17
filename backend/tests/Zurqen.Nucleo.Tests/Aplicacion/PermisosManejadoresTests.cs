@@ -161,7 +161,8 @@ public sealed class PermisosManejadoresTests
         Assert.Equal(1, despues.GetArrayLength());
         Assert.Equal("Dirección", despues[0].GetProperty("nombre").GetString());
         Assert.Equal(
-            ["ConfigurarEmpresa", "ConfigurarCertificados", "AdministrarUsuarios", "ConfigurarPermisos", "VerBitacora",
+            ["ConfigurarEmpresa", "ConfigurarCertificados", "AdministrarUsuarios", "EditarDatosDePersonas",
+                "ConfigurarPermisos", "VerBitacora",
                 "AdministrarSeries", "VerFacturas", "Timbrar"],
             despues[0].GetProperty("permisos").EnumerateArray().Select(p => p.GetString()));
     }
