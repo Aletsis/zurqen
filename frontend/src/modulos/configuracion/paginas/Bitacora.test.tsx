@@ -17,6 +17,7 @@ const registro = (cambios: Partial<RegistroDeBitacora> = {}): RegistroDeBitacora
   id: 'r1',
   fecha: '2026-12-16T18:30:00Z',
   usuario: { id: 'u1', nombre: 'Ana López', correo: 'ana@empresa.mx' },
+  personaAfectada: { id: 'u1', nombre: 'Ana López', correo: 'ana@empresa.mx' },
   origen: 'Web',
   accion: 'sesion.iniciada',
   entidad: 'usuario',
@@ -32,6 +33,7 @@ const RESTABLECIDO = registro({
   fecha: '2026-12-16T19:00:00Z',
   accion: 'segundo-factor.restablecido',
   entidadId: 'u2',
+  personaAfectada: { id: 'u2', nombre: 'Beto Ruiz', correo: 'beto@empresa.mx' },
   antes: { activo: true, codigosDeRecuperacionRestantes: 10 },
   despues: { activo: false, codigosDeRecuperacionRestantes: 0 },
 })
@@ -77,6 +79,7 @@ describe('Bitácora (RF-NUC-05)', () => {
     ])
     const restablecido = within(lista).getByRole('listitem', { name: etiqueta(RESTABLECIDO, 'Segundo factor restablecido') })
     expect(within(restablecido).getByText('Ana López (ana@empresa.mx) · IP 203.0.113.7')).toBeInTheDocument()
+    expect(within(restablecido).getByText('Sobre Beto Ruiz (beto@empresa.mx)')).toBeInTheDocument()
     expect(restablecido.querySelector('time')).toHaveAttribute('datetime', RESTABLECIDO.fecha)
     const antes = within(restablecido).getByRole('heading', { name: 'Antes' }).nextElementSibling
     expect(antes).toHaveTextContent('"activo": true')
@@ -86,6 +89,8 @@ describe('Bitácora (RF-NUC-05)', () => {
     expect(within(restablecido).getByText('Ver el cambio')).toBeInTheDocument()
 
     const inicio = within(lista).getByRole('listitem', { name: etiqueta(registro(), 'Inicio de sesión') })
+    // Sobre sí misma no se repite el nombre: ni siquiera queda la línea vacía.
+    expect(inicio.querySelector('.registro-sobre')).toBeNull()
     expect(within(inicio).getByRole('heading', { name: 'Antes' }).nextElementSibling).toHaveTextContent('Nada')
 
     const consola = within(lista).getByRole('listitem', { name: etiqueta(DE_CONSOLA, 'csd.cargado') })

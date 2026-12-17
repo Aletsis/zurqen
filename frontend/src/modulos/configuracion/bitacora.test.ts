@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { RegistroDeBitacora } from './api.ts'
-import { SIN_FILTROS, aFiltro, formatearFecha, quien } from './bitacora.ts'
+import { SIN_FILTROS, aFiltro, formatearFecha, quien, sobreQuien } from './bitacora.ts'
 import { nombreDeAccion } from './textos.ts'
 
 const registro = (cambios: Partial<RegistroDeBitacora> = {}): RegistroDeBitacora => ({
   id: 'r1',
   fecha: '2026-12-16T18:30:00Z',
   usuario: { id: 'u1', nombre: 'Ana López', correo: 'ana@empresa.mx' },
+  personaAfectada: { id: 'u1', nombre: 'Ana López', correo: 'ana@empresa.mx' },
   origen: 'Web',
   accion: 'sesion.iniciada',
   entidad: 'usuario',
@@ -44,6 +45,19 @@ describe('bitácora (RF-NUC-05)', () => {
     expect(quien(registro({ usuario: { id: 'u9', nombre: null, correo: null } }))).toBe(
       'Persona que ya no está en la empresa',
     )
+  })
+
+  it('dice sobre quién fue la acción solo si fue sobre otra persona', () => {
+    const beto = { id: 'u2', nombre: 'Beto Ruiz', correo: 'beto@empresa.mx' }
+    expect(sobreQuien(registro({ personaAfectada: beto }))).toBe('Sobre Beto Ruiz (beto@empresa.mx)')
+    expect(sobreQuien(registro({ usuario: null, origen: 'Consola', personaAfectada: beto }))).toBe(
+      'Sobre Beto Ruiz (beto@empresa.mx)',
+    )
+    expect(sobreQuien(registro({ personaAfectada: { id: 'u9', nombre: null, correo: null } }))).toBe(
+      'Sobre una persona que ya no está en la empresa',
+    )
+    expect(sobreQuien(registro())).toBeNull()
+    expect(sobreQuien(registro({ entidad: 'serie', entidadId: 's1', personaAfectada: null }))).toBeNull()
   })
 
   it.each([

@@ -157,7 +157,7 @@ export interface paths {
         };
         /**
          * Bitácora de la empresa activa, del registro más reciente al más antiguo.
-         * @description Filtros opcionales: usuario (id), accion (exacta, por ejemplo sesion.iniciada), desde (incluida) y hasta (no incluida), en ISO 8601. Requiere el permiso VerBitacora.
+         * @description Filtros opcionales: usuario (id; lo que hizo la persona y lo que se hizo sobre ella), accion (exacta, por ejemplo sesion.iniciada), desde (incluida) y hasta (no incluida), en ISO 8601. Requiere el permiso VerBitacora.
          */
         get: operations["ListarBitacora"];
         put?: never;
@@ -500,6 +500,7 @@ export interface components {
             /** Format: date-time */
             fecha: string;
             usuario: null | components["schemas"]["UsuarioDeBitacoraDto"];
+            personaAfectada: null | components["schemas"]["UsuarioDeBitacoraDto"];
             origen: components["schemas"]["OrigenDeRegistro"];
             accion: string;
             entidad: string;

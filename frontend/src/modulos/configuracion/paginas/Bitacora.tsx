@@ -7,7 +7,7 @@ import {
   listarBitacora,
   obtenerFiltrosDeBitacora,
 } from '../api.ts'
-import { type Formulario, SIN_FILTROS, aFiltro, formatearFecha, quien } from '../bitacora.ts'
+import { type Formulario, SIN_FILTROS, aFiltro, formatearFecha, quien, sobreQuien } from '../bitacora.ts'
 import { nombreDeAccion } from '../textos.ts'
 
 type Lista = { opciones: FiltrosDeBitacora; registros: RegistroDeBitacora[]; siguiente: string | null }
@@ -20,6 +20,7 @@ const json = (valor: unknown) => JSON.stringify(valor, null, 2)
 
 function Registro({ registro }: { registro: RegistroDeBitacora }) {
   const { antes, despues } = registro
+  const sobre = sobreQuien(registro)
   return (
     <li className="card registro" aria-label={`${nombreDeAccion(registro.accion)}, ${formatearFecha(registro.fecha)}`}>
       <div className="registro-encabezado">
@@ -30,6 +31,7 @@ function Registro({ registro }: { registro: RegistroDeBitacora }) {
         {quien(registro)}
         {registro.ip && ` · IP ${registro.ip}`}
       </span>
+      {sobre && <span className="registro-sobre">{sobre}</span>}
       {(antes !== null || despues !== null) && (
         <details className="registro-detalle">
           <summary>Ver el cambio</summary>
@@ -51,7 +53,7 @@ function Registro({ registro }: { registro: RegistroDeBitacora }) {
 
 /**
  * RF-NUC-05 (S1, PR 8): Configuración › Bitácora. Quien tiene VerBitacora consulta lo que pasó en la empresa, del más
- * reciente al más antiguo, y filtra por persona, acción y fechas (días completos en la hora local). Solo lectura: la base
+ * reciente al más antiguo, y filtra por persona (lo que hizo y lo que se hizo sobre ella), acción y fechas (días completos en la hora local). Solo lectura: la base
  * rechaza cambiar o borrar registros.
  */
 export default function Bitacora() {

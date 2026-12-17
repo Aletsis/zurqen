@@ -33,3 +33,14 @@ export function quien(r: RegistroDeBitacora): string {
   if (r.usuario.nombre === null) return 'Persona que ya no está en la empresa'
   return `${r.usuario.nombre} (${r.usuario.correo})`
 }
+
+/**
+ * Sobre quién fue la acción, si fue sobre otra persona (restablecer su segundo factor, darla de alta…); null si no fue
+ * sobre una persona o si fue sobre quien la hizo.
+ */
+export function sobreQuien(r: RegistroDeBitacora): string | null {
+  const afectada = r.personaAfectada
+  if (afectada === null || afectada.id === r.usuario?.id) return null
+  if (afectada.nombre === null) return 'Sobre una persona que ya no está en la empresa'
+  return `Sobre ${afectada.nombre} (${afectada.correo})`
+}
