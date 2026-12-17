@@ -87,14 +87,20 @@ el mismo para todas las empresas y `migraciones.sh` no depende de qué activó c
 - **Frontend.** Cada `frontend/src/modulos/<modulo>/` exporta un manifiesto con su clave, rutas y entradas de menú.
   `GET /api/v1/nucleo/sesion` regresa los módulos activos de la empresa y la app solo monta esos; Configuración ›
   Módulos los activa y desactiva.
-- **Fuera de alcance por ahora:** módulos de terceros, carga de código en tiempo de ejecución y planes de cobro por
-  módulo (se deciden con el modelo de negocio del SaaS).
+- **Módulos contratados.** En el SaaS se cobra por paquetes de módulos más módulos adicionales (RF-NUC-16). Activar
+  pregunta a `IModulosContratados` si la empresa puede usar ese módulo; en una instalación dedicada la implementación
+  responde que todos, y la de la compartida (con paquetes, adicionales y cobro) se construye al vender como SaaS. Si un
+  cliente deja de pagar un módulo, se desactiva sin borrar datos, como cualquier desactivación.
+- **Fuera de alcance por ahora:** módulos de terceros, carga de código en tiempo de ejecución y la administración de
+  paquetes y cobros.
 
 **Sucursales** (RF-NUC-14). Viven en el Núcleo (`nucleo.sucursales`, con RLS por empresa). La empresa sigue siendo el
 único límite de RLS: la sucursal es una columna operativa (`sucursal_id`) en lo que pertenece a una sucursal, como las
 series y, después, almacenes y cajas. `IConsultaSucursales` en `Zurqen.Nucleo.Contratos` da a los demás módulos el
-código postal de expedición. Limitar personas a sucursales (RF-NUC-15) se diseña con el primer módulo que opere por
-sucursal.
+código postal de expedición. Limitar personas a sucursales (RF-NUC-15) se construye con el primer módulo que opere por
+sucursal: la membresía guarda sus sucursales y el modo. En "solo operar", los casos de uso que crean o cambian algo de
+una sucursal revisan que esté entre las de la persona; en "tampoco ver", además, las consultas de los módulos filtran por
+esas sucursales. Sigue sin ser RLS, porque la empresa es el único límite de aislamiento.
 
 ## Estructura de la solución
 

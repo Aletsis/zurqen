@@ -109,7 +109,8 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 - `nucleo.modulos_de_empresa` (`empresa_id`, clave, activo, activado y desactivado en/por) con RLS, `FORCE`, permisos y
   prueba de aislamiento. Las empresas nuevas nacen solo con la base; el comando de consola que crea empresas acepta
   `--modulos`.
-- Activar exige dependencias activas (422 con la lista que falta); desactivar se niega si otro módulo activo depende
+- Activar pregunta a `IModulosContratados` (RF-NUC-16); en el S2 solo existe la implementación de la instalación
+  dedicada, que permite todos. Activar exige dependencias activas (422 con la lista que falta); desactivar se niega si otro módulo activo depende
   (422 con la lista). Ambos quedan en la bitácora. Desactivar no borra datos.
 - Política `ModuloActivo:<clave>` en cada grupo `/api/v1/<modulo>` que no sea base, evaluada en cada petición: 403 con
   "El módulo X no está activo en esta empresa". `AutorizacionApiTests` verifica que todo módulo no base la declare.

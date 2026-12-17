@@ -81,7 +81,8 @@ Cada historia tiene un ID que el SRS usa para rastrear sus requisitos. El sprint
 | HU-NUC-05 | Como persona sin correo de la empresa quiero entrar con mi nombre de usuario cuando ZURQEN está instalado en un servidor de la empresa | V1 | Colchón antes del S6 |
 | HU-NUC-06 | Como dirección quiero activar solo los módulos que usa mi negocio para que el menú y los permisos muestren solo lo que aplica | V1 | S2 |
 | HU-NUC-07 | Como dirección quiero registrar las sucursales de la empresa, cada una con su código postal de expedición y sus series de folios, para facturar desde cada una | V1 | S2 |
-| HU-NUC-08 | Como dirección quiero limitar a una persona a ciertas sucursales para que solo trabaje en las que le corresponden | Posterior | Con el primer módulo que opere por sucursal |
+| HU-NUC-08 | Como dirección quiero limitar a una persona a ciertas sucursales, eligiendo si solo no puede operar en las demás o si tampoco las ve, para que trabaje solo en las que le corresponden | Posterior | Con el primer módulo que opere por sucursal |
+| HU-NUC-09 | Como cliente del SaaS quiero contratar un paquete de módulos y agregar módulos sueltos con su costo para pagar solo lo que uso | Posterior | Al vender como SaaS |
 | HU-COM-01 | Como ventas quiero registrar clientes con sus datos fiscales para facturarles sin errores | V1 | S2 |
 | HU-COM-02 | Como ventas quiero un catálogo de productos y servicios con claves SAT para no recapturarlos al cotizar y facturar | V1 | S2 |
 | HU-COM-03 | Como ventas quiero generar una cotización en PDF con el logo de la empresa para entregarla al cliente | V1 | S4 |
@@ -115,7 +116,8 @@ La V1 se considera lista cuando la empresa deja de usar el portal del SAT para f
 
 **Decisiones del 17 de diciembre de 2026**: ZURQEN será una plataforma de módulos activables por empresa, con soporte
 multisucursal; la activación y las sucursales entran en la V1 sin mover su fecha; los módulos futuros llegan después de
-la V2.
+la V2. Al limitar a una persona a ciertas sucursales se elige si solo no opera en las demás o tampoco las ve. El SaaS se
+cobrará por paquetes con cierta cantidad de módulos, más módulos adicionales con costo por módulo.
 
 **Preguntas abiertas** (se resuelven antes del sprint indicado)
 
@@ -125,5 +127,4 @@ la V2.
 - [ ] Despacho externo: ¿trabajará dentro de ZURQEN o recibirá información exportada? Define el alcance de la V2. Antes de S7.
 - [ ] Metas numéricas de éxito (tiempos, porcentajes): por definir.
 - [ ] Módulos futuros: ¿qué ramos se atienden primero y en qué orden llegan punto de venta, pedidos, almacenes y RRHH? Antes de planear lo que sigue a la V2.
-- [ ] Personas limitadas a sucursales (HU-NUC-08): ¿dejan de ver los datos de las otras sucursales o solo no operan en ellas? Antes del primer módulo que opere por sucursal.
-- [ ] SaaS: ¿se cobra por módulo activo? Junto con el modelo de negocio.
+- [ ] Paquetes del SaaS (HU-NUC-09): qué módulos incluye cada uno, sus precios y el de cada módulo adicional, si también limitan usuarios o timbres, y si cubren a una empresa o a todas las del mismo cliente. Antes de vender como SaaS.

@@ -116,7 +116,9 @@ empresa guarda cuáles tiene activos. Así una migración nunca depende de qué 
   obligaciones y Contabilidad su catálogo de cuentas base) con el evento `ModuloActivado`.
 - Cada cambio de activación queda en la bitácora (RF-NUC-05).
 - Sin módulos de terceros ni carga de código en tiempo de ejecución: todos los módulos se compilan con la plataforma.
-  Planes y precios por módulo para el SaaS se deciden con el modelo de negocio.
+- En el SaaS (instalación compartida) se cobra por paquetes: cada paquete incluye cierta cantidad de módulos y el
+  cliente puede agregar más con un costo por módulo. Una empresa solo activa los módulos que tiene contratados. En una
+  instalación dedicada, como la V1, no hay paquetes: todos los módulos están disponibles.
 
 **Sucursales**
 
@@ -127,7 +129,8 @@ empresa guarda cuáles tiene activos. Así una migración nunca depende de qué 
 - Las series de folios son de una sucursal. Después, los almacenes, las cajas del punto de venta y los empleados de
   RRHH también colgarán de una sucursal.
 - Limitar a una persona a ciertas sucursales queda para cuando llegue el primer módulo que opere por sucursal (punto de
-  venta o almacenes); cómo se limita (no ver o solo no operar) es una decisión abierta.
+  venta o almacenes). Al limitar a una persona se elige el modo: solo no opera en las demás sucursales (las sigue
+  viendo) o tampoco las ve.
 
 ## Clientes, catálogo y cotización
 
@@ -298,14 +301,18 @@ nuevos, en el orden que pida el mercado. El detalle por sprint está en [Arquite
 - [x] Plataforma modular (17 de diciembre de 2026): módulos activables por empresa y sucursales desde la V1, sin
   cambiar la fecha de la V1; los módulos futuros (punto de venta, pedidos, almacenes, RRHH) llegan después de la V2.
 - [ ] Orden de los módulos futuros y qué ramos atender primero.
-- [ ] Personas limitadas a ciertas sucursales: ¿dejan de ver las demás o solo no operan en ellas? Antes del primer
-  módulo que opere por sucursal.
+- [x] Personas limitadas a ciertas sucursales (17 de diciembre de 2026): se elige por persona si solo no opera en las
+  demás o tampoco las ve.
+- [x] Cobro del SaaS por módulos (17 de diciembre de 2026): paquetes con cierta cantidad de módulos, más módulos
+  adicionales con costo por módulo.
+- [ ] Paquetes del SaaS: qué módulos incluye cada uno, si también limitan usuarios o timbres, y si cubren a una empresa
+  o a todas las empresas del mismo cliente.
 - [ ] PAC: elegir proveedor según precio por timbre, API y soporte, y contratar sandbox antes del 25 de enero (el S3 se adelantó una semana).
 - [ ] Retenciones al facturar a personas morales: confirmar con el despacho antes del S3.
 - [ ] Responsable y equipo del servidor propio y sus respaldos: antes del S6.
 - [ ] Papel del despacho externo en ZURQEN: antes del S7.
 - [ ] Migración: ¿se importan clientes y catálogo desde las hojas de cálculo actuales?
-- [ ] Modelo de negocio SaaS: precio por empresa, por usuario o por timbre.
+- [ ] Precios del SaaS: cuánto cuesta cada paquete y cada módulo adicional.
 
 Arquitectura detallada, convenciones y plan de sprints por módulo: [Arquitectura y sprints](arquitectura-y-sprints.md).
 
