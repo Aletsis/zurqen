@@ -51,6 +51,8 @@ public sealed class ModuloNucleo : IModulo
         servicios.TryAddSingleton(TimeProvider.System);
         servicios.AddScoped<IInstalacionRepositorio, InstalacionRepositorioEf>();
         servicios.AddScoped<IManejador<ComprobarInstalacion, SinContenido>, ComprobarInstalacionManejador>();
+        servicios.AddScoped<IManejador<CambiarModoDeInstalacion, ModoDeInstalacionCambiado>,
+            CambiarModoDeInstalacionManejador>();
         servicios.AddHostedService<CandadoDeInstalacion>();
 
         servicios.AddScoped<ISeriesRepositorio, SeriesRepositorioEf>();
@@ -113,6 +115,7 @@ public sealed class ModuloNucleo : IModulo
             RestablecerSegundoFactorManejador>();
 
         servicios.AddSingleton<IComandoDeConsola, CrearEmpresaInicialComando>();
+        servicios.AddSingleton<IComandoDeConsola, CambiarModoDeInstalacionComando>();
         servicios.AddSingleton<IComandoDeConsola, RestablecerContrasenaComando>();
         servicios.AddSingleton<IComandoDeConsola, RestablecerSegundoFactorComando>();
     }

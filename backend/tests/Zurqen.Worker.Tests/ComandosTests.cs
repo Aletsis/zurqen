@@ -1,8 +1,15 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Composicion;
+using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Nucleo.Aplicacion.Instalacion;
 using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Infraestructura.Datos;
+using Zurqen.Nucleo.Infraestructura.Instalacion;
 
 namespace Zurqen.Worker.Tests;
 
@@ -220,5 +227,71 @@ public sealed class ComandosTests
 
         Assert.Equal(1, codigo);
         Assert.Contains("  --correo: Escribe un correo válido, por ejemplo ana@empresa.mx.", Lineas(errores));
+    }
+
+    [Fact]
+    public async Task RNF_SEG_06_cambiar_al_mismo_modo_termina_con_1_sin_cambiar_nada()
+    {
+        // zurqen_test es dedicada para todas las pruebas: cambiarla de verdad detendría los hosts que arrancan en
+        // paralelo. El cambio se prueba con dobles en Zurqen.Nucleo.Tests y abajo con el manejador falso.
+        await using (var db = Contexto(null, null))
+        {
+            await new InstalacionRepositorioEf(db)
+                .FijarSiFaltaAsync(ModoDeInstalacion.Dedicada, DateTimeOffset.UtcNow, default);
+        }
+
+        var (codigo, salida, errores) = await Ejecutar("cambiar-modo-de-instalacion", "--modo", "dedicada");
+
+        Assert.Equal(1, codigo);
+        Assert.Empty(salida);
+        Assert.Equal($"La instalación ya es Dedicada; no se cambió nada.{Environment.NewLine}", errores);
+    }
+
+    [Theory]
+    [InlineData(new string[0], "  --modo: Indica el modo: Dedicada o Compartida.")]
+    [InlineData(new[] { "--modo", "SaaS" }, "  --modo: El modo debe ser Dedicada o Compartida.")]
+    public async Task RNF_SEG_06_cambiar_el_modo_sin_un_modo_valido_lo_pide_como_argumento(
+        string[] argumentos, string mensaje)
+    {
+        var (codigo, _, errores) = await Ejecutar(["cambiar-modo-de-instalacion", .. argumentos]);
+
+        Assert.Equal(1, codigo);
+        Assert.Equal(["Uno o más datos no son válidos.", mensaje], Lineas(errores));
+    }
+
+    [Theory]
+    [InlineData(ModoDeInstalacion.Dedicada, "La instalación pasó de Dedicada a Compartida.")]
+    [InlineData(null, "La base no tenía modo de instalación; quedó como Compartida.")]
+    public async Task RNF_SEG_06_al_cambiar_el_modo_pide_cambiar_la_configuracion(
+        ModoDeInstalacion? anterior, string primeraLinea)
+    {
+        var salida = new StringWriter();
+        using var host = HostDelWorker.Construir(["--environment", "Development"]);
+        var comando = host.Services.GetServices<IComandoDeConsola>()
+            .Single(c => c.Nombre == "cambiar-modo-de-instalacion");
+        var servicios = new ServiceCollection()
+            .AddSingleton<IManejador<CambiarModoDeInstalacion, ModoDeInstalacionCambiado>>(
+                new CambioFalso(new ModoDeInstalacionCambiado(anterior, ModoDeInstalacion.Compartida)))
+            .BuildServiceProvider();
+
+        var codigo = await comando.EjecutarAsync(
+            servicios, new ConfigurationBuilder().Build(), salida, TextWriter.Null, default);
+
+        Assert.Equal(0, codigo);
+        Assert.Equal(
+            [
+                primeraLinea,
+                "Pon Zurqen:Instalacion=Compartida en la configuración de la API y del Worker antes de volver a "
+                + "arrancarlos; con otro valor no arrancan.",
+            ],
+            Lineas(salida.ToString()));
+    }
+
+    private sealed class CambioFalso(ModoDeInstalacionCambiado cambio)
+        : IManejador<CambiarModoDeInstalacion, ModoDeInstalacionCambiado>
+    {
+        public Task<Resultado<ModoDeInstalacionCambiado>> ManejarAsync(
+            CambiarModoDeInstalacion solicitud, CancellationToken ct) =>
+            Task.FromResult<Resultado<ModoDeInstalacionCambiado>>(cambio);
     }
 }

@@ -77,12 +77,9 @@ public static class SeguridadDelHost
                     + "deduce de la petición.");
         }
 
-        // Solo los nombres: Enum.TryParse también aceptaría números ("1") y listas ("Dedicada,Compartida").
-        var nombre = Enum.GetNames<ModoDeInstalacion>()
-            .SingleOrDefault(n => string.Equals(n, valor.Trim(), StringComparison.OrdinalIgnoreCase));
-        return nombre is null
-            ? (null, $"{ClaveModoDeInstalacion} vale \"{valor}\"; debe ser Dedicada o Compartida.")
-            : (Enum.Parse<ModoDeInstalacion>(nombre), null);
+        return ModosDeInstalacion.Interpretar(valor) is { } modo
+            ? (modo, null)
+            : (null, $"{ClaveModoDeInstalacion} vale \"{valor}\"; debe ser Dedicada o Compartida.");
     }
 
     /// <summary>
@@ -91,7 +88,8 @@ public static class SeguridadDelHost
     /// </summary>
     public static void ExigirModoDeInstalacion(this IHostApplicationBuilder builder)
     {
-        var (modo, problema) = LeerModoDeInstalacion(builder.Configuration[ClaveModoDeInstalacion], builder.Environment);
+        var (modo, problema) =
+            LeerModoDeInstalacion(builder.Configuration[ClaveModoDeInstalacion], builder.Environment);
         if (problema is not null)
         {
             throw new InvalidOperationException(problema);

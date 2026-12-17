@@ -61,4 +61,83 @@ public sealed class InstalacionManejadoresTests
             error.Mensaje);
         Assert.Equal(guardado, base_.Guardada!.Modo);
     }
+
+    private static CambiarModoDeInstalacionManejador Cambiar(
+        InstalacionEnMemoria base_, UnidadDeTrabajoFalsa? unidad = null) =>
+        new(base_, unidad ?? new UnidadDeTrabajoFalsa(), new RelojFalso(Ahora));
+
+    [Theory]
+    [InlineData("Compartida")]
+    [InlineData(" compartida ")]
+    public async Task Cambiar_el_modo_lo_guarda_con_la_fecha(string modo)
+    {
+        var base_ = new InstalacionEnMemoria(InstalacionGuardada.Fijar(ModoDeInstalacion.Dedicada, Ahora.AddYears(-1)));
+        var unidad = new UnidadDeTrabajoFalsa();
+
+        var resultado = await Cambiar(base_, unidad).ManejarAsync(new CambiarModoDeInstalacion(modo), default);
+
+        Assert.Equal(
+            new ModoDeInstalacionCambiado(ModoDeInstalacion.Dedicada, ModoDeInstalacion.Compartida), resultado.Valor);
+        Assert.Equal(ModoDeInstalacion.Compartida, base_.Guardada!.Modo);
+        Assert.Equal(Ahora, base_.Guardada.ModoCambiadoEn);
+        Assert.Equal(1, unidad.Guardados);
+    }
+
+    [Fact]
+    public async Task Si_ningun_host_ha_arrancado_lo_fija_sin_modo_anterior()
+    {
+        var base_ = new InstalacionEnMemoria();
+        var unidad = new UnidadDeTrabajoFalsa();
+
+        var resultado = await Cambiar(base_, unidad).ManejarAsync(new CambiarModoDeInstalacion("Dedicada"), default);
+
+        Assert.Equal(new ModoDeInstalacionCambiado(null, ModoDeInstalacion.Dedicada), resultado.Valor);
+        Assert.Equal(ModoDeInstalacion.Dedicada, base_.Guardada!.Modo);
+        Assert.Equal(Ahora, base_.Guardada.FijadaEn);
+        Assert.Null(base_.Guardada.ModoCambiadoEn);
+        Assert.Equal(1, unidad.Guardados);
+    }
+
+    [Fact]
+    public async Task Pedir_el_mismo_modo_no_guarda_y_lo_dice()
+    {
+        var base_ = new InstalacionEnMemoria(InstalacionGuardada.Fijar(ModoDeInstalacion.Dedicada, Ahora));
+        var unidad = new UnidadDeTrabajoFalsa();
+
+        var resultado = await Cambiar(base_, unidad).ManejarAsync(new CambiarModoDeInstalacion("dedicada"), default);
+
+        var error = Assert.IsType<ErrorDeRegla>(resultado.Error);
+        Assert.Equal("La instalación ya es Dedicada; no se cambió nada.", error.Mensaje);
+        Assert.Equal(0, unidad.Guardados);
+    }
+
+    [Theory]
+    [InlineData(null, "Indica el modo: Dedicada o Compartida.")]
+    [InlineData(" ", "Indica el modo: Dedicada o Compartida.")]
+    [InlineData("SaaS", "El modo debe ser Dedicada o Compartida.")]
+    [InlineData("1", "El modo debe ser Dedicada o Compartida.")]
+    public async Task Un_modo_que_falta_o_no_existe_es_un_error_del_argumento(string? modo, string mensaje)
+    {
+        var base_ = new InstalacionEnMemoria(InstalacionGuardada.Fijar(ModoDeInstalacion.Dedicada, Ahora));
+        var unidad = new UnidadDeTrabajoFalsa();
+
+        var resultado = await Cambiar(base_, unidad).ManejarAsync(new CambiarModoDeInstalacion(modo), default);
+
+        var error = Assert.IsType<ErrorDeValidacion>(resultado.Error);
+        Assert.Equal([mensaje], error.Errores["modo"]);
+        Assert.Equal(ModoDeInstalacion.Dedicada, base_.Guardada!.Modo);
+        Assert.Equal(0, unidad.Guardados);
+    }
+
+    [Fact]
+    public async Task Si_no_se_puede_guardar_regresa_el_error()
+    {
+        var base_ = new InstalacionEnMemoria();
+        var conflicto = new ErrorDeConflicto("El registro ya existe.");
+
+        var resultado = await Cambiar(base_, new UnidadDeTrabajoFalsa(conflicto))
+            .ManejarAsync(new CambiarModoDeInstalacion("Compartida"), default);
+
+        Assert.Same(conflicto, resultado.Error);
+    }
 }
