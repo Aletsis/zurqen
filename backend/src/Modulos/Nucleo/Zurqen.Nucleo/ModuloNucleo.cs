@@ -53,6 +53,7 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IManejador<ComprobarInstalacion, SinContenido>, ComprobarInstalacionManejador>();
         servicios.AddScoped<IManejador<CambiarModoDeInstalacion, ModoDeInstalacionCambiado>,
             CambiarModoDeInstalacionManejador>();
+        servicios.AddScoped<IManejador<ObtenerInstalacion, InstalacionDto>, ObtenerInstalacionManejador>();
         servicios.AddHostedService<CandadoDeInstalacion>();
 
         servicios.AddScoped<ISeriesRepositorio, SeriesRepositorioEf>();
@@ -122,6 +123,7 @@ public sealed class ModuloNucleo : IModulo
 
     public void MapearEndpoints(IEndpointRouteBuilder rutas)
     {
+        rutas.MapearInstalacion();
         rutas.MapearSesion();
         rutas.MapearSeries();
         rutas.MapearBitacora();

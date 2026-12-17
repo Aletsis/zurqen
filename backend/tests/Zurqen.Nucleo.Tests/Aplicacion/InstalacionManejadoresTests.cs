@@ -140,4 +140,16 @@ public sealed class InstalacionManejadoresTests
 
         Assert.Same(conflicto, resultado.Error);
     }
+
+    [Theory]
+    [InlineData(ModoDeInstalacion.Dedicada, true)]
+    [InlineData(ModoDeInstalacion.Compartida, false)]
+    public async Task Solo_una_instalacion_dedicada_acepta_nombre_de_usuario(ModoDeInstalacion modo, bool acepta)
+    {
+        var manejador = new ObtenerInstalacionManejador(new InstalacionConfigurada(modo));
+
+        var resultado = await manejador.ManejarAsync(new ObtenerInstalacion(), default);
+
+        Assert.Equal(new InstalacionDto(acepta), resultado.Valor);
+    }
 }
