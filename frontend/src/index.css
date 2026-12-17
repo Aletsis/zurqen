@@ -476,12 +476,23 @@ h1 {
   margin-top: 0.75rem;
 }
 
-.formulario-de-alta {
-  max-width: 32rem;
-  margin-bottom: 1rem;
+/* Diálogo modal (compartido/componentes/Dialogo.tsx). */
+.dialogo {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
 }
 
-.formulario-de-alta h2,
+.dialogo::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.dialogo h2,
 .contrasena-temporal h2 {
   margin-top: 0;
   font-size: 1.1rem;

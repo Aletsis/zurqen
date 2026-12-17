@@ -293,6 +293,35 @@ describe('Usuarios (RF-NUC-03)', () => {
       expect(crear).not.toHaveBeenCalled()
     })
 
+    it('se abre en un diálogo; Esc lo cierra y el foco regresa a "Agregar persona"', async () => {
+      renderCon()
+      await cargada()
+      boton('Agregar persona').focus()
+      fireEvent.click(boton('Agregar persona'))
+
+      const dialogo = screen.getByRole('dialog', { name: 'Agregar persona' })
+      expect(within(dialogo).getByRole('form', { name: 'Agregar persona' })).toBeInTheDocument()
+
+      fireEvent(dialogo, new Event('cancel', { cancelable: true }))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(boton('Agregar persona')).toHaveFocus()
+      expect(crear).not.toHaveBeenCalled()
+    })
+
+    it('mientras da de alta, Esc no cierra el diálogo', async () => {
+      crear.mockReturnValue(new Promise(() => {}))
+      await abrir()
+      escribir('Nombre', 'Eva Mora')
+      escribir('Correo', 'eva@empresa.mx')
+      fireEvent.click(boton('Dar de alta'))
+
+      fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+
+      expect(screen.getByRole('dialog', { name: 'Agregar persona' })).toBeInTheDocument()
+      expect(boton('Dando de alta…')).toBeDisabled()
+    })
+
     it('sin Dirección no se puede dar Dirección', async () => {
       await abrir(SIN_DIRECCION)
 
