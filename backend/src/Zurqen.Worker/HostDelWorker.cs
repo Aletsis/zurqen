@@ -74,7 +74,16 @@ public static class HostDelWorker
                 alcance.ServiceProvider, host.Services.GetRequiredService<IConfiguration>(), salida, errores, ct);
         }
 
-        await host.RunAsync(ct);
+        try
+        {
+            await host.RunAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Lo detuvieron mientras arrancaba (por ejemplo, mientras el candado del modo de instalación leía la
+            // base): es una detención normal, no una falla.
+        }
+
         return 0;
     }
 }

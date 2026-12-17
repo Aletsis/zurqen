@@ -130,6 +130,21 @@ public sealed class HostDelWorkerTests
     }
 
     [Fact]
+    public async Task Si_lo_detienen_mientras_arranca_termina_con_codigo_0()
+    {
+        var errores = new StringWriter();
+        using var detener = new CancellationTokenSource();
+        await detener.CancelAsync();
+
+        var codigo = await HostDelWorker.EjecutarAsync(
+            ["--environment", "Development", $"--ConnectionStrings:Zurqen={Cadena}"], TextWriter.Null, errores,
+            detener.Token);
+
+        Assert.Equal(0, codigo);
+        Assert.Empty(errores.ToString());
+    }
+
+    [Fact]
     public async Task Sin_comando_corre_hasta_que_se_detiene_y_termina_con_codigo_0()
     {
         var errores = new StringWriter();
