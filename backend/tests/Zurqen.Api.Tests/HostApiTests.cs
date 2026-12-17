@@ -12,10 +12,15 @@ namespace Zurqen.Api.Tests;
 
 /// <summary>
 /// La API con un entorno y una cadena de conexión a elegir, para probar lo que cambia entre ellos. Fuera de
-/// desarrollo guarda las llaves en una carpeta temporal, salvo que se pida probar sin ella.
+/// desarrollo guarda las llaves en una carpeta temporal, salvo que se pida probar sin ella, y es una instalación
+/// dedicada como la de zurqen_test, salvo que se pida otro modo (null: sin modo).
 /// </summary>
 public sealed class FabricaDeApi(
-    string entorno, string? cadena = null, bool conCarpetaDeLlaves = true, int intentosPorMinuto = 10000)
+    string entorno,
+    string? cadena = null,
+    bool conCarpetaDeLlaves = true,
+    int intentosPorMinuto = 10000,
+    string? modoDeInstalacion = "Dedicada")
     : WebApplicationFactory<Program>
 {
     private readonly DirectoryInfo _llaves = Directory.CreateTempSubdirectory("zurqen-llaves-");
@@ -28,6 +33,11 @@ public sealed class FabricaDeApi(
         if (conCarpetaDeLlaves)
         {
             builder.UseSetting(SeguridadDelHost.ClaveCarpetaDeLlaves, _llaves.FullName);
+        }
+
+        if (modoDeInstalacion is not null)
+        {
+            builder.UseSetting(SeguridadDelHost.ClaveModoDeInstalacion, modoDeInstalacion);
         }
     }
 
@@ -85,6 +95,16 @@ public sealed class HostApiTests(ZurqenApiFactory desarrollo) : IClassFixture<Zu
         var error = Assert.Throws<InvalidOperationException>(() => produccion.CreateClient());
 
         Assert.StartsWith("Falta Zurqen:Llaves:Carpeta:", error.Message);
+    }
+
+    [Fact]
+    public async Task Fuera_de_desarrollo_la_API_no_arranca_sin_modo_de_instalacion()
+    {
+        await using var produccion = new FabricaDeApi("Production", modoDeInstalacion: null);
+
+        var error = Assert.Throws<InvalidOperationException>(() => produccion.CreateClient());
+
+        Assert.StartsWith("Falta Zurqen:Instalacion:", error.Message);
     }
 
     [Fact]

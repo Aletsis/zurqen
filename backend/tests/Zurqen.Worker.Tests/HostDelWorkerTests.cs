@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Composicion;
+using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo;
 
 namespace Zurqen.Worker.Tests;
@@ -50,9 +52,27 @@ public sealed class HostDelWorkerTests
     public void Fuera_de_desarrollo_arranca_con_zurqen_app()
     {
         using var host = HostDelWorker.Construir(
-            ["--environment", "Production", "--ConnectionStrings:Zurqen=Host=db;Username=zurqen_app"]);
+            ["--environment", "Production", "--ConnectionStrings:Zurqen=Host=db;Username=zurqen_app",
+                "--Zurqen:Instalacion=Compartida"]);
 
         Assert.Equal(Environments.Production, host.Services.GetRequiredService<IHostEnvironment>().EnvironmentName);
+        Assert.Equal(ModoDeInstalacion.Compartida, host.Services.GetRequiredService<InstalacionConfigurada>().Modo);
+    }
+
+    [Theory]
+    [InlineData("Production", null, "Falta Zurqen:Instalacion:")]
+    [InlineData("Development", "Local", "Zurqen:Instalacion vale \"Local\";")]
+    public void No_arranca_sin_un_modo_de_instalacion_valido_y_lo_dice(string entorno, string? modo, string motivo)
+    {
+        string[] args = ["--environment", entorno, "--ConnectionStrings:Zurqen=Host=db;Username=zurqen_app"];
+        if (modo is not null)
+        {
+            args = [.. args, $"--Zurqen:Instalacion={modo}"];
+        }
+
+        var error = Assert.Throws<InvalidOperationException>(() => HostDelWorker.Construir(args));
+
+        Assert.StartsWith(motivo, error.Message);
     }
 
     [Fact]

@@ -9,12 +9,14 @@ using Zurqen.Nucleo.Infraestructura.Datos;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Fuera de desarrollo no arranca con un rol que se salta el RLS ni sin carpeta para las llaves (D9). El build
-// arranca la API como Production solo para escribir el OpenAPI (GetDocument.Insider): ahí no se cifra nada.
+// Fuera de desarrollo no arranca con un rol que se salta el RLS, sin carpeta para las llaves (D9) ni sin modo de
+// instalación (RNF-SEG-06). El build arranca la API como Production solo para escribir el OpenAPI
+// (GetDocument.Insider): ahí no se cifra nada ni se atienden peticiones.
 builder.ExigirRolDeAplicacion();
 if (Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
 {
     builder.AgregarLlavesDeProteccion();
+    builder.ExigirModoDeInstalacion();
 }
 
 // La IP del cliente (bitácora y límite de peticiones) solo se toma de X-Forwarded-For si viene de un proxy de confianza.
