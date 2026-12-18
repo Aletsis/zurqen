@@ -8,7 +8,7 @@ Diseño, arquitectura, plan de sprints, PRD y SRS: [`docs/`](docs/README.md). Re
 
 **Estado (diciembre de 2026)**: sprint 2, datos para facturar. Ya funcionan, en navegador, el acceso seguro (segundo factor,
 funciones, permisos y bitácora), los módulos activables, los catálogos del SAT, los datos fiscales y el logotipo de la
-empresa, y las sucursales. Los certificados, las series y Comercial llegan en el resto del S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
+empresa, las sucursales, y el CSD y la e.firma. Las series y Comercial llegan en el resto del S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
 
 ## Contenido
 
@@ -125,10 +125,18 @@ Los archivos de las empresas (hoy, el logotipo) van en la carpeta de `Zurqen:Arc
 empresa. En desarrollo es opcional: sin ella se usa `Zurqen/archivos` en la carpeta de datos del usuario
 (`~/Library/Application Support` en macOS, `~/.local/share` en Linux).
 
+La llave maestra cifra el CSD, la e.firma y sus contraseñas (RNF-SEG-03). En desarrollo se guarda una vez; sin ella todo
+funciona menos subir certificados. Si la cambias, vuelve a subir los que ya tenías:
+
+```bash
+dotnet user-secrets set Zurqen:LlaveMaestra:Valor "$(openssl rand -base64 32)" --project backend/src/Zurqen.Api
+```
+
 ### Fuera de desarrollo
 
 La configuración llega por variables de entorno del servicio, legibles solo por su usuario
-(`ConnectionStrings__Zurqen`, `Zurqen__Llaves__Carpeta`, `Zurqen__Archivos__Carpeta`, `Zurqen__Instalacion`). La API no arranca, y dice por qué, si:
+(`ConnectionStrings__Zurqen`, `Zurqen__Llaves__Carpeta`, `Zurqen__Archivos__Carpeta`, `Zurqen__LlaveMaestra__Carpeta`,
+`Zurqen__Instalacion`). La API no arranca, y dice por qué, si:
 
 - falta `Zurqen:Llaves:Carpeta`: sin ella las llaves se perderían al reiniciar y se cerrarían todas las sesiones.
   La carpeta queda fuera del repositorio y solo la lee el usuario del servicio (`chmod 700`), porque en Linux las llaves
@@ -136,10 +144,23 @@ La configuración llega por variables de entorno del servicio, legibles solo por
 - falta `Zurqen:Archivos:Carpeta` o no es una ruta absoluta. El Worker tampoco arranca, y debe usar la misma carpeta que
   la API. Va fuera del repositorio, solo la lee el usuario del servicio y se respalda junto con la base: la base solo
   guarda el nombre de cada archivo;
+- falta `Zurqen:LlaveMaestra:Carpeta`, no tiene ninguna llave, otro usuario del servidor puede leerla o la llave viene en
+  `Zurqen:LlaveMaestra:Valor`. El Worker hace la misma revisión y usa la misma carpeta (ver abajo);
 - la cadena de conexión usa `postgres` o `zurqen_owner`, o no dice el usuario: la aplicación solo se conecta con
   `zurqen_app`, que no puede saltarse el aislamiento entre empresas. El Worker hace la misma revisión del rol;
 - falta `Zurqen:Instalacion` o no es `Dedicada` ni `Compartida` (en cualquier entorno, si el valor no es ninguno de los
   dos). El Worker tampoco arranca.
+
+La carpeta de la llave maestra lleva un archivo por versión. Para crear la primera, como el usuario del servicio:
+
+```bash
+install -d -m 700 /etc/zurqen/llave-maestra
+(umask 077 && openssl rand -base64 32 > /etc/zurqen/llave-maestra/1.llave)
+```
+
+Guarda una copia **aparte de los respaldos de la base**: juntas, quien las obtenga puede abrir el CSD y la e.firma; y sin
+la llave, cada empresa tiene que volver a subirlos. Para cambiarla, agrega `2.llave` y reinicia la API y el Worker: lo
+nuevo se cifra con ella. No borres la anterior, que sigue abriendo lo que ya cifró.
 
 La base guarda el modo con que arrancó la primera vez (`nucleo.instalacion`). Desde entonces, la API y el Worker no
 arrancan si la configuración dice otro, ni si no pueden leer la base para revisarlo. Para cambiarlo a propósito:
