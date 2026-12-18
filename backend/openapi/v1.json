@@ -3106,6 +3106,305 @@
           }
         }
       }
+    },
+    "/api/v1/comercial/clientes": {
+      "get": {
+        "tags": [
+          "Clientes"
+        ],
+        "summary": "Clientes activos de la empresa activa, en orden de alta.",
+        "description": "buscar: palabras del RFC o del nombre fiscal, sin importar acentos ni mayúsculas.",
+        "operationId": "ListarClientes",
+        "parameters": [
+          {
+            "name": "buscar",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaOfClienteDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Clientes"
+        ],
+        "summary": "Da de alta un cliente en la empresa activa.",
+        "description": "El régimen, el código postal y el uso de CFDI deben estar vigentes en los catálogos del SAT, y el régimen y el uso, aplicar al tipo de persona del RFC (400). El RFC no se repite entre los clientes activos (409). Queda en la bitácora.",
+        "operationId": "CrearCliente",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrearCliente"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comercial/clientes/{id}": {
+      "put": {
+        "tags": [
+          "Clientes"
+        ],
+        "summary": "Cambia los datos de un cliente activo.",
+        "description": "Con las mismas reglas del alta. Si cambia, queda en la bitácora con antes y después.",
+        "operationId": "EditarCliente",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiosDeCliente"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClienteDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comercial/clientes/{id}/desactivar": {
+      "post": {
+        "tags": [
+          "Clientes"
+        ],
+        "summary": "Da de baja un cliente; sus datos y documentos se conservan.",
+        "description": "Deja de listarse y su RFC puede volver a darse de alta. Queda en la bitácora.",
+        "operationId": "DesactivarCliente",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3234,6 +3533,62 @@
             "items": {
               "$ref": "#/components/schemas/PermisosDeFuncion"
             }
+          }
+        }
+      },
+      "CambiosDeCliente": {
+        "required": [
+          "rfc",
+          "nombreFiscal",
+          "regimenFiscal",
+          "codigoPostal",
+          "usoCfdi",
+          "correo",
+          "telefono"
+        ],
+        "type": "object",
+        "properties": {
+          "rfc": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nombreFiscal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "regimenFiscal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "codigoPostal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usoCfdi": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "correo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3401,6 +3756,52 @@
           }
         }
       },
+      "ClienteDto": {
+        "required": [
+          "id",
+          "rfc",
+          "nombreFiscal",
+          "regimenFiscal",
+          "codigoPostal",
+          "usoCfdi",
+          "correo",
+          "telefono"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rfc": {
+            "type": "string"
+          },
+          "nombreFiscal": {
+            "type": "string"
+          },
+          "regimenFiscal": {
+            "type": "string"
+          },
+          "codigoPostal": {
+            "type": "string"
+          },
+          "usoCfdi": {
+            "type": "string"
+          },
+          "correo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ConfirmarActivacion": {
         "required": [
           "codigo"
@@ -3423,6 +3824,62 @@
         "properties": {
           "contrasenaTemporal": {
             "type": "string"
+          }
+        }
+      },
+      "CrearCliente": {
+        "required": [
+          "rfc",
+          "nombreFiscal",
+          "regimenFiscal",
+          "codigoPostal",
+          "usoCfdi",
+          "correo",
+          "telefono"
+        ],
+        "type": "object",
+        "properties": {
+          "rfc": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nombreFiscal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "regimenFiscal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "codigoPostal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usoCfdi": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "correo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3981,6 +4438,27 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ClaveSat"
+            }
+          },
+          "siguienteCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PaginaOfClienteDto": {
+        "required": [
+          "elementos",
+          "siguienteCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "elementos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClienteDto"
             }
           },
           "siguienteCursor": {
@@ -4677,6 +5155,9 @@
     },
     {
       "name": "Catálogos del SAT"
+    },
+    {
+      "name": "Clientes"
     }
   ]
 }

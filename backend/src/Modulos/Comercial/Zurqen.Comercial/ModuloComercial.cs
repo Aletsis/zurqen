@@ -1,8 +1,16 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Zurqen.Comercial.Aplicacion.Clientes;
+using Zurqen.Comercial.Contratos.Clientes;
 using Zurqen.Comercial.Dominio.Permisos;
+using Zurqen.Comercial.Endpoints;
+using Zurqen.Comercial.Infraestructura.Clientes;
+using Zurqen.Comercial.Infraestructura.Datos;
+using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Composicion;
+using Zurqen.Compartido.Infraestructura;
 
 namespace Zurqen.Comercial;
 
@@ -19,9 +27,17 @@ public sealed class ModuloComercial : IModulo
 
     public void RegistrarServicios(IServiceCollection servicios, IConfiguration configuracion)
     {
+        servicios.AgregarContexto<ComercialDbContext>(configuracion, ComercialDbContext.Esquema);
+        servicios.TryAddSingleton(TimeProvider.System);
+
+        // RF-COM-01 y RF-COM-02.
+        servicios.AddScoped<IClientesRepositorio, ClientesRepositorioEf>();
+        servicios.AddScoped<IConsultaClientes, ConsultaClientes>();
+        servicios.AddScoped<IManejador<ListarClientes, Pagina<ClienteDto>>, ListarClientesManejador>();
+        servicios.AddScoped<IManejador<CrearCliente, ClienteDto>, CrearClienteManejador>();
+        servicios.AddScoped<IManejador<EditarCliente, ClienteDto>, EditarClienteManejador>();
+        servicios.AddScoped<IManejador<DesactivarCliente, SinContenido>, DesactivarClienteManejador>();
     }
 
-    public void MapearEndpoints(IEndpointRouteBuilder rutas)
-    {
-    }
+    public void MapearEndpoints(IEndpointRouteBuilder rutas) => rutas.MapearClientes();
 }
