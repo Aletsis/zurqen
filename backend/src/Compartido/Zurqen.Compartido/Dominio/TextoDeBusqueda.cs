@@ -1,12 +1,12 @@
 using System.Globalization;
 using System.Text;
 
-namespace Zurqen.Fiscal.Dominio.Catalogos;
+namespace Zurqen.Compartido.Dominio;
 
 /// <summary>
-/// Forma en que se comparan los textos de los catálogos: minúsculas, sin acentos y con un solo espacio entre palabras.
-/// Así "credito" encuentra "Crédito". Se usa al guardar el texto de búsqueda y al leer lo que escribe la persona, y
-/// también para reconocer los encabezados del archivo del SAT.
+/// Forma en que se comparan los textos que se buscan (catálogos, clientes): minúsculas, sin acentos y con un solo
+/// espacio entre palabras. Así "credito" encuentra "Crédito". Se usa al guardar el texto de búsqueda y al leer lo que
+/// escribe la persona, y también para reconocer los encabezados del archivo del SAT.
 /// </summary>
 public static class TextoDeBusqueda
 {

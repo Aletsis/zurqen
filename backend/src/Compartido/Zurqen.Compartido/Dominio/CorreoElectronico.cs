@@ -1,11 +1,10 @@
 using System.Text.RegularExpressions;
-using Zurqen.Compartido.Dominio;
 
-namespace Zurqen.Nucleo.Dominio.Usuarios;
+namespace Zurqen.Compartido.Dominio;
 
 /// <summary>
-/// Correo con el que una persona inicia sesión. Se guarda sin espacios en los extremos y en minúsculas, así que
-/// <c>Ana@Ejemplo.MX</c> y <c>ana@ejemplo.mx</c> son la misma cuenta.
+/// Correo de una persona que inicia sesión o de un cliente. Se guarda sin espacios en los extremos y en minúsculas, así
+/// que <c>Ana@Ejemplo.MX</c> y <c>ana@ejemplo.mx</c> son el mismo.
 /// </summary>
 public sealed partial record CorreoElectronico
 {
@@ -16,12 +15,13 @@ public sealed partial record CorreoElectronico
 
     public string Valor { get; }
 
-    public static Resultado<CorreoElectronico> Crear(string? texto)
+    /// <param name="campo">Campo de la petición al que se le atribuye el error.</param>
+    public static Resultado<CorreoElectronico> Crear(string? texto, string campo = "correo")
     {
         var normalizado = Normalizar(texto);
         if (normalizado.Length is 0 or > LongitudMaxima || !Forma().IsMatch(normalizado))
         {
-            return ErrorDeValidacion.EnCampo("correo", "Escribe un correo válido, por ejemplo ana@empresa.mx.");
+            return ErrorDeValidacion.EnCampo(campo, "Escribe un correo válido, por ejemplo ana@empresa.mx.");
         }
 
         return new CorreoElectronico(normalizado);
@@ -31,7 +31,7 @@ public sealed partial record CorreoElectronico
     public static string Normalizar(string? texto) => texto?.Trim().ToLowerInvariant() ?? string.Empty;
 
     /// <summary>Reconstruye un correo ya validado que viene de la base de datos.</summary>
-    internal static CorreoElectronico Reconstituir(string valor) => new(valor);
+    public static CorreoElectronico Reconstituir(string valor) => new(valor);
 
     public override string ToString() => Valor;
 

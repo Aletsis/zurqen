@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;

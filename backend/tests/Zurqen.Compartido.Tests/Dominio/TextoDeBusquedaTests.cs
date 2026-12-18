@@ -1,6 +1,6 @@
-using Zurqen.Fiscal.Dominio.Catalogos;
+using Zurqen.Compartido.Dominio;
 
-namespace Zurqen.Fiscal.Tests.Dominio;
+namespace Zurqen.Compartido.Tests.Dominio;
 
 public sealed class TextoDeBusquedaTests
 {

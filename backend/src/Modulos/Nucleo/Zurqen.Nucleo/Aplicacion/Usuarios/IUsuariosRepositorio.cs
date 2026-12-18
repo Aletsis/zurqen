@@ -1,3 +1,4 @@
+using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Dominio.Usuarios;
 
 namespace Zurqen.Nucleo.Aplicacion.Usuarios;

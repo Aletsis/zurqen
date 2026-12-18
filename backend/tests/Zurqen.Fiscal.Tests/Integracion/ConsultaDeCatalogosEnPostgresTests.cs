@@ -1,4 +1,5 @@
 using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Fiscal.Aplicacion.Catalogos;
 using Zurqen.Fiscal.Dominio.Catalogos;

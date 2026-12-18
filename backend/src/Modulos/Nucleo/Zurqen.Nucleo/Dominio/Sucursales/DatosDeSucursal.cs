@@ -1,5 +1,5 @@
 using Zurqen.Compartido.Dominio;
-using Zurqen.Nucleo.Dominio.Empresas;
+using Zurqen.Compartido.Dominio.CatalogosSat;
 
 namespace Zurqen.Nucleo.Dominio.Sucursales;
 

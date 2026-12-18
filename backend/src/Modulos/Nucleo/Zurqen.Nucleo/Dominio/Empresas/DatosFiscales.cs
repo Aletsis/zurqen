@@ -42,13 +42,12 @@ public sealed record DatosFiscales
             ? ErrorDeValidacion.EnCampo(
                 "razonSocial", "La razón social es obligatoria y admite hasta 300 caracteres.")
             : null;
-        var errorDeRegimen = regimen.Length != 3 || !regimen.All(char.IsAsciiDigit)
-            ? ErrorDeValidacion.EnCampo(
-                "regimenFiscal", "El régimen fiscal es la clave de 3 dígitos del catálogo del SAT, por ejemplo 601.")
-            : null;
 
         return ErrorDeValidacion.Unir(
-            errorDelRfc, errorDeRazon, errorDeRegimen, ReglasDeCodigoPostal.RevisarForma(cp)) is { } error
+            errorDelRfc,
+            errorDeRazon,
+            ReglasDeRegimenFiscal.RevisarForma(regimen),
+            ReglasDeCodigoPostal.RevisarForma(cp)) is { } error
             ? error
             : new DatosFiscales(rfcValido.Valor, razon, regimen, cp);
     }
@@ -57,22 +56,8 @@ public sealed record DatosFiscales
     /// null si el régimen y el código postal están vigentes en los catálogos del SAT y el régimen aplica al tipo de
     /// persona del RFC. Recibe lo que encontró en cada catálogo (null: no existe o no está vigente).
     /// </summary>
-    public ErrorDeValidacion? RevisarEnCatalogos(ClaveSat? regimen, ClaveSat? codigoPostal)
-    {
-        var errorDeRegimen = regimen switch
-        {
-            null => ErrorDeValidacion.EnCampo(
-                "regimenFiscal", $"El régimen fiscal {RegimenFiscal} no está vigente en el catálogo del SAT."),
-            _ when !Aplica(regimen) => ErrorDeValidacion.EnCampo(
-                "regimenFiscal",
-                $"El régimen {regimen.Clave} ({regimen.Descripcion}) no aplica a una persona "
-                + $"{(Rfc.EsPersonaMoral ? "moral" : "física")}, que es lo que indica el RFC."),
-            _ => null,
-        };
-
-        return ErrorDeValidacion.Unir(errorDeRegimen, ReglasDeCodigoPostal.RevisarVigencia(CodigoPostal, codigoPostal));
-    }
-
-    private bool Aplica(ClaveSat regimen) =>
-        regimen.Atributos.GetValueOrDefault(Rfc.EsPersonaMoral ? "moral" : "fisica") == "true";
+    public ErrorDeValidacion? RevisarEnCatalogos(ClaveSat? regimen, ClaveSat? codigoPostal) =>
+        ErrorDeValidacion.Unir(
+            ReglasDeRegimenFiscal.RevisarEnCatalogo(RegimenFiscal, Rfc, regimen),
+            ReglasDeCodigoPostal.RevisarVigencia(CodigoPostal, codigoPostal));
 }

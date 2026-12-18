@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
+using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;

@@ -14,4 +14,10 @@ public sealed record ClaveSat(
     IReadOnlyDictionary<string, string> Atributos)
 {
     public bool EstaVigenteEl(DateOnly fecha) => VigenteDesde <= fecha && (VigenteHasta is null || fecha <= VigenteHasta);
+
+    /// <summary>
+    /// Si la clave aplica al tipo de persona del RFC. Solo para los catálogos con los atributos <c>fisica</c> y
+    /// <c>moral</c>: <see cref="CatalogoSat.RegimenFiscal"/> y <see cref="CatalogoSat.UsoCfdi"/>.
+    /// </summary>
+    public bool AplicaA(Rfc rfc) => Atributos.GetValueOrDefault(rfc.EsPersonaMoral ? "moral" : "fisica") == "true";
 }

@@ -1,3 +1,4 @@
+using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Dominio.CatalogosSat;
 
 namespace Zurqen.Fiscal.Dominio.Catalogos;

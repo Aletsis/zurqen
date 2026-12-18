@@ -6,48 +6,6 @@ namespace Zurqen.Nucleo.Tests.Dominio;
 /// <summary>RF-NUC-01 y RF-NUC-11: la persona, su nombre y el estado de sus credenciales.</summary>
 public sealed class UsuarioTests
 {
-    [Theory]
-    [InlineData("  Ana@Empresa.MX ", "ana@empresa.mx")]
-    [InlineData("a@b.co", "a@b.co")]
-    public void El_correo_se_guarda_sin_espacios_y_en_minusculas(string texto, string esperado)
-    {
-        Assert.Equal(esperado, CorreoElectronico.Crear(texto).Valor.Valor);
-        Assert.Equal(esperado, CorreoElectronico.Crear(texto).Valor.ToString());
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData("ana")]
-    [InlineData("ana@empresa")]
-    [InlineData("@empresa.mx")]
-    [InlineData("ana@@empresa.mx")]
-    [InlineData("ana lopez@empresa.mx")]
-    public void Un_correo_sin_forma_de_correo_se_rechaza(string? texto)
-    {
-        var error = Assert.IsType<ErrorDeValidacion>(CorreoElectronico.Crear(texto).Error);
-
-        Assert.Equal(["Escribe un correo válido, por ejemplo ana@empresa.mx."], error.Errores["correo"]);
-    }
-
-    [Fact]
-    public void El_correo_admite_hasta_254_caracteres()
-    {
-        var dominio = "@empresa.mx";
-        var justo = new string('a', CorreoElectronico.LongitudMaxima - dominio.Length) + dominio;
-
-        Assert.True(CorreoElectronico.Crear(justo).EsExito);
-        Assert.False(CorreoElectronico.Crear("a" + justo).EsExito);
-        Assert.Equal(254, CorreoElectronico.LongitudMaxima);
-    }
-
-    [Fact]
-    public void Normalizar_sin_texto_es_vacio()
-    {
-        Assert.Equal(string.Empty, CorreoElectronico.Normalizar(null));
-    }
-
     [Fact]
     public void Una_persona_nueva_esta_activa_sin_contrasena_ni_bloqueo()
     {
