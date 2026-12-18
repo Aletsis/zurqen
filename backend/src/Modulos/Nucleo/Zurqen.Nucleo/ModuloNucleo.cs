@@ -97,6 +97,10 @@ public sealed class ModuloNucleo : IModulo
         // RF-NUC-14: sucursales y su código postal de expedición.
         servicios.AddScoped<ISucursalesRepositorio, SucursalesRepositorioEf>();
         servicios.AddScoped<IConsultaSucursales, ConsultaSucursales>();
+        servicios.AddScoped<IManejador<ListarSucursales, Pagina<SucursalDto>>, ListarSucursalesManejador>();
+        servicios.AddScoped<IManejador<CrearSucursal, SucursalDto>, CrearSucursalManejador>();
+        servicios.AddScoped<IManejador<EditarSucursal, SucursalDto>, EditarSucursalManejador>();
+        servicios.AddScoped<IManejador<CambiarEstadoDeSucursal, SucursalDto>, CambiarEstadoDeSucursalManejador>();
 
         servicios.AddScoped<IUsuariosRepositorio, UsuariosRepositorioEf>();
         servicios.AddScoped<IMembresiasRepositorio, MembresiasRepositorioEf>();
@@ -167,5 +171,6 @@ public sealed class ModuloNucleo : IModulo
         rutas.MapearModulos();
         rutas.MapearUsuarios();
         rutas.MapearEmpresa();
+        rutas.MapearSucursales();
     }
 }
