@@ -509,6 +509,31 @@ h1 {
   width: 100%;
 }
 
+/* Configuración › CSD y e.firma (S2, PR 5): datos en pares de nombre y valor. */
+.datos {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.75rem;
+}
+
+.datos dt {
+  color: var(--text-muted);
+}
+
+.datos dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.empresa .nota {
+  margin: 0 0 0.75rem;
+}
+
+.aviso p {
+  margin: 0 0 0.25rem;
+}
+
 /* Fondo claro en los dos temas: así se verá el logotipo en la cotización y la factura. */
 .logotipo {
   display: block;

@@ -6,6 +6,10 @@ import { obtenerSesion } from './compartido/sesion/api.ts'
 import { sesionDePrueba } from './pruebas/sesion.ts'
 
 vi.mock('./modulos/inicio/api/salud.ts', () => ({ obtenerSalud: () => new Promise(() => {}) }))
+vi.mock('./compartido/certificados/api.ts', () => ({
+  CONSULTA_DE_CERTIFICADOS: ['certificados'],
+  obtenerCertificados: () => new Promise(() => {}),
+}))
 vi.mock('./compartido/sesion/api.ts', () => ({ obtenerSesion: vi.fn() }))
 vi.mock('./modulos/index.ts', () => ({
   modulos: [

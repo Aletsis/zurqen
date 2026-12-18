@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../compartido/api/errores.ts'
+import { obtenerCertificados } from '../../../compartido/certificados/api.ts'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
 import { modulosDePrueba } from '../../../pruebas/modulos.ts'
 import { matrizDePrueba } from '../../../pruebas/permisos.ts'
@@ -31,6 +32,11 @@ vi.mock('../api.ts', () => ({
   listarSucursales: vi.fn(),
 }))
 
+vi.mock('../../../compartido/certificados/api.ts', () => ({
+  CONSULTA_DE_CERTIFICADOS: ['certificados'],
+  obtenerCertificados: vi.fn(),
+}))
+
 const renderEn = (ruta: string, estado = conSesion()) =>
   render(
     <ConContexto valor={contextoFalso(estado)}>
@@ -50,23 +56,25 @@ describe('Configuracion', () => {
     vi.mocked(listarBitacora).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
     vi.mocked(obtenerFiltrosDeBitacora).mockReset().mockResolvedValue({ personas: [], acciones: [] })
     vi.mocked(obtenerEmpresa).mockReset().mockRejectedValue(new ApiError(403, 'No tienes permiso.'))
+    vi.mocked(obtenerCertificados).mockReset().mockResolvedValue({ csd: null, eFirma: null })
     vi.mocked(listarSucursales).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
     vi.mocked(listarModulos).mockReset().mockResolvedValue(modulosDePrueba())
   })
 
-  it('a Dirección le muestra Empresa, Sucursales, Usuarios, Funciones y permisos, Módulos, Bitácora y lo que llega después', () => {
+  it('a Dirección le muestra Empresa, Sucursales, CSD y e.firma, Usuarios, Funciones y permisos, Módulos, Bitácora y lo que llega después', () => {
     renderEn('/configuracion')
 
     expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
     expect(screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
       ['Empresa', '/configuracion/empresa'],
       ['Sucursales', '/configuracion/sucursales'],
+      ['CSD y e.firma', '/configuracion/certificados'],
       ['Usuarios', '/configuracion/usuarios'],
       ['Funciones y permisos', '/configuracion/permisos'],
       ['Módulos', '/configuracion/modulos'],
       ['Bitácora', '/configuracion/bitacora'],
     ])
-    expect(screen.getByText('Series de folios, CSD y e.firma llegan en el S2.')).toBeInTheDocument()
+    expect(screen.getByText('Series de folios llega en el S2.')).toBeInTheDocument()
   })
 
   it('con solo AdministrarUsuarios muestra solo Usuarios', () => {
@@ -192,5 +200,21 @@ describe('Configuracion', () => {
 
     expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
     expect(listarSucursales).not.toHaveBeenCalled()
+  })
+
+  it('con ConfigurarCertificados muestra y abre CSD y e.firma (RF-NUC-07)', async () => {
+    renderEn('/configuracion', conSesion({ permisos: ['ConfigurarCertificados'] }))
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['CSD y e.firma'])
+    fireEvent.click(screen.getByRole('link', { name: 'CSD y e.firma' }))
+
+    expect(await screen.findByRole('heading', { name: 'CSD y e.firma' })).toBeInTheDocument()
+    expect(obtenerCertificados).toHaveBeenCalled()
+  })
+
+  it('sin ConfigurarCertificados, ir directo a CSD y e.firma regresa a Configuración', () => {
+    renderEn('/configuracion/certificados', conSesion({ permisos: ['ConfigurarEmpresa'] }))
+
+    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
+    expect(obtenerCertificados).not.toHaveBeenCalled()
   })
 })

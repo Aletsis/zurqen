@@ -1,6 +1,7 @@
 import { API_URL, api } from '../../compartido/api/cliente.ts'
 import { exigir } from '../../compartido/api/errores.ts'
 import type { components } from '../../compartido/api/esquema.ts'
+import type { Certificado } from '../../compartido/certificados/api.ts'
 
 export type MatrizDePermisos = components['schemas']['MatrizDePermisosDto']
 export type PermisosDeFuncion = components['schemas']['PermisosDeFuncion']
@@ -71,6 +72,33 @@ export const cambiarLogotipo = (archivo: File): Promise<Empresa> =>
 /** Dirección de la imagen; la versión hace que el navegador pida la nueva al cambiarla. */
 export const urlDelLogotipo = (version: string): string =>
   `${API_URL}/api/v1/nucleo/empresa/logotipo?v=${encodeURIComponent(version)}`
+
+/** Como lo nombra la ruta de la API. */
+export type TipoDeCertificado = 'csd' | 'efirma'
+
+/**
+ * Sube o reemplaza el CSD o la e.firma (RF-NUC-07, RF-NUC-08); exige ConfigurarCertificados. 400 por campo si falta un
+ * archivo o no es lo que dice ser, y 422 si no sirve para la empresa o la contraseña no abre la llave.
+ */
+export const subirCertificado = (
+  tipo: TipoDeCertificado,
+  certificado: File | undefined,
+  llave: File | undefined,
+  contrasena: string,
+): Promise<Certificado> =>
+  exigir(
+    api.POST(`/api/v1/nucleo/certificados/${tipo}` as const, {
+      // El tipo generado describe un binario como texto; lo que viaja son los archivos, en multipart/form-data.
+      body: { contrasena },
+      bodySerializer: () => {
+        const formulario = new FormData()
+        if (certificado) formulario.append('certificado', certificado)
+        if (llave) formulario.append('llave', llave)
+        formulario.append('contrasena', contrasena)
+        return formulario
+      },
+    }),
+  )
 
 /** Enciende o apaga "El número de empleado es obligatorio" en la empresa activa; exige ConfigurarEmpresa. */
 export const cambiarNumeroDeEmpleadoObligatorio = (obligatorio: boolean): Promise<AjustesDeEmpresa> =>
