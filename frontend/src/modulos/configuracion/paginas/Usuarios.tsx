@@ -6,7 +6,6 @@ import { tieneAlguno } from '../../../compartido/sesion/permisos.ts'
 import {
   type FuncionAsignable,
   type UsuarioDeEmpresa,
-  cambiarNumeroDeEmpleadoObligatorio,
   crearUsuario,
   editarUsuario,
   desactivarUsuario,
@@ -208,57 +207,11 @@ function FormularioDePersona(props: {
 }
 
 /**
- * Ajuste de la empresa (RF-NUC-11) para quien tiene ConfigurarEmpresa; pasa a Configuración › Empresa en el S2. Al
- * cambiarlo se recarga la sesión, que es de donde la pantalla lee el ajuste.
- */
-function NumeroDeEmpleadoObligatorio(props: { obligatorio: boolean; onCambiado: () => Promise<void> }) {
-  const { obligatorio, onCambiado } = props
-  const [guardando, setGuardando] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function cambiar(valor: boolean) {
-    setGuardando(true)
-    setError(null)
-    try {
-      await cambiarNumeroDeEmpleadoObligatorio(valor)
-      await onCambiado()
-    } catch (e) {
-      setError(mensajeDe(e))
-    }
-    setGuardando(false)
-  }
-
-  return (
-    <section className="card ajuste" aria-labelledby="titulo-ajuste-numero">
-      <h2 id="titulo-ajuste-numero">Número de empleado</h2>
-      <label className="permiso">
-        <input
-          type="checkbox"
-          checked={obligatorio}
-          disabled={guardando}
-          aria-describedby="ayuda-ajuste-numero"
-          onChange={(e) => void cambiar(e.target.checked)}
-        />
-        <span>El número de empleado es obligatorio</span>
-      </label>
-      <small id="ayuda-ajuste-numero" className="ayuda">
-        Se pide al dar de alta y al editar a una persona. Quien aún no lo tiene puede seguir entrando.
-      </small>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-    </section>
-  )
-}
-
-/**
  * RF-NUC-03 y RF-NUC-05 (S1, PR 7): Configuración › Usuarios. Quien tiene AdministrarUsuarios da de alta personas con
  * una contraseña temporal que se muestra una sola vez, las desactiva y restablece su contraseña.
  * RF-NUC-02 (S1, PR 8): también quita el segundo factor de otra persona que perdió su teléfono.
- * RF-NUC-11 (S1, PR 10): quien tiene EditarDatosDePersonas cambia nombre, apellidos, número de empleado y funciones, y
- * quien tiene ConfigurarEmpresa decide si el número de empleado es obligatorio.
+ * RF-NUC-11 (S1, PR 10): quien tiene EditarDatosDePersonas cambia nombre, apellidos, número de empleado y funciones.
+ * Si el número es obligatorio se decide en Configuración › Empresa.
  * El servidor revisa las reglas de Dirección; la pantalla solo evita ofrecer lo que de antemano no se puede.
  */
 export default function Usuarios() {
@@ -312,7 +265,6 @@ export default function Usuarios() {
   const soyDireccion = sesion?.funciones.some((f) => f.id === direccion?.id) ?? false
   const administra = sesion !== null && tieneAlguno(sesion, ['AdministrarUsuarios'])
   const editaDatos = sesion !== null && tieneAlguno(sesion, ['EditarDatosDePersonas'])
-  const configuraEmpresa = sesion !== null && tieneAlguno(sesion, ['ConfigurarEmpresa'])
   const numeroObligatorio = sesion?.empresa.numeroDeEmpleadoObligatorio ?? false
 
   function limpiar() {
@@ -440,8 +392,6 @@ export default function Usuarios() {
           {aviso}
         </p>
       )}
-
-      {configuraEmpresa && <NumeroDeEmpleadoObligatorio obligatorio={numeroObligatorio} onCambiado={recargar} />}
 
       {agregando && (
         <FormularioDePersona

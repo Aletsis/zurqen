@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../../compartido/api/errores.ts'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
 import { modulosDePrueba } from '../../../pruebas/modulos.ts'
 import { matrizDePrueba } from '../../../pruebas/permisos.ts'
@@ -10,6 +11,7 @@ import {
   listarFuncionesAsignables,
   listarModulos,
   listarUsuarios,
+  obtenerEmpresa,
   obtenerFiltrosDeBitacora,
   obtenerPermisos,
 } from '../api.ts'
@@ -24,6 +26,7 @@ vi.mock('../api.ts', () => ({
   obtenerFiltrosDeBitacora: vi.fn(),
   listarModulos: vi.fn(),
   cambiarModulo: vi.fn(),
+  obtenerEmpresa: vi.fn(),
 }))
 
 const renderEn = (ruta: string, estado = conSesion()) =>
@@ -44,22 +47,22 @@ describe('Configuracion', () => {
     vi.mocked(listarFuncionesAsignables).mockReset().mockResolvedValue([])
     vi.mocked(listarBitacora).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
     vi.mocked(obtenerFiltrosDeBitacora).mockReset().mockResolvedValue({ personas: [], acciones: [] })
+    vi.mocked(obtenerEmpresa).mockReset().mockRejectedValue(new ApiError(403, 'No tienes permiso.'))
     vi.mocked(listarModulos).mockReset().mockResolvedValue(modulosDePrueba())
   })
 
-  it('a Dirección le muestra Usuarios, Funciones y permisos, Módulos, Bitácora y lo que llega después', () => {
+  it('a Dirección le muestra Empresa, Usuarios, Funciones y permisos, Módulos, Bitácora y lo que llega después', () => {
     renderEn('/configuracion')
 
     expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
     expect(screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+      ['Empresa', '/configuracion/empresa'],
       ['Usuarios', '/configuracion/usuarios'],
       ['Funciones y permisos', '/configuracion/permisos'],
       ['Módulos', '/configuracion/modulos'],
       ['Bitácora', '/configuracion/bitacora'],
     ])
-    expect(
-      screen.getByText('Datos de la empresa, series de folios, CSD, e.firma y logotipo llegan en el S2.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Sucursales, series de folios, CSD y e.firma llegan en el S2.')).toBeInTheDocument()
   })
 
   it('con solo AdministrarUsuarios muestra solo Usuarios', () => {
@@ -154,5 +157,21 @@ describe('Configuracion', () => {
 
     expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
     expect(listarModulos).not.toHaveBeenCalled()
+  })
+
+  it('con ConfigurarEmpresa muestra y abre Empresa (RF-NUC-06)', async () => {
+    renderEn('/configuracion', conSesion({ permisos: ['ConfigurarEmpresa'] }))
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Empresa'])
+    fireEvent.click(screen.getByRole('link', { name: 'Empresa' }))
+
+    expect(await screen.findByRole('heading', { name: 'Empresa' })).toBeInTheDocument()
+    expect(obtenerEmpresa).toHaveBeenCalled()
+  })
+
+  it('sin ConfigurarEmpresa, ir directo a Empresa regresa a Configuración', () => {
+    renderEn('/configuracion/empresa', conSesion({ permisos: ['AdministrarUsuarios'] }))
+
+    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
+    expect(obtenerEmpresa).not.toHaveBeenCalled()
   })
 })

@@ -4,6 +4,7 @@ import { FUNCIONES, matrizDePrueba } from '../../pruebas/permisos.ts'
 import {
   type PermisosDeFuncion,
   type UsuarioDeEmpresa,
+  cambiarDatosFiscales,
   cambiarNumeroDeEmpleadoObligatorio,
   cambiarModulo,
   cambiarPermisos,
@@ -14,10 +15,12 @@ import {
   listarFuncionesAsignables,
   listarModulos,
   listarUsuarios,
+  obtenerEmpresa,
   obtenerFiltrosDeBitacora,
   obtenerPermisos,
   restablecerContrasena,
   restablecerSegundoFactor,
+  urlDelLogotipo,
 } from './api.ts'
 
 let fetch: MockInstance<typeof globalThis.fetch>
@@ -257,5 +260,34 @@ describe('API de módulos (RF-NUC-13)', () => {
     )
 
     await expect(cambiarModulo('facturacion', true)).rejects.toThrow('Para activar Facturación primero activa: Comercial.')
+  })
+})
+
+describe('API de la empresa (RF-NUC-06, RF-NUC-10)', () => {
+  const empresa = { rfc: 'ABC010101AB1', razonSocial: 'ABC', regimenFiscal: '601', codigoPostal: '64000', logotipo: null }
+
+  beforeEach(() => {
+    fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(empresa))
+  })
+
+  it('obtiene los datos de la empresa activa', async () => {
+    await expect(obtenerEmpresa()).resolves.toEqual(empresa)
+    expect(peticion().method).toBe('GET')
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/empresa')
+  })
+
+  it('cambia los datos fiscales', async () => {
+    const datos = { rfc: 'ABC010101AB1', razonSocial: 'ABC', regimenFiscal: '601', codigoPostal: '64000' }
+
+    await expect(cambiarDatosFiscales(datos)).resolves.toEqual(empresa)
+    expect(peticion().method).toBe('PUT')
+    expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/empresa')
+    expect(peticion().headers.get('X-Zurqen')).toBe('1')
+    expect(await peticion().json()).toEqual(datos)
+  })
+
+  it('la dirección del logotipo cambia con su versión', () => {
+    expect(new URL(urlDelLogotipo('v 1')).pathname).toBe('/api/v1/nucleo/empresa/logotipo')
+    expect(new URL(urlDelLogotipo('v 1')).search).toBe('?v=v%201')
   })
 })

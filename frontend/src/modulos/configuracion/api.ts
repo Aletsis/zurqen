@@ -1,4 +1,4 @@
-import { api } from '../../compartido/api/cliente.ts'
+import { API_URL, api } from '../../compartido/api/cliente.ts'
 import { exigir } from '../../compartido/api/errores.ts'
 import type { components } from '../../compartido/api/esquema.ts'
 
@@ -42,6 +42,35 @@ export const crearUsuario = (nuevo: NuevoUsuario): Promise<UsuarioCreado> =>
  */
 export const editarUsuario = (id: string, datos: DatosDeUsuario): Promise<UsuarioDeEmpresa> =>
   exigir(api.PUT('/api/v1/nucleo/usuarios/{id}', { params: { path: { id } }, body: datos }))
+
+export type Empresa = components['schemas']['EmpresaDto']
+export type DatosFiscales = Omit<Empresa, 'logotipo'>
+
+/** Datos fiscales y logotipo de la empresa activa (RF-NUC-06, RF-NUC-10); exige ConfigurarEmpresa. */
+export const obtenerEmpresa = (signal?: AbortSignal): Promise<Empresa> =>
+  exigir(api.GET('/api/v1/nucleo/empresa', { signal }))
+
+/** El servidor revisa el RFC, y el régimen y el código postal en los catálogos del SAT (400 por campo). */
+export const cambiarDatosFiscales = (datos: DatosFiscales): Promise<Empresa> =>
+  exigir(api.PUT('/api/v1/nucleo/empresa', { body: datos }))
+
+/** Sube o reemplaza el logotipo: PNG o JPEG de hasta 1 MB. */
+export const cambiarLogotipo = (archivo: File): Promise<Empresa> =>
+  exigir(
+    api.PUT('/api/v1/nucleo/empresa/logotipo', {
+      // El tipo generado describe un binario como texto; lo que viaja es el archivo, en multipart/form-data.
+      body: { archivo: archivo as unknown as string },
+      bodySerializer: () => {
+        const formulario = new FormData()
+        formulario.append('archivo', archivo)
+        return formulario
+      },
+    }),
+  )
+
+/** Dirección de la imagen; la versión hace que el navegador pida la nueva al cambiarla. */
+export const urlDelLogotipo = (version: string): string =>
+  `${API_URL}/api/v1/nucleo/empresa/logotipo?v=${encodeURIComponent(version)}`
 
 /** Enciende o apaga "El número de empleado es obligatorio" en la empresa activa; exige ConfigurarEmpresa. */
 export const cambiarNumeroDeEmpleadoObligatorio = (obligatorio: boolean): Promise<AjustesDeEmpresa> =>

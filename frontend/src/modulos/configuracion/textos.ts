@@ -30,6 +30,8 @@ export const ACCIONES_DE_BITACORA: Readonly<Record<string, string>> = {
   'usuario.contrasena-cambiada': 'Contraseña cambiada',
   'empresa.creada': 'Empresa dada de alta',
   'empresa.ajustes-cambiados': 'Ajustes de la empresa cambiados',
+  'empresa.datos-fiscales-cambiados': 'Datos fiscales cambiados',
+  'empresa.logotipo-cambiado': 'Logotipo cambiado',
   'serie.creada': 'Serie de folios creada',
   'modulo.activado': 'Módulo activado',
   'modulo.desactivado': 'Módulo desactivado',

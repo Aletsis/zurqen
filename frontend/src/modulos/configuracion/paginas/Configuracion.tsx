@@ -4,6 +4,7 @@ import { useSesion } from '../../../compartido/sesion/contexto.ts'
 import { type Permiso, tieneAlguno } from '../../../compartido/sesion/permisos.ts'
 import { CONFIGURACION } from '../textos.ts'
 import Bitacora from './Bitacora.tsx'
+import Empresa from './Empresa.tsx'
 import FuncionesYPermisos from './FuncionesYPermisos.tsx'
 import Modulos from './Modulos.tsx'
 import Usuarios from './Usuarios.tsx'
@@ -16,8 +17,15 @@ type Seccion = {
   pagina: ComponentType
 }
 
-/** Secciones disponibles; datos de la empresa, series, CSD, e.firma y logotipo llegan después. */
+/** Secciones disponibles; sucursales, series, CSD y e.firma llegan después. */
 const SECCIONES: readonly Seccion[] = [
+  {
+    ruta: 'empresa',
+    nombre: 'Empresa',
+    descripcion: 'Datos fiscales como en la constancia, logotipo y ajustes de la empresa.',
+    permisos: ['ConfigurarEmpresa'],
+    pagina: Empresa,
+  },
   {
     ruta: 'usuarios',
     nombre: 'Usuarios',
@@ -71,7 +79,7 @@ function Secciones() {
           </li>
         ))}
         <li className="card pendiente">
-          Datos de la empresa, series de folios, CSD, e.firma y logotipo llegan en el S2.
+          Sucursales, series de folios, CSD y e.firma llegan en el S2.
         </li>
       </ul>
     </>
