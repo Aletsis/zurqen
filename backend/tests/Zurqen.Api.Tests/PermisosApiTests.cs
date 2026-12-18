@@ -1,3 +1,4 @@
+using Zurqen.Compartido.Dominio;
 using System.Net.Http.Json;
 using System.Net;
 using Microsoft.AspNetCore.Mvc;
@@ -24,7 +25,7 @@ public sealed class PermisosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
     private const string Bitacora = "/api/v1/nucleo/bitacora";
     private const string Contrasena = "contraseña de prueba larga";
 
-    private static readonly Permiso[] Todos = Enum.GetValues<Permiso>();
+    private static readonly IReadOnlyList<Permiso> Todos = PermisosDelNucleo.Todos;
 
     private async Task<(HttpClient Cliente, PersonaDePrueba Persona)> Direccion()
     {
@@ -79,11 +80,11 @@ public sealed class PermisosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         var matriz = await Leer<MatrizDePermisosDto>(await direccion.GetAsync(Permisos));
 
         Assert.Equal(["Ventas", "Administración", "Dirección"], matriz.Funciones.Select(f => f.Nombre));
-        Assert.Equal(Todos.Length, matriz.Catalogo.Count);
+        Assert.Equal(Todos.Count, matriz.Catalogo.Count);
         Assert.Equal("Configurar la empresa", matriz.Catalogo[0].Nombre);
         Assert.Empty(Concedidos(matriz, Plantilla.Ventas));
         Assert.Equal(Todos, Concedidos(matriz, Plantilla.Direccion));
-        Assert.Equal(4, De(matriz, Plantilla.Direccion).Permisos.Count(p => p.ConCandado));
+        Assert.Equal(5, De(matriz, Plantilla.Direccion).Permisos.Count(p => p.ConCandado));
         Assert.True(De(matriz, Plantilla.Direccion).SegundoFactor.ConCandado);
         Assert.All(matriz.Funciones.SelectMany(f => f.Permisos), p => Assert.Equal(p.Predeterminado, p.Concedido));
     }
@@ -119,14 +120,14 @@ public sealed class PermisosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         Assert.Empty((await ventas.GetFromJsonAsync<SesionDto>(Sesion, Json))!.Permisos);
 
         var matriz = await Leer<MatrizDePermisosDto>(
-            await Cambiar(direccion, await Pedir(direccion, Plantilla.Ventas, [Permiso.VerFacturas], true)));
+            await Cambiar(direccion, await Pedir(direccion, Plantilla.Ventas, [PermisosDelNucleo.VerFacturas], true)));
 
-        Assert.Equal([Permiso.VerFacturas], Concedidos(matriz, Plantilla.Ventas));
-        Assert.Equal(new PermisoDeFuncionDto(Permiso.VerFacturas, true, false, false),
-            De(matriz, Plantilla.Ventas).Permisos.Single(p => p.Permiso == Permiso.VerFacturas));
+        Assert.Equal([PermisosDelNucleo.VerFacturas], Concedidos(matriz, Plantilla.Ventas));
+        Assert.Equal(new PermisoDeFuncionDto(PermisosDelNucleo.VerFacturas, true, false, false),
+            De(matriz, Plantilla.Ventas).Permisos.Single(p => p.Permiso == PermisosDelNucleo.VerFacturas));
         Assert.True(De(matriz, Plantilla.Ventas).SegundoFactor.Obligatorio);
         var sesion = (await ventas.GetFromJsonAsync<SesionDto>(Sesion, Json))!;
-        Assert.Equal([Permiso.VerFacturas], sesion.Permisos);
+        Assert.Equal([PermisosDelNucleo.VerFacturas], sesion.Permisos);
         Assert.True(sesion.SegundoFactor.DebeActivar);
         var bloqueada = await ventas.GetAsync(Bitacora);
         Assert.Equal(HttpStatusCode.Forbidden, bloqueada.StatusCode);
@@ -142,8 +143,8 @@ public sealed class PermisosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
 
         var respuesta = await Cambiar(
             direccion,
-            await Pedir(direccion, Plantilla.Ventas, [Permiso.VerFacturas], false),
-            await Pedir(direccion, Plantilla.Direccion, [.. Todos.Where(p => p != Permiso.AdministrarUsuarios)], true));
+            await Pedir(direccion, Plantilla.Ventas, [PermisosDelNucleo.VerFacturas], false),
+            await Pedir(direccion, Plantilla.Direccion, [.. Todos.Where(p => p != PermisosDelNucleo.AdministrarUsuarios)], true));
 
         var problema = await Leer<ProblemDetails>(respuesta, HttpStatusCode.UnprocessableEntity);
         Assert.Contains("Dirección siempre conserva", problema.Detail);
@@ -171,11 +172,11 @@ public sealed class PermisosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
 
         Exigir(await Cambiar(
                 direccion,
-                await Pedir(direccion, Plantilla.Administracion, [Permiso.VerBitacora, Permiso.AdministrarUsuarios], false)),
+                await Pedir(direccion, Plantilla.Administracion, [PermisosDelNucleo.VerBitacora, PermisosDelNucleo.AdministrarUsuarios], false)),
             HttpStatusCode.OK);
         Exigir(await Cambiar(
                 direccion,
-                await Pedir(direccion, Plantilla.Administracion, [Permiso.VerBitacora, Permiso.AdministrarUsuarios], false)),
+                await Pedir(direccion, Plantilla.Administracion, [PermisosDelNucleo.VerBitacora, PermisosDelNucleo.AdministrarUsuarios], false)),
             HttpStatusCode.OK);
 
         var pagina = await Leer<Pagina<RegistroDeBitacoraDto>>(await direccion.GetAsync(Bitacora + "?accion=permisos.cambiados"));
@@ -205,8 +206,8 @@ public sealed class PermisosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         var ventasDeLaOtra = await Entrar(otra.EmpresaId, Plantilla.Ventas);
         var deLaOtra = await FuncionId(otra.EmpresaId, Plantilla.Ventas);
 
-        Exigir(await Cambiar(direccion, await Pedir(direccion, Plantilla.Ventas, [Permiso.VerBitacora], false)), HttpStatusCode.OK);
-        var ajena = await Cambiar(direccion, new PermisosDeFuncion(deLaOtra, [Permiso.VerBitacora], false));
+        Exigir(await Cambiar(direccion, await Pedir(direccion, Plantilla.Ventas, [PermisosDelNucleo.VerBitacora], false)), HttpStatusCode.OK);
+        var ajena = await Cambiar(direccion, new PermisosDeFuncion(deLaOtra, [PermisosDelNucleo.VerBitacora], false));
 
         Assert.Equal(HttpStatusCode.Forbidden, (await ventasDeLaOtra.GetAsync(Bitacora)).StatusCode);
         Assert.Empty((await ventasDeLaOtra.GetFromJsonAsync<SesionDto>(Sesion, Json))!.Permisos);
@@ -222,7 +223,7 @@ public sealed class PermisosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         var (direccion, _) = await Direccion();
 
         var ventas = await Pedir(direccion, Plantilla.Ventas, [], false);
-        var respuesta = await Cambiar(direccion, ventas, ventas with { Permisos = [Permiso.Timbrar] });
+        var respuesta = await Cambiar(direccion, ventas, ventas with { Permisos = [PermisosDelNucleo.Timbrar] });
 
         var problema = await Leer<ValidationProblemDetails>(respuesta, HttpStatusCode.BadRequest);
         Assert.Equal(["Cada función puede aparecer una sola vez."], problema.Errors["funciones"]);

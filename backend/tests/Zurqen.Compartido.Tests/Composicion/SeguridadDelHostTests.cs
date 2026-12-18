@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Zurqen.Compartido.Composicion;
+using Zurqen.Compartido.Dominio;
 
 namespace Zurqen.Compartido.Tests.Composicion;
 
@@ -123,6 +124,80 @@ public sealed class SeguridadDelHostTests : IDisposable
 
         Assert.Equal("Zurqen", opciones.ApplicationDiscriminator);
         Assert.Empty(_carpeta.GetFiles());
+    }
+
+    [Theory]
+    [InlineData("Production", "Dedicada", ModoDeInstalacion.Dedicada)]
+    [InlineData("Production", "Compartida", ModoDeInstalacion.Compartida)]
+    [InlineData("Staging", " compartida ", ModoDeInstalacion.Compartida)]
+    [InlineData("Development", "DEDICADA", ModoDeInstalacion.Dedicada)]
+    [InlineData("Development", "Compartida", ModoDeInstalacion.Compartida)]
+    public void El_modo_de_instalacion_se_lee_sin_importar_mayusculas(
+        string entorno, string valor, ModoDeInstalacion esperado)
+    {
+        var (modo, problema) = SeguridadDelHost.LeerModoDeInstalacion(valor, Entorno(entorno));
+
+        Assert.Equal(esperado, modo);
+        Assert.Null(problema);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public void En_desarrollo_sin_modo_de_instalacion_es_dedicada_como_la_V1(string? valor)
+    {
+        var (modo, problema) = SeguridadDelHost.LeerModoDeInstalacion(valor, Entorno("Development"));
+
+        Assert.Equal(ModoDeInstalacion.Dedicada, modo);
+        Assert.Null(problema);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void Fuera_de_desarrollo_sin_modo_de_instalacion_no_arranca_y_lo_dice(string? valor)
+    {
+        var (modo, problema) = SeguridadDelHost.LeerModoDeInstalacion(valor, Entorno("Production"));
+
+        Assert.Null(modo);
+        Assert.Equal(
+            "Falta Zurqen:Instalacion: el modo de instalación, Dedicada (un solo dueño y sus empresas) o Compartida "
+            + "(SaaS). Defínelo en la configuración del servidor; ZURQEN nunca lo deduce de la petición.",
+            problema);
+    }
+
+    [Theory]
+    [InlineData("Production", "Local")]
+    [InlineData("Development", "1")]
+    [InlineData("Development", "Dedicada,Compartida")]
+    [InlineData("Production", "SaaS")]
+    public void Un_modo_de_instalacion_que_no_existe_no_sirve_en_ningun_entorno(string entorno, string valor)
+    {
+        var (modo, problema) = SeguridadDelHost.LeerModoDeInstalacion(valor, Entorno(entorno));
+
+        Assert.Null(modo);
+        Assert.Equal($"Zurqen:Instalacion vale \"{valor}\"; debe ser Dedicada o Compartida.", problema);
+    }
+
+    [Fact]
+    public void ExigirModoDeInstalacion_detiene_el_arranque_con_el_motivo()
+    {
+        var builder = Builder("Production");
+
+        var error = Assert.Throws<InvalidOperationException>(builder.ExigirModoDeInstalacion);
+
+        Assert.StartsWith("Falta Zurqen:Instalacion:", error.Message);
+    }
+
+    [Fact]
+    public void ExigirModoDeInstalacion_registra_el_modo_configurado()
+    {
+        var builder = Builder("Production", (SeguridadDelHost.ClaveModoDeInstalacion, "Compartida"));
+
+        builder.ExigirModoDeInstalacion();
+        using var host = builder.Build();
+
+        Assert.Equal(ModoDeInstalacion.Compartida, host.Services.GetRequiredService<InstalacionConfigurada>().Modo);
     }
 
     private string Proteger(string entorno, string texto) =>

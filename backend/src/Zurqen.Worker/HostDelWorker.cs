@@ -13,10 +13,8 @@ public static class HostDelWorker
     {
         var builder = Host.CreateApplicationBuilder(args);
         builder.ExigirRolDeAplicacion();
-        foreach (var modulo in Modulos())
-        {
-            modulo.RegistrarServicios(builder.Services, builder.Configuration);
-        }
+        builder.ExigirModoDeInstalacion();
+        builder.Services.AgregarModulos(builder.Configuration, Modulos());
 
         return builder.Build();
     }
@@ -73,7 +71,16 @@ public static class HostDelWorker
                 alcance.ServiceProvider, host.Services.GetRequiredService<IConfiguration>(), salida, errores, ct);
         }
 
-        await host.RunAsync(ct);
+        try
+        {
+            await host.RunAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Lo detuvieron mientras arrancaba (por ejemplo, mientras el candado del modo de instalación leía la
+            // base): es una detención normal, no una falla.
+        }
+
         return 0;
     }
 }

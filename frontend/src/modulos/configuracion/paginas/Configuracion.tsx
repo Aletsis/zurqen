@@ -5,6 +5,7 @@ import { type Permiso, tieneAlguno } from '../../../compartido/sesion/permisos.t
 import { CONFIGURACION } from '../textos.ts'
 import Bitacora from './Bitacora.tsx'
 import FuncionesYPermisos from './FuncionesYPermisos.tsx'
+import Modulos from './Modulos.tsx'
 import Usuarios from './Usuarios.tsx'
 
 type Seccion = {
@@ -30,6 +31,13 @@ const SECCIONES: readonly Seccion[] = [
     descripcion: 'Qué puede hacer cada función en la empresa y a cuáles se exige segundo factor.',
     permisos: ['ConfigurarPermisos'],
     pagina: FuncionesYPermisos,
+  },
+  {
+    ruta: 'modulos',
+    nombre: 'Módulos',
+    descripcion: 'Qué módulos usa la empresa: actívalos o desactívalos sin perder datos.',
+    permisos: ['AdministrarModulos'],
+    pagina: Modulos,
   },
   {
     ruta: 'bitacora',

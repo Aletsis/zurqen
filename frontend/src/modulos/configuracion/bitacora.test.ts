@@ -111,6 +111,8 @@ describe('bitácora (RF-NUC-05)', () => {
     ['usuario.contrasena-cambiada', 'Contraseña cambiada'],
     ['empresa.creada', 'Empresa dada de alta'],
     ['serie.creada', 'Serie de folios creada'],
+    ['modulo.activado', 'Módulo activado'],
+    ['modulo.desactivado', 'Módulo desactivado'],
   ])('nombra la acción %s como "%s"', (accion, nombre) => {
     expect(nombreDeAccion(accion)).toBe(nombre)
   })

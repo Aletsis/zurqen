@@ -1,7 +1,6 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Funciones;
-using Zurqen.Nucleo.Contratos.Permisos;
 using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Permisos;
 
@@ -38,8 +37,9 @@ public sealed record MatrizDePermisosDto(
     IReadOnlyList<PermisoDelCatalogoDto> Catalogo,
     IReadOnlyList<FuncionConPermisosDto> Funciones)
 {
-    public static MatrizDePermisosDto Desde(MatrizDePermisos matriz) => new(
-        CatalogoDePermisos.Todos
+    public static MatrizDePermisosDto Desde(
+        IReadOnlyList<DeclaracionDePermiso> disponibles, MatrizDePermisos matriz) => new(
+        disponibles
             .Select(d => new PermisoDelCatalogoDto(d.Permiso, d.Grupo, d.Nombre, d.Descripcion))
             .ToList(),
         matriz.Funciones
@@ -54,11 +54,21 @@ public sealed record MatrizDePermisosDto(
             .ToList());
 }
 
-/// <summary>El permiso <c>ConfigurarPermisos</c> lo exige el endpoint; RLS limita todo a la empresa activa.</summary>
-public sealed class ObtenerPermisosManejador(IFuncionesRepositorio funciones, IAjustesDePermisoRepositorio ajustes)
+/// <summary>
+/// El permiso <c>ConfigurarPermisos</c> lo exige el endpoint; RLS limita todo a la empresa activa. Solo muestra los
+/// permisos disponibles en ella (RF-NUC-13).
+/// </summary>
+public sealed class ObtenerPermisosManejador(
+    IFuncionesRepositorio funciones,
+    IAjustesDePermisoRepositorio ajustes,
+    IPermisosDisponibles permisosDisponibles)
     : IManejador<ObtenerPermisos, MatrizDePermisosDto>
 {
-    public async Task<Resultado<MatrizDePermisosDto>> ManejarAsync(ObtenerPermisos consulta, CancellationToken ct) =>
-        MatrizDePermisosDto.Desde(
-            MatrizDePermisos.De(await funciones.ListarAsync(ct), await ajustes.ListarAsync(ct)));
+    public async Task<Resultado<MatrizDePermisosDto>> ManejarAsync(ObtenerPermisos consulta, CancellationToken ct)
+    {
+        var disponibles = await permisosDisponibles.ObtenerAsync(ct);
+        return MatrizDePermisosDto.Desde(
+            disponibles,
+            MatrizDePermisos.De(disponibles, await funciones.ListarAsync(ct), await ajustes.ListarAsync(ct)));
+    }
 }

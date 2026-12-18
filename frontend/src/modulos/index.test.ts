@@ -31,6 +31,7 @@ describe('módulos registrados', () => {
       '/configuracion': [
         'ConfigurarEmpresa',
         'ConfigurarCertificados',
+        'AdministrarModulos',
         'AdministrarUsuarios',
         'EditarDatosDePersonas',
         'ConfigurarPermisos',
@@ -38,6 +39,10 @@ describe('módulos registrados', () => {
         'VerBitacora',
       ],
     })
+  })
+
+  it('cada uno pertenece a un módulo del servidor; Configuración, al Núcleo (RF-NUC-13)', () => {
+    expect(modulos.map((m) => m.clave)).toEqual(['comercial', 'facturacion', 'impuestos', 'contabilidad', 'nucleo'])
   })
 
   it('Configuración tiene su página', () => {

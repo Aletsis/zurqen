@@ -126,7 +126,9 @@ public static class RegistroDeAutenticacion
         servicios.AddSingleton<IAuthorizationHandler, RequisitoSinContrasenaTemporal>();
         // Por petición: lee a la persona y su membresía con RLS.
         servicios.AddScoped<IAuthorizationHandler, ManejadorDelSegundoFactor>();
-        // Después del segundo factor: si faltan los dos, el 403 explica primero que hay que activarlo.
+        // Después del segundo factor: si faltan los dos, el 403 explica primero que hay que activarlo. El módulo inactivo
+        // va antes que el permiso: no tiene caso pedir un permiso de un módulo que la empresa no usa.
+        servicios.AddScoped<IAuthorizationHandler, ManejadorDeModuloActivo>();
         servicios.AddScoped<IAuthorizationHandler, ManejadorDePermisos>();
         servicios.TryAddSingleton(TimeProvider.System);
         servicios.AddSingleton<IAuthorizationMiddlewareResultHandler, RespuestasDeAutorizacion>();

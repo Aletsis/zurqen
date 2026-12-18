@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Zurqen.Api.Multiempresa;
 using Zurqen.Api.Seguridad;
 using Zurqen.Compartido.Composicion;
@@ -9,12 +10,15 @@ using Zurqen.Nucleo.Infraestructura.Datos;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Fuera de desarrollo no arranca con un rol que se salta el RLS ni sin carpeta para las llaves (D9). El build
-// arranca la API como Production solo para escribir el OpenAPI (GetDocument.Insider): ahí no se cifra nada.
+// Fuera de desarrollo no arranca con un rol que se salta el RLS, sin carpeta para las llaves (D9) ni sin modo de
+// instalación (RNF-SEG-06). El build arranca la API como Production solo para escribir el OpenAPI
+// (GetDocument.Insider): ahí no se cifra nada ni se atienden peticiones.
 builder.ExigirRolDeAplicacion();
-if (Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
+var escribiendoOpenApi = Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+if (!escribiendoOpenApi)
 {
     builder.AgregarLlavesDeProteccion();
+    builder.ExigirModoDeInstalacion();
 }
 
 // La IP del cliente (bitácora y límite de peticiones) solo se toma de X-Forwarded-For si viene de un proxy de confianza.
@@ -22,14 +26,18 @@ builder.AgregarProxiesDeConfianza();
 
 // El host solo compone módulos; cada uno registra sus servicios y publica sus rutas.
 IModulo[] modulos = [new ModuloNucleo()];
-foreach (var modulo in modulos)
+builder.Services.AgregarModulos(builder.Configuration, modulos);
+
+// El build solo describe los endpoints: no corre las tareas de arranque (como el candado del modo de instalación),
+// que tocarían la base.
+if (escribiendoOpenApi)
 {
-    modulo.RegistrarServicios(builder.Services, builder.Configuration);
+    builder.Services.RemoveAll<IHostedService>();
 }
 
 // Evaluador de políticas por endpoint; las políticas las declara cada módulo.
 builder.Services.AddAuthorization();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(o => o.AgregarEsquemasDeZurqen());
 builder.Services.AgregarProblemasEnEspanol();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
@@ -79,12 +87,9 @@ app.MapGet("/health", async (NucleoDbContext db, CancellationToken ct) =>
     .Produces<EstadoDeSalud>()
     .Produces<EstadoDeSalud>(StatusCodes.Status503ServiceUnavailable);
 
-// Todo exige sesión salvo lo marcado con AllowAnonymous (política de respaldo del Núcleo, S1 D5).
-var v1 = app.MapGroup("/api/v1");
-foreach (var modulo in modulos)
-{
-    modulo.MapearEndpoints(v1.MapGroup($"/{modulo.Ruta}"));
-}
+// Todo exige sesión salvo lo marcado con AllowAnonymous (política de respaldo del Núcleo, S1 D5), y lo de un módulo
+// que no es base, que esté activo en la empresa (RF-NUC-13).
+app.MapGroup("/api/v1").MapearModulos(modulos);
 
 app.Run();
 

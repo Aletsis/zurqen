@@ -55,12 +55,23 @@ public static class AccionesDelNucleo
     /// <summary>Alta de una serie de folios (RF-NUC-04).</summary>
     public const string SerieCreada = "serie.creada";
 
+    /// <summary>
+    /// La empresa activó un módulo (RF-NUC-13). Antes y después llevan la clave, el nombre y si quedó activo.
+    /// </summary>
+    public const string ModuloActivado = "modulo.activado";
+
+    /// <summary>La empresa desactivó un módulo; sus datos se conservan (RF-NUC-13).</summary>
+    public const string ModuloDesactivado = "modulo.desactivado";
+
     /// <summary>Entidad de las acciones de sesión, segundo factor y usuarios: la persona.</summary>
     public const string EntidadUsuario = "usuario";
 
     public const string EntidadEmpresa = "empresa";
 
     public const string EntidadSerie = "serie";
+
+    /// <summary>Entidad de las acciones de módulos; el id es el de su fila en <c>nucleo.modulos_de_empresa</c>.</summary>
+    public const string EntidadModulo = "modulo";
 
     /// <summary>Entidad de <see cref="PermisosCambiados"/>: los permisos de la empresa, que no tienen id propio.</summary>
     public const string EntidadPermisos = "permisos-de-funcion";

@@ -1,18 +1,24 @@
 # CI por PR y en main: build, pruebas contra PostgreSQL real, migraciones en una base vacía,
 # contrato OpenAPI al día, reglas de arquitectura, cobertura mínima y pruebas de mutación, lint y auditoría
 # de dependencias (RNF-SEG-02, RNF-SEG-05, RNF-MAN-01, RNF-MAN-02).
+#
+# Mutaciones: en un PR solo se muta lo que cambió respecto de su base (lo demás ya pasó en su PR); en main no
+# se repiten. Cada lunes, y a mano desde Actions, se muta todo el código para detectar pruebas que se debilitaron.
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "0 9 * * 1" # lunes, 3:00 en la Ciudad de México
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -94,6 +100,7 @@ jobs:
     # Stryker.NET muta el código y exige que las pruebas maten al menos el 80 % de los mutantes (RNF-MAN-02).
     # Corre aparte para no alargar el job principal; necesita la misma base que las pruebas.
     name: Mutaciones (backend)
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -118,6 +125,8 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # la base del PR, para saber qué cambió
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -137,8 +146,18 @@ jobs:
           dotnet build
           herramientas/migraciones.sh aplicar --no-build
 
+      - name: Elegir qué mutar
+        id: mutar
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE_DEL_PR: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENTO" = pull_request ]; then echo "base=origin/$BASE_DEL_PR"; else echo "base=--todo"; fi >> "$GITHUB_OUTPUT"
+
       - name: Pruebas de mutación (mínimo 80 %)
-        run: dotnet stryker --output StrykerOutput
+        env:
+          BASE: ${{ steps.mutar.outputs.base }}
+        run: herramientas/mutaciones.sh "$BASE"
 
       - name: Resumen de mutaciones
         if: ${{ !cancelled() && hashFiles('backend/StrykerOutput/reports/mutation-report.md') != '' }}
@@ -160,6 +179,8 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # la base del PR, para saber qué cambió
 
       - uses: pnpm/action-setup@v6
         with:
@@ -186,8 +207,20 @@ jobs:
       - name: Pruebas y cobertura mínima (80 %, RNF-MAN-02)
         run: pnpm test:cobertura
 
+      - name: Elegir qué mutar
+        id: mutar
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE_DEL_PR: ${{ github.base_ref }}
+        if: github.event_name != 'push'
+        run: |
+          if [ "$EVENTO" = pull_request ]; then echo "base=origin/$BASE_DEL_PR"; else echo "base=--todo"; fi >> "$GITHUB_OUTPUT"
+
       - name: Pruebas de mutación (mínimo 80 %)
-        run: pnpm test:mutaciones
+        if: github.event_name != 'push'
+        env:
+          BASE: ${{ steps.mutar.outputs.base }}
+        run: pnpm test:mutaciones -- "$BASE"
 
       - name: Publicar los reportes de cobertura y mutaciones
         if: ${{ !cancelled() }}

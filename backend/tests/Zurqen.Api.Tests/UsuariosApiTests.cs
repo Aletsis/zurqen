@@ -1,3 +1,4 @@
+using Zurqen.Compartido.Dominio;
 using System.Net.Http.Json;
 using System.Net;
 using Microsoft.AspNetCore.Http;
@@ -110,7 +111,7 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
     public async Task RF_NUC_03_quien_solo_edita_datos_lee_y_edita_pero_no_da_de_alta_ni_toca_los_accesos()
     {
         var (direccion, persona) = await Direccion();
-        await PermisosDeAdministracion(direccion, persona.EmpresaId, Permiso.EditarDatosDePersonas);
+        await PermisosDeAdministracion(direccion, persona.EmpresaId, PermisosDelNucleo.EditarDatosDePersonas);
         var (editor, _) = await Entrar(persona.EmpresaId, Plantilla.Administracion);
         var (_, correoDeVentas) = await Entrar(persona.EmpresaId, Plantilla.Ventas);
         var ventas = await Buscar(direccion, correoDeVentas);
@@ -142,7 +143,7 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
     public async Task RF_NUC_03_quien_solo_administra_usuarios_lee_la_lista_pero_no_edita_datos()
     {
         var (direccion, persona) = await Direccion();
-        await PermisosDeAdministracion(direccion, persona.EmpresaId, Permiso.AdministrarUsuarios);
+        await PermisosDeAdministracion(direccion, persona.EmpresaId, PermisosDelNucleo.AdministrarUsuarios);
         var (administrador, _) = await Entrar(persona.EmpresaId, Plantilla.Administracion);
         var ventasId = await FuncionId(persona.EmpresaId, Plantilla.Ventas);
         var (_, correoDeVentas) = await Entrar(persona.EmpresaId, Plantilla.Ventas);
@@ -220,7 +221,7 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         var (direccion, persona) = await Direccion();
         var administracionId = await FuncionId(persona.EmpresaId, Plantilla.Administracion);
         Exigir(await direccion.PutAsJsonAsync("/api/v1/nucleo/permisos", new Zurqen.Nucleo.Aplicacion.Permisos.CambiarPermisos(
-            [new(administracionId, [Permiso.AdministrarUsuarios], false)]), Json), HttpStatusCode.OK);
+            [new(administracionId, [PermisosDelNucleo.AdministrarUsuarios], false)]), Json), HttpStatusCode.OK);
         var (administracion, _) = await Entrar(persona.EmpresaId, Plantilla.Administracion);
 
         var funciones = await Leer<List<FuncionAsignableDto>>(await administracion.GetAsync($"{Usuarios}/funciones"));
@@ -261,7 +262,7 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         Assert.Equal([new FuncionAsignadaDto(administracionId, "Administración")], cambiado.Funciones);
         Assert.Equal(HttpStatusCode.OK, (await ventas.GetAsync(Series)).StatusCode);
         var sesion = await Leer<SesionDto>(await ventas.GetAsync(Sesion));
-        Assert.Contains(Permiso.AdministrarSeries, sesion.Permisos);
+        Assert.Contains(PermisosDelNucleo.AdministrarSeries, sesion.Permisos);
         var registro = await UltimoRegistro(direccion, AccionesDelNucleo.UsuarioEditado);
         Assert.Equal("Ventas", registro.Antes!.Value.GetProperty("funciones")[0].GetProperty("nombre").GetString());
         Assert.Equal("Administración", registro.Despues!.Value.GetProperty("funciones")[0].GetProperty("nombre").GetString());
@@ -291,7 +292,7 @@ public sealed class UsuariosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         var administracionId = await FuncionId(persona.EmpresaId, Plantilla.Administracion);
         var direccionId = await FuncionId(persona.EmpresaId, Plantilla.Direccion);
         Exigir(await direccion.PutAsJsonAsync("/api/v1/nucleo/permisos", new Zurqen.Nucleo.Aplicacion.Permisos.CambiarPermisos(
-            [new(administracionId, [Permiso.AdministrarUsuarios, Permiso.EditarDatosDePersonas], false)]), Json),
+            [new(administracionId, [PermisosDelNucleo.AdministrarUsuarios, PermisosDelNucleo.EditarDatosDePersonas], false)]), Json),
             HttpStatusCode.OK);
         var (administracion, correo) = await Entrar(persona.EmpresaId, Plantilla.Administracion);
         var yo = await Buscar(direccion, correo);

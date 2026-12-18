@@ -1,6 +1,8 @@
 # ZURQEN
 
-CRM/ERP para empresas mexicanas: cotización, facturación CFDI 4.0 y contabilidad electrónica SAT.
+Plataforma de gestión para PyMEs mexicanas de distintos ramos, con módulos que cada empresa activa y varias sucursales:
+primero cotización, facturación CFDI 4.0, impuestos y contabilidad electrónica SAT; después punto de venta, pedidos,
+almacenes, RRHH y más.
 Diseño, arquitectura, plan de sprints, PRD y SRS en `docs/` (copia en el repositorio de
 https://claude.ai/artifact/Hxp2gAEYinXggmwRMQmxwh); un cambio de requisito actualiza `docs/` en el mismo PR.
 Los requisitos tienen ID (`HU-*` en el PRD, `RF-*` / `RNF-*` en el SRS); cítalos en PRs y pruebas.
@@ -19,7 +21,7 @@ Todo el código, comentarios, mensajes de error y textos de interfaz van en espa
 dotnet build backend
 dotnet test backend                                   # usa la base zurqen_test con el rol zurqen_app
 backend/herramientas/cobertura.sh                     # pruebas + cobertura; falla bajo 80 % de líneas o ramas
-cd backend && dotnet stryker                          # pruebas de mutación; falla bajo 80 % (stryker-config.json)
+backend/herramientas/mutaciones.sh [base|--todo]     # mutación de lo que cambió desde origin/main; falla bajo 80 %
 dotnet run --project backend/src/Zurqen.Api           # http://localhost:5080
 dotnet run --project backend/src/Zurqen.Worker        # host de tareas y comandos de consola (sin endpoints)
 cd backend && dotnet ef migrations add <Nombre> --project src/Modulos/<Modulo>/Zurqen.<Modulo> --output-dir Infraestructura/Datos/Migraciones
@@ -29,7 +31,7 @@ pnpm --dir frontend dev                               # http://localhost:5173
 pnpm --dir frontend api:tipos                         # tipos TS desde backend/openapi/v1.json (lo escribe dotnet build)
 pnpm --dir frontend build && pnpm --dir frontend lint
 pnpm --dir frontend test:cobertura                    # Vitest + cobertura; falla bajo 80 %
-pnpm --dir frontend test:mutaciones                   # StrykerJS; falla bajo 80 %
+pnpm --dir frontend test:mutaciones [-- base|--todo] # StrykerJS, igual que el backend
 pnpm --dir frontend tauri dev                         # app de escritorio
 ```
 
@@ -41,7 +43,9 @@ dos hosts.
 
 ## Arquitectura: monolito modular
 
-Módulos: Núcleo y Fiscal (base compartida), Comercial, Facturación, Impuestos (V1) y Contabilidad (V2).
+Módulos: Núcleo y Fiscal (base compartida), Comercial, Facturación, Impuestos (V1) y Contabilidad (V2); después de la
+V2, punto de venta, pedidos, almacenes, RRHH y otros, con la misma forma. Un módulo nuevo no cambia el Núcleo ni a los
+demás (RNF-MAN-03).
 Hosts: `Zurqen.Api` (HTTP) y `Zurqen.Worker` (outbox, timbrado, descarga SAT, recordatorios y comandos de consola).
 `Zurqen.Compartido` (`backend/src/Compartido/`) lleva las clases base de todos los módulos; no es módulo: sin tablas,
 endpoints ni entidades de negocio, y no referencia ningún módulo.
@@ -59,8 +63,21 @@ por carpeta: `src/Modulos/<Modulo>/Zurqen.<Modulo>[.Contratos]/`):
 Dentro de un módulo: `Dominio/` (sin EF Core ni ASP.NET), `Aplicacion/` (sin `Infraestructura` ni `Endpoints`),
 `Infraestructura/`, `Endpoints/`. Cada módulo implementa `IModulo` (registra servicios y rutas bajo
 `/api/v1/<modulo>`); los hosts solo los recorren.
-Estado actual (S1): existen el Núcleo (`backend/src/Modulos/Nucleo/`, esquema `nucleo`, `NucleoDbContext`) y
+Estado actual (S2): existen el Núcleo (`backend/src/Modulos/Nucleo/`, esquema `nucleo`, `NucleoDbContext`) y
 `Zurqen.Nucleo.Contratos`; Fiscal y Comercial llegan en el S2.
+
+Plataforma modular (decidida el 17 de diciembre de 2026; se construye en el S2, PRs 1 y 4, ver
+`docs/arquitectura-y-sprints.md#módulos-activables`):
+
+- Activar un módulo es un dato de la empresa (`nucleo.modulos_de_empresa`), nunca un cambio de esquema: las migraciones
+  de todos los módulos se aplican siempre. Núcleo y Fiscal son base y siempre están activos.
+- Cada módulo publica un manifiesto en `IModulo` (clave, dependencias, permisos, aportes a las plantillas). Las rutas
+  de un módulo no base exigen `ModuloActivo:<clave>`, que agrega el host (`MapearModulos`), no el módulo; sus tareas y
+  consumidores de eventos ignoran a las empresas que no lo tienen activo (`IModulosActivos` en
+  `Zurqen.Nucleo.Contratos`). Desactivar nunca borra datos.
+- Sucursales en el Núcleo: toda empresa nace con "Matriz". La empresa sigue siendo el único límite de RLS; lo que es de
+  una sucursal (series y, después, almacenes o cajas) lleva `sucursal_id`. El lugar de expedición del CFDI sale de la
+  sucursal.
 
 Patrones del Núcleo, a seguir en los demás módulos (las clases base están en `Zurqen.Compartido`):
 
@@ -84,6 +101,9 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   `empresa_id`: cada quien ve su propia fila (`id = app_usuario_actual()`) y las de quienes tienen membresía en la
   empresa activa. Antes de iniciar sesión, la búsqueda por correo solo pasa por la función `SECURITY DEFINER`
   `nucleo.buscar_usuario_para_inicio_de_sesion(correo)`. No copies este patrón a otras tablas.
+- Excepción (S1 · PR 11, RNF-SEG-06): `nucleo.instalacion` es global, de una sola fila, sin `empresa_id` ni RLS: guarda el
+  modo de instalación, que no es de ninguna empresa. `zurqen_app` solo tiene `SELECT`, `INSERT` y `UPDATE`. No es un
+  patrón para datos de negocio; los catálogos del SAT (S2) serán la otra excepción.
 - `nucleo.membresias` también deja leer las membresías propias en otras empresas: al listar las de la empresa activa,
   filtra por `empresa_id`.
 - `EmpresaRlsInterceptor` fija `app.empresa_id` en cada conexión; sin empresa activa no se ve ninguna fila.
@@ -105,16 +125,23 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   Dirección. Las membresías apuntan a ellas por id (`nucleo.funciones_de_membresia`); nunca compares funciones por
   nombre. La función con plantilla Dirección es la de sistema: una por empresa, conserva los candados y siempre exige
   segundo factor.
-- Permisos (RF-NUC-03, D5): cada endpoint declara `.RequerirPermiso(Permiso.X)` (`Permiso` en
-  `Zurqen.Nucleo.Contratos`; `RequerirPermiso` en `Zurqen.Compartido`), `AllowAnonymous` o una de las políticas
+- Permisos (RF-NUC-03, D5): cada endpoint declara `.RequerirPermiso(PermisoDelNucleo.X)` (el enum de permisos de su
+  módulo, en su `Contratos`; `Permiso` y `RequerirPermiso` en `Zurqen.Compartido`), `AllowAnonymous` o una de las políticas
   `Sesion`/`ActivarSegundoFactor`; `AutorizacionApiTests` falla si alguno no lo declara. Para aceptar cualquiera de
   varios permisos, `.RequerirAlgunPermiso(Permiso.A, Permiso.B)` (política `Permiso:A|B`). La política `Permiso:<nombre>`
   se arma sobre la predeterminada: no combines `RequireAuthorization()` con un objeto `AuthorizationPolicy`, porque
   ASP.NET Core descarta la predeterminada (y con ella la contraseña temporal y el segundo factor). Los permisos de una
   función son los de su plantilla más los ajustes de `nucleo.permisos_de_funcion`, y se leen en cada petición. Un
-  permiso nuevo se agrega al enum, a `CatalogoDePermisos` (grupo, nombre y descripción que muestra la pantalla) y a las
-  plantillas de `MatrizDePermisos`, sin migrar datos.
+  permiso nuevo se agrega al enum del módulo y a su manifiesto (`DeclaracionDePermiso`: grupo, nombre y descripción que
+  muestra la pantalla, y las plantillas que lo tienen por omisión; Dirección los tiene todos), sin migrar datos (D9 del
+  S2). Los nombres son únicos en la plataforma (lo verifican el arranque y `Zurqen.Arquitectura.Tests`) y no se
+  renombran: así se guardan. Solo cuentan los permisos de los módulos activos; los ajustes de los demás se conservan.
 - Los métodos que cambian estado exigen el encabezado `X-Zurqen` (D8); el cliente del frontend lo agrega solo.
+- Modo de instalación (RNF-SEG-06): `Zurqen:Instalacion` (`Dedicada` o `Compartida`) lo lee `ExigirModoDeInstalacion`
+  al arrancar y lo registra como `InstalacionConfigurada`; nunca se deduce de la petición. `CandadoDeInstalacion`
+  (`IHostedService` del Núcleo) guarda el modo la primera vez y detiene la API y el Worker si después no coincide; los
+  comandos de consola no arrancan el host, así que `cambiar-modo-de-instalacion` corre aunque no coincida. Las
+  pruebas no cambian el modo de `zurqen_test` (dedicada): los hosts que arrancan en paralelo dejarían de arrancar.
 - Comandos de consola del Worker: implementa `IComandoDeConsola` en `Endpoints/Consola/` del módulo y regístralo como
   singleton (`dotnet run --project backend/src/Zurqen.Worker -- <comando> --clave valor`).
 - Los módulos registran autorización con `AddAuthorizationCore`; solo la API agrega `AddAuthorization()`.
@@ -140,12 +167,16 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Calidad de las pruebas (RNF-MAN-02): CI exige 80 % de cobertura de líneas y ramas y 80 % de mutantes detectados,
   en backend y frontend. Las pruebas verifican comportamiento y los mensajes que ve el usuario, no solo que el código
   corra. Solo se excluye código generado o de arranque, siempre con su razón: migraciones, `*DbContextFactory`,
-  `Program.cs`/`main.tsx` y la configuración de EF (la cuidan `migraciones.sh verificar` y el contrato OpenAPI).
+  `Program.cs`/`main.tsx`, la configuración de EF y los metadatos OpenAPI de los endpoints (`WithSummary`,
+  `Produces*`…; la cuidan `migraciones.sh verificar` y el contrato OpenAPI).
   No bajes los umbrales para que pase un PR.
+  Textos y listas fijas de C# van en `const` o en propiedades `=>`, no en `static readonly`: Stryker.NET no sabe qué
+  pruebas cubren un campo estático y corre toda la suite por cada mutante. Excepción: objetos caros de crear que deben
+  reutilizarse, como `JsonSerializerOptions`.
 - Secretos: nunca en el repositorio. En desarrollo, `dotnet user-secrets` (Api y Worker comparten el `UserSecretsId`
   `zurqen`); fuera de desarrollo, variables de entorno del servicio. Las llaves de Data Protection van en
   `Zurqen:Llaves:Carpeta`, obligatoria fuera de Development. Los hosts no arrancan fuera de Development con
-  `postgres` o `zurqen_owner` en la cadena (`SeguridadDelHost` en `Zurqen.Compartido`).
+  `postgres` o `zurqen_owner` en la cadena ni sin `Zurqen:Instalacion` (`SeguridadDelHost` en `Zurqen.Compartido`).
 
 ## Git
 

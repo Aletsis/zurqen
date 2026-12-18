@@ -6,6 +6,11 @@ export type Version = 'V1' | 'V2'
 
 /** Lo que un módulo publica para aparecer en el menú y en las rutas de la aplicación. */
 export interface DefinicionDeModulo {
+  /**
+   * Clave del módulo del servidor al que pertenece (RF-NUC-13); la sesión dice cuáles están activos en la empresa.
+   * Configuración es parte del Núcleo, que siempre está activo.
+   */
+  clave: string
   ruta: string
   nombre: string
   descripcion: string

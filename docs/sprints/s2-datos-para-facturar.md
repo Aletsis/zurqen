@@ -1,24 +1,34 @@
 # S2 · Datos para facturar — plan de trabajo
 
-> Sprint del lunes 28 de diciembre de 2026 al lunes 11 de enero de 2027 (10 días hábiles; el 1 de enero es feriado).
-> Se adelantó tres semanas con el ajuste del 16 de diciembre (ver el [S1](s1-acceso-seguro.md#ajuste-del-16-de-diciembre)). Índice: [docs/](../README.md) ·
+> Sprint del lunes 28 de diciembre de 2026 al miércoles 20 de enero de 2027 (17 días hábiles; el 1 de enero es feriado).
+> Se adelantó tres semanas con el ajuste del 16 de diciembre (ver el [S1](s1-acceso-seguro.md#ajuste-del-16-de-diciembre)) y
+> creció siete días con el ajuste del 17 de diciembre (plataforma modular, ver abajo). Índice: [docs/](../README.md) ·
 > Plan general: [Arquitectura y sprints](../arquitectura-y-sprints.md).
 
 ## Objetivo
 
-Al cerrar el S2, Dirección puede dejar la empresa lista para facturar desde el navegador: datos fiscales, logotipo,
-CSD y e.firma guardados cifrados, series de folios, catálogos del SAT cargados, clientes y productos. Todo lo que el
-S3 necesita para timbrar la primera factura queda hecho; nada del S3 se adelanta.
+Al cerrar el S2, Dirección puede dejar la empresa lista para facturar desde el navegador: módulos activados, datos
+fiscales, logotipo, sucursales, CSD y e.firma guardados cifrados, series de folios por sucursal, catálogos del SAT
+cargados, clientes y productos. Todo lo que el S3 necesita para timbrar la primera factura queda hecho; nada del S3 se
+adelanta.
+
+**Ajuste del 17 de diciembre de 2026.** ZURQEN pasa a ser una plataforma de módulos activables con sucursales
+([Diseño](../diseno.md#módulos-activables-y-sucursales)). Esa base va al inicio del S2, antes de crear Fiscal y
+Comercial, para que nazcan activables y las series nazcan por sucursal. El sprint suma dos PRs (módulos activables y
+sucursales) y siete días hábiles, que salen del colchón antes del S3.
 
 | Historia | Requisitos | Prioridad |
 | --- | --- | --- |
+| HU-NUC-06 Módulos activables | RF-NUC-13, RNF-MAN-03 | Debe |
 | HU-NUC-03 Empresa con CSD y e.firma | RF-NUC-06, RF-NUC-07, RF-NUC-08, RF-NUC-10 | Debe |
+| HU-NUC-07 Sucursales | RF-NUC-14 | Debe |
 | HU-FAC-02 (base) Folios sin huecos | RF-NUC-09 | Debe |
 | HU-COM-02 Catálogo con claves SAT | RF-FIS-01, RF-COM-03 | Debe |
 | HU-COM-01 Clientes con datos fiscales | RF-COM-01, RF-COM-02 | Debe |
 
 Requisitos no funcionales que el S2 debe cumplir: RNF-SEG-02 (RLS y aislamiento), RNF-SEG-03 (CSD y e.firma cifrados,
-nunca al navegador ni a registros), RNF-MAN-01 (almacenamiento y llaves detrás de interfaces, reglas de dependencia en CI).
+nunca al navegador ni a registros), RNF-MAN-01 (almacenamiento y llaves detrás de interfaces, reglas de dependencia en CI), RNF-MAN-03 (un módulo nuevo no
+cambia el Núcleo ni los demás).
 
 ## Entradas del S1 (sin ellas el S2 no arranca)
 
@@ -35,7 +45,7 @@ El código actual es del S0. El S2 supone que el S1 entregó:
 
 Si algo de esta lista se mueve al S2, sale del alcance la misma cantidad de trabajo (ver "Qué se recorta").
 
-## Decisiones técnicas a cerrar el día 1
+## Decisiones técnicas a cerrar el día 1 (D8 a D10 ya cerradas)
 
 | # | Decisión | Propuesta |
 | --- | --- | --- |
@@ -46,6 +56,9 @@ Si algo de esta lista se mueve al S2, sale del alcance la misma cantidad de trab
 | D5 | Cifrado de CSD y e.firma | Cifrado de sobre: AES-256-GCM con una llave de datos por secreto, envuelta por la llave maestra de `IProveedorLlaves` (`user-secrets` en local, archivo legible solo por el usuario del servicio en el servidor). Cada registro guarda la versión de la llave maestra para poder rotarla |
 | D6 | Dónde vive el logotipo | `IAlmacenArchivos` con implementación en disco (ruta configurable fuera del repositorio); solo PNG o JPEG de hasta 1 MB, se verifica el contenido y no solo la extensión. Sin SVG (riesgo de XSS en el PDF y en la interfaz) |
 | D7 | Bibliotecas del frontend | TanStack Query para consultas (ya previsto en Arquitectura) y React Hook Form; los errores de campo salen del ProblemDetails del servidor, sin repetir la validación en esquemas a mano |
+| D8 | Activar un módulo: ¿cambio de esquema o dato? | **Cerrada el 17 de diciembre**: dato en `nucleo.modulos_de_empresa`; el esquema de todos los módulos siempre está migrado (ver [Módulos activables](../arquitectura-y-sprints.md#módulos-activables)) |
+| D9 | El enum `Permiso` del Núcleo obligaría al Núcleo a conocer los permisos de todos los módulos | **Cerrada el 17 de diciembre**: cada módulo declara sus permisos en su `Contratos` y los publica en su manifiesto; los nombres son únicos en la plataforma y en la base siguen guardándose por nombre, sin migrar datos. `VerFacturas`, `Timbrar` y `Cancelar` se mudan a Facturación cuando ese módulo exista (S3) |
+| D10 | Lugar de expedición del CFDI | **Cerrada el 17 de diciembre**: el código postal de expedición es de la sucursal; la empresa conserva el de su domicilio fiscal. La "Matriz" de cada empresa toma por omisión el código postal del domicilio fiscal |
 
 ## Preguntas para Dirección (Definition of Ready, antes del 28 de diciembre)
 
@@ -64,20 +77,80 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 
 | Día | Fecha | Trabajo | PR |
 | --- | --- | --- | --- |
-| 1 | lun 28 dic | Planeación con Dirección (45 min). Cerrar D2–D7. Crear el módulo Fiscal (`Modulos/Fiscal/Zurqen.Fiscal`, esquema `fiscal`, `IModulo`), `Rfc` en `Zurqen.Compartido`, pruebas de arquitectura para Fiscal | 1 |
-| 2 | mar 29 dic | Importador de catálogos del SAT y consulta con búsqueda | 1 |
-| 3 | mié 30 dic | Base del frontend (TanStack Query, tabla con cursor, selector de catálogo, errores de campo). Datos fiscales de la empresa | 2 |
-| 4 | jue 31 dic | Logotipo con `IAlmacenArchivos`, pantalla de Configuración › Empresa | 2 |
-| 5 | lun 4 ene | `IProveedorLlaves` y lectura de certificados (dominio puro, pruebas con certificados de prueba del SAT) | 3 |
-| 6 | mar 5 ene | Guardado de CSD y e.firma, endpoints, bitácora, RLS, pantalla y aviso de vencimiento | 3 |
-| 7 | mié 6 ene | `IFoliador` con transacción compartida, prueba de concurrencia, pantalla de series | 4 |
-| 8 | jue 7 ene | Módulo Comercial y clientes | 5 |
-| 9 | vie 8 ene | Productos y servicios | 6 |
-| 10 | lun 11 ene | Prueba de punta a punta en el navegador; colchón; revisión con demo y retrospectiva | — |
+| 1 | lun 28 dic | Planeación con Dirección (45 min). Cerrar D2–D7. Manifiesto en `IModulo` (clave, nombre, dependencias, permisos, aportes a plantillas) y su prueba de arquitectura | 1 |
+| 2 | mar 29 dic | `nucleo.modulos_de_empresa`, activar y desactivar con dependencias y bitácora, política `ModuloActivo:<clave>` | 1 |
+| 3 | mié 30 dic | Permisos declarados por módulo: catálogo y plantillas armados desde los manifiestos (D9) | 1 |
+| 4 | jue 31 dic | Módulos activos en `/sesion`, manifiesto de los módulos del frontend, Configuración › Módulos | 1 |
+| 5 | lun 4 ene | Crear el módulo Fiscal (`Modulos/Fiscal/Zurqen.Fiscal`, esquema `fiscal`, módulo base), `Rfc` en `Zurqen.Compartido`, pruebas de arquitectura para Fiscal | 2 |
+| 6 | mar 5 ene | Importador de catálogos del SAT y consulta con búsqueda | 2 |
+| 7 | mié 6 ene | Base del frontend (TanStack Query, tabla con cursor, selector de catálogo, errores de campo). Datos fiscales de la empresa | 3 |
+| 8 | jue 7 ene | Logotipo con `IAlmacenArchivos`, pantalla de Configuración › Empresa | 3 |
+| 9 | vie 8 ene | Sucursales: tabla, "Matriz" en cada empresa, código postal de expedición validado, `IConsultaSucursales` | 4 |
+| 10 | lun 11 ene | Configuración › Sucursales y prueba de aislamiento | 4 |
+| 11 | mar 12 ene | `IProveedorLlaves` y lectura de certificados (dominio puro, pruebas con certificados de prueba del SAT) | 5 |
+| 12 | mié 13 ene | Guardado de CSD y e.firma, endpoints, bitácora, RLS, pantalla y aviso de vencimiento | 5 |
+| 13 | jue 14 ene | `IFoliador` con transacción compartida, series por sucursal, prueba de concurrencia, pantalla de series | 6 |
+| 14 | vie 15 ene | Módulo Comercial (activable) y clientes | 7 |
+| 15 | lun 18 ene | Productos y servicios | 8 |
+| 16 | mar 19 ene | Prueba de punta a punta en el navegador con un usuario de cada función; colchón | — |
+| 17 | mié 20 ene | Revisión con demo y retrospectiva | — |
 
 ## Detalle por PR
 
-### PR 1 · `feat/fiscal-catalogos` — RF-FIS-01
+### PR 1 · `feat/nucleo-modulos-activables` — RF-NUC-13, RNF-MAN-03
+
+- `IModulo` suma el manifiesto: clave (la de su ruta), nombre y descripción, si es base, claves de los módulos de los
+  que depende, permisos que declara y su valor en cada plantilla de función. Prueba de arquitectura: las dependencias
+  del manifiesto incluyen las referencias a `Contratos`, el Núcleo no conoce ningún módulo y ningún nombre de
+  permiso se repite.
+- Permisos por módulo (D9): el Núcleo arma `CatalogoDePermisos` y `MatrizDePermisos` con lo que publican los
+  manifiestos. Los permisos que ya existen conservan su nombre; los de Facturación siguen en el Núcleo hasta el S3.
+  Permiso nuevo `AdministrarModulos`, candado de Dirección.
+- `nucleo.modulos_de_empresa` (`empresa_id`, clave, activo, activado y desactivado en/por) con RLS, `FORCE`, permisos y
+  prueba de aislamiento. Las empresas nuevas nacen solo con la base; el comando de consola que crea empresas acepta
+  `--modulos` desde que existe el primer módulo que se activa (Comercial, PR 7).
+- Activar pregunta a `IModulosContratados` (RF-NUC-16); en el S2 solo existe la implementación de la instalación
+  dedicada, que permite todos. Activar exige dependencias activas (422 con la lista que falta); desactivar se niega si otro módulo activo depende
+  (422 con la lista). Ambos quedan en la bitácora. Desactivar no borra datos.
+- Política `ModuloActivo:<clave>` en cada grupo `/api/v1/<modulo>` que no sea base, evaluada en cada petición: 403 con
+  "El módulo X no está activo en esta empresa". `AutorizacionApiTests` verifica que todo módulo no base la declare.
+- Configuración › Funciones solo muestra los permisos de módulos activos; los ajustes guardados de un módulo inactivo
+  se conservan pero no conceden nada.
+- `GET /api/v1/nucleo/modulos` (catálogo con estado) y `PUT /api/v1/nucleo/modulos/{clave}` (activar o desactivar);
+  `/sesion` regresa las claves activas.
+- Frontend: cada `modulos/<modulo>/` exporta su manifiesto (clave, rutas, menú); la app monta solo los activos y una
+  ruta de un módulo inactivo lleva a una página que lo explica. Configuración › Módulos con dependencias visibles y
+  confirmación al desactivar.
+- Pruebas: dependencias en ambos sentidos, 403 de un módulo inactivo, permisos de un módulo inactivo que no conceden,
+  menú del frontend con y sin módulo.
+
+Decisiones al implementarlo:
+
+- **`Permiso` es un nombre**: `Permiso` pasa a `Zurqen.Compartido` como un valor con el nombre del permiso; cada módulo
+  tiene su enum en su `Contratos` (`PermisoDelNucleo`) y declara cada permiso en su manifiesto con grupo, nombre,
+  descripción y las plantillas que lo tienen por omisión (Dirección, todos). El arranque y una prueba de arquitectura
+  rechazan nombres repetidos. El OpenAPI describe `Permiso` como texto con los nombres de todos los manifiestos, así que
+  el frontend sigue generando su tipo.
+- **Sin fila, inactivo**: `nucleo.modulos_de_empresa` solo tiene filas de módulos que se activaron alguna vez; desactivar
+  marca la fila y `zurqen_app` no tiene `DELETE`. Activar y desactivar bloquean la fila de la empresa hasta guardar,
+  para que dos cambios simultáneos no dejen un módulo activo sin su dependencia. Pedir el estado que ya tiene no cambia
+  nada ni va a la bitácora (`modulo.activado`, `modulo.desactivado`, con clave, nombre y estado).
+- **`IModulosActivos` en `Zurqen.Nucleo.Contratos`**: las claves activas de la empresa (incluidas las base), leídas una
+  vez por petición; las usan la sesión, los permisos disponibles y la política, y las usarán las tareas y consumidores
+  de los demás módulos. `IModulosContratados` responde que sí a todo en la instalación dedicada.
+- **La política la pone el host**: `MapearModulos` (Compartido) publica cada módulo bajo `/api/v1/<clave>` y agrega
+  `ModuloActivo:<clave>` al grupo de los que no son base; un módulo no la declara por su cuenta. El 403 nombra al módulo
+  y se evalúa después del segundo factor y antes que el permiso.
+- **Ajustes de módulos inactivos**: la matriz solo cuenta los permisos disponibles; los ajustes guardados de un módulo
+  inactivo se conservan y vuelven a aplicar al reactivarlo. Pedir un permiso de un módulo inactivo es un 400.
+- **Frontend**: cada definición dice a qué módulo del servidor pertenece (Configuración, al Núcleo). El menú muestra
+  los activos en la sesión; los que aún no tienen página siguen como aviso de lo que viene. Configuración › Módulos
+  explica qué impide activar o desactivar cada uno antes del clic, y el servidor igual lo valida.
+- **`ModuloActivado` todavía no se publica**: no hay outbox ni consumidor; llega con Impuestos, como dice la
+  arquitectura. Las pruebas de punta a punta usan dos módulos de prueba (sin rutas) que solo existen en la fábrica de la
+  API.
+
+### PR 2 · `feat/fiscal-catalogos` — RF-FIS-01
 
 - Catálogos del Anexo 20 que usa la V1: `c_RegimenFiscal` (con columnas persona física/moral), `c_UsoCFDI` (con los
   regímenes de receptor permitidos, que el S3 usa para RF-FIS-04), `c_ClaveProdServ`, `c_ClaveUnidad`, `c_CodigoPostal`
@@ -88,11 +161,11 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
   (`dotnet run --project backend/src/Zurqen.Worker -- importar-catalogos <archivo>`); la lógica vive en Fiscal.
 - `GET /api/v1/fiscal/catalogos/{catalogo}?buscar=&vigentesAl=` paginado; búsqueda por clave o descripción con índice
   `pg_trgm` en `c_ClaveProdServ` (≈52 mil filas) y `c_CodigoPostal` (≈95 mil).
-- Implementación de `ICatalogosSat` (D2).
+- Implementación de `ICatalogosSat` (D2). Fiscal se declara módulo base en su manifiesto.
 - Pruebas: parser con un extracto del archivo del SAT, reimportación sin duplicar, vigencia, búsqueda, y que
   `zurqen_app` no pueda escribir en `fiscal`.
 
-### PR 2 · `feat/nucleo-empresa` — RF-NUC-06, RF-NUC-10
+### PR 3 · `feat/nucleo-empresa` — RF-NUC-06, RF-NUC-10
 
 - `Rfc` como objeto de valor: 12 caracteres (moral) o 13 (física), letras con Ñ y &, fecha válida, homoclave;
   reconoce los genéricos `XAXX010101000` y `XEXX010101000`. Pruebas con casos válidos e inválidos.
@@ -104,7 +177,19 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
   Configuración › Empresa.
 - Pruebas: dominio, manejadores con dobles, endpoint de logotipo (tipo y tamaño), almacén en disco con carpeta temporal.
 
-### PR 3 · `feat/nucleo-certificados` — RF-NUC-07, RF-NUC-08
+### PR 4 · `feat/nucleo-sucursales` — RF-NUC-14
+
+- `Sucursal`: clave (única en la empresa), nombre, código postal de expedición vigente en `c_CodigoPostal` (por
+  `ICatalogosSat`), activa. `nucleo.sucursales` con RLS, `FORCE`, permisos y prueba de aislamiento.
+- La migración crea la "Matriz" de cada empresa existente; las empresas nuevas nacen con ella. Toma el código postal
+  del domicilio fiscal (D10) y se puede cambiar. No se desactiva la única sucursal activa.
+- `IConsultaSucursales` en `Zurqen.Nucleo.Contratos` (la usan las series en el PR 6 y Facturación en el S3 para el
+  lugar de expedición y la hora local).
+- `/api/v1/nucleo/sucursales`: alta, edición, desactivar, listado; escribir exige `ConfigurarEmpresa`. Bitácora.
+- Frontend: Configuración › Sucursales.
+- Sin límites por persona (RF-NUC-15, posterior).
+
+### PR 5 · `feat/nucleo-certificados` — RF-NUC-07, RF-NUC-08
 
 - Lectura del `.cer` (X.509 DER): RFC del sujeto (OID 2.5.4.45), número de certificado (20 dígitos), vigencia,
   emisor del SAT. Distingue CSD de e.firma por su uso de llave: un CSD subido como e.firma, o al revés, se rechaza con 422.
@@ -124,18 +209,21 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 - Pruebas de RNF-SEG-03: el cuerpo del multipart no aparece en registros, el DTO no tiene campos secretos, el texto
   guardado en la base no contiene el `.key` en claro.
 
-### PR 4 · `feat/nucleo-folios` — RF-NUC-09
+### PR 6 · `feat/nucleo-folios` — RF-NUC-09
 
 - Conexión y transacción por solicitud compartidas entre DbContexts (D4); `IUnidadDeTrabajo` las confirma o revierte juntas.
 - `IFoliador.TomarSiguienteAsync(serieId)` en `Zurqen.Nucleo.Contratos`; error 409 si la serie está inactiva.
-- Series: editar prefijo solo si aún no se ha tomado un folio, desactivar, una serie predeterminada por tipo de documento.
+- Series de una sucursal (D10): editar prefijo solo si aún no se ha tomado un folio, desactivar, una serie
+  predeterminada por tipo de documento en cada sucursal.
 - Pruebas contra PostgreSQL real: 50 tomas concurrentes dan folios 1–50 sin huecos ni duplicados; una transacción
   revertida no consume folio.
 - Frontend: Configuración › Series.
 
-### PR 5 · `feat/comercial-clientes` — RF-COM-01, RF-COM-02
+### PR 7 · `feat/comercial-clientes` — RF-COM-01, RF-COM-02
 
 - Módulo Comercial (`Zurqen.Comercial` y `Zurqen.Comercial.Contratos`, esquema `comercial`) y sus reglas de arquitectura.
+  Activable: su manifiesto declara sus permisos (clientes, productos) y su valor en las plantillas; sus rutas exigen
+  `ModuloActivo:comercial`.
 - `Cliente`: RFC, nombre fiscal, régimen fiscal, código postal, uso de CFDI por defecto, correo y teléfono opcionales,
   borrado lógico. Tipo de persona derivado del RFC. Público en general (`XAXX010101000`) con régimen 616 y uso S01.
 - RFC único por empresa entre los clientes activos: índice único parcial y 409 con mensaje claro.
@@ -144,7 +232,7 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 - Prueba de aislamiento de `clientes` y prueba de que dos empresas sí pueden tener el mismo RFC de cliente.
 - Frontend: Comercial › Clientes (lista con búsqueda y formulario).
 
-### PR 6 · `feat/comercial-productos` — RF-COM-03
+### PR 8 · `feat/comercial-productos` — RF-COM-03
 
 - `Producto`: descripción, número de identificación opcional, clave de producto o servicio y clave de unidad vigentes,
   precio unitario en pesos antes de IVA (`numeric(18,6)`, texto en JSON), objeto de impuesto e impuestos por defecto
@@ -164,17 +252,20 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 - [ ] Textos y errores en español de México; ningún secreto en el repositorio.
 - [ ] `docs/` actualizado si cambió una decisión (D2–D7 al menos una vez).
 
-## Demo del lunes 11 de enero
+## Demo del miércoles 20 de enero
 
-1. Dirección captura los datos fiscales; un RFC mal formado y un régimen de persona moral para un RFC de persona física se rechazan.
-2. Sube el logotipo y lo ve en Configuración.
-3. Sube el CSD de prueba: se rechazan la contraseña incorrecta, un RFC de otra empresa y una e.firma subida como CSD;
+1. Con Comercial desactivado, la ruta de clientes responde 403 y no está en el menú; Dirección lo activa en
+   Configuración › Módulos y aparece.
+2. Dirección captura los datos fiscales; un RFC mal formado y un régimen de persona moral para un RFC de persona física se rechazan.
+3. Sube el logotipo y lo ve en Configuración.
+4. Sube el CSD de prueba: se rechazan la contraseña incorrecta, un RFC de otra empresa y una e.firma subida como CSD;
    el CSD correcto muestra número y vigencia, y aparece en la bitácora.
-4. Sube la e.firma de prueba.
-5. Crea las series de factura, pago y cotización; se muestra la prueba de concurrencia de folios en CI.
-6. Ventas da de alta un cliente; el mismo RFC otra vez se rechaza.
-7. Da de alta un producto buscando su clave SAT y su unidad.
-8. Un usuario de Ventas no puede ver ni cambiar el CSD.
+5. Sube la e.firma de prueba.
+6. Agrega una segunda sucursal con otro código postal de expedición.
+7. Crea las series de factura, pago y cotización de cada sucursal; se muestra la prueba de concurrencia de folios en CI.
+8. Ventas da de alta un cliente; el mismo RFC otra vez se rechaza.
+9. Da de alta un producto buscando su clave SAT y su unidad.
+10. Un usuario de Ventas no puede ver ni cambiar el CSD.
 
 ## Riesgos del sprint y qué se recorta
 
@@ -183,17 +274,20 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 | El S1 deja pendientes (sobre todo `Zurqen.Compartido` o la autorización) | Se resuelven el día 1 y se recorta en el orden de abajo |
 | Formatos de llave del SAT que .NET no descifra | Probar el día 5 con los certificados de prueba del SAT y uno real en el servidor; si falla, BouncyCastle detrás de la misma interfaz |
 | El archivo de catálogos del SAT cambia de formato | El importador valida encabezados y falla con un mensaje claro; los catálogos se revisan cada mes |
+| Mover los permisos a los manifiestos (PR 1) rompe la autorización del S1 | Los nombres no cambian y las pruebas de autorización del S1 (`AutorizacionApiTests`, plantillas y candados) deben pasar sin tocarlas; si el PR 1 pasa de cuatro días, Configuración › Módulos queda solo por API y su pantalla pasa al colchón |
 | Transacción compartida entre DbContexts más compleja de lo previsto | Es base del S3 y del S4: no se recorta; si consume el día 7, se recorta lo de abajo |
 
 Si falta tiempo, se recorta en este orden, porque el S3 no lo necesita: (1) edición de series en la interfaz (se crean por API),
 (2) búsqueda difusa de catálogos (queda búsqueda por prefijo), (3) aviso visual de vencimiento en el inicio (queda en Configuración),
-(4) importación de clientes por CSV si se aprobó. No se recorta nada que el S3 necesite: catálogos, datos fiscales, CSD, folios,
+(4) importación de clientes por CSV si se aprobó, (5) alta de sucursales adicionales en pantalla (queda la "Matriz"
+editable y el alta por API). No se recorta nada que el S3 necesite: catálogos, datos fiscales, CSD, folios,
 logotipo, clientes y productos.
 
 ## Lo que el S2 deja listo para el S3
 
-- `ICatalogosSat`, `IFoliador`, `IConsultaClientes` e `IConsultaProductos` en sus Contratos.
+- `ICatalogosSat`, `IFoliador`, `IConsultaSucursales`, `IConsultaClientes` e `IConsultaProductos` en sus Contratos.
+- Activación de módulos lista para que Facturación nazca activable y dependa de Comercial.
 - CSD descifrable dentro del servidor para sellar (el sellado en sí es RF-FAC-02, S3).
 - Usos de CFDI con sus regímenes permitidos y códigos postales con huso horario, ya importados.
 - Pendiente fuera del sprint: elegir el PAC y contratar su sandbox antes del 25 de enero, cuando empieza el S3. El
-  colchón del 12 al 22 de enero sirve para probar ese sandbox antes de escribir el timbrado.
+  sandbox se prueba en paralelo durante el S2, porque el colchón antes del S3 quedó en el 21 y 22 de enero.

@@ -5,7 +5,7 @@ public static class MensajesDeFunciones
 {
     public const string NombreRequerido = "Escribe el nombre de la función.";
 
-    public static readonly string NombreMuyLargo =
+    public static string NombreMuyLargo =>
         $"El nombre de la función admite hasta {Funcion.LargoMaximoDelNombre} caracteres.";
 
     public const string PlantillaNoValida = "La plantilla de la función no existe.";

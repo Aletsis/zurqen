@@ -476,6 +476,11 @@ h1 {
   margin-top: 0.75rem;
 }
 
+/* Configuración › Módulos (S2, PR 1). */
+.modulo .acciones {
+  margin-top: 0.75rem;
+}
+
 /* Diálogo modal (compartido/componentes/Dialogo.tsx). */
 .dialogo {
   width: min(32rem, calc(100vw - 2rem));

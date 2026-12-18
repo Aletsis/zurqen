@@ -1,7 +1,7 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Nucleo.Aplicacion.Funciones;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
-using Zurqen.Nucleo.Contratos.Permisos;
+using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Permisos;
 using Zurqen.Nucleo.Dominio.Usuarios;
@@ -20,7 +20,8 @@ public sealed record AccesoDeLaSesion(Usuario Usuario, Membresia Membresia, Matr
     /// <summary>Sus funciones en la empresa, en <see cref="Funcion.EnOrden"/>.</summary>
     public IReadOnlyList<Funcion> Funciones => Matriz.Funciones.Where(f => Membresia.Tiene(f.Id)).ToList();
 
-    public IReadOnlySet<Permiso> Permisos => Matriz.PermisosDe(Membresia.FuncionIds);
+    /// <summary>En el orden del catálogo.</summary>
+    public IReadOnlyList<Permiso> Permisos => Matriz.PermisosDe(Membresia.FuncionIds);
 
     public bool SegundoFactorObligatorio => ReglaDeSegundoFactor.EsObligatorio(Funciones);
 
@@ -45,7 +46,8 @@ public sealed class AccesoActual(
     IUsuariosRepositorio usuarios,
     IMembresiasRepositorio membresias,
     IFuncionesRepositorio funciones,
-    IAjustesDePermisoRepositorio ajustes)
+    IAjustesDePermisoRepositorio ajustes,
+    IPermisosDisponibles disponibles)
     : IAccesoActual
 {
     private (Guid UsuarioId, Guid EmpresaId, AccesoDeLaSesion? Acceso)? leido;
@@ -76,7 +78,8 @@ public sealed class AccesoActual(
             return null;
         }
 
-        var matriz = MatrizDePermisos.De(await funciones.ListarAsync(ct), await ajustes.ListarAsync(ct));
+        var matriz = MatrizDePermisos.De(
+            await disponibles.ObtenerAsync(ct), await funciones.ListarAsync(ct), await ajustes.ListarAsync(ct));
         return new AccesoDeLaSesion(usuario, membresia, matriz);
     }
 }

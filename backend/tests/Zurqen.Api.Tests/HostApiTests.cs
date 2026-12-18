@@ -4,18 +4,28 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Zurqen.Api.Multiempresa;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
+using Zurqen.Nucleo.Infraestructura.Instalacion;
 
 namespace Zurqen.Api.Tests;
 
 /// <summary>
 /// La API con un entorno y una cadena de conexión a elegir, para probar lo que cambia entre ellos. Fuera de
-/// desarrollo guarda las llaves en una carpeta temporal, salvo que se pida probar sin ella.
+/// desarrollo guarda las llaves en una carpeta temporal, salvo que se pida probar sin ella, y es una instalación
+/// dedicada como la de zurqen_test, salvo que se pida otro modo (null: sin modo).
 /// </summary>
 public sealed class FabricaDeApi(
-    string entorno, string? cadena = null, bool conCarpetaDeLlaves = true, int intentosPorMinuto = 10000)
+    string entorno,
+    string? cadena = null,
+    bool conCarpetaDeLlaves = true,
+    int intentosPorMinuto = 10000,
+    string? modoDeInstalacion = "Dedicada",
+    bool conCandadoDeInstalacion = true)
     : WebApplicationFactory<Program>
 {
     private readonly DirectoryInfo _llaves = Directory.CreateTempSubdirectory("zurqen-llaves-");
@@ -28,6 +38,17 @@ public sealed class FabricaDeApi(
         if (conCarpetaDeLlaves)
         {
             builder.UseSetting(SeguridadDelHost.ClaveCarpetaDeLlaves, _llaves.FullName);
+        }
+
+        if (modoDeInstalacion is not null)
+        {
+            builder.UseSetting(SeguridadDelHost.ClaveModoDeInstalacion, modoDeInstalacion);
+        }
+
+        if (!conCandadoDeInstalacion)
+        {
+            builder.ConfigureTestServices(s =>
+                s.Remove(s.Single(d => d.ImplementationType == typeof(CandadoDeInstalacion))));
         }
     }
 
@@ -42,6 +63,30 @@ public sealed class FabricaDeApi(
 public sealed class HostApiTests(ZurqenApiFactory desarrollo) : IClassFixture<ZurqenApiFactory>
 {
     private const string Series = "/api/v1/nucleo/series";
+    private const string SinBase = "Host=localhost;Port=1;Database=x;Username=x;Password=x;Timeout=1";
+
+    [Fact]
+    public async Task Sin_base_de_datos_la_API_no_arranca_porque_no_puede_revisar_el_modo_de_instalacion()
+    {
+        await using var sinBase = new FabricaDeApi("Development", SinBase);
+
+        Assert.ThrowsAny<NpgsqlException>(() => sinBase.CreateClient());
+    }
+
+    [Fact]
+    public async Task La_API_no_arranca_si_la_base_se_instalo_con_otro_modo_y_dice_por_que()
+    {
+        desarrollo.CreateClient(); // zurqen_test queda fijada como dedicada, si no lo estaba.
+        await using var compartida = new FabricaDeApi("Development", modoDeInstalacion: "Compartida");
+
+        var error = Assert.Throws<InvalidOperationException>(() => compartida.CreateClient());
+
+        Assert.Equal(
+            "La base de datos se instaló como Dedicada y Zurqen:Instalacion dice Compartida. Si el cambio es a "
+            + "propósito, hazlo primero con el Worker (cambiar-modo-de-instalacion --modo Compartida); si no, corrige "
+            + "Zurqen:Instalacion.",
+            error.Message);
+    }
 
     [Fact]
     public async Task Salud_reporta_la_version_de_la_API()
@@ -51,11 +96,12 @@ public sealed class HostApiTests(ZurqenApiFactory desarrollo) : IClassFixture<Zu
         Assert.Equal("0.1.0", salud.GetProperty("version").GetString());
     }
 
+    /// <summary>Si la base se cae después de arrancar; sin base al arrancar, la API no arranca (RNF-SEG-06).</summary>
     [Fact]
     public async Task Sin_base_de_datos_la_salud_es_503_degradado()
     {
         await using var sinBase = new FabricaDeApi(
-            "Development", "Host=localhost;Port=1;Database=x;Username=x;Password=x;Timeout=1");
+            "Development", SinBase, conCandadoDeInstalacion: false);
 
         var res = await sinBase.CreateClient().GetAsync("/health");
         var salud = await res.Content.ReadFromJsonAsync<JsonElement>();
@@ -85,6 +131,16 @@ public sealed class HostApiTests(ZurqenApiFactory desarrollo) : IClassFixture<Zu
         var error = Assert.Throws<InvalidOperationException>(() => produccion.CreateClient());
 
         Assert.StartsWith("Falta Zurqen:Llaves:Carpeta:", error.Message);
+    }
+
+    [Fact]
+    public async Task Fuera_de_desarrollo_la_API_no_arranca_sin_modo_de_instalacion()
+    {
+        await using var produccion = new FabricaDeApi("Production", modoDeInstalacion: null);
+
+        var error = Assert.Throws<InvalidOperationException>(() => produccion.CreateClient());
+
+        Assert.StartsWith("Falta Zurqen:Instalacion:", error.Message);
     }
 
     [Fact]
@@ -139,6 +195,27 @@ public sealed class HostApiTests(ZurqenApiFactory desarrollo) : IClassFixture<Zu
         Assert.Equal(HttpStatusCode.OK, enDesarrollo.StatusCode);
         Assert.Contains("\"/api/v1/nucleo/series\"", await enDesarrollo.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.NotFound, enProduccion.StatusCode);
+    }
+
+    /// <summary>
+    /// RNF-MAN-03 (S2, D9): el frontend genera el tipo <c>Permiso</c> con los permisos que publican los manifiestos.
+    /// </summary>
+    [Fact]
+    public async Task El_OpenAPI_describe_los_permisos_de_los_manifiestos_como_texto()
+    {
+        using var documento = JsonDocument.Parse(await desarrollo.CreateClient().GetStringAsync("/openapi/v1.json"));
+        var esquemas = documento.RootElement.GetProperty("components").GetProperty("schemas");
+        var declarados = desarrollo.Services.GetRequiredService<ModulosCompuestos>().Manifiestos
+            .SelectMany(m => m.Permisos)
+            .Select(d => d.Permiso.Nombre);
+
+        var permiso = esquemas.GetProperty("Permiso");
+        Assert.Equal("string", permiso.GetProperty("type").GetString());
+        Assert.Equal(declarados, permiso.GetProperty("enum").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal(
+            "#/components/schemas/Permiso",
+            esquemas.GetProperty("SesionDto").GetProperty("properties").GetProperty("permisos")
+                .GetProperty("items").GetProperty("$ref").GetString());
     }
 
     [Theory]

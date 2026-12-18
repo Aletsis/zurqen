@@ -2,7 +2,6 @@ using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Funciones;
 using Zurqen.Nucleo.Contratos.Bitacora;
-using Zurqen.Nucleo.Contratos.Permisos;
 using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Permisos;
@@ -33,7 +32,8 @@ public sealed class CambiarPermisosManejador(
     IFuncionesRepositorio funciones,
     IAjustesDePermisoRepositorio ajustes,
     IBitacora bitacora,
-    IUnidadDeTrabajo unidadDeTrabajo)
+    IUnidadDeTrabajo unidadDeTrabajo,
+    IPermisosDisponibles permisosDisponibles)
     : IManejador<CambiarPermisos, MatrizDePermisosDto>
 {
     private sealed record Cambio(Funcion Funcion, IReadOnlySet<Permiso> Permisos, bool SegundoFactor,
@@ -46,8 +46,16 @@ public sealed class CambiarPermisosManejador(
             return invalido;
         }
 
+        // Solo se piden permisos disponibles en la empresa: los de un módulo inactivo no se pueden conceder.
+        var disponibles = await permisosDisponibles.ObtenerAsync(ct);
+        var nombres = disponibles.Select(d => d.Permiso).ToHashSet();
+        if (comando.Funciones!.Any(f => !f.Permisos!.All(nombres.Contains)))
+        {
+            return ErrorDeValidacion.EnCampo("funciones", MensajesDePermisos.PermisoNoExiste);
+        }
+
         var guardados = await ajustes.ListarAsync(ct);
-        var actual = MatrizDePermisos.De(await funciones.ListarAsync(ct), guardados);
+        var actual = MatrizDePermisos.De(disponibles, await funciones.ListarAsync(ct), guardados);
 
         // Primero se revisa todo; nada cambia si una sola función no se puede cambiar.
         var cambios = new List<Cambio>();
@@ -59,7 +67,7 @@ public sealed class CambiarPermisosManejador(
             }
 
             var deseados = pedida.Permisos!.ToHashSet();
-            var ajustesDeLaFuncion = MatrizDePermisos.AjustesPara(funcion, deseados);
+            var ajustesDeLaFuncion = actual.AjustesPara(funcion, deseados);
             if (ajustesDeLaFuncion.Error is { } regla)
             {
                 return regla;
@@ -70,7 +78,7 @@ public sealed class CambiarPermisosManejador(
                 return new ErrorDeRegla(MensajesDeFunciones.SegundoFactorDeDireccion);
             }
 
-            if (!actual.PermisosDe(funcion).SetEquals(deseados)
+            if (!actual.PermisosDe(funcion).ToHashSet().SetEquals(deseados)
                 || funcion.SegundoFactorObligatorio != pedida.SegundoFactorObligatorio)
             {
                 cambios.Add(new Cambio(funcion, deseados, pedida.SegundoFactorObligatorio, ajustesDeLaFuncion.Valor));
@@ -79,10 +87,11 @@ public sealed class CambiarPermisosManejador(
 
         if (cambios.Count == 0)
         {
-            return MatrizDePermisosDto.Desde(actual);
+            return MatrizDePermisosDto.Desde(disponibles, actual);
         }
 
         var antes = cambios.Select(c => EnBitacora(c.Funcion, actual.PermisosDe(c.Funcion))).ToList();
+        // Los ajustes de permisos que no están disponibles (módulos inactivos) se conservan.
         var cambiadas = cambios.Select(c => c.Funcion.Id).ToHashSet();
         var nuevos = cambios.SelectMany(c => c.Ajustes).ToList();
         foreach (var cambio in cambios)
@@ -90,22 +99,28 @@ public sealed class CambiarPermisosManejador(
             cambio.Funcion.ExigirSegundoFactor(cambio.SegundoFactor);
         }
 
-        Reemplazar(guardados.Where(a => cambiadas.Contains(a.FuncionId)).ToList(), nuevos);
-        var despues = cambios.Select(c => EnBitacora(c.Funcion, c.Permisos)).ToList();
+        var reemplazados = guardados
+            .Where(a => cambiadas.Contains(a.FuncionId) && actual.Existe(new Permiso(a.Permiso)))
+            .ToList();
+        Reemplazar(reemplazados, nuevos);
+        var despues = cambios
+            .Select(c => EnBitacora(c.Funcion, actual.Permisos.Where(c.Permisos.Contains).ToList()))
+            .ToList();
         bitacora.Registrar(AccionesDelNucleo.PermisosCambiados, AccionesDelNucleo.EntidadPermisos, null, antes, despues);
 
         var guardado = await unidadDeTrabajo.GuardarCambiosAsync(ct);
         return guardado.Error switch
         {
-            null => MatrizDePermisosDto.Desde(MatrizDePermisos.De(
-                actual.Funciones, guardados.Where(a => !cambiadas.Contains(a.FuncionId)).Concat(nuevos))),
+            null => MatrizDePermisosDto.Desde(disponibles, MatrizDePermisos.De(
+                disponibles, actual.Funciones, guardados.Except(reemplazados).Concat(nuevos))),
             ErrorDeConflicto => new ErrorDeConflicto(MensajesDePermisos.CambioSimultaneo),
             var otro => otro,
         };
     }
 
-    private static FuncionEnBitacora EnBitacora(Funcion funcion, IReadOnlySet<Permiso> permisos) =>
-        new(funcion.Id, funcion.Nombre, permisos.Order().ToList(), funcion.SegundoFactorObligatorio);
+    /// <summary><paramref name="permisos"/> en el orden del catálogo.</summary>
+    private static FuncionEnBitacora EnBitacora(Funcion funcion, IReadOnlyList<Permiso> permisos) =>
+        new(funcion.Id, funcion.Nombre, permisos, funcion.SegundoFactorObligatorio);
 
     private static ErrorDeValidacion? Validar(CambiarPermisos comando)
     {
@@ -117,11 +132,6 @@ public sealed class CambiarPermisosManejador(
         if (pedidas.Any(f => f is null || f.Permisos is null))
         {
             return ErrorDeValidacion.EnCampo("funciones", MensajesDePermisos.FaltanPermisos);
-        }
-
-        if (pedidas.Any(f => !f.Permisos!.All(Enum.IsDefined)))
-        {
-            return ErrorDeValidacion.EnCampo("funciones", MensajesDePermisos.PermisoNoExiste);
         }
 
         return pedidas.DistinctBy(f => f.FuncionId).Count() != pedidas.Count

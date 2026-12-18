@@ -70,15 +70,65 @@ public sealed class CapasTests
 
     [Theory]
     [MemberData(nameof(Implementaciones))]
-    public void Cada_modulo_implementa_IModulo_con_su_ruta(string nombre)
+    public void Cada_modulo_implementa_IModulo_con_su_clave(string nombre)
     {
         var componente = Componente(nombre);
+
+        var manifiesto = Manifiesto(componente);
+
+        Assert.Equal(componente.Modulo!.ToLowerInvariant(), manifiesto.Clave);
+        Assert.False(string.IsNullOrWhiteSpace(manifiesto.Nombre));
+        Assert.False(string.IsNullOrWhiteSpace(manifiesto.Descripcion));
+    }
+
+    /// <summary>RF-NUC-13: solo Núcleo y Fiscal son base (regla 4), y esos no se pueden desactivar.</summary>
+    [Theory]
+    [MemberData(nameof(Implementaciones))]
+    public void Solo_los_modulos_base_se_declaran_base(string nombre)
+    {
+        var componente = Componente(nombre);
+
+        Assert.Equal(componente.EsDeModuloBase, Manifiesto(componente).EsBase);
+    }
+
+    /// <summary>
+    /// RNF-MAN-03 (S2, D9): cada módulo declara sus permisos y los nombres son únicos en la plataforma, porque las
+    /// funciones los guardan por nombre.
+    /// </summary>
+    [Fact]
+    public void Los_nombres_de_permiso_son_unicos_entre_todos_los_modulos()
+    {
+        var nombres = Solucion.Componentes
+            .Where(c => c.Tipo == TipoDeComponente.Implementacion)
+            .SelectMany(c => Manifiesto(c).Permisos.Select(d => d.Permiso.Nombre))
+            .ToList();
+
+        Assert.NotEmpty(nombres);
+        Assert.Empty(nombres.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key));
+    }
+
+    /// <summary>
+    /// RF-NUC-13: si un módulo usa los contratos de otro que no es base, lo declara como dependencia, para que no se
+    /// pueda activar sin él. Puede declarar más (por ejemplo, uno del que solo consume eventos).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Implementaciones))]
+    public void Las_dependencias_del_manifiesto_incluyen_los_contratos_que_usa(string nombre)
+    {
+        var componente = Componente(nombre);
+        var usados = Solucion.Referencias(componente)
+            .Select(r => Solucion.Componentes.SingleOrDefault(c => c.Nombre == r))
+            .Where(c => c is { Tipo: TipoDeComponente.Contratos, EsDeModuloBase: false } && c.Modulo != componente.Modulo)
+            .Select(c => c!.Modulo!.ToLowerInvariant());
+
+        Assert.Empty(usados.Except(Manifiesto(componente).Dependencias));
+    }
+
+    private static ManifiestoDeModulo Manifiesto(Componente componente)
+    {
         var tipo = Assert.Single(
             Solucion.Ensamblado(componente).GetTypes(), t => !t.IsAbstract && Es<IModulo>(t));
-
-        var modulo = (IModulo)Activator.CreateInstance(tipo)!;
-
-        Assert.Equal(componente.Modulo!.ToLowerInvariant(), modulo.Ruta);
+        return ((IModulo)Activator.CreateInstance(tipo)!).Manifiesto;
     }
 
     private static Componente Componente(string nombre) => Solucion.Componentes.Single(c => c.Nombre == nombre);

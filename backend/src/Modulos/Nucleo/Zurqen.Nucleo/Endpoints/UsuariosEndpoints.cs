@@ -31,8 +31,8 @@ internal static class UsuariosEndpoints
     {
         var g = rutas.MapGroup("/usuarios").WithTags("Usuarios");
         var lectura = g.MapGroup("/")
-            .RequerirAlgunPermiso(Permiso.AdministrarUsuarios, Permiso.EditarDatosDePersonas);
-        var accesos = g.MapGroup("/").RequerirPermiso(Permiso.AdministrarUsuarios);
+            .RequerirAlgunPermiso(PermisoDelNucleo.AdministrarUsuarios, PermisoDelNucleo.EditarDatosDePersonas);
+        var accesos = g.MapGroup("/").RequerirPermiso(PermisoDelNucleo.AdministrarUsuarios);
 
         lectura.MapGet("/", async (
                 string? cursor,
@@ -104,7 +104,7 @@ internal static class UsuariosEndpoints
                         cuerpo.Funciones),
                     ct))
                 .AHttp(TypedResults.Ok))
-            .RequerirPermiso(Permiso.EditarDatosDePersonas)
+            .RequerirPermiso(PermisoDelNucleo.EditarDatosDePersonas)
             .WithName("EditarUsuario")
             .WithSummary("Cambia el nombre, los apellidos, el número de empleado y las funciones de la persona.")
             .WithDescription(

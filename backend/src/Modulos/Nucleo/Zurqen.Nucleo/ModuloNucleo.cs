@@ -1,18 +1,22 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.Funciones;
+using Zurqen.Nucleo.Aplicacion.Instalacion;
+using Zurqen.Nucleo.Aplicacion.Modulos;
 using Zurqen.Nucleo.Aplicacion.Permisos;
 using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Series;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Contratos.Bitacora;
+using Zurqen.Nucleo.Contratos.Modulos;
 using Zurqen.Nucleo.Endpoints.Consola;
 using Zurqen.Nucleo.Endpoints;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
@@ -20,16 +24,26 @@ using Zurqen.Nucleo.Infraestructura.Bitacora;
 using Zurqen.Nucleo.Infraestructura.Datos;
 using Zurqen.Nucleo.Infraestructura.Empresas;
 using Zurqen.Nucleo.Infraestructura.Funciones;
+using Zurqen.Nucleo.Infraestructura.Instalacion;
+using Zurqen.Nucleo.Infraestructura.Modulos;
 using Zurqen.Nucleo.Infraestructura.Permisos;
 using Zurqen.Nucleo.Infraestructura.Series;
 using Zurqen.Nucleo.Infraestructura.Usuarios;
+using Zurqen.Nucleo.Dominio.Modulos;
+using Zurqen.Nucleo.Dominio.Permisos;
 
 namespace Zurqen.Nucleo;
 
 /// <summary>Núcleo: empresas, series, multiempresa, usuarios, funciones, sesión, segundo factor, permisos y bitácora.</summary>
 public sealed class ModuloNucleo : IModulo
 {
-    public string Ruta => "nucleo";
+    public ManifiestoDeModulo Manifiesto { get; } = new(
+        "nucleo",
+        "Núcleo",
+        "Empresas, personas, funciones y permisos, sesión segura y bitácora.",
+        EsBase: true,
+        Dependencias: [],
+        Permisos: DeclaracionesDelNucleo.Todas);
 
     public void RegistrarServicios(IServiceCollection servicios, IConfiguration configuracion)
     {
@@ -43,6 +57,15 @@ public sealed class ModuloNucleo : IModulo
             NucleoDbContext.Esquema,
             sp.GetRequiredService<IUsuarioActual>()));
         servicios.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajoEf>();
+
+        // RNF-SEG-06: el host no arranca si la base se instaló con otro modo.
+        servicios.TryAddSingleton(TimeProvider.System);
+        servicios.AddScoped<IInstalacionRepositorio, InstalacionRepositorioEf>();
+        servicios.AddScoped<IManejador<ComprobarInstalacion, SinContenido>, ComprobarInstalacionManejador>();
+        servicios.AddScoped<IManejador<CambiarModoDeInstalacion, ModoDeInstalacionCambiado>,
+            CambiarModoDeInstalacionManejador>();
+        servicios.AddScoped<IManejador<ObtenerInstalacion, InstalacionDto>, ObtenerInstalacionManejador>();
+        servicios.AddHostedService<CandadoDeInstalacion>();
 
         servicios.AddScoped<ISeriesRepositorio, SeriesRepositorioEf>();
         servicios.AddScoped<IManejador<CrearSerie, SerieDto>, CrearSerieManejador>();
@@ -65,6 +88,17 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IMembresiasRepositorio, MembresiasRepositorioEf>();
         servicios.AddScoped<IFuncionesRepositorio, FuncionesRepositorioEf>();
         servicios.AddScoped<IAjustesDePermisoRepositorio, AjustesDePermisoRepositorioEf>();
+        servicios.AddSingleton(sp => CatalogoDePermisos.De(sp.GetRequiredService<ModulosCompuestos>().Manifiestos
+            .Select(m => new PermisosDeModulo(m.Clave, m.EsBase, m.Permisos))));
+        servicios.AddScoped<IPermisosDisponibles, PermisosDisponibles>();
+
+        // RF-NUC-13 y RF-NUC-16: módulos activos por empresa.
+        servicios.AddSingleton(sp => new ReglasDeModulos(sp.GetRequiredService<ModulosCompuestos>().Manifiestos));
+        servicios.AddScoped<IModulosDeEmpresaRepositorio, ModulosDeEmpresaRepositorioEf>();
+        servicios.TryAddSingleton<IModulosContratados, TodosLosModulosContratados>();
+        servicios.AddScoped<IModulosActivos, ModulosActivos>();
+        servicios.AddScoped<IManejador<ListarModulos, IReadOnlyList<ModuloDto>>, ListarModulosManejador>();
+        servicios.AddScoped<IManejador<CambiarModulo, IReadOnlyList<ModuloDto>>, CambiarModuloManejador>();
         servicios.AddScoped<IAccesoActual, AccesoActual>();
         servicios.AddScoped<IManejador<ObtenerPermisos, MatrizDePermisosDto>, ObtenerPermisosManejador>();
         servicios.AddScoped<IManejador<CambiarPermisos, MatrizDePermisosDto>, CambiarPermisosManejador>();
@@ -104,16 +138,19 @@ public sealed class ModuloNucleo : IModulo
             RestablecerSegundoFactorManejador>();
 
         servicios.AddSingleton<IComandoDeConsola, CrearEmpresaInicialComando>();
+        servicios.AddSingleton<IComandoDeConsola, CambiarModoDeInstalacionComando>();
         servicios.AddSingleton<IComandoDeConsola, RestablecerContrasenaComando>();
         servicios.AddSingleton<IComandoDeConsola, RestablecerSegundoFactorComando>();
     }
 
     public void MapearEndpoints(IEndpointRouteBuilder rutas)
     {
+        rutas.MapearInstalacion();
         rutas.MapearSesion();
         rutas.MapearSeries();
         rutas.MapearBitacora();
         rutas.MapearPermisos();
+        rutas.MapearModulos();
         rutas.MapearUsuarios();
         rutas.MapearEmpresa();
     }

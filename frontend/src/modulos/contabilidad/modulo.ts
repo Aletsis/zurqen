@@ -1,6 +1,7 @@
 import type { DefinicionDeModulo } from '../../compartido/modulos/definicion.ts'
 
 export const contabilidad: DefinicionDeModulo = {
+  clave: 'contabilidad',
   ruta: '/contabilidad',
   nombre: 'Contabilidad',
   descripcion:

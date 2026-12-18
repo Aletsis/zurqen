@@ -3,6 +3,8 @@ using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Dominio.Funciones;
+using Zurqen.Nucleo.Dominio.Instalacion;
+using Zurqen.Nucleo.Dominio.Modulos;
 using Zurqen.Nucleo.Dominio.Permisos;
 using Zurqen.Nucleo.Dominio.Series;
 using Zurqen.Nucleo.Dominio.Usuarios;
@@ -31,7 +33,12 @@ public sealed class NucleoDbContext(DbContextOptions<NucleoDbContext> options) :
 
     public DbSet<AjusteDePermiso> PermisosDeFuncion => Set<AjusteDePermiso>();
 
+    public DbSet<ModuloDeEmpresa> ModulosDeEmpresa => Set<ModuloDeEmpresa>();
+
     public DbSet<RegistroDeBitacora> Bitacora => Set<RegistroDeBitacora>();
+
+    /// <summary>Global, de una sola fila (RNF-SEG-06).</summary>
+    public DbSet<InstalacionGuardada> Instalacion => Set<InstalacionGuardada>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

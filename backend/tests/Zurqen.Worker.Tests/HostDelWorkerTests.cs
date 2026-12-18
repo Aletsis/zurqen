@@ -1,12 +1,50 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Composicion;
+using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo;
+using Zurqen.Nucleo.Infraestructura.Datos;
+using Zurqen.Nucleo.Infraestructura.Instalacion;
 
 namespace Zurqen.Worker.Tests;
 
 public sealed class HostDelWorkerTests
 {
+    private static readonly string Cadena =
+        Environment.GetEnvironmentVariable("ZURQEN_TEST_CS")
+        ?? "Host=localhost;Database=zurqen_test;Username=zurqen_app;Password=zurqen_app_dev";
+
+    private static NucleoDbContext Contexto()
+    {
+        var builder = new DbContextOptionsBuilder<NucleoDbContext>();
+        builder.UsarZurqen(Cadena, new EmpresaActual(), NucleoDbContext.Esquema);
+        return new NucleoDbContext(builder.Options);
+    }
+
+    [Fact]
+    public async Task Sin_comando_no_arranca_si_la_base_se_instalo_con_otro_modo()
+    {
+        // zurqen_test queda fijada como dedicada, como la dejan todos los hosts de las pruebas.
+        await using (var db = Contexto())
+        {
+            await new InstalacionRepositorioEf(db)
+                .FijarSiFaltaAsync(ModoDeInstalacion.Dedicada, DateTimeOffset.UtcNow, default);
+        }
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => HostDelWorker.EjecutarAsync(
+            [
+                "--environment", "Development", $"--ConnectionStrings:Zurqen={Cadena}",
+                "--Zurqen:Instalacion=Compartida",
+            ],
+            TextWriter.Null, TextWriter.Null, default));
+
+        Assert.StartsWith(
+            "La base de datos se instaló como Dedicada y Zurqen:Instalacion dice Compartida.", error.Message);
+    }
+
     [Theory]
     [InlineData(new string[0], null)]
     [InlineData(new[] { "crear-empresa-inicial" }, "crear-empresa-inicial")]
@@ -50,9 +88,27 @@ public sealed class HostDelWorkerTests
     public void Fuera_de_desarrollo_arranca_con_zurqen_app()
     {
         using var host = HostDelWorker.Construir(
-            ["--environment", "Production", "--ConnectionStrings:Zurqen=Host=db;Username=zurqen_app"]);
+            ["--environment", "Production", "--ConnectionStrings:Zurqen=Host=db;Username=zurqen_app",
+                "--Zurqen:Instalacion=Compartida"]);
 
         Assert.Equal(Environments.Production, host.Services.GetRequiredService<IHostEnvironment>().EnvironmentName);
+        Assert.Equal(ModoDeInstalacion.Compartida, host.Services.GetRequiredService<InstalacionConfigurada>().Modo);
+    }
+
+    [Theory]
+    [InlineData("Production", null, "Falta Zurqen:Instalacion:")]
+    [InlineData("Development", "Local", "Zurqen:Instalacion vale \"Local\";")]
+    public void No_arranca_sin_un_modo_de_instalacion_valido_y_lo_dice(string entorno, string? modo, string motivo)
+    {
+        string[] args = ["--environment", entorno, "--ConnectionStrings:Zurqen=Host=db;Username=zurqen_app"];
+        if (modo is not null)
+        {
+            args = [.. args, $"--Zurqen:Instalacion={modo}"];
+        }
+
+        var error = Assert.Throws<InvalidOperationException>(() => HostDelWorker.Construir(args));
+
+        Assert.StartsWith(motivo, error.Message);
     }
 
     [Fact]
@@ -66,22 +122,43 @@ public sealed class HostDelWorkerTests
         Assert.Equal(1, codigo);
         var lineas = errores.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal("Comando desconocido: foo. Comandos disponibles:", lineas[0]);
-        Assert.StartsWith("  crear-empresa-inicial: Da de alta una empresa", lineas[1]);
-        Assert.StartsWith("  restablecer-contrasena: Genera una contraseña temporal", lineas[2]);
-        Assert.StartsWith("  restablecer-segundo-factor: Quita el segundo factor de la persona", lineas[3]);
-        Assert.Equal(4, lineas.Length);
+        Assert.Equal(
+            "  cambiar-modo-de-instalacion: Cambia el modo con que se instaló ZURQEN: Dedicada (un solo dueño y sus "
+            + "empresas) o Compartida (SaaS). Después cambia Zurqen:Instalacion en la API y el Worker. Argumento: --modo.",
+            lineas[1]);
+        Assert.StartsWith("  crear-empresa-inicial: Da de alta una empresa", lineas[2]);
+        Assert.StartsWith("  restablecer-contrasena: Genera una contraseña temporal", lineas[3]);
+        Assert.StartsWith("  restablecer-segundo-factor: Quita el segundo factor de la persona", lineas[4]);
+        Assert.Equal(5, lineas.Length);
+    }
+
+    [Fact]
+    public async Task Si_lo_detienen_mientras_arranca_termina_con_codigo_0()
+    {
+        var errores = new StringWriter();
+        using var detener = new CancellationTokenSource();
+        await detener.CancelAsync();
+
+        var codigo = await HostDelWorker.EjecutarAsync(
+            ["--environment", "Development", $"--ConnectionStrings:Zurqen={Cadena}"], TextWriter.Null, errores,
+            detener.Token);
+
+        Assert.Equal(0, codigo);
+        Assert.Empty(errores.ToString());
     }
 
     [Fact]
     public async Task Sin_comando_corre_hasta_que_se_detiene_y_termina_con_codigo_0()
     {
         var errores = new StringWriter();
-        var espera = TimeSpan.FromMilliseconds(300);
+        // Con margen para que el candado del modo de instalación se conecte a la base al arrancar.
+        var espera = TimeSpan.FromSeconds(2);
         using var detener = new CancellationTokenSource(espera);
         var reloj = System.Diagnostics.Stopwatch.StartNew();
 
         var codigo = await HostDelWorker.EjecutarAsync(
-            ["--environment", "Development"], TextWriter.Null, errores, detener.Token);
+            ["--environment", "Development", $"--ConnectionStrings:Zurqen={Cadena}"], TextWriter.Null, errores,
+            detener.Token);
 
         Assert.Equal(0, codigo);
         Assert.Empty(errores.ToString());

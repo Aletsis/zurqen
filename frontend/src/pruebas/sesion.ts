@@ -9,6 +9,7 @@ export const sesionDePrueba = (cambios: Partial<Sesion> = {}): Sesion => ({
   permisos: [
     'ConfigurarEmpresa',
     'ConfigurarCertificados',
+    'AdministrarModulos',
     'AdministrarUsuarios',
     'EditarDatosDePersonas',
     'ConfigurarPermisos',
@@ -18,6 +19,7 @@ export const sesionDePrueba = (cambios: Partial<Sesion> = {}): Sesion => ({
     'Timbrar',
     'Cancelar',
   ],
+  modulos: ['nucleo'],
   debeCambiarContrasena: false,
   segundoFactor: { activo: true, obligatorio: true, debeActivar: false, codigosDeRecuperacionRestantes: 10 },
   ...cambios,

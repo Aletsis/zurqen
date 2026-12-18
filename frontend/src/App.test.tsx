@@ -9,9 +9,10 @@ vi.mock('./modulos/inicio/api/salud.ts', () => ({ obtenerSalud: () => new Promis
 vi.mock('./compartido/sesion/api.ts', () => ({ obtenerSesion: vi.fn() }))
 vi.mock('./modulos/index.ts', () => ({
   modulos: [
-    { ruta: '/ventas', nombre: 'Ventas', descripcion: 'Clientes.', version: 'V1', sprints: 'S2', pagina: () => <h1>Página de ventas</h1> },
-    { ruta: '/libros', nombre: 'Libros', descripcion: 'Pólizas.', version: 'V2', sprints: 'S9' },
+    { clave: 'ventas', ruta: '/ventas', nombre: 'Ventas', descripcion: 'Clientes.', version: 'V1', sprints: 'S2', pagina: () => <h1>Página de ventas</h1> },
+    { clave: 'libros', ruta: '/libros', nombre: 'Libros', descripcion: 'Pólizas.', version: 'V2', sprints: 'S9' },
     {
+      clave: 'facturas',
       ruta: '/facturas',
       nombre: 'Facturas',
       descripcion: 'CFDI.',
@@ -24,6 +25,10 @@ vi.mock('./modulos/index.ts', () => ({
 
 const obtener = vi.mocked(obtenerSesion)
 
+/** Empresa con Ventas y Facturas activos; Libros aún no tiene página, así que no depende de la empresa. */
+const sesion = (cambios: Parameters<typeof sesionDePrueba>[0] = {}) =>
+  sesionDePrueba({ modulos: ['nucleo', 'ventas', 'facturas'], ...cambios })
+
 const renderEn = (ruta: string) =>
   render(
     <MemoryRouter initialEntries={[ruta]}>
@@ -33,7 +38,7 @@ const renderEn = (ruta: string) =>
 
 describe('App', () => {
   beforeEach(() => {
-    obtener.mockReset().mockResolvedValue(sesionDePrueba())
+    obtener.mockReset().mockResolvedValue(sesion())
   })
 
   it('con sesión, la raíz muestra Inicio junto al menú con la sesión', async () => {
@@ -73,7 +78,7 @@ describe('App', () => {
   })
 
   it('con contraseña temporal solo muestra la pantalla para cambiarla', async () => {
-    obtener.mockResolvedValue(sesionDePrueba({ debeCambiarContrasena: true }))
+    obtener.mockResolvedValue(sesion({ debeCambiarContrasena: true }))
 
     renderEn('/ventas')
 
@@ -82,7 +87,7 @@ describe('App', () => {
   })
 
   it('el menú oculta los módulos para los que la persona no tiene permiso (RF-NUC-03)', async () => {
-    obtener.mockResolvedValue(sesionDePrueba({ permisos: [] }))
+    obtener.mockResolvedValue(sesion({ permisos: [] }))
 
     renderEn('/')
 
@@ -92,7 +97,7 @@ describe('App', () => {
   })
 
   it('con el permiso, el módulo aparece en el menú', async () => {
-    obtener.mockResolvedValue(sesionDePrueba({ permisos: ['VerFacturas'] }))
+    obtener.mockResolvedValue(sesion({ permisos: ['VerFacturas'] }))
 
     renderEn('/')
 
@@ -101,11 +106,11 @@ describe('App', () => {
   })
 
   it('al cambiar de página vuelve a leer la sesión: un cambio de permisos aplica en el siguiente clic', async () => {
-    obtener.mockResolvedValue(sesionDePrueba({ permisos: [] }))
+    obtener.mockResolvedValue(sesion({ permisos: [] }))
     renderEn('/')
     const menu = await screen.findByRole('navigation', { name: 'Módulos' })
     expect(obtener).toHaveBeenCalledTimes(1)
-    obtener.mockResolvedValue(sesionDePrueba({ permisos: ['VerFacturas'] }))
+    obtener.mockResolvedValue(sesion({ permisos: ['VerFacturas'] }))
 
     fireEvent.click(within(menu).getByRole('link', { name: /^Libros/ }))
 
@@ -117,7 +122,7 @@ describe('App', () => {
     renderEn('/')
     const menu = await screen.findByRole('navigation', { name: 'Módulos' })
     obtener.mockResolvedValue(
-      sesionDePrueba({
+      sesion({
         segundoFactor: { activo: false, obligatorio: true, debeActivar: true, codigosDeRecuperacionRestantes: 0 },
       }),
     )
@@ -135,5 +140,39 @@ describe('App', () => {
     fireEvent.click(within(menu).getByRole('link', { name: /^Libros/ }))
 
     expect(await screen.findByText('Este módulo llega en la V2, en los sprints S9.')).toBeInTheDocument()
+  })
+
+  it('el menú oculta los módulos que la empresa no tiene activos, pero no los que aún no tienen página (RF-NUC-13)', async () => {
+    obtener.mockResolvedValue(sesion({ modulos: ['nucleo', 'facturas'] }))
+
+    renderEn('/')
+
+    const menu = await screen.findByRole('navigation', { name: 'Módulos' })
+    expect(within(menu).queryByRole('link', { name: 'Ventas' })).not.toBeInTheDocument()
+    expect(within(menu).getByRole('link', { name: 'Facturas' })).toBeInTheDocument()
+    expect(within(menu).getByRole('link', { name: /^Libros/ })).toBeInTheDocument()
+  })
+
+  it('la dirección de un módulo inactivo lo explica y lleva a activarlo a quien administra los módulos', async () => {
+    obtener.mockResolvedValue(sesion({ modulos: ['nucleo'] }))
+
+    renderEn('/ventas/clientes')
+
+    expect(await screen.findByRole('heading', { name: 'Ventas' })).toBeInTheDocument()
+    expect(screen.getByText('El módulo Ventas no está activo en esta empresa.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Actívalo en Configuración › Módulos' })).toHaveAttribute(
+      'href',
+      '/configuracion/modulos',
+    )
+    expect(screen.queryByRole('heading', { name: 'Página de ventas' })).not.toBeInTheDocument()
+  })
+
+  it('a quien no administra los módulos le dice a quién pedirlo', async () => {
+    obtener.mockResolvedValue(sesion({ modulos: ['nucleo'], permisos: ['VerFacturas'] }))
+
+    renderEn('/ventas')
+
+    expect(await screen.findByText('Pide a Dirección que lo active en Configuración › Módulos.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Actívalo/ })).not.toBeInTheDocument()
   })
 })

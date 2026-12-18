@@ -4,8 +4,8 @@ namespace Zurqen.Nucleo.Dominio.Permisos;
 public static class MensajesDePermisos
 {
     public const string CandadoDePermiso =
-        "Dirección siempre conserva los permisos de configurar la empresa, sus certificados, los usuarios y los "
-        + "permisos, para que nadie quede fuera de ZURQEN.";
+        "Dirección siempre conserva los permisos de configurar la empresa, sus certificados, los usuarios, los "
+        + "permisos y los módulos, para que nadie quede fuera de ZURQEN.";
 
     public const string FuncionRepetida = "Cada función puede aparecer una sola vez.";
 

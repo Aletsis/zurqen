@@ -24,7 +24,7 @@ public static class ProblemasEnEspanol
     public const string ErrorInesperado = "Ocurrió un error inesperado. Intenta de nuevo; si sigue pasando, avisa a soporte.";
 
     /// <summary>Por código: el título en inglés que pone el framework, y el título y el detalle en español.</summary>
-    private static readonly Dictionary<int, (string Ingles, string Titulo, string Detalle)> Traducciones = new()
+    private static Dictionary<int, (string Ingles, string Titulo, string Detalle)> Traducciones => new()
     {
         [StatusCodes.Status400BadRequest] = ("Bad Request", "Petición mal formada", PeticionMalFormada),
         [StatusCodes.Status404NotFound] = ("Not Found", "No encontrado", RutaInexistente),
