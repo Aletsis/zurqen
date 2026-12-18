@@ -1,4 +1,6 @@
+using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Nucleo.Aplicacion.Modulos;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
@@ -13,6 +15,9 @@ public sealed class CrearEmpresaInicialManejadorTests
     private readonly UsuariosEnMemoria usuarios = new();
     private readonly MembresiasEnMemoria membresias = new();
     private readonly SucursalesEnMemoria sucursales = new();
+    private readonly ModulosDeEmpresaEnMemoria modulos = new();
+    private readonly ContratadosFalsos contratados = new();
+    private readonly RelojFalso reloj = new(new DateTimeOffset(2026, 12, 18, 18, 0, 0, TimeSpan.Zero));
     private readonly UnidadDeTrabajoFalsa unidad = new();
     private readonly BitacoraEnMemoria bitacora;
 
@@ -22,7 +27,15 @@ public sealed class CrearEmpresaInicialManejadorTests
         new("abc010101ab1", "ABC SA DE CV", "601", "64000", correo, "Ana", "López", "Paz");
 
     private CrearEmpresaInicialManejador Manejador(UnidadDeTrabajoFalsa? otra = null) =>
-        new(empresas, usuarios, membresias, membresias.Funciones, sucursales, empresas, new ContrasenasFalsas(), new GeneradorFijo(), bitacora, otra ?? unidad);
+        new(empresas, usuarios, membresias, membresias.Funciones, sucursales, Reglas, modulos, contratados, empresas,
+            new ContrasenasFalsas(), new GeneradorFijo(), bitacora, otra ?? unidad, reloj);
+
+    private static ReglasDeModulos Reglas => new(
+    [
+        new ManifiestoDeModulo("nucleo", "Núcleo", "Base.", EsBase: true, [], []),
+        new ManifiestoDeModulo("comercial", "Comercial", "Clientes.", EsBase: false, [], []),
+        new ManifiestoDeModulo("facturacion", "Facturación", "CFDI.", EsBase: false, ["comercial"], []),
+    ]);
 
     [Fact]
     public async Task Crea_la_empresa_y_a_su_persona_de_Direccion_con_contrasena_temporal()
@@ -48,9 +61,46 @@ public sealed class CrearEmpresaInicialManejadorTests
         Assert.Equal(("empresa.creada", "empresa", (Guid?)empresa.Id, (string?)null, (Guid?)empresa.Id),
             (registro.Accion, registro.Entidad, registro.EntidadId, registro.Antes, registro.Empresa));
         Assert.Equal(
-            $$$"""{"rfc":"ABC010101AB1","razonSocial":"ABC SA DE CV","regimenFiscal":"601","codigoPostal":"64000","sucursal":{"clave":"MATRIZ","nombre":"Matriz","codigoPostal":"64000","activa":true},"direccion":{"id":"{{{usuario.Id}}}","nombre":"Ana","apellidoPaterno":"L\u00F3pez","apellidoMaterno":"Paz","correo":"ana@empresa.mx"}}""",
+            $$$"""{"rfc":"ABC010101AB1","razonSocial":"ABC SA DE CV","regimenFiscal":"601","codigoPostal":"64000","sucursal":{"clave":"MATRIZ","nombre":"Matriz","codigoPostal":"64000","activa":true},"modulos":[],"direccion":{"id":"{{{usuario.Id}}}","nombre":"Ana","apellidoPaterno":"L\u00F3pez","apellidoMaterno":"Paz","correo":"ana@empresa.mx"}}""",
             registro.Despues);
         Assert.DoesNotContain("temp-oral", registro.Despues);
+        Assert.Empty(modulos.Guardados);
+    }
+
+    [Fact]
+    public async Task RF_NUC_13_la_empresa_puede_nacer_con_modulos_activos()
+    {
+        Assert.True((await Manejador().ManejarAsync(Comando() with { Modulos = "facturacion, Comercial" }, default)).EsExito);
+
+        Assert.Equal(
+            [("comercial", true, reloj.Ahora, (Guid?)null), ("facturacion", true, reloj.Ahora, null)],
+            modulos.Guardados.Select(m => (m.Clave, m.Activo, m.ActivadoEn, m.ActivadoPor)));
+        Assert.Contains(""","modulos":["comercial","facturacion"],""", Assert.Single(bitacora.Registros).Despues);
+        Assert.Equal(1, unidad.Guardados);
+    }
+
+    [Fact]
+    public async Task RF_NUC_13_un_modulo_sin_su_dependencia_detiene_el_alta()
+    {
+        var error = Assert.IsType<ErrorDeValidacion>((await Manejador().ManejarAsync(
+            Comando() with { Rfc = "X", Modulos = "facturacion" }, default)).Error);
+
+        Assert.Equal(["rfc", "modulos"], error.Errores.Keys);
+        Assert.Equal(["Para activar Facturación primero activa: Comercial."], error.Errores["modulos"]);
+        Assert.Empty(empresas.Guardadas);
+        Assert.Equal(0, unidad.Guardados);
+    }
+
+    [Fact]
+    public async Task RF_NUC_16_un_modulo_sin_contratar_detiene_el_alta()
+    {
+        contratados.Excluidos.Add("facturacion");
+
+        var error = (await Manejador().ManejarAsync(Comando() with { Modulos = "comercial,facturacion" }, default)).Error;
+
+        Assert.Equal(new ErrorDeRegla("Tu plan no incluye este módulo. Agrégalo a tu plan para poder activarlo."), error);
+        Assert.Empty(empresas.Guardadas);
+        Assert.Equal(0, unidad.Guardados);
     }
 
     [Fact]

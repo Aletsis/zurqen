@@ -71,7 +71,9 @@ public sealed class ComandosTests
 
     private static string[] Lineas(string texto) => texto.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
 
-    private static Task<(int Codigo, string Salida, string Errores)> CrearEmpresa(string correo) => Ejecutar(
+    private static Task<(int Codigo, string Salida, string Errores)> CrearEmpresa(
+        string correo, params string[] mas) => Ejecutar(
+    [
         "crear-empresa-inicial",
         "--rfc", RfcDePrueba.Moral(),
         "--razon-social", "EMPRESA DEL WORKER",
@@ -79,7 +81,9 @@ public sealed class ComandosTests
         "--codigo-postal", "64000",
         "--correo", correo,
         "--nombre", "Dirección",
-        "--apellido-paterno", "del Worker");
+        "--apellido-paterno", "del Worker",
+        .. mas,
+    ]);
 
     [Fact]
     public async Task Crear_empresa_inicial_imprime_la_contrasena_temporal()
@@ -95,6 +99,23 @@ public sealed class ComandosTests
         Assert.Equal($"Persona de Dirección: {correo}", lineas[1]);
         Assert.Matches("^Contraseña temporal: [a-z2-9]{4}(-[a-z2-9]{4}){3}$", lineas[2]);
         Assert.Equal("Entrégala por un medio seguro; ZURQEN pedirá cambiarla al entrar.", lineas[3]);
+    }
+
+    [Fact]
+    public async Task RF_NUC_13_crear_empresa_inicial_activa_los_modulos_que_se_le_indican()
+    {
+        var correo = $"worker-{Guid.NewGuid():N}@prueba.mx";
+
+        var (codigo, _, errores) = await CrearEmpresa(correo, "--modulos", "comercial");
+        var (codigoConError, _, erroresDeModulo) = await CrearEmpresa(correo, "--modulos", "tienda");
+
+        Assert.Equal((0, string.Empty), (codigo, errores));
+        var creada = (await BitacoraDe(correo)).Single(r => r.Accion == "empresa.creada");
+        await using var db = Contexto(creada.EmpresaId, null);
+        var modulo = await db.ModulosDeEmpresa.SingleAsync();
+        Assert.Equal(("comercial", true), (modulo.Clave, modulo.Activo));
+        Assert.Equal(1, codigoConError);
+        Assert.Contains("  --modulos: No existe el módulo tienda.", Lineas(erroresDeModulo));
     }
 
     [Fact]

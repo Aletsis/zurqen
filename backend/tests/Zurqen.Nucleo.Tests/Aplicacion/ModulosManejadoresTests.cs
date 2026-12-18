@@ -248,13 +248,6 @@ public sealed class ModulosManejadoresTests
     private static ModuloEnBitacora Leer(string? json) =>
         JsonSerializer.Deserialize<ModuloEnBitacora>(json!, JsonSerializerOptions.Web)!;
 
-    private sealed class ContratadosFalsos : IModulosContratados
-    {
-        public HashSet<string> Excluidos { get; } = [];
-
-        public Task<bool> IncluyeAsync(string clave, CancellationToken ct) => Task.FromResult(!Excluidos.Contains(clave));
-    }
-
     /// <summary>Los records con listas se comparan por referencia; aquí, por contenido.</summary>
     private sealed class ComparadorDeModulos : IEqualityComparer<ModuloDto>
     {

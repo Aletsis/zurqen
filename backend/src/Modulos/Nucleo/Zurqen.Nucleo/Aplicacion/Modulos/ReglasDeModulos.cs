@@ -26,6 +26,27 @@ public sealed class ReglasDeModulos(IReadOnlyList<ManifiestoDeModulo> manifiesto
     }
 
     /// <summary>
+    /// Los módulos que no son base con los que nace una empresa (<c>crear-empresa-inicial --modulos</c>), en el orden de
+    /// composición. Todos deben existir y venir con sus dependencias: no se agregan solas.
+    /// </summary>
+    /// <param name="claves">Claves separadas por comas; vacío si la empresa nace solo con los módulos base.</param>
+    public Resultado<IReadOnlyList<ManifiestoDeModulo>> ParaEmpresaNueva(string? claves)
+    {
+        var pedidas = (claves ?? string.Empty)
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(c => c.ToLowerInvariant())
+            .ToHashSet();
+        var activos = Activos(pedidas);
+        var elegidos = Manifiestos.Where(m => !m.EsBase && pedidas.Contains(m.Clave)).ToList();
+        var problemas = pedidas.Where(c => Buscar(c) is null).Select(MensajesDeModulos.NoExiste)
+            .Concat(elegidos.Select(m => ValidarCambio(m, true, activos)?.Mensaje).OfType<string>())
+            .ToArray();
+        return problemas.Length == 0
+            ? elegidos
+            : new ErrorDeValidacion(new Dictionary<string, string[]> { ["modulos"] = problemas });
+    }
+
+    /// <summary>
     /// Null si el cambio procede. <paramref name="activos"/> son las claves activas antes del cambio, incluidas las base.
     /// </summary>
     public Error? ValidarCambio(ManifiestoDeModulo modulo, bool activar, IReadOnlyCollection<string> activos)
