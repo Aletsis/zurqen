@@ -10,6 +10,7 @@ using Zurqen.Nucleo.Aplicacion.Instalacion;
 using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Infraestructura.Datos;
 using Zurqen.Nucleo.Infraestructura.Instalacion;
+using Zurqen.Nucleo.Tests.Soporte;
 
 namespace Zurqen.Worker.Tests;
 
@@ -72,7 +73,7 @@ public sealed class ComandosTests
 
     private static Task<(int Codigo, string Salida, string Errores)> CrearEmpresa(string correo) => Ejecutar(
         "crear-empresa-inicial",
-        "--rfc", "WRK" + Guid.NewGuid().ToString("N")[..9],
+        "--rfc", RfcDePrueba.Moral(),
         "--razon-social", "EMPRESA DEL WORKER",
         "--regimen-fiscal", "601",
         "--codigo-postal", "64000",

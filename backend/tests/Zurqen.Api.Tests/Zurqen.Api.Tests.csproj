@@ -23,6 +23,7 @@
   <ItemGroup>
     <!-- La "app de autenticación" de las pruebas decodifica la clave Base32 igual que en las pruebas del Núcleo. -->
     <Compile Include="..\Zurqen.Nucleo.Tests\Soporte\Base32Prueba.cs" Link="Soporte\Base32Prueba.cs" />
+    <Compile Include="..\Zurqen.Nucleo.Tests\Soporte\RfcDePrueba.cs" Link="Soporte\RfcDePrueba.cs" />
   </ItemGroup>
 
 </Project>
