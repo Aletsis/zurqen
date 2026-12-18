@@ -6,9 +6,9 @@ almacenes, RRHH y más.
 Diseño, arquitectura, plan de sprints, PRD y SRS: [`docs/`](docs/README.md). Reglas para escribir código:
 [`CLAUDE.md`](CLAUDE.md).
 
-**Estado (diciembre de 2026)**: sprint 1, acceso seguro. Ya funcionan el inicio de sesión con segundo factor, los
-usuarios con varias funciones, los permisos por función y la bitácora, en navegador. Los módulos activables, las sucursales, Fiscal y
-Comercial llegan en el S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
+**Estado (diciembre de 2026)**: sprint 2, datos para facturar. Ya funcionan, en navegador, el acceso seguro (segundo factor,
+funciones, permisos y bitácora), los módulos activables, los catálogos del SAT y los datos fiscales y el logotipo de la
+empresa. Las sucursales, los certificados, las series y Comercial llegan en el resto del S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
 
 ## Contenido
 
@@ -22,8 +22,8 @@ Comercial llegan en el S2 ([calendario](docs/arquitectura-y-sprints.md#calendari
 
 | Carpeta | Contenido |
 | --- | --- |
-| `frontend/` | Interfaz React + TypeScript + Vite (web): `src/compartido/` (API, sesión, componentes) y `src/modulos/<modulo>/` |
-| `frontend/src/modulos/configuracion` | Pantallas de Configuración: usuarios, funciones y permisos, bitácora |
+| `frontend/` | Interfaz React + TypeScript + Vite (web): `src/compartido/` (API, sesión, consultas, formularios, catálogos, componentes) y `src/modulos/<modulo>/` |
+| `frontend/src/modulos/configuracion` | Pantallas de Configuración: empresa, usuarios, funciones y permisos, bitácora |
 | `frontend/src/pruebas` | Ayudas de Vitest compartidas (contexto, sesión, permisos) |
 | `frontend/herramientas/tipos-api` | Genera `src/compartido/api/esquema.ts` desde el OpenAPI del backend |
 | `frontend/src-tauri/` | Shell Tauri 2: Windows, macOS, Linux, Android, iOS |
@@ -121,14 +121,21 @@ Las llaves de Data Protection (cifran la cookie de sesión y los tokens de Ident
 El modo de instalación (RNF-SEG-06) va en `Zurqen:Instalacion`: `Dedicada` (un solo dueño y sus empresas, como la V1)
 o `Compartida` (SaaS). En desarrollo, si falta, es `Dedicada`.
 
+Los archivos de las empresas (hoy, el logotipo) van en la carpeta de `Zurqen:Archivos:Carpeta`, con una subcarpeta por
+empresa. En desarrollo es opcional: sin ella se usa `Zurqen/archivos` en la carpeta de datos del usuario
+(`~/Library/Application Support` en macOS, `~/.local/share` en Linux).
+
 ### Fuera de desarrollo
 
 La configuración llega por variables de entorno del servicio, legibles solo por su usuario
-(`ConnectionStrings__Zurqen`, `Zurqen__Llaves__Carpeta`, `Zurqen__Instalacion`). La API no arranca, y dice por qué, si:
+(`ConnectionStrings__Zurqen`, `Zurqen__Llaves__Carpeta`, `Zurqen__Archivos__Carpeta`, `Zurqen__Instalacion`). La API no arranca, y dice por qué, si:
 
 - falta `Zurqen:Llaves:Carpeta`: sin ella las llaves se perderían al reiniciar y se cerrarían todas las sesiones.
   La carpeta queda fuera del repositorio y solo la lee el usuario del servicio (`chmod 700`), porque en Linux las llaves
   se guardan sin cifrar;
+- falta `Zurqen:Archivos:Carpeta` o no es una ruta absoluta. El Worker tampoco arranca, y debe usar la misma carpeta que
+  la API. Va fuera del repositorio, solo la lee el usuario del servicio y se respalda junto con la base: la base solo
+  guarda el nombre de cada archivo;
 - la cadena de conexión usa `postgres` o `zurqen_owner`, o no dice el usuario: la aplicación solo se conecta con
   `zurqen_app`, que no puede saltarse el aislamiento entre empresas. El Worker hace la misma revisión del rol;
 - falta `Zurqen:Instalacion` o no es `Dedicada` ni `Compartida` (en cualquier entorno, si el valor no es ninguno de los
