@@ -26,11 +26,13 @@ public sealed class FabricaDeApi(
     int intentosPorMinuto = 10000,
     string? modoDeInstalacion = "Dedicada",
     bool conCandadoDeInstalacion = true,
-    bool conCarpetaDeArchivos = true)
+    bool conCarpetaDeArchivos = true,
+    bool conLlaveMaestra = true)
     : WebApplicationFactory<Program>
 {
     private readonly DirectoryInfo _llaves = Directory.CreateTempSubdirectory("zurqen-llaves-");
     private readonly DirectoryInfo _archivos = Directory.CreateTempSubdirectory("zurqen-archivos-");
+    private readonly DirectoryInfo _maestra = LlaveMaestraDePrueba.EnCarpeta();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -45,6 +47,11 @@ public sealed class FabricaDeApi(
         if (conCarpetaDeArchivos)
         {
             builder.UseSetting(SeguridadDelHost.ClaveCarpetaDeArchivos, _archivos.FullName);
+        }
+
+        if (conLlaveMaestra)
+        {
+            builder.UseSetting(LlaveMaestraDelHost.ClaveDeCarpeta, _maestra.FullName);
         }
 
         if (modoDeInstalacion is not null)
@@ -64,6 +71,7 @@ public sealed class FabricaDeApi(
         await base.DisposeAsync();
         _llaves.Delete(recursive: true);
         _archivos.Delete(recursive: true);
+        _maestra.Delete(recursive: true);
     }
 }
 
@@ -149,6 +157,16 @@ public sealed class HostApiTests(ZurqenApiFactory desarrollo) : IClassFixture<Zu
         var error = Assert.Throws<InvalidOperationException>(() => produccion.CreateClient());
 
         Assert.StartsWith("Falta Zurqen:Archivos:Carpeta:", error.Message);
+    }
+
+    [Fact]
+    public async Task Fuera_de_desarrollo_la_API_no_arranca_sin_llave_maestra()
+    {
+        await using var produccion = new FabricaDeApi("Production", conLlaveMaestra: false);
+
+        var error = Assert.Throws<InvalidOperationException>(() => produccion.CreateClient());
+
+        Assert.StartsWith("Falta Zurqen:LlaveMaestra:Carpeta:", error.Message);
     }
 
     [Fact]

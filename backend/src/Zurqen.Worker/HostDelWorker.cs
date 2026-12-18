@@ -16,6 +16,7 @@ public static class HostDelWorker
         builder.ExigirRolDeAplicacion();
         builder.ExigirModoDeInstalacion();
         builder.AgregarAlmacenDeArchivos();
+        builder.AgregarLlaveMaestra();
         builder.Services.AgregarModulos(builder.Configuration, Modulos());
 
         return builder.Build();

@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
@@ -36,6 +37,7 @@ public class ZurqenApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Zurqen", ConnectionString);
         builder.UseSetting(RegistroDeAutenticacion.ClaveDeLimitePorMinuto, "10000");
         builder.UseSetting(SeguridadDelHost.ClaveCarpetaDeArchivos, Archivos.FullName);
+        builder.UseSetting(LlaveMaestraDelHost.ClaveDeValor, LlaveMaestraDePrueba.Nueva());
     }
 
     /// <summary>Carpeta temporal de los archivos de las empresas.</summary>
@@ -46,6 +48,26 @@ public class ZurqenApiFactory : WebApplicationFactory<Program>
         await base.DisposeAsync();
         Archivos.Delete(recursive: true);
         GC.SuppressFinalize(this);
+    }
+}
+
+/// <summary>Llaves maestras desechables (S2, D5).</summary>
+internal static class LlaveMaestraDePrueba
+{
+    public static string Nueva() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+    /// <summary>Una carpeta temporal con la versión 1, como en el servidor: solo la lee su dueño.</summary>
+    public static DirectoryInfo EnCarpeta()
+    {
+        var carpeta = Directory.CreateTempSubdirectory("zurqen-maestra-");
+        var archivo = Path.Combine(carpeta.FullName, "1.llave");
+        File.WriteAllText(archivo, Nueva());
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(archivo, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        return carpeta;
     }
 }
 

@@ -1,7 +1,9 @@
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Aplicacion.Cifrado;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Infraestructura;
@@ -89,12 +91,40 @@ public sealed class HostDelWorkerTests
     [Fact]
     public void Fuera_de_desarrollo_arranca_con_zurqen_app()
     {
-        using var host = HostDelWorker.Construir(
-            ["--environment", "Production", "--ConnectionStrings:Zurqen=Host=db;Username=zurqen_app",
-                "--Zurqen:Instalacion=Compartida", $"--Zurqen:Archivos:Carpeta={Path.GetTempPath()}"]);
+        var maestra = Directory.CreateTempSubdirectory("zurqen-maestra-");
+        try
+        {
+            var archivo = Path.Combine(maestra.FullName, "1.llave");
+            File.WriteAllText(archivo, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(archivo, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
 
-        Assert.Equal(Environments.Production, host.Services.GetRequiredService<IHostEnvironment>().EnvironmentName);
-        Assert.Equal(ModoDeInstalacion.Compartida, host.Services.GetRequiredService<InstalacionConfigurada>().Modo);
+            using var host = HostDelWorker.Construir(
+                [.. ArgumentosDeProduccion, $"--Zurqen:LlaveMaestra:Carpeta={maestra.FullName}"]);
+
+            Assert.Equal(Environments.Production, host.Services.GetRequiredService<IHostEnvironment>().EnvironmentName);
+            Assert.Equal(ModoDeInstalacion.Compartida, host.Services.GetRequiredService<InstalacionConfigurada>().Modo);
+            Assert.Equal(1, host.Services.GetRequiredService<IProveedorLlaves>().VersionActual);
+        }
+        finally
+        {
+            maestra.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>Todo lo que pide el arranque, menos la llave maestra.</summary>
+    private static string[] ArgumentosDeProduccion =>
+        ["--environment", "Production", "--ConnectionStrings:Zurqen=Host=db;Username=zurqen_app",
+            "--Zurqen:Instalacion=Compartida", $"--Zurqen:Archivos:Carpeta={Path.GetTempPath()}"];
+
+    [Fact]
+    public void Fuera_de_desarrollo_no_arranca_sin_llave_maestra()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => HostDelWorker.Construir(ArgumentosDeProduccion));
+
+        Assert.StartsWith("Falta Zurqen:LlaveMaestra:Carpeta:", error.Message);
     }
 
     [Theory]
