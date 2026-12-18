@@ -163,7 +163,9 @@ Desde el Sprint 1 el Núcleo vive en `Modulos/Nucleo`, con sus tablas en el esqu
 
 **Bitácora (S1, PR 5; todo movimiento desde el PR 8):** cada caso de uso que cambia datos registra el movimiento con `IBitacora.Registrar` de `Zurqen.Nucleo.Contratos`, antes de guardar el cambio; quién, desde qué IP y cuándo salen del contexto de la petición. El registro se agrega al `NucleoDbContext`, así que en el Núcleo se guarda en la misma transacción que el cambio. Los datos de `antes` y `despues` que lleven secretos se pasan como tipos con nombre y esas propiedades se marcan con `[Secreto]`.
 
-**Pendiente para el S2:** el primer módulo con DbContext propio que registre en la bitácora (Fiscal, con el alta de CSD y e.firma) necesita que su cambio y el registro compartan transacción: el `NucleoDbContext` de la petición debe usar la conexión y la transacción del contexto de ese módulo (`Database.UseTransaction`), detrás de una unidad de trabajo común. Se diseña en ese PR, con una prueba de que una transacción revertida en Fiscal no deja registro.
+**Pendiente para el S2:** el CSD y la e.firma quedaron en el Núcleo, así que comparten su transacción. El primer módulo con DbContext propio que registre en la bitácora necesita que su cambio y el registro compartan transacción: el `NucleoDbContext` de la petición debe usar la conexión y la transacción del contexto de ese módulo (`Database.UseTransaction`), detrás de una unidad de trabajo común. Se diseña en ese PR, con una prueba de que una transacción revertida en ese módulo no deja registro.
+
+**Secretos en la base (S2, PR 5; RNF-SEG-03):** el CSD, la e.firma y sus contraseñas se guardan con `ICifradorDeSecretos` (`Zurqen.Compartido`): cada secreto se cifra con AES-256-GCM y su propia llave de datos, y esta se cifra con la llave maestra de `IProveedorLlaves`. La fila guarda la versión de la llave maestra. La llave maestra vive en archivos del servidor, fuera de la base y de sus respaldos: quien obtenga un respaldo de la base no puede abrir los certificados, y quien pierda la llave tiene que volver a subirlos.
 
 ## Convenciones técnicas
 

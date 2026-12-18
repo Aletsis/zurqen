@@ -275,6 +275,33 @@ Decisiones al implementarlo:
 - Pruebas de RNF-SEG-03: el cuerpo del multipart no aparece en registros, el DTO no tiene campos secretos, el texto
   guardado en la base no contiene el `.key` en claro.
 
+Decisiones al implementarlo:
+
+- **Dónde vive la llave maestra**: fuera de desarrollo, en la carpeta `Zurqen:LlaveMaestra:Carpeta`, un archivo por versión
+  (`1.llave`, `2.llave`…) con 32 bytes en base64. La versión más alta cifra lo nuevo; las anteriores siguen abriendo lo
+  suyo. La API y el Worker no arrancan si falta, si otro usuario del servidor puede leer el archivo o si la llave viene en la
+  configuración. En desarrollo va en `user-secrets` (`Zurqen:LlaveMaestra:Valor`); sin ella todo funciona menos subir
+  certificados.
+- **El cifrado es de la plataforma** (`ICifradorDeSecretos` en `Zurqen.Compartido`): lo usarán también las credenciales
+  del PAC (S3). Cada secreto se ata a su empresa y a su certificado, así que copiado a otra fila no se abre.
+- **El `.cer` no se cifra**: es público y viaja en cada CFDI. Se cifran el `.key`, tal como lo entregó el SAT, y la contraseña.
+- **CSD o e.firma**: se distinguen por el uso de la llave del certificado; solo la e.firma cifra datos o acuerda llaves.
+- **Emisor**: se reconoce por el nombre del SAT, sin comprobar la firma de su autoridad certificadora. Un certificado falso no
+  pasa del PAC ni del SAT, y así no hay que mantener los certificados raíz del SAT en ZURQEN.
+- **Lo que no es un certificado del SAT o una llave es 400 en su campo**, con todos los errores juntos. Lo que sí lo es pero no
+  sirve (otro tipo, otro RFC, vencido, contraseña incorrecta, llave de otro certificado) es 422.
+- **La petición no pasa de 48 KB**: así ASP.NET Core la mantiene en memoria y la llave nunca se escribe en un temporal del disco.
+- **Un certificado no se edita ni se borra**: `zurqen_app` solo puede cambiar la columna `activo`. Cambiar de llave maestra (volver
+  a cifrar lo guardado) necesitará su propio permiso y un comando; no está en el S2.
+- **Subir otra vez el mismo certificado** lo reemplaza: es como se recupera la empresa si se pierde la llave maestra.
+- **Si cambia el RFC de la empresa**, sus certificados no se desactivan: quedan como "de otro RFC" y la pantalla pide subir los
+  nuevos. Quien selle (S3) revisa que el CSD esté vigente y sea del RFC de la empresa.
+- **Avisos**: los días se cuentan en el centro de México. En el inicio los ve quien tiene `ConfigurarCertificados`, que es
+  quien puede cambiarlos.
+- **Bitácora**: `csd.registrado`, `csd.reemplazado`, `efirma.registrada` y `efirma.reemplazada`, con número, RFC y vigencia.
+- **Pendiente**: probar con los certificados de prueba que publica el SAT y con uno real en el servidor. Las pruebas usan
+  certificados hechos con la misma forma y una llave cifrada con openssl en el formato de las del SAT (PBES2 con 3DES).
+
 ### PR 6 · `feat/nucleo-folios` — RF-NUC-09
 
 - Conexión y transacción por solicitud compartidas entre DbContexts (D4); `IUnidadDeTrabajo` las confirma o revierte juntas.

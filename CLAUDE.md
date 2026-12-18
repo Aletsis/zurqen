@@ -94,8 +94,14 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Archivos por `IAlmacenArchivos` (`Zurqen.Compartido`, D6 del S2), siempre de la empresa activa; la tabla guarda la clave.
   Guarda el archivo nuevo antes de confirmar la transacción y borra el anterior después. El tipo se decide por el
   contenido, nunca por el nombre.
-- Reglas que dependen de varias filas (módulos y sus dependencias, al menos una sucursal activa): llama
-  `NucleoDbContext.BloquearEmpresaAsync` desde el repositorio antes de leerlas; el candado dura hasta guardar.
+- Reglas que dependen de varias filas (módulos y sus dependencias, al menos una sucursal activa, un certificado activo
+  por tipo): llama `NucleoDbContext.BloquearEmpresaAsync` desde el repositorio antes de leerlas; el candado dura hasta
+  guardar.
+- Secretos de las empresas (CSD, e.firma y sus contraseñas; después, los del PAC): siempre con `ICifradorDeSecretos`
+  (`Zurqen.Compartido`, D5 del S2) y un contexto que diga de qué empresa y de qué registro son. Nunca van en un DTO, en la
+  bitácora ni en registros, y el comando que los lleva no es un `record` (su `ToString` los escribiría).
+- El CSD y la e.firma viven en `nucleo.certificados`: uno activo por tipo, y solo cambia la columna `activo`. La e.firma es solo para
+  servicios del SAT, nunca para sellar. Quien los use revisa antes su vigencia y que sean del RFC de la empresa.
 - Listados con `SolicitudDePagina` / `Pagina<T>` (cursor opaco sobre el id).
 - Todo movimiento (RF-NUC-05): cada caso de uso que cambia datos llama `IBitacora.Registrar` (`Zurqen.Nucleo.Contratos`) antes de guardar el cambio, con
   `antes`/`despues`; las propiedades con secretos llevan `[Secreto]` y nunca van en tipos anónimos. La tabla
@@ -191,7 +197,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Secretos: nunca en el repositorio. En desarrollo, `dotnet user-secrets` (Api y Worker comparten el `UserSecretsId`
   `zurqen`); fuera de desarrollo, variables de entorno del servicio. Las llaves de Data Protection van en
   `Zurqen:Llaves:Carpeta` y los archivos de las empresas en `Zurqen:Archivos:Carpeta` (la misma para API y Worker), ambas
-  obligatorias fuera de Development. Los hosts no arrancan fuera de Development con
+  obligatorias fuera de Development. La llave maestra va en archivos de `Zurqen:LlaveMaestra:Carpeta` (`1.llave`, `2.llave`…, solo
+  para el usuario del servicio); en desarrollo, en `Zurqen:LlaveMaestra:Valor` con user-secrets. Los hosts no arrancan fuera de Development con
   `postgres` o `zurqen_owner` en la cadena ni sin `Zurqen:Instalacion` (`SeguridadDelHost` en `Zurqen.Compartido`).
 
 ## Git

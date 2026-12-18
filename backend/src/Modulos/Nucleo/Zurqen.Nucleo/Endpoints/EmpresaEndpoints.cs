@@ -69,7 +69,7 @@ internal static class EmpresaEndpoints
 
         g.MapPut("/logotipo", async (
                 IFormFile? archivo, IManejador<CambiarLogotipo, EmpresaDto> manejador, CancellationToken ct) =>
-            (await manejador.ManejarAsync(new CambiarLogotipo(await LeerAsync(archivo, ct)), ct)).AHttp(TypedResults.Ok))
+            (await manejador.ManejarAsync(new CambiarLogotipo(await archivo.LeerAsync(ct)), ct)).AHttp(TypedResults.Ok))
             .WithName("CambiarLogotipo")
             .WithSummary("Sube o reemplaza el logotipo de la empresa activa.")
             .WithDescription(
@@ -99,17 +99,5 @@ internal static class EmpresaEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
-    }
-
-    private static async Task<byte[]> LeerAsync(IFormFile? archivo, CancellationToken ct)
-    {
-        if (archivo is null)
-        {
-            return [];
-        }
-
-        using var memoria = new MemoryStream();
-        await archivo.CopyToAsync(memoria, ct);
-        return memoria.ToArray();
     }
 }

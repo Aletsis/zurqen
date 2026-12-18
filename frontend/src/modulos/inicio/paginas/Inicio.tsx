@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { API_URL } from '../../../compartido/api/cliente.ts'
 import type { components } from '../../../compartido/api/esquema.ts'
+import AvisoDeCertificados from '../../../compartido/certificados/AvisoDeCertificados.tsx'
 import { obtenerSalud } from '../api/salud.ts'
 
 type EstadoApi =
@@ -26,6 +27,7 @@ export default function Inicio() {
     <>
       <h1>Inicio</h1>
       <p className="subtitle">Cotización, facturación CFDI 4.0, control de impuestos y contabilidad en una sola plataforma.</p>
+      <AvisoDeCertificados />
       <div className="card">
         <strong>API:</strong> {API_URL} —{' '}
         {estado.tipo === 'cargando' && 'conectando…'}

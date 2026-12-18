@@ -6,6 +6,7 @@ using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
+using Zurqen.Nucleo.Aplicacion.Certificados;
 using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.Funciones;
 using Zurqen.Nucleo.Aplicacion.Instalacion;
@@ -23,6 +24,7 @@ using Zurqen.Nucleo.Endpoints.Consola;
 using Zurqen.Nucleo.Endpoints;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
 using Zurqen.Nucleo.Infraestructura.Bitacora;
+using Zurqen.Nucleo.Infraestructura.Certificados;
 using Zurqen.Nucleo.Infraestructura.Datos;
 using Zurqen.Nucleo.Infraestructura.Empresas;
 using Zurqen.Nucleo.Infraestructura.Funciones;
@@ -37,13 +39,13 @@ using Zurqen.Nucleo.Dominio.Permisos;
 
 namespace Zurqen.Nucleo;
 
-/// <summary>Núcleo: empresas, sucursales, series, multiempresa, usuarios, funciones, sesión, segundo factor, permisos y bitácora.</summary>
+/// <summary>Núcleo: empresas, sucursales, CSD y e.firma, series, multiempresa, usuarios, funciones, sesión, segundo factor, permisos y bitácora.</summary>
 public sealed class ModuloNucleo : IModulo
 {
     public ManifiestoDeModulo Manifiesto { get; } = new(
         "nucleo",
         "Núcleo",
-        "Empresas, sucursales, personas, funciones y permisos, sesión segura y bitácora.",
+        "Empresas, sucursales, CSD y e.firma, personas, funciones y permisos, sesión segura y bitácora.",
         EsBase: true,
         Dependencias: [],
         Permisos: DeclaracionesDelNucleo.Todas);
@@ -101,6 +103,11 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IManejador<CrearSucursal, SucursalDto>, CrearSucursalManejador>();
         servicios.AddScoped<IManejador<EditarSucursal, SucursalDto>, EditarSucursalManejador>();
         servicios.AddScoped<IManejador<CambiarEstadoDeSucursal, SucursalDto>, CambiarEstadoDeSucursalManejador>();
+
+        // RF-NUC-07 y RF-NUC-08: CSD y e.firma. ICifradorDeSecretos lo registra el host, con la llave maestra (S2, D5).
+        servicios.AddScoped<ICertificadosRepositorio, CertificadosRepositorioEf>();
+        servicios.AddScoped<IManejador<ObtenerCertificados, CertificadosDto>, ObtenerCertificadosManejador>();
+        servicios.AddScoped<IManejador<SubirCertificado, CertificadoDto>, SubirCertificadoManejador>();
 
         servicios.AddScoped<IUsuariosRepositorio, UsuariosRepositorioEf>();
         servicios.AddScoped<IMembresiasRepositorio, MembresiasRepositorioEf>();
@@ -172,5 +179,6 @@ public sealed class ModuloNucleo : IModulo
         rutas.MapearUsuarios();
         rutas.MapearEmpresa();
         rutas.MapearSucursales();
+        rutas.MapearCertificados();
     }
 }

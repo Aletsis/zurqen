@@ -2,8 +2,8 @@ namespace Zurqen.Nucleo.Dominio.Bitacora;
 
 /// <summary>
 /// Acciones que el Núcleo registra en la bitácora (RF-NUC-05): todo movimiento que cambia datos o la sesión. Las de
-/// otros módulos (CSD y e.firma en el S2, timbrado
-/// en el S3, cancelación y pago de impuestos en el S5) las define cada módulo con el mismo formato.
+/// otros módulos (timbrado en el S3, cancelación y pago de impuestos en el S5) las define cada módulo con el mismo
+/// formato.
 /// </summary>
 public static class AccionesDelNucleo
 {
@@ -71,6 +71,19 @@ public static class AccionesDelNucleo
     /// <summary>La sucursal dejó de operar; sus datos se conservan.</summary>
     public const string SucursalDesactivada = "sucursal.desactivada";
 
+    /// <summary>
+    /// La empresa subió su primer CSD (RF-NUC-07). Las cuatro acciones de certificados llevan su número, RFC y vigencia;
+    /// nunca la llave ni la contraseña.
+    /// </summary>
+    public const string CsdRegistrado = "csd.registrado";
+
+    public const string CsdReemplazado = "csd.reemplazado";
+
+    /// <summary>La empresa subió su primera e.firma (RF-NUC-08).</summary>
+    public const string EFirmaRegistrada = "efirma.registrada";
+
+    public const string EFirmaReemplazada = "efirma.reemplazada";
+
     /// <summary>Alta de una serie de folios (RF-NUC-04).</summary>
     public const string SerieCreada = "serie.creada";
 
@@ -88,6 +101,9 @@ public static class AccionesDelNucleo
     public const string EntidadEmpresa = "empresa";
 
     public const string EntidadSucursal = "sucursal";
+
+    /// <summary>Entidad de las acciones de CSD y e.firma.</summary>
+    public const string EntidadCertificado = "certificado";
 
     public const string EntidadSerie = "serie";
 

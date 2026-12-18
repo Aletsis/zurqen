@@ -2415,6 +2415,264 @@
         }
       }
     },
+    "/api/v1/nucleo/certificados": {
+      "get": {
+        "tags": [
+          "Certificados"
+        ],
+        "summary": "El CSD y la e.firma en uso, con su vigencia y los días que les quedan.",
+        "description": "Solo datos públicos: nunca regresa la llave privada ni la contraseña.",
+        "operationId": "ObtenerCertificados",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadosDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nucleo/certificados/csd": {
+      "post": {
+        "tags": [
+          "Certificados"
+        ],
+        "summary": "Sube o reemplaza el CSD de la empresa activa.",
+        "description": "multipart/form-data con el .cer en certificado, el .key en llave y su contraseña en contrasena (400 por campo si falta alguno o no es lo que dice ser). 422 si es del otro tipo, de otro RFC, no está vigente, la contraseña no abre la llave o la llave no corresponde. La llave y la contraseña se guardan cifradas. El anterior deja de usarse, pero se conserva. Queda en la bitácora.",
+        "operationId": "SubirCsd",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "certificado": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "llave": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "contrasena": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nucleo/certificados/efirma": {
+      "post": {
+        "tags": [
+          "Certificados"
+        ],
+        "summary": "Sube o reemplaza la e.firma de la empresa activa.",
+        "description": "multipart/form-data con el .cer en certificado, el .key en llave y su contraseña en contrasena (400 por campo si falta alguno o no es lo que dice ser). 422 si es del otro tipo, de otro RFC, no está vigente, la contraseña no abre la llave o la llave no corresponde. La llave y la contraseña se guardan cifradas. El anterior deja de usarse, pero se conserva. Queda en la bitácora.",
+        "operationId": "SubirEFirma",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "certificado": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "llave": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "contrasena": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificadoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/fiscal/catalogos/{catalogo}": {
       "get": {
         "tags": [
@@ -2695,6 +2953,73 @@
           "TipoRelacion"
         ]
       },
+      "CertificadoDto": {
+        "required": [
+          "numero",
+          "rfc",
+          "vigenteDesde",
+          "vigenteHasta",
+          "diasParaVencer",
+          "estado"
+        ],
+        "type": "object",
+        "properties": {
+          "numero": {
+            "type": "string"
+          },
+          "rfc": {
+            "type": "string"
+          },
+          "vigenteDesde": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vigenteHasta": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "diasParaVencer": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDeCertificado"
+          }
+        }
+      },
+      "CertificadosDto": {
+        "required": [
+          "csd",
+          "eFirma"
+        ],
+        "type": "object",
+        "properties": {
+          "csd": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CertificadoDto"
+              }
+            ]
+          },
+          "eFirma": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CertificadoDto"
+              }
+            ]
+          }
+        }
+      },
       "ClaveSat": {
         "required": [
           "clave",
@@ -2954,6 +3279,14 @@
             ]
           }
         }
+      },
+      "EstadoDeCertificado": {
+        "enum": [
+          "Vigente",
+          "PorVencer",
+          "Vencido",
+          "DeOtroRfc"
+        ]
       },
       "EstadoDeModulo": {
         "required": [
@@ -3969,6 +4302,9 @@
     },
     {
       "name": "Sucursales"
+    },
+    {
+      "name": "Certificados"
     },
     {
       "name": "Catálogos del SAT"

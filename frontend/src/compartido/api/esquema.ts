@@ -533,6 +533,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nucleo/certificados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * El CSD y la e.firma en uso, con su vigencia y los días que les quedan.
+         * @description Solo datos públicos: nunca regresa la llave privada ni la contraseña.
+         */
+        get: operations["ObtenerCertificados"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nucleo/certificados/csd": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sube o reemplaza el CSD de la empresa activa.
+         * @description multipart/form-data con el .cer en certificado, el .key en llave y su contraseña en contrasena (400 por campo si falta alguno o no es lo que dice ser). 422 si es del otro tipo, de otro RFC, no está vigente, la contraseña no abre la llave o la llave no corresponde. La llave y la contraseña se guardan cifradas. El anterior deja de usarse, pero se conserva. Queda en la bitácora.
+         */
+        post: operations["SubirCsd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nucleo/certificados/efirma": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sube o reemplaza la e.firma de la empresa activa.
+         * @description multipart/form-data con el .cer en certificado, el .key en llave y su contraseña en contrasena (400 por campo si falta alguno o no es lo que dice ser). 422 si es del otro tipo, de otro RFC, no está vigente, la contraseña no abre la llave o la llave no corresponde. La llave y la contraseña se guardan cifradas. El anterior deja de usarse, pero se conserva. Queda en la bitácora.
+         */
+        post: operations["SubirEFirma"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fiscal/catalogos/{catalogo}": {
         parameters: {
             query?: never;
@@ -587,6 +647,21 @@ export interface components {
         };
         /** @enum {unknown} */
         CatalogoSat: "RegimenFiscal" | "UsoCfdi" | "ClaveProdServ" | "ClaveUnidad" | "CodigoPostal" | "Estado" | "FormaPago" | "MetodoPago" | "Moneda" | "Impuesto" | "TipoFactor" | "TasaOCuota" | "ObjetoImp" | "TipoDeComprobante" | "Exportacion" | "TipoRelacion";
+        CertificadoDto: {
+            numero: string;
+            rfc: string;
+            /** Format: date-time */
+            vigenteDesde: string;
+            /** Format: date-time */
+            vigenteHasta: string;
+            /** Format: int32 */
+            diasParaVencer: number | string;
+            estado: components["schemas"]["EstadoDeCertificado"];
+        };
+        CertificadosDto: {
+            csd: null | components["schemas"]["CertificadoDto"];
+            eFirma: null | components["schemas"]["CertificadoDto"];
+        };
         ClaveSat: {
             clave: string;
             descripcion: string;
@@ -642,6 +717,8 @@ export interface components {
             codigoPostal: string;
             logotipo: null | components["schemas"]["LogotipoDto"];
         };
+        /** @enum {unknown} */
+        EstadoDeCertificado: "Vigente" | "PorVencer" | "Vencido" | "DeOtroRfc";
         EstadoDeModulo: {
             activo: null | boolean;
         };
@@ -2854,6 +2931,194 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ObtenerCertificados: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificadosDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubirCsd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    certificado?: components["schemas"]["IFormFile"];
+                } & {
+                    llave?: components["schemas"]["IFormFile"];
+                } & {
+                    contrasena?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificadoDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubirEFirma: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    certificado?: components["schemas"]["IFormFile"];
+                } & {
+                    llave?: components["schemas"]["IFormFile"];
+                } & {
+                    contrasena?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificadoDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Bitacora;
+using Zurqen.Nucleo.Dominio.Certificados;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Instalacion;
@@ -24,6 +25,8 @@ public sealed class NucleoDbContext(DbContextOptions<NucleoDbContext> options) :
 
     public DbSet<Sucursal> Sucursales => Set<Sucursal>();
 
+    public DbSet<Certificado> Certificados => Set<Certificado>();
+
     public DbSet<Serie> Series => Set<Serie>();
 
     public DbSet<Usuario> Usuarios => Set<Usuario>();
@@ -45,7 +48,7 @@ public sealed class NucleoDbContext(DbContextOptions<NucleoDbContext> options) :
 
     /// <summary>
     /// Bloquea la fila de la empresa activa hasta guardar (o hasta liberar el contexto), para las reglas que dependen de
-    /// varias filas: módulos con sus dependencias, al menos una sucursal activa. Lee esas filas después de llamarlo.
+    /// varias filas: módulos con sus dependencias, al menos una sucursal activa, un certificado activo por tipo. Lee esas filas después de llamarlo.
     /// </summary>
     internal async Task BloquearEmpresaAsync(CancellationToken ct)
     {
