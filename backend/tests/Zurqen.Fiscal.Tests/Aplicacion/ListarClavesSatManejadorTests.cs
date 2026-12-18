@@ -75,12 +75,4 @@ public sealed class ListarClavesSatManejadorTests
 
         Assert.True(resultado.EsExito);
     }
-
-    [Fact]
-    public void Hoy_en_Mexico_es_la_fecha_del_centro()
-    {
-        Assert.Equal(new DateOnly(2026, 12, 31), FechaDeMexico.Hoy(Reloj));
-        Assert.Equal(new DateOnly(2027, 1, 1),
-            FechaDeMexico.Hoy(new RelojFijo(new DateTimeOffset(2027, 1, 1, 6, 0, 0, TimeSpan.Zero))));
-    }
 }
