@@ -8,6 +8,7 @@ import Certificados from './Certificados.tsx'
 import Empresa from './Empresa.tsx'
 import FuncionesYPermisos from './FuncionesYPermisos.tsx'
 import Modulos from './Modulos.tsx'
+import Series from './Series.tsx'
 import Sucursales from './Sucursales.tsx'
 import Usuarios from './Usuarios.tsx'
 
@@ -19,7 +20,6 @@ type Seccion = {
   pagina: ComponentType
 }
 
-/** Secciones disponibles; series de folios llega después. */
 const SECCIONES: readonly Seccion[] = [
   {
     ruta: 'empresa',
@@ -34,6 +34,13 @@ const SECCIONES: readonly Seccion[] = [
     descripcion: 'Desde dónde opera la empresa y el código postal de expedición de cada lugar.',
     permisos: ['ConfigurarEmpresa'],
     pagina: Sucursales,
+  },
+  {
+    ruta: 'series',
+    nombre: 'Series de folios',
+    descripcion: 'Cómo se numeran las cotizaciones, facturas, notas de crédito y pagos de cada sucursal.',
+    permisos: ['AdministrarSeries'],
+    pagina: Series,
   },
   {
     ruta: 'certificados',
@@ -94,9 +101,6 @@ function Secciones() {
             <p>{s.descripcion}</p>
           </li>
         ))}
-        <li className="card pendiente">
-          Series de folios llega en el S2.
-        </li>
       </ul>
     </>
   )

@@ -143,8 +143,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Series de la empresa activa, activas o no, en orden de alta; de una sucursal si se indica. */
         get: operations["ListarSeries"];
         put?: never;
+        /**
+         * Da de alta una serie en una sucursal; empieza en el folio 1.
+         * @description El prefijo se guarda en mayúsculas y es único en la empresa por tipo de documento (409). La primera activa de su tipo en la sucursal queda como predeterminada. Se niega si la sucursal está desactivada (422). Queda en la bitácora.
+         */
         post: operations["CrearSerie"];
         delete?: never;
         options?: never;
@@ -159,9 +164,74 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Una serie de la empresa activa. */
         get: operations["ObtenerSerie"];
-        put?: never;
+        /**
+         * Cambia el prefijo de una serie sin folios tomados.
+         * @description Con las mismas reglas del alta. Si ya se tomó un folio, se niega (422). Si cambia, queda en la bitácora.
+         */
+        put: operations["EditarSerie"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nucleo/series/{id}/predeterminada": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * La hace predeterminada para su tipo de documento en su sucursal; la anterior deja de serlo.
+         * @description Se niega si está desactivada (422). Si cambia, queda en la bitácora.
+         */
+        post: operations["ElegirSeriePredeterminada"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nucleo/series/{id}/desactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Desactiva una serie: deja de dar folios y conserva los que ya dio.
+         * @description Se niega si es la predeterminada y hay otra activa de su tipo en la sucursal (422). Si cambia, queda en la bitácora.
+         */
+        post: operations["DesactivarSerie"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nucleo/series/{id}/activar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vuelve a activar una serie, que sigue en el folio donde se quedó.
+         * @description Si la sucursal no tiene otra activa de su tipo, queda como predeterminada. Si cambia, queda en la bitácora.
+         */
+        post: operations["ActivarSerie"];
         delete?: never;
         options?: never;
         head?: never;
@@ -640,6 +710,9 @@ export interface components {
         CambiarPermisos: {
             funciones: null | components["schemas"]["PermisosDeFuncion"][];
         };
+        CambiosDeSerie: {
+            prefijo: null | string;
+        };
         CambiosDeSucursal: {
             clave: null | string;
             nombre: null | string;
@@ -680,8 +753,10 @@ export interface components {
             contrasenaTemporal: string;
         };
         CrearSerie: {
+            /** Format: uuid */
+            sucursalId: string;
             tipoDocumento: components["schemas"]["TipoDocumento"];
-            prefijo: string;
+            prefijo: null | string;
         };
         CrearSucursal: {
             clave: null | string;
@@ -886,10 +961,14 @@ export interface components {
         SerieDto: {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            sucursalId: string;
             tipoDocumento: components["schemas"]["TipoDocumento"];
             prefijo: string;
             /** Format: int64 */
             siguienteFolio: number | string;
+            activa: boolean;
+            predeterminada: boolean;
         };
         SesionDto: {
             usuario: components["schemas"]["UsuarioDeSesionDto"];
@@ -1433,6 +1512,7 @@ export interface operations {
     ListarSeries: {
         parameters: {
             query?: {
+                sucursalId?: string;
                 cursor?: string;
                 limite?: number | string;
             };
@@ -1538,9 +1618,263 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     ObtenerSerie: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerieDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EditarSerie: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambiosDeSerie"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerieDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ElegirSeriePredeterminada: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerieDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DesactivarSerie: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerieDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ActivarSerie: {
         parameters: {
             query?: never;
             header?: never;

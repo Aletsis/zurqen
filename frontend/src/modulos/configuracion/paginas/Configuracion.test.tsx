@@ -11,7 +11,9 @@ import {
   listarBitacora,
   listarFuncionesAsignables,
   listarModulos,
+  listarSeries,
   listarSucursales,
+  listarTodasLasSucursales,
   listarUsuarios,
   obtenerEmpresa,
   obtenerFiltrosDeBitacora,
@@ -30,6 +32,13 @@ vi.mock('../api.ts', () => ({
   cambiarModulo: vi.fn(),
   obtenerEmpresa: vi.fn(),
   listarSucursales: vi.fn(),
+  listarTodasLasSucursales: vi.fn(),
+  listarSeries: vi.fn(),
+  crearSerie: vi.fn(),
+  cambiarPrefijoDeSerie: vi.fn(),
+  elegirSeriePredeterminada: vi.fn(),
+  desactivarSerie: vi.fn(),
+  activarSerie: vi.fn(),
 }))
 
 vi.mock('../../../compartido/certificados/api.ts', () => ({
@@ -58,23 +67,25 @@ describe('Configuracion', () => {
     vi.mocked(obtenerEmpresa).mockReset().mockRejectedValue(new ApiError(403, 'No tienes permiso.'))
     vi.mocked(obtenerCertificados).mockReset().mockResolvedValue({ csd: null, eFirma: null })
     vi.mocked(listarSucursales).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
+    vi.mocked(listarTodasLasSucursales).mockReset().mockResolvedValue([])
+    vi.mocked(listarSeries).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
     vi.mocked(listarModulos).mockReset().mockResolvedValue(modulosDePrueba())
   })
 
-  it('a Dirección le muestra Empresa, Sucursales, CSD y e.firma, Usuarios, Funciones y permisos, Módulos, Bitácora y lo que llega después', () => {
+  it('a Dirección le muestra Empresa, Sucursales, Series de folios, CSD y e.firma, Usuarios, Funciones y permisos, Módulos y Bitácora', () => {
     renderEn('/configuracion')
 
     expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
     expect(screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
       ['Empresa', '/configuracion/empresa'],
       ['Sucursales', '/configuracion/sucursales'],
+      ['Series de folios', '/configuracion/series'],
       ['CSD y e.firma', '/configuracion/certificados'],
       ['Usuarios', '/configuracion/usuarios'],
       ['Funciones y permisos', '/configuracion/permisos'],
       ['Módulos', '/configuracion/modulos'],
       ['Bitácora', '/configuracion/bitacora'],
     ])
-    expect(screen.getByText('Series de folios llega en el S2.')).toBeInTheDocument()
   })
 
   it('con solo AdministrarUsuarios muestra solo Usuarios', () => {
@@ -200,6 +211,22 @@ describe('Configuracion', () => {
 
     expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
     expect(listarSucursales).not.toHaveBeenCalled()
+  })
+
+  it('con AdministrarSeries muestra y abre Series de folios (RF-NUC-09)', async () => {
+    renderEn('/configuracion', conSesion({ permisos: ['AdministrarSeries'] }))
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Series de folios'])
+    fireEvent.click(screen.getByRole('link', { name: 'Series de folios' }))
+
+    expect(await screen.findByRole('heading', { name: 'Series de folios' })).toBeInTheDocument()
+    expect(listarSeries).toHaveBeenCalled()
+  })
+
+  it('sin AdministrarSeries, ir directo a Series regresa a Configuración', () => {
+    renderEn('/configuracion/series', conSesion({ permisos: ['ConfigurarEmpresa'] }))
+
+    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
+    expect(listarSeries).not.toHaveBeenCalled()
   })
 
   it('con ConfigurarCertificados muestra y abre CSD y e.firma (RF-NUC-07)', async () => {

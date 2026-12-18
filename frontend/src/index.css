@@ -357,10 +357,6 @@ h1 {
   color: var(--text-muted);
 }
 
-.secciones .pendiente {
-  color: var(--text-muted);
-}
-
 .selector-de-funcion {
   max-width: 24rem;
   margin-bottom: 1rem;

@@ -3,23 +3,31 @@ import { modulosDePrueba } from '../../pruebas/modulos.ts'
 import { FUNCIONES, matrizDePrueba } from '../../pruebas/permisos.ts'
 import {
   type PermisosDeFuncion,
+  type Serie,
   type Sucursal,
   type UsuarioDeEmpresa,
+  activarSerie,
   activarSucursal,
   cambiarDatosFiscales,
   cambiarNumeroDeEmpleadoObligatorio,
   cambiarModulo,
   cambiarPermisos,
+  cambiarPrefijoDeSerie,
+  crearSerie,
   crearSucursal,
   crearUsuario,
+  desactivarSerie,
   desactivarSucursal,
   desactivarUsuario,
   editarSucursal,
   editarUsuario,
+  elegirSeriePredeterminada,
   listarBitacora,
   listarFuncionesAsignables,
   listarModulos,
+  listarSeries,
   listarSucursales,
+  listarTodasLasSucursales,
   listarUsuarios,
   obtenerEmpresa,
   obtenerFiltrosDeBitacora,
@@ -335,5 +343,69 @@ describe('API de sucursales (RF-NUC-14)', () => {
     await expect(llamar('s1')).resolves.toEqual(sucursal)
     expect(peticion().method).toBe('POST')
     expect(new URL(peticion().url).pathname).toBe(`${RUTA}/s1/${accion}`)
+  })
+})
+
+describe('API de series (RF-NUC-09)', () => {
+  const serie: Serie = {
+    id: 'f1',
+    sucursalId: 's1',
+    tipoDocumento: 'Factura',
+    prefijo: 'A',
+    siguienteFolio: 1,
+    activa: true,
+    predeterminada: true,
+  }
+  const RUTA = '/api/v1/nucleo/series'
+
+  beforeEach(() => {
+    fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(serie))
+  })
+
+  it('lista por páginas y por sucursal', async () => {
+    const pagina = { elementos: [serie], siguienteCursor: null }
+    fetch.mockImplementation(async () => Response.json(pagina))
+
+    await expect(listarSeries('s1', 'c1')).resolves.toEqual(pagina)
+    await listarSeries()
+
+    const urls = fetch.mock.calls.map(([p]) => new URL((p as Request).url))
+    expect(urls.map((u) => u.pathname + u.search)).toEqual([`${RUTA}?sucursalId=s1&cursor=c1`, RUTA])
+  })
+
+  it('agrega con los datos capturados', async () => {
+    const datos = { sucursalId: 's1', tipoDocumento: 'Factura', prefijo: 'a' } as const
+
+    await expect(crearSerie(datos)).resolves.toEqual(serie)
+    expect(peticion().method).toBe('POST')
+    expect(new URL(peticion().url).pathname).toBe(RUTA)
+    expect(await peticion().json()).toEqual(datos)
+  })
+
+  it('cambia solo el prefijo', async () => {
+    await expect(cambiarPrefijoDeSerie('f1', 'b')).resolves.toEqual(serie)
+    expect(peticion().method).toBe('PUT')
+    expect(new URL(peticion().url).pathname).toBe(`${RUTA}/f1`)
+    expect(await peticion().json()).toEqual({ prefijo: 'b' })
+  })
+
+  it.each([
+    ['predeterminada', elegirSeriePredeterminada],
+    ['desactivar', desactivarSerie],
+    ['activar', activarSerie],
+  ])('%s usa su propia ruta', async (accion, llamar) => {
+    await expect(llamar('f1')).resolves.toEqual(serie)
+    expect(peticion().method).toBe('POST')
+    expect(new URL(peticion().url).pathname).toBe(`${RUTA}/f1/${accion}`)
+  })
+
+  it('junta todas las páginas de sucursales para elegir una', async () => {
+    const [a, b] = ['s1', 's2'].map((id) => ({ id, clave: id, nombre: id, codigoPostal: '64000', activa: true }))
+    fetch
+      .mockResolvedValueOnce(Response.json({ elementos: [a], siguienteCursor: 'c2' }))
+      .mockResolvedValueOnce(Response.json({ elementos: [b], siguienteCursor: null }))
+
+    await expect(listarTodasLasSucursales()).resolves.toEqual([a, b])
+    expect(fetch.mock.calls.map(([p]) => new URL((p as Request).url).search)).toEqual(['', '?cursor=c2'])
   })
 })
