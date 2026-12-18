@@ -8,7 +8,7 @@ public static class DeclaracionesFiscales
 {
     public const string Grupo = "Fiscal";
 
-    public static readonly IReadOnlyList<DeclaracionDePermiso> Todas =
+    public static IReadOnlyList<DeclaracionDePermiso> Todas =>
     [
         new(Permiso.De(PermisoFiscal.VerCatalogosSat), Grupo, "Consultar los catálogos del SAT",
             "Buscar regímenes, usos del CFDI, claves de productos y unidades, códigos postales y demás catálogos.",

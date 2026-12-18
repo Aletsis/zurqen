@@ -25,7 +25,7 @@ internal static class DefinicionesDeCatalogos
 {
     private const string Descripcion = "descripcion";
 
-    public static readonly IReadOnlyList<DefinicionDeCatalogo> Todas =
+    public static IReadOnlyList<DefinicionDeCatalogo> Todas =>
     [
         Simple(CatalogoSat.RegimenFiscal, "c_RegimenFiscal", 3, f => new()
         {
