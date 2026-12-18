@@ -60,6 +60,17 @@ public static class AccionesDelNucleo
     /// </summary>
     public const string LogotipoCambiado = "empresa.logotipo-cambiado";
 
+    /// <summary>Alta de una sucursal (RF-NUC-14). La "Matriz" va en <see cref="EmpresaCreada"/>.</summary>
+    public const string SucursalCreada = "sucursal.creada";
+
+    /// <summary>Cambió la clave, el nombre o el código postal de expedición de la sucursal.</summary>
+    public const string SucursalEditada = "sucursal.editada";
+
+    public const string SucursalActivada = "sucursal.activada";
+
+    /// <summary>La sucursal dejó de operar; sus datos se conservan.</summary>
+    public const string SucursalDesactivada = "sucursal.desactivada";
+
     /// <summary>Alta de una serie de folios (RF-NUC-04).</summary>
     public const string SerieCreada = "serie.creada";
 
@@ -75,6 +86,8 @@ public static class AccionesDelNucleo
     public const string EntidadUsuario = "usuario";
 
     public const string EntidadEmpresa = "empresa";
+
+    public const string EntidadSucursal = "sucursal";
 
     public const string EntidadSerie = "serie";
 

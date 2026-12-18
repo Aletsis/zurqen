@@ -120,3 +120,25 @@ export const listarModulos = (signal?: AbortSignal): Promise<Modulo[]> =>
  */
 export const cambiarModulo = (clave: string, activo: boolean): Promise<Modulo[]> =>
   exigir(api.PUT('/api/v1/nucleo/modulos/{clave}', { params: { path: { clave } }, body: { activo } }))
+
+export type Sucursal = components['schemas']['SucursalDto']
+export type PaginaDeSucursales = components['schemas']['PaginaOfSucursalDto']
+/** Lo que se captura de una sucursal; el servidor valida y pasa la clave a mayúsculas. */
+export type DatosDeSucursal = { clave: string; nombre: string; codigoPostal: string }
+
+/** Sucursales de la empresa activa, activas o no, en orden de alta (RF-NUC-14); exige ConfigurarEmpresa. */
+export const listarSucursales = (cursor?: string, signal?: AbortSignal): Promise<PaginaDeSucursales> =>
+  exigir(api.GET('/api/v1/nucleo/sucursales', { params: { query: { cursor } }, signal }))
+
+export const crearSucursal = (datos: DatosDeSucursal): Promise<Sucursal> =>
+  exigir(api.POST('/api/v1/nucleo/sucursales', { body: datos }))
+
+export const editarSucursal = (id: string, datos: DatosDeSucursal): Promise<Sucursal> =>
+  exigir(api.PUT('/api/v1/nucleo/sucursales/{id}', { params: { path: { id } }, body: datos }))
+
+/** El servidor la niega si es la única activa (422). */
+export const desactivarSucursal = (id: string): Promise<Sucursal> =>
+  exigir(api.POST('/api/v1/nucleo/sucursales/{id}/desactivar', { params: { path: { id } } }))
+
+export const activarSucursal = (id: string): Promise<Sucursal> =>
+  exigir(api.POST('/api/v1/nucleo/sucursales/{id}/activar', { params: { path: { id } } }))

@@ -12,14 +12,8 @@ public sealed class ModulosDeEmpresaRepositorioEf(NucleoDbContext db) : IModulos
 
     public async Task<IReadOnlyList<ModuloDeEmpresa>> ListarParaCambiarAsync(CancellationToken ct)
     {
-        if (db.Database.CurrentTransaction is null)
-        {
-            await db.Database.BeginTransactionAsync(ct);
-        }
-
         // La fila de la empresa es el candado: también cubre los módulos que aún no tienen fila.
-        await db.Database.ExecuteSqlAsync(
-            $"SELECT 1 FROM nucleo.empresas WHERE id = public.app_empresa_actual() FOR UPDATE", ct);
+        await db.BloquearEmpresaAsync(ct);
         return await db.ModulosDeEmpresa.ToListAsync(ct);
     }
 

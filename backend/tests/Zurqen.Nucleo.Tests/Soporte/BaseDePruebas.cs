@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Dominio.Funciones;
+using Zurqen.Nucleo.Dominio.Sucursales;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
 using Zurqen.Nucleo.Infraestructura.Datos;
@@ -54,8 +55,8 @@ internal static class BaseDePruebas
     }
 
     /// <summary>
-    /// Da de alta una empresa nueva, con sus funciones de sistema, dentro de su propio contexto (RLS exige que sea la
-    /// activa).
+    /// Da de alta una empresa nueva, con sus funciones de sistema y su Matriz, dentro de su propio contexto (RLS exige que
+    /// sea la activa).
     /// </summary>
     public static async Task<Guid> CrearEmpresa()
     {
@@ -63,6 +64,7 @@ internal static class BaseDePruebas
         await using var db = Contexto(empresa.Id);
         db.Empresas.Add(empresa);
         db.Funciones.AddRange(Funcion.DeSistema());
+        db.Sucursales.Add(Sucursal.Matriz(empresa));
         await db.SaveChangesAsync();
         return empresa.Id;
     }

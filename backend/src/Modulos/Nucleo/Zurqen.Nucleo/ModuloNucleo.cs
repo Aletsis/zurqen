@@ -14,9 +14,11 @@ using Zurqen.Nucleo.Aplicacion.Permisos;
 using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Series;
 using Zurqen.Nucleo.Aplicacion.Sesion;
+using Zurqen.Nucleo.Aplicacion.Sucursales;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Contratos.Bitacora;
 using Zurqen.Nucleo.Contratos.Modulos;
+using Zurqen.Nucleo.Contratos.Sucursales;
 using Zurqen.Nucleo.Endpoints.Consola;
 using Zurqen.Nucleo.Endpoints;
 using Zurqen.Nucleo.Infraestructura.Autenticacion;
@@ -28,19 +30,20 @@ using Zurqen.Nucleo.Infraestructura.Instalacion;
 using Zurqen.Nucleo.Infraestructura.Modulos;
 using Zurqen.Nucleo.Infraestructura.Permisos;
 using Zurqen.Nucleo.Infraestructura.Series;
+using Zurqen.Nucleo.Infraestructura.Sucursales;
 using Zurqen.Nucleo.Infraestructura.Usuarios;
 using Zurqen.Nucleo.Dominio.Modulos;
 using Zurqen.Nucleo.Dominio.Permisos;
 
 namespace Zurqen.Nucleo;
 
-/// <summary>Núcleo: empresas, series, multiempresa, usuarios, funciones, sesión, segundo factor, permisos y bitácora.</summary>
+/// <summary>Núcleo: empresas, sucursales, series, multiempresa, usuarios, funciones, sesión, segundo factor, permisos y bitácora.</summary>
 public sealed class ModuloNucleo : IModulo
 {
     public ManifiestoDeModulo Manifiesto { get; } = new(
         "nucleo",
         "Núcleo",
-        "Empresas, personas, funciones y permisos, sesión segura y bitácora.",
+        "Empresas, sucursales, personas, funciones y permisos, sesión segura y bitácora.",
         EsBase: true,
         Dependencias: [],
         Permisos: DeclaracionesDelNucleo.Todas);
@@ -90,6 +93,15 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IManejador<CambiarDatosFiscales, EmpresaDto>, CambiarDatosFiscalesManejador>();
         servicios.AddScoped<IManejador<CambiarLogotipo, EmpresaDto>, CambiarLogotipoManejador>();
         servicios.AddScoped<IManejador<ObtenerLogotipo, ImagenDeLogotipo>, ObtenerLogotipoManejador>();
+
+        // RF-NUC-14: sucursales y su código postal de expedición.
+        servicios.AddScoped<ISucursalesRepositorio, SucursalesRepositorioEf>();
+        servicios.AddScoped<IConsultaSucursales, ConsultaSucursales>();
+        servicios.AddScoped<IManejador<ListarSucursales, Pagina<SucursalDto>>, ListarSucursalesManejador>();
+        servicios.AddScoped<IManejador<CrearSucursal, SucursalDto>, CrearSucursalManejador>();
+        servicios.AddScoped<IManejador<EditarSucursal, SucursalDto>, EditarSucursalManejador>();
+        servicios.AddScoped<IManejador<CambiarEstadoDeSucursal, SucursalDto>, CambiarEstadoDeSucursalManejador>();
+
         servicios.AddScoped<IUsuariosRepositorio, UsuariosRepositorioEf>();
         servicios.AddScoped<IMembresiasRepositorio, MembresiasRepositorioEf>();
         servicios.AddScoped<IFuncionesRepositorio, FuncionesRepositorioEf>();
@@ -159,5 +171,6 @@ public sealed class ModuloNucleo : IModulo
         rutas.MapearModulos();
         rutas.MapearUsuarios();
         rutas.MapearEmpresa();
+        rutas.MapearSucursales();
     }
 }

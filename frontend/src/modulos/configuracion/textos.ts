@@ -2,7 +2,7 @@
 export const CONFIGURACION = {
   ruta: '/configuracion',
   nombre: 'Configuración',
-  descripcion: 'Datos fiscales de la empresa, usuarios y funciones, series de folios, CSD, e.firma y logotipo.',
+  descripcion: 'Datos fiscales de la empresa, sucursales, usuarios y funciones, series de folios, CSD, e.firma y logotipo.',
   sprints: 'S1 y S2',
 } as const
 
@@ -32,6 +32,10 @@ export const ACCIONES_DE_BITACORA: Readonly<Record<string, string>> = {
   'empresa.ajustes-cambiados': 'Ajustes de la empresa cambiados',
   'empresa.datos-fiscales-cambiados': 'Datos fiscales cambiados',
   'empresa.logotipo-cambiado': 'Logotipo cambiado',
+  'sucursal.creada': 'Sucursal agregada',
+  'sucursal.editada': 'Datos de la sucursal cambiados',
+  'sucursal.activada': 'Sucursal activada',
+  'sucursal.desactivada': 'Sucursal desactivada',
   'serie.creada': 'Serie de folios creada',
   'modulo.activado': 'Módulo activado',
   'modulo.desactivado': 'Módulo desactivado',

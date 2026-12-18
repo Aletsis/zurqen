@@ -7,6 +7,7 @@ import Bitacora from './Bitacora.tsx'
 import Empresa from './Empresa.tsx'
 import FuncionesYPermisos from './FuncionesYPermisos.tsx'
 import Modulos from './Modulos.tsx'
+import Sucursales from './Sucursales.tsx'
 import Usuarios from './Usuarios.tsx'
 
 type Seccion = {
@@ -17,7 +18,7 @@ type Seccion = {
   pagina: ComponentType
 }
 
-/** Secciones disponibles; sucursales, series, CSD y e.firma llegan después. */
+/** Secciones disponibles; series, CSD y e.firma llegan después. */
 const SECCIONES: readonly Seccion[] = [
   {
     ruta: 'empresa',
@@ -25,6 +26,13 @@ const SECCIONES: readonly Seccion[] = [
     descripcion: 'Datos fiscales como en la constancia, logotipo y ajustes de la empresa.',
     permisos: ['ConfigurarEmpresa'],
     pagina: Empresa,
+  },
+  {
+    ruta: 'sucursales',
+    nombre: 'Sucursales',
+    descripcion: 'Desde dónde opera la empresa y el código postal de expedición de cada lugar.',
+    permisos: ['ConfigurarEmpresa'],
+    pagina: Sucursales,
   },
   {
     ruta: 'usuarios',
@@ -79,7 +87,7 @@ function Secciones() {
           </li>
         ))}
         <li className="card pendiente">
-          Sucursales, series de folios, CSD y e.firma llegan en el S2.
+          Series de folios, CSD y e.firma llegan en el S2.
         </li>
       </ul>
     </>

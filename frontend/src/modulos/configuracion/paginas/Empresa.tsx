@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { ApiError, mensajeDeError } from '../../../compartido/api/errores.ts'
 import SelectorDeCatalogo from '../../../compartido/catalogos/SelectorDeCatalogo.tsx'
-import { buscarClaveSat } from '../../../compartido/catalogos/api.ts'
+import { useEstadoDelCodigoPostal } from '../../../compartido/catalogos/useEstadoDelCodigoPostal.ts'
 import Campo from '../../../compartido/formularios/Campo.tsx'
 import { mostrarErrores } from '../../../compartido/formularios/errores.ts'
 import { useSesion } from '../../../compartido/sesion/contexto.ts'
@@ -26,18 +26,6 @@ const datosDe = ({ rfc, razonSocial, regimenFiscal, codigoPostal }: DatosDeEmpre
   regimenFiscal,
   codigoPostal,
 })
-
-/** El estado del código postal, para confirmar que es el correcto; el servidor lo valida al guardar. */
-function useEstadoDelCodigoPostal(codigoPostal: string): string | undefined {
-  const { data } = useQuery({
-    queryKey: ['catalogo', 'CodigoPostal', codigoPostal],
-    queryFn: ({ signal }) => buscarClaveSat('CodigoPostal', codigoPostal, signal),
-    enabled: /^\d{5}$/.test(codigoPostal),
-    staleTime: Infinity,
-  })
-  if (data === undefined) return undefined
-  return data?.descripcion ?? 'No está vigente en el catálogo del SAT.'
-}
 
 /** RF-NUC-06: los datos como están en la constancia de situación fiscal. */
 function DatosFiscalesDeLaEmpresa({ empresa }: { empresa: DatosDeEmpresa }) {

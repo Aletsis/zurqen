@@ -12,6 +12,7 @@ public sealed class CrearEmpresaInicialManejadorTests
     private readonly EmpresasEnMemoria empresas = new();
     private readonly UsuariosEnMemoria usuarios = new();
     private readonly MembresiasEnMemoria membresias = new();
+    private readonly SucursalesEnMemoria sucursales = new();
     private readonly UnidadDeTrabajoFalsa unidad = new();
     private readonly BitacoraEnMemoria bitacora;
 
@@ -21,7 +22,7 @@ public sealed class CrearEmpresaInicialManejadorTests
         new("abc010101ab1", "ABC SA DE CV", "601", "64000", correo, "Ana", "López", "Paz");
 
     private CrearEmpresaInicialManejador Manejador(UnidadDeTrabajoFalsa? otra = null) =>
-        new(empresas, usuarios, membresias, membresias.Funciones, empresas, new ContrasenasFalsas(), new GeneradorFijo(), bitacora, otra ?? unidad);
+        new(empresas, usuarios, membresias, membresias.Funciones, sucursales, empresas, new ContrasenasFalsas(), new GeneradorFijo(), bitacora, otra ?? unidad);
 
     [Fact]
     public async Task Crea_la_empresa_y_a_su_persona_de_Direccion_con_contrasena_temporal()
@@ -40,12 +41,14 @@ public sealed class CrearEmpresaInicialManejadorTests
         var funciones = membresias.Funciones.Guardadas;
         Assert.Equal(["Ventas", "Administración", "Dirección"], funciones.Select(f => f.Nombre));
         Assert.Equal([funciones.Single(f => f.EsDireccion).Id], membresia.FuncionIds);
+        var matriz = Assert.Single(sucursales.Guardadas);
+        Assert.Equal(("MATRIZ", "Matriz", "64000", true), (matriz.Clave, matriz.Nombre, matriz.CodigoPostal, matriz.Activa));
         Assert.Equal(1, unidad.Guardados);
         var registro = Assert.Single(bitacora.Registros);
         Assert.Equal(("empresa.creada", "empresa", (Guid?)empresa.Id, (string?)null, (Guid?)empresa.Id),
             (registro.Accion, registro.Entidad, registro.EntidadId, registro.Antes, registro.Empresa));
         Assert.Equal(
-            $$$"""{"rfc":"ABC010101AB1","razonSocial":"ABC SA DE CV","regimenFiscal":"601","codigoPostal":"64000","direccion":{"id":"{{{usuario.Id}}}","nombre":"Ana","apellidoPaterno":"L\u00F3pez","apellidoMaterno":"Paz","correo":"ana@empresa.mx"}}""",
+            $$$"""{"rfc":"ABC010101AB1","razonSocial":"ABC SA DE CV","regimenFiscal":"601","codigoPostal":"64000","sucursal":{"clave":"MATRIZ","nombre":"Matriz","codigoPostal":"64000","activa":true},"direccion":{"id":"{{{usuario.Id}}}","nombre":"Ana","apellidoPaterno":"L\u00F3pez","apellidoMaterno":"Paz","correo":"ana@empresa.mx"}}""",
             registro.Despues);
         Assert.DoesNotContain("temp-oral", registro.Despues);
     }
