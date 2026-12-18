@@ -170,6 +170,9 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   `Program.cs`/`main.tsx`, la configuración de EF y los metadatos OpenAPI de los endpoints (`WithSummary`,
   `Produces*`…; la cuidan `migraciones.sh verificar` y el contrato OpenAPI).
   No bajes los umbrales para que pase un PR.
+  Textos y listas fijas de C# van en `const` o en propiedades `=>`, no en `static readonly`: Stryker.NET no sabe qué
+  pruebas cubren un campo estático y corre toda la suite por cada mutante. Excepción: objetos caros de crear que deben
+  reutilizarse, como `JsonSerializerOptions`.
 - Secretos: nunca en el repositorio. En desarrollo, `dotnet user-secrets` (Api y Worker comparten el `UserSecretsId`
   `zurqen`); fuera de desarrollo, variables de entorno del servicio. Las llaves de Data Protection van en
   `Zurqen:Llaves:Carpeta`, obligatoria fuera de Development. Los hosts no arrancan fuera de Development con

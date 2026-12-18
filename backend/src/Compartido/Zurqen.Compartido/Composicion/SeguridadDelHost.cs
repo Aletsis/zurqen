@@ -20,7 +20,7 @@ public static class SeguridadDelHost
     public const string NombreDeAplicacion = "Zurqen";
 
     /// <summary>Roles con los que la aplicación nunca se conecta fuera de desarrollo: se saltan o son dueños del RLS.</summary>
-    private static readonly string[] RolesProhibidos = ["postgres", "zurqen_owner"];
+    private static string[] RolesProhibidos => ["postgres", "zurqen_owner"];
 
     /// <summary>
     /// Regresa por qué la cadena de conexión no sirve fuera de desarrollo, o <c>null</c> si sirve. Sin cadena no hay

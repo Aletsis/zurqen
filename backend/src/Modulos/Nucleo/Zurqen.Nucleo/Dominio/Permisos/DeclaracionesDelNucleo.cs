@@ -13,7 +13,7 @@ public static class DeclaracionesDelNucleo
     public const string UsuariosYSeguridad = "Usuarios y seguridad";
     public const string Facturacion = "Facturación";
 
-    public static readonly IReadOnlyList<DeclaracionDePermiso> Todas =
+    public static IReadOnlyList<DeclaracionDePermiso> Todas =>
     [
         D(PermisoDelNucleo.ConfigurarEmpresa, Empresa, "Configurar la empresa",
             "Datos fiscales, logotipo y preferencias de la empresa."),
