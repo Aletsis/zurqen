@@ -4088,7 +4088,9 @@
           "VerFacturas",
           "Timbrar",
           "Cancelar",
-          "VerCatalogosSat"
+          "VerCatalogosSat",
+          "VerClientes",
+          "AdministrarClientes"
         ],
         "type": "string"
       },

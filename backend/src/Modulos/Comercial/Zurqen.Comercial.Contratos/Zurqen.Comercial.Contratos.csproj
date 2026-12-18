@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Lo único de Comercial que otros módulos pueden referenciar: sus permisos y sus interfaces de consulta. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Compartido\Zurqen.Compartido\Zurqen.Compartido.csproj" />
+  </ItemGroup>
+
+</Project>

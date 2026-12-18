@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Zurqen.Api.Multiempresa;
 using Zurqen.Api.Seguridad;
+using Zurqen.Comercial;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Endpoints;
 using Zurqen.Fiscal;
@@ -28,7 +29,7 @@ if (!escribiendoOpenApi)
 builder.AgregarProxiesDeConfianza();
 
 // El host solo compone módulos; cada uno registra sus servicios y publica sus rutas.
-IModulo[] modulos = [new ModuloNucleo(), new ModuloFiscal()];
+IModulo[] modulos = [new ModuloNucleo(), new ModuloFiscal(), new ModuloComercial()];
 builder.Services.AgregarModulos(builder.Configuration, modulos);
 
 // El build solo describe los endpoints: no corre las tareas de arranque (como el candado del modo de instalación),
