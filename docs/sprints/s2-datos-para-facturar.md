@@ -352,6 +352,30 @@ Decisiones al implementarlo:
 - Prueba de aislamiento de `clientes` y prueba de que dos empresas sí pueden tener el mismo RFC de cliente.
 - Frontend: Comercial › Clientes (lista con búsqueda y formulario).
 
+Decisiones al implementarlo:
+
+- **Permisos**: `VerClientes` y `AdministrarClientes`; Ventas y Administración tienen los dos por omisión. Para leer basta
+  cualquiera. Los de productos se declaran en el PR 8, con sus pantallas.
+- **Baja**: `POST /clientes/{id}/desactivar`. El cliente dado de baja ya no se lista, edita ni reactiva (404), y su RFC queda
+  libre para darlo de alta otra vez. La fila se conserva: `zurqen_app` no tiene `DELETE` sobre `comercial.clientes`.
+- **`IConsultaClientes` también regresa a los dados de baja**, con su estado: los documentos que ya los usan deben poder leerlos.
+- **Público en general** exige 616 y S01, y también un código postal vigente. En el CFDI va el del lugar de expedición: lo
+  pone el S3 al timbrar.
+- **Clientes extranjeros** (`XEXX010101000`): se rechazan, según la propuesta de que queden fuera de la V1. Falta que Dirección
+  lo confirme.
+- **Régimen y uso de CFDI** se validan contra el catálogo vigente y el tipo de persona. Que el uso se permita para el régimen
+  (RF-FIS-04) lo valida Fiscal en el S3.
+- **El teléfono se guarda con 10 dígitos**: se aceptan espacios, guiones, paréntesis, puntos y `+52`.
+- **La búsqueda** ignora mayúsculas y acentos, y encuentra cualquier parte del RFC o del nombre. Sin índice de trigramas: con
+  RLS, PostgreSQL no lo usaría para `LIKE`.
+- **Sin llave foránea a `nucleo.empresas`**: un módulo no toca las tablas de otro (regla 1). RLS limita cada fila a su empresa.
+- **Reglas comunes**: el correo, el texto de búsqueda y las reglas de código postal y régimen pasaron a `Zurqen.Compartido`,
+  porque ya las usan dos módulos.
+- **`crear-empresa-inicial --modulos comercial`** crea la empresa con esos módulos activos. No agrega dependencias: si falta
+  una, lo dice.
+- **Bitácora**: `cliente.creado`, `cliente.editado` y `cliente.desactivado`. Guardar sin cambios no deja movimiento.
+- **Pantalla**: `TablaConCursor` (listado con "Cargar más") y `PaginaConSecciones` (inicio de un módulo) son compartidas.
+
 ### PR 8 · `feat/comercial-productos` — RF-COM-03
 
 - `Producto`: descripción, número de identificación opcional, clave de producto o servicio y clave de unidad vigentes,
