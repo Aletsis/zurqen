@@ -47,7 +47,8 @@ h1 {
 
 .app {
   display: grid;
-  grid-template-columns: 220px 1fr;
+  /* minmax(0, …): una tabla ancha se desplaza en su recuadro y no ensancha la página. */
+  grid-template-columns: 220px minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -130,7 +131,7 @@ h1 {
 /* Móvil: la barra lateral pasa a ser una barra de navegación inferior. */
 @media (max-width: 768px) {
   .app {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding-bottom: 4rem;
   }
 
@@ -675,4 +676,80 @@ main > .error {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+
+/* Listado paginado (compartido/componentes/TablaConCursor.tsx) con su búsqueda y su botón de alta. */
+.barra-de-listado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.barra-de-listado .campo {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+
+/* relative: sin él, los títulos ocultos (absolutos) se salen del recuadro y ensanchan la página. */
+.tabla {
+  position: relative;
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 1rem;
+}
+
+.tabla[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.tabla table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tabla th,
+.tabla td {
+  padding: 0.6rem 0.9rem;
+  text-align: left;
+}
+
+.tabla td {
+  white-space: nowrap;
+}
+
+.tabla thead th {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tabla tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+/* El nombre de la fila es lo único que se parte en renglones. */
+.tabla tbody th {
+  min-width: 12rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tabla .acciones {
+  flex-wrap: nowrap;
+}
+
+/* Los botones de la fila siguen a la vista al desplazar la tabla; en el teléfono taparían los datos. */
+@media (min-width: 769px) {
+  .tabla td:has(.acciones) {
+    position: sticky;
+    right: 0;
+    background: var(--surface);
+    /* Sin tapar la línea entre filas, que es del borde compartido. */
+    background-clip: padding-box;
+  }
 }

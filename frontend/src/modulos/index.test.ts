@@ -23,10 +23,11 @@ describe('módulos registrados', () => {
     expect(modulo.sprints).toMatch(/^S\d+ (a|y) S\d+$/)
   })
 
-  it('Facturación y Configuración se ocultan a quien no tiene sus permisos; los demás no piden ninguno aún', () => {
+  it('Comercial, Facturación y Configuración se ocultan a quien no tiene sus permisos; los demás no piden ninguno aún', () => {
     const conPermisos = Object.fromEntries(modulos.filter((m) => m.permisos).map((m) => [m.ruta, m.permisos]))
 
     expect(conPermisos).toEqual({
+      '/comercial': ['VerClientes', 'AdministrarClientes'],
       '/facturacion': ['VerFacturas'],
       '/configuracion': [
         'ConfigurarEmpresa',
@@ -45,7 +46,7 @@ describe('módulos registrados', () => {
     expect(modulos.map((m) => m.clave)).toEqual(['comercial', 'facturacion', 'impuestos', 'contabilidad', 'nucleo'])
   })
 
-  it('Configuración tiene su página', () => {
-    expect(modulos.find((m) => m.ruta === '/configuracion')?.pagina).toBeTypeOf('function')
+  it('Comercial y Configuración tienen su página', () => {
+    expect(modulos.filter((m) => m.pagina).map((m) => m.ruta)).toEqual(['/comercial', '/configuracion'])
   })
 })

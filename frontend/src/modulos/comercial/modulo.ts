@@ -1,10 +1,13 @@
 import type { DefinicionDeModulo } from '../../compartido/modulos/definicion.ts'
+import Comercial from './paginas/Comercial.tsx'
+import { COMERCIAL } from './textos.ts'
 
 export const comercial: DefinicionDeModulo = {
+  ...COMERCIAL,
   clave: 'comercial',
-  ruta: '/comercial',
-  nombre: 'Comercial',
-  descripcion: 'Clientes, productos y servicios, y cotizaciones en PDF que se convierten en factura.',
   version: 'V1',
   sprints: 'S2 a S4',
+  // Quien no tiene ninguno no ve Comercial en el menú (RF-NUC-03).
+  permisos: ['VerClientes', 'AdministrarClientes'],
+  pagina: Comercial,
 }
