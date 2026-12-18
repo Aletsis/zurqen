@@ -248,8 +248,8 @@ Decisiones al implementarlo:
   seguirán colgando de ella. No hay `DELETE`, ni en la API ni en los permisos de `zurqen_app`.
 - **Siempre queda una activa** (422): cambiar el estado bloquea la fila de la empresa antes de leer, igual que los
   módulos (`NucleoDbContext.BloquearEmpresaAsync`), para que dos bajas simultáneas no dejen a la empresa sin ninguna.
-- **Leer también exige `ConfigurarEmpresa`**: hoy solo las usa su pantalla. La pantalla de series (PR 6), que es de
-  `AdministrarSeries`, necesitará la lista; ese PR abre la lectura.
+- **Leer también exige `ConfigurarEmpresa`**, porque solo las usa su pantalla. El PR 6 abre la lectura a
+  `AdministrarSeries`, que las necesita en la pantalla de series.
 - **`IConsultaSucursales.ObtenerAsync` regresa también las desactivadas**, con `Activa`, porque los documentos ya emitidos
   las siguen mostrando. Quien emite uno nuevo revisa que esté activa.
 - **Bitácora**: `sucursal.creada`, `sucursal.editada`, `sucursal.activada` y `sucursal.desactivada`. La "Matriz" de una
@@ -311,6 +311,33 @@ Decisiones al implementarlo:
 - Pruebas contra PostgreSQL real: 50 tomas concurrentes dan folios 1–50 sin huecos ni duplicados; una transacción
   revertida no consume folio.
 - Frontend: Configuración › Series.
+
+Decisiones al implementarlo:
+
+- **Una conexión y una transacción por petición**: cada módulo registra su DbContext con `AgregarContexto` y lo hereda de
+  `ContextoDeModulo` (`Zurqen.Compartido`), que lo inscribe en la `TransaccionCompartida` de la petición. La unidad de trabajo
+  común guarda todos los contextos usados y confirma una vez; si uno choca con un índice único, se revierte todo. Lo que no se
+  confirma se revierte al terminar la petición.
+- **También resuelve la bitácora de los demás módulos**: su registro se guarda en la transacción del cambio, aunque el
+  cambio sea de otro DbContext.
+- **El foliador recibe también el tipo de documento**: `TomarSiguienteAsync(serieId, tipoDocumento)`. Así un pago nunca
+  toma el folio de una serie de facturas (422). Regresa además la sucursal, de donde salen el lugar y la hora de expedición.
+- **Una sucursal desactivada tampoco da folios** (409), aunque sus series sigan activas.
+- **El folio se toma al final**, con el documento ya validado: quien pida otro de la misma serie espera a que se confirme.
+- **Tomar un folio no va aparte a la bitácora**: queda en el movimiento del documento que lo usa.
+- **Toda serie empieza en el folio 1.** Continuar la numeración de otro sistema no está en el requisito.
+- **El prefijo es único por empresa y tipo de documento**, no por sucursal y contando las desactivadas: prefijo y folio
+  identifican al documento. Dos sucursales usan prefijos distintos.
+- **La predeterminada**: la primera serie activa de un tipo en una sucursal lo es sola, y elegir otra se la quita a la
+  anterior. No se desactiva mientras haya otra activa de su tipo (422); si es la última, sí. Un índice único parcial
+  garantiza que no haya dos.
+- **Una serie se desactiva, no se borra** (`zurqen_app` ya no tiene `DELETE` sobre `nucleo.series`), y se puede volver a activar:
+  sigue en el folio en que iba. Ni la sucursal ni el tipo de una serie cambian.
+- **Candado de la empresa**: `BloquearEmpresaAsync` usa `FOR NO KEY UPDATE` en lugar de `FOR UPDATE`. Sigue poniendo en fila
+  los cambios de series, sucursales o módulos, pero ya no choca con quien inserta documentos de la empresa.
+- **Series anteriores**: la migración las pone en la sucursal activa más antigua, con la primera de cada tipo como predeterminada.
+- **Leer las sucursales** se abre a `AdministrarSeries`; cambiarlas sigue siendo de `ConfigurarEmpresa`.
+- **Bitácora**: `serie.creada`, `serie.editada`, `serie.activada`, `serie.desactivada` y `serie.predeterminada-elegida`.
 
 ### PR 7 · `feat/comercial-clientes` — RF-COM-01, RF-COM-02
 

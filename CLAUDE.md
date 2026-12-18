@@ -91,11 +91,17 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   `ErrorDeRegla` (422). Solo `ResultadoHttp` los traduce a ProblemDetails.
 - Un caso de uso = un `IManejador<TSolicitud, TRespuesta>` que depende de interfaces (repositorio,
   `IUnidadDeTrabajo`); se prueba con dobles en memoria. Los endpoints solo traducen HTTP ↔ caso de uso.
+- Cada DbContext hereda de `ContextoDeModulo` y se registra con `AgregarContexto` (`Zurqen.Compartido`): todos los de una
+  petición comparten conexión y transacción (D4 del S2), e `IUnidadDeTrabajo` los guarda y confirma juntos. No abras
+  transacciones con `Database.BeginTransaction`: antes de bloquear filas, llama `db.Transaccion.IniciarAsync`.
+- Folios (RF-NUC-09): solo por `IFoliador.TomarSiguienteAsync` (`Zurqen.Nucleo.Contratos`), al final del caso de uso y con el
+  documento ya validado; el folio se consume solo si se guarda. Una serie se desactiva, nunca se borra, y hay una
+  predeterminada por tipo de documento en cada sucursal.
 - Archivos por `IAlmacenArchivos` (`Zurqen.Compartido`, D6 del S2), siempre de la empresa activa; la tabla guarda la clave.
   Guarda el archivo nuevo antes de confirmar la transacción y borra el anterior después. El tipo se decide por el
   contenido, nunca por el nombre.
 - Reglas que dependen de varias filas (módulos y sus dependencias, al menos una sucursal activa, un certificado activo
-  por tipo): llama `NucleoDbContext.BloquearEmpresaAsync` desde el repositorio antes de leerlas; el candado dura hasta
+  por tipo, una serie predeterminada): llama `NucleoDbContext.BloquearEmpresaAsync` desde el repositorio antes de leerlas; el candado dura hasta
   guardar.
 - Secretos de las empresas (CSD, e.firma y sus contraseñas; después, los del PAC): siempre con `ICifradorDeSecretos`
   (`Zurqen.Compartido`, D5 del S2) y un contexto que diga de qué empresa y de qué registro son. Nunca van en un DTO, en la
@@ -169,7 +175,7 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Dinero: `decimal` en C#; `numeric(18,6)` para precios unitarios y `numeric(18,2)` para importes; nunca `double`/`float`.
   En JSON los montos viajan como texto (`"1234.50"`). Solo el servidor calcula totales.
 - Impuestos: un único motor de cálculo en el módulo Fiscal (reglas de redondeo del Anexo 20), usado por cotización y CFDI.
-- IDs: `Guid.CreateVersion7()`. Folios: tomados de la serie con bloqueo de fila, sin huecos ni duplicados.
+- IDs: `Guid.CreateVersion7()`. Folios: con `IFoliador`, sin huecos ni duplicados.
 - Fechas: `timestamptz`/`DateTimeOffset` en UTC; la fecha del CFDI es la hora local del lugar de expedición.
 - Base de datos: nombres en snake_case (EFCore.NamingConventions), un esquema, un DbContext y un historial de
   migraciones (`<esquema>.__ef_migraciones`) por módulo; `app_empresa_actual()` vive en `public` y la crea el Núcleo.

@@ -8,7 +8,7 @@ Diseño, arquitectura, plan de sprints, PRD y SRS: [`docs/`](docs/README.md). Re
 
 **Estado (diciembre de 2026)**: sprint 2, datos para facturar. Ya funcionan, en navegador, el acceso seguro (segundo factor,
 funciones, permisos y bitácora), los módulos activables, los catálogos del SAT, los datos fiscales y el logotipo de la
-empresa, las sucursales, y el CSD y la e.firma. Las series y Comercial llegan en el resto del S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
+empresa, las sucursales, las series de folios, y el CSD y la e.firma. Comercial llega en el resto del S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
 
 ## Contenido
 

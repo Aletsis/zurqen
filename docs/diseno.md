@@ -222,7 +222,7 @@ Toda tabla de negocio lleva `empresa_id`, llaves UUID v7, campos de auditoría (
 | Usuario, Función | Núcleo | Nombre, apellido paterno, apellido materno (opcional), correo y nombre de usuario (al menos uno de los dos; el nombre de usuario solo en instalación dedicada), con una o varias de las funciones que define cada empresa; toda empresa nace con Ventas, Administración y Dirección |
 | Sucursal | Núcleo | Clave, nombre, código postal de expedición, activa; toda empresa nace con "Matriz" |
 | Módulo de la empresa | Núcleo | Clave del módulo, activo, cuándo y quién lo activó o desactivó |
-| Serie | Núcleo | Sucursal, tipo de documento, prefijo, siguiente folio |
+| Serie | Núcleo | Sucursal, tipo de documento, prefijo, siguiente folio, activa, predeterminada |
 | Membresía | Núcleo | Usuario, empresa, activa, funciones y número de empleado (único en la empresa): une a una persona (global) con cada empresa en la que trabaja |
 | Instalación | Núcleo | Modo (dedicada o compartida) con que se instaló el servidor; una sola fila global, sin `empresa_id` |
 | Bitácora | Núcleo | Usuario, origen (web o consola del Worker), acción, entidad, antes/después sin secretos, IP, fecha; solo se agrega, nunca se edita |
