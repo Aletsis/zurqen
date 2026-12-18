@@ -23,6 +23,7 @@ public sealed class ProblemasEnEspanolTests
     [InlineData(400, "Bad Request", "Petición mal formada", ProblemasEnEspanol.PeticionMalFormada)]
     [InlineData(404, "Not Found", "No encontrado", ProblemasEnEspanol.RutaInexistente)]
     [InlineData(405, "Method Not Allowed", "Método no permitido", ProblemasEnEspanol.MetodoNoPermitido)]
+    [InlineData(413, "Content Too Large", "Petición demasiado grande", ProblemasEnEspanol.PeticionDemasiadoGrande)]
     [InlineData(415, "Unsupported Media Type", "Tipo de contenido no admitido", ProblemasEnEspanol.TipoNoAdmitido)]
     [InlineData(500, "An error occurred while processing your request.", "Error del servidor", ProblemasEnEspanol.ErrorInesperado)]
     public void Traduce_el_titulo_del_framework_y_agrega_el_detalle(int estado, string ingles, string titulo, string detalle)
