@@ -1,3 +1,4 @@
+using Zurqen.Comercial;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Fiscal;
 using Zurqen.Nucleo;
@@ -8,7 +9,7 @@ namespace Zurqen.Worker;
 public static class HostDelWorker
 {
     /// <summary>Los módulos que compone el Worker; los mismos que la API.</summary>
-    public static IModulo[] Modulos() => [new ModuloNucleo(), new ModuloFiscal()];
+    public static IModulo[] Modulos() => [new ModuloNucleo(), new ModuloFiscal(), new ModuloComercial()];
 
     public static IHost Construir(string[] args)
     {

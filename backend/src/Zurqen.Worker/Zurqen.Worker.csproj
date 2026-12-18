@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Modulos\Nucleo\Zurqen.Nucleo\Zurqen.Nucleo.csproj" />
     <ProjectReference Include="..\Modulos\Fiscal\Zurqen.Fiscal\Zurqen.Fiscal.csproj" />
+    <ProjectReference Include="..\Modulos\Comercial\Zurqen.Comercial\Zurqen.Comercial.csproj" />
   </ItemGroup>
 
 </Project>

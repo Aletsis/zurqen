@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Dominio.Usuarios;
 
 namespace Zurqen.Nucleo.Infraestructura.Datos.Configuraciones;

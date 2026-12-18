@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Zurqen.Comercial;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Aplicacion.Cifrado;
 using Zurqen.Compartido.Composicion;
@@ -64,7 +65,10 @@ public sealed class HostDelWorkerTests
     public void Compone_los_mismos_modulos_que_la_API()
     {
         Assert.Collection(
-            HostDelWorker.Modulos(), m => Assert.IsType<ModuloNucleo>(m), m => Assert.IsType<ModuloFiscal>(m));
+            HostDelWorker.Modulos(),
+            m => Assert.IsType<ModuloNucleo>(m),
+            m => Assert.IsType<ModuloFiscal>(m),
+            m => Assert.IsType<ModuloComercial>(m));
     }
 
     [Fact]

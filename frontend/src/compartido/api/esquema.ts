@@ -680,6 +680,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/comercial/clientes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clientes activos de la empresa activa, en orden de alta.
+         * @description buscar: palabras del RFC o del nombre fiscal, sin importar acentos ni mayúsculas.
+         */
+        get: operations["ListarClientes"];
+        put?: never;
+        /**
+         * Da de alta un cliente en la empresa activa.
+         * @description El régimen, el código postal y el uso de CFDI deben estar vigentes en los catálogos del SAT, y el régimen y el uso, aplicar al tipo de persona del RFC (400). El RFC no se repite entre los clientes activos (409). Queda en la bitácora.
+         */
+        post: operations["CrearCliente"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comercial/clientes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cambia los datos de un cliente activo.
+         * @description Con las mismas reglas del alta. Si cambia, queda en la bitácora con antes y después.
+         */
+        put: operations["EditarCliente"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comercial/clientes/{id}/desactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Da de baja un cliente; sus datos y documentos se conservan.
+         * @description Deja de listarse y su RFC puede volver a darse de alta. Queda en la bitácora.
+         */
+        post: operations["DesactivarCliente"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -709,6 +773,15 @@ export interface components {
         };
         CambiarPermisos: {
             funciones: null | components["schemas"]["PermisosDeFuncion"][];
+        };
+        CambiosDeCliente: {
+            rfc: null | string;
+            nombreFiscal: null | string;
+            regimenFiscal: null | string;
+            codigoPostal: null | string;
+            usoCfdi: null | string;
+            correo: null | string;
+            telefono: null | string;
         };
         CambiosDeSerie: {
             prefijo: null | string;
@@ -746,11 +819,31 @@ export interface components {
                 [key: string]: string;
             };
         };
+        ClienteDto: {
+            /** Format: uuid */
+            id: string;
+            rfc: string;
+            nombreFiscal: string;
+            regimenFiscal: string;
+            codigoPostal: string;
+            usoCfdi: string;
+            correo: null | string;
+            telefono: null | string;
+        };
         ConfirmarActivacion: {
             codigo: null | string;
         };
         ContrasenaTemporalDto: {
             contrasenaTemporal: string;
+        };
+        CrearCliente: {
+            rfc: null | string;
+            nombreFiscal: null | string;
+            regimenFiscal: null | string;
+            codigoPostal: null | string;
+            usoCfdi: null | string;
+            correo: null | string;
+            telefono: null | string;
         };
         CrearSerie: {
             /** Format: uuid */
@@ -879,6 +972,10 @@ export interface components {
             elementos: components["schemas"]["ClaveSat"][];
             siguienteCursor: null | string;
         };
+        PaginaOfClienteDto: {
+            elementos: components["schemas"]["ClienteDto"][];
+            siguienteCursor: null | string;
+        };
         PaginaOfRegistroDeBitacoraDto: {
             elementos: components["schemas"]["RegistroDeBitacoraDto"][];
             siguienteCursor: null | string;
@@ -896,7 +993,7 @@ export interface components {
             siguienteCursor: null | string;
         };
         /** @enum {string} */
-        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar" | "VerCatalogosSat";
+        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar" | "VerCatalogosSat" | "VerClientes" | "AdministrarClientes";
         PermisoDeFuncionDto: {
             permiso: components["schemas"]["Permiso"];
             concedido: boolean;
@@ -3508,6 +3605,235 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListarClientes: {
+        parameters: {
+            query?: {
+                buscar?: string;
+                cursor?: string;
+                limite?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaOfClienteDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CrearCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrearCliente"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EditarCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambiosDeCliente"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClienteDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DesactivarCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -175,6 +175,14 @@ internal sealed class ModulosActivosFijos(params string[] claves) : IModulosActi
     public Task<IReadOnlyList<string>> ObtenerAsync(CancellationToken ct) => Task.FromResult(Claves);
 }
 
+/// <summary>Todo contratado menos lo que excluya la prueba (RF-NUC-16).</summary>
+internal sealed class ContratadosFalsos : IModulosContratados
+{
+    public HashSet<string> Excluidos { get; } = [];
+
+    public Task<bool> IncluyeAsync(string clave, CancellationToken ct) => Task.FromResult(!Excluidos.Contains(clave));
+}
+
 /// <summary>Los módulos de una sola empresa; cuenta las lecturas con bloqueo.</summary>
 internal sealed class ModulosDeEmpresaEnMemoria : IModulosDeEmpresaRepositorio
 {

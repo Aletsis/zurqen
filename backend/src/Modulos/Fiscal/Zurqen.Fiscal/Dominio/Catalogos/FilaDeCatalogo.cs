@@ -1,4 +1,5 @@
 using System.Globalization;
+using Zurqen.Compartido.Dominio;
 
 namespace Zurqen.Fiscal.Dominio.Catalogos;
 

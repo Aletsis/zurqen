@@ -8,7 +8,7 @@ Diseño, arquitectura, plan de sprints, PRD y SRS: [`docs/`](docs/README.md). Re
 
 **Estado (diciembre de 2026)**: sprint 2, datos para facturar. Ya funcionan, en navegador, el acceso seguro (segundo factor,
 funciones, permisos y bitácora), los módulos activables, los catálogos del SAT, los datos fiscales y el logotipo de la
-empresa, las sucursales, las series de folios, y el CSD y la e.firma. Comercial llega en el resto del S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
+empresa, las sucursales, las series de folios, el CSD y la e.firma, y los clientes. Los productos llegan en el resto del S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
 
 ## Contenido
 
@@ -24,6 +24,7 @@ empresa, las sucursales, las series de folios, y el CSD y la e.firma. Comercial 
 | --- | --- |
 | `frontend/` | Interfaz React + TypeScript + Vite (web): `src/compartido/` (API, sesión, consultas, formularios, catálogos, componentes) y `src/modulos/<modulo>/` |
 | `frontend/src/modulos/configuracion` | Pantallas de Configuración: empresa, sucursales, usuarios, funciones y permisos, bitácora |
+| `frontend/src/modulos/comercial` | Pantallas de Comercial: clientes |
 | `frontend/src/pruebas` | Ayudas de Vitest compartidas (contexto, sesión, permisos) |
 | `frontend/herramientas/tipos-api` | Genera `src/compartido/api/esquema.ts` desde el OpenAPI del backend |
 | `frontend/src-tauri/` | Shell Tauri 2: Windows, macOS, Linux, Android, iOS |
@@ -33,6 +34,8 @@ empresa, las sucursales, las series de folios, y el CSD y la e.firma. Comercial 
 | `backend/src/Compartido/Zurqen.Compartido` | Clases base de todos los módulos (`Entidad`, `Resultado`, `IManejador`, `Pagina`, RLS); no es módulo |
 | `backend/src/Modulos/Nucleo/Zurqen.Nucleo` | Módulo Núcleo en capas (`Dominio`, `Aplicacion`, `Infraestructura`, `Endpoints`), esquema `nucleo`: empresas, series, usuarios, sesión y segundo factor, funciones y permisos, bitácora, multiempresa con RLS |
 | `backend/src/Modulos/Nucleo/Zurqen.Nucleo.Contratos` | Lo único del Núcleo que otros módulos pueden referenciar |
+| `backend/src/Modulos/Fiscal/Zurqen.Fiscal` | Módulo Fiscal, esquema `fiscal`: catálogos del SAT |
+| `backend/src/Modulos/Comercial/Zurqen.Comercial` | Módulo Comercial, esquema `comercial`: clientes; se activa por empresa |
 | `backend/herramientas/migraciones.sh` | Aplica o verifica las migraciones de cada módulo, en orden |
 | `backend/herramientas/cobertura.sh` | Corre las pruebas, une la cobertura y falla bajo 80 % |
 | `backend/tests/` | Un proyecto por módulo y por host (`Zurqen.<Nombre>.Tests`): unitarias de dominio y casos de uso; integración (RLS, repositorios, API) contra PostgreSQL real. `Zurqen.Arquitectura.Tests`: reglas de dependencia |
@@ -219,10 +222,13 @@ puede usar ZURQEN sin él, RF-NUC-02). Si alguien pierde su contraseña, o su te
 ```bash
 dotnet run --project backend/src/Zurqen.Worker -- crear-empresa-inicial --rfc ABC010101AB1 --razon-social "ABC SA DE CV" \
   --regimen-fiscal 601 --codigo-postal 64000 --correo ana@empresa.mx --nombre Ana --apellido-paterno López \
-  --apellido-materno Pérez
+  --apellido-materno Pérez --modulos comercial
 dotnet run --project backend/src/Zurqen.Worker -- restablecer-contrasena --correo ana@empresa.mx
 dotnet run --project backend/src/Zurqen.Worker -- restablecer-segundo-factor --correo ana@empresa.mx
 ```
+
+`--modulos` es opcional: son las claves, separadas por comas, de los módulos con los que nace la empresa. Después se activan en
+Configuración › Módulos.
 
 Con un comando desconocido, el Worker lista los disponibles; sin comando, corre como host de tareas.
 `restablecer-segundo-factor` queda en la bitácora de la empresa de la persona como acción de consola (sin persona ni IP);

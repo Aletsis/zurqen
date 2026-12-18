@@ -4,6 +4,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { ApiError, mensajeDeError } from '../../../compartido/api/errores.ts'
 import SelectorDeCatalogo from '../../../compartido/catalogos/SelectorDeCatalogo.tsx'
 import { useEstadoDelCodigoPostal } from '../../../compartido/catalogos/useEstadoDelCodigoPostal.ts'
+import { tieneRegimenDeCapital, tipoDePersona } from '../../../compartido/fiscal/rfc.ts'
 import Campo from '../../../compartido/formularios/Campo.tsx'
 import { mostrarErrores } from '../../../compartido/formularios/errores.ts'
 import { useSesion } from '../../../compartido/sesion/contexto.ts'
@@ -16,7 +17,7 @@ import {
   obtenerEmpresa,
   urlDelLogotipo,
 } from '../api.ts'
-import { problemaDelLogotipo, tieneRegimenDeCapital, tipoDePersona } from '../empresa.ts'
+import { problemaDelLogotipo } from '../empresa.ts'
 
 const CONSULTA = ['empresa']
 

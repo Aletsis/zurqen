@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Fiscal.Aplicacion.Catalogos;

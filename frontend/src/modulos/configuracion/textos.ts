@@ -45,6 +45,9 @@ export const ACCIONES_DE_BITACORA: Readonly<Record<string, string>> = {
   'serie.activada': 'Serie de folios activada',
   'serie.desactivada': 'Serie de folios desactivada',
   'serie.predeterminada-elegida': 'Serie predeterminada cambiada',
+  'cliente.creado': 'Cliente dado de alta',
+  'cliente.editado': 'Datos del cliente cambiados',
+  'cliente.desactivado': 'Cliente dado de baja',
   'modulo.activado': 'Módulo activado',
   'modulo.desactivado': 'Módulo desactivado',
 }

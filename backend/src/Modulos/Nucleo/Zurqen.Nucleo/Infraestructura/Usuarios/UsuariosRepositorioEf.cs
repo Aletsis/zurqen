@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Dominio.Usuarios;

@@ -37,6 +37,25 @@ public sealed class ReglasDeModulosTests
         Assert.Equal([Nucleo, Fiscal, Comercial, Almacenes, Facturacion, PuntoDeVenta], reglas.Manifiestos);
     }
 
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData(" , ", "")]
+    [InlineData("nucleo,fiscal", "")]
+    [InlineData("Facturacion, comercial,comercial", "comercial,facturacion")]
+    public void Una_empresa_nueva_nace_con_los_modulos_pedidos_sin_los_base(string? claves, string esperados) =>
+        Assert.Equal(esperados, string.Join(",", reglas.ParaEmpresaNueva(claves).Valor.Select(m => m.Clave)));
+
+    [Fact]
+    public void Para_una_empresa_nueva_informa_juntos_los_que_no_existen_y_los_que_les_falta_su_dependencia()
+    {
+        var error = Assert.IsType<ErrorDeValidacion>(reglas.ParaEmpresaNueva("tienda,facturacion,almacenes").Error);
+
+        Assert.Equal(["modulos"], error.Errores.Keys);
+        Assert.Equal(
+            ["No existe el módulo tienda.", "Para activar Facturación primero activa: Comercial."],
+            error.Errores["modulos"]);
+    }
+
     [Fact]
     public void Se_activa_un_modulo_con_sus_dependencias_activas()
     {
