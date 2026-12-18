@@ -40,6 +40,21 @@ public sealed class NucleoDbContext(DbContextOptions<NucleoDbContext> options) :
     /// <summary>Global, de una sola fila (RNF-SEG-06).</summary>
     public DbSet<InstalacionGuardada> Instalacion => Set<InstalacionGuardada>();
 
+    /// <summary>
+    /// Bloquea la fila de la empresa activa hasta guardar (o hasta liberar el contexto), para las reglas que dependen de
+    /// varias filas: módulos con sus dependencias, al menos una sucursal activa. Lee esas filas después de llamarlo.
+    /// </summary>
+    internal async Task BloquearEmpresaAsync(CancellationToken ct)
+    {
+        if (Database.CurrentTransaction is null)
+        {
+            await Database.BeginTransactionAsync(ct);
+        }
+
+        await Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM nucleo.empresas WHERE id = public.app_empresa_actual() FOR UPDATE", ct);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Esquema);

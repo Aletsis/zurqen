@@ -46,11 +46,9 @@ public sealed record DatosFiscales
             ? ErrorDeValidacion.EnCampo(
                 "regimenFiscal", "El régimen fiscal es la clave de 3 dígitos del catálogo del SAT, por ejemplo 601.")
             : null;
-        var errorDeCp = cp.Length != 5 || !cp.All(char.IsAsciiDigit)
-            ? ErrorDeValidacion.EnCampo("codigoPostal", "El código postal debe tener 5 dígitos.")
-            : null;
 
-        return ErrorDeValidacion.Unir(errorDelRfc, errorDeRazon, errorDeRegimen, errorDeCp) is { } error
+        return ErrorDeValidacion.Unir(
+            errorDelRfc, errorDeRazon, errorDeRegimen, ReglasDeCodigoPostal.RevisarForma(cp)) is { } error
             ? error
             : new DatosFiscales(rfcValido.Valor, razon, regimen, cp);
     }
@@ -71,12 +69,8 @@ public sealed record DatosFiscales
                 + $"{(Rfc.EsPersonaMoral ? "moral" : "física")}, que es lo que indica el RFC."),
             _ => null,
         };
-        var errorDeCp = codigoPostal is null
-            ? ErrorDeValidacion.EnCampo(
-                "codigoPostal", $"El código postal {CodigoPostal} no está vigente en el catálogo del SAT.")
-            : null;
 
-        return ErrorDeValidacion.Unir(errorDeRegimen, errorDeCp);
+        return ErrorDeValidacion.Unir(errorDeRegimen, ReglasDeCodigoPostal.RevisarVigencia(CodigoPostal, codigoPostal));
     }
 
     private bool Aplica(ClaveSat regimen) =>
