@@ -52,16 +52,7 @@ public sealed class ModuloNucleo : IModulo
 
     public void RegistrarServicios(IServiceCollection servicios, IConfiguration configuracion)
     {
-        servicios.AgregarMultiempresa();
-        // La cadena se lee al crear el contexto: así el documento OpenAPI se genera en el build sin base de datos.
-        servicios.AddDbContext<NucleoDbContext>((sp, options) => options.UsarZurqen(
-            configuracion.GetConnectionString("Zurqen")
-                ?? throw new InvalidOperationException(
-                    "Falta ConnectionStrings:Zurqen. En desarrollo, defínela con dotnet user-secrets (ver README)."),
-            sp.GetRequiredService<IEmpresaActual>(),
-            NucleoDbContext.Esquema,
-            sp.GetRequiredService<IUsuarioActual>()));
-        servicios.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajoEf>();
+        servicios.AgregarContexto<NucleoDbContext>(configuracion, NucleoDbContext.Esquema);
 
         // RNF-SEG-06: el host no arranca si la base se instaló con otro modo.
         servicios.TryAddSingleton(TimeProvider.System);

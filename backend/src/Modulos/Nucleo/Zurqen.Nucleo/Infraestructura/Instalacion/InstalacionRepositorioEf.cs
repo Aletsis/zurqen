@@ -25,7 +25,7 @@ public sealed class InstalacionRepositorioEf(NucleoDbContext db) : IInstalacionR
     public async Task<InstalacionGuardada?> ObtenerParaCambiarAsync(CancellationToken ct)
     {
         // La transacción la confirma la unidad de trabajo al guardar; si el caso de uso no guarda, se revierte.
-        await db.Database.BeginTransactionAsync(ct);
+        await db.Transaccion.IniciarAsync(ct);
         return await db.Instalacion
             .FromSql($"SELECT * FROM nucleo.instalacion FOR UPDATE")
             .SingleOrDefaultAsync(ct);

@@ -1,5 +1,6 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Series;
 using Zurqen.Nucleo.Infraestructura.Datos;
 using Zurqen.Nucleo.Infraestructura.Series;
@@ -56,7 +57,7 @@ public sealed class SeriesRepositorioEfTests
         await using var db = BaseDePruebas.Contexto(empresaId);
         db.Series.AddRange(Crear.Serie("DUP"), Crear.Serie("DUP"));
 
-        var resultado = await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(default);
+        var resultado = await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default);
 
         var error = Assert.IsType<ErrorDeConflicto>(resultado.Error);
         Assert.Equal("El registro ya existe.", error.Mensaje);

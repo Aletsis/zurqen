@@ -17,7 +17,9 @@ namespace Zurqen.Nucleo.Infraestructura.Datos;
 /// Contexto del Núcleo, con sus tablas en el esquema <c>nucleo</c>. El aislamiento por empresa y la asignación
 /// de empresa los hacen los interceptores registrados en <see cref="ConfiguracionDatos.UsarZurqen"/>.
 /// </summary>
-public sealed class NucleoDbContext(DbContextOptions<NucleoDbContext> options) : DbContext(options)
+public sealed class NucleoDbContext(
+    DbContextOptions<NucleoDbContext> options, TransaccionCompartida? transaccion = null)
+    : ContextoDeModulo(options, transaccion)
 {
     public const string Esquema = "nucleo";
 
@@ -49,16 +51,13 @@ public sealed class NucleoDbContext(DbContextOptions<NucleoDbContext> options) :
     /// <summary>
     /// Bloquea la fila de la empresa activa hasta guardar (o hasta liberar el contexto), para las reglas que dependen de
     /// varias filas: módulos con sus dependencias, al menos una sucursal activa, un certificado activo por tipo. Lee esas filas después de llamarlo.
+    /// No estorba a quien inserta filas de la empresa (<c>FOR NO KEY UPDATE</c>), como un documento que además tomó un folio.
     /// </summary>
     internal async Task BloquearEmpresaAsync(CancellationToken ct)
     {
-        if (Database.CurrentTransaction is null)
-        {
-            await Database.BeginTransactionAsync(ct);
-        }
-
+        await Transaccion.IniciarAsync(ct);
         await Database.ExecuteSqlAsync(
-            $"SELECT 1 FROM nucleo.empresas WHERE id = public.app_empresa_actual() FOR UPDATE", ct);
+            $"SELECT 1 FROM nucleo.empresas WHERE id = public.app_empresa_actual() FOR NO KEY UPDATE", ct);
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

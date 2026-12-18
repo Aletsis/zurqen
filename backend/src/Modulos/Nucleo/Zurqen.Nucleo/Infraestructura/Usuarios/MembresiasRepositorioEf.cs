@@ -38,11 +38,7 @@ public sealed class MembresiasRepositorioEf(NucleoDbContext db) : IMembresiasRep
     /// </summary>
     public async Task<IReadOnlySet<Guid>> BloquearDireccionAsync(Guid funcionId, CancellationToken ct)
     {
-        if (db.Database.CurrentTransaction is null)
-        {
-            await db.Database.BeginTransactionAsync(ct);
-        }
-
+        await db.Transaccion.IniciarAsync(ct);
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM nucleo.funciones WHERE id = {funcionId} FOR UPDATE", ct);
         var ids = await db.Membresias
             .Where(m => m.Activa
