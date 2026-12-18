@@ -8,7 +8,8 @@ afterEach(cleanup)
 
 // jsdom no implementa los diálogos modales del navegador. Este sustituto solo abre y cierra; el foco atrapado, el
 // fondo inerte y Esc son del navegador y se revisan en la prueba en el navegador (Esc se simula con el evento cancel).
-if (!HTMLDialogElement.prototype.showModal) {
+// Las pruebas con `@vitest-environment node` no tienen DOM.
+if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
     this.setAttribute('open', '')
   }

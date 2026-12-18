@@ -88,7 +88,7 @@ public sealed class CrearEmpresaInicialManejador(
             e.Id,
             null,
             new EmpresaEnBitacora(
-                e.Rfc, e.RazonSocial, e.RegimenFiscal, e.CodigoPostal,
+                e.Rfc.Valor, e.RazonSocial, e.RegimenFiscal, e.CodigoPostal,
                 new PersonaDeDireccionEnBitacora(u.Id, u.Nombre, u.ApellidoPaterno, u.ApellidoMaterno, u.Correo.Valor)));
 
         var guardado = await unidadDeTrabajo.GuardarCambiosAsync(ct);

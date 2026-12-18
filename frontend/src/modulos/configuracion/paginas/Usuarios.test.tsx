@@ -8,7 +8,6 @@ import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
 import {
   type FuncionAsignable,
   type UsuarioDeEmpresa,
-  cambiarNumeroDeEmpleadoObligatorio,
   crearUsuario,
   desactivarUsuario,
   editarUsuario,
@@ -24,7 +23,6 @@ vi.mock('../api.ts', () => ({
   listarFuncionesAsignables: vi.fn(),
   crearUsuario: vi.fn(),
   editarUsuario: vi.fn(),
-  cambiarNumeroDeEmpleadoObligatorio: vi.fn(),
   desactivarUsuario: vi.fn(),
   restablecerContrasena: vi.fn(),
   restablecerSegundoFactor: vi.fn(),
@@ -34,7 +32,6 @@ const listar = vi.mocked(listarUsuarios)
 const funcionesAsignables = vi.mocked(listarFuncionesAsignables)
 const crear = vi.mocked(crearUsuario)
 const editar = vi.mocked(editarUsuario)
-const cambiarAjuste = vi.mocked(cambiarNumeroDeEmpleadoObligatorio)
 const desactivarApi = vi.mocked(desactivarUsuario)
 const restablecer = vi.mocked(restablecerContrasena)
 const quitarSegundoFactor = vi.mocked(restablecerSegundoFactor)
@@ -116,7 +113,6 @@ describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
     funcionesAsignables.mockReset().mockResolvedValue(FUNCIONES_ASIGNABLES)
     crear.mockReset()
     editar.mockReset()
-    cambiarAjuste.mockReset()
     desactivarApi.mockReset()
     restablecer.mockReset()
     quitarSegundoFactor.mockReset()
@@ -585,11 +581,6 @@ describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
   })
 
   describe('número de empleado (RF-NUC-11)', () => {
-    const ajuste = () => screen.getByRole('region', { name: 'Número de empleado' })
-    const interruptor = () => within(ajuste()).getByRole<HTMLInputElement>('checkbox', {
-      name: 'El número de empleado es obligatorio',
-    })
-
     it('si la empresa lo exige, marca a las personas activas que no lo tienen', async () => {
       listar.mockResolvedValue({
         elementos: [ANA, persona({ numeroDeEmpleado: 'E-2' }), CARLA],
@@ -611,65 +602,11 @@ describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
       expect(screen.queryByText('Falta número de empleado')).not.toBeInTheDocument()
     })
 
-    it('quien configura la empresa lo enciende y se vuelve a leer la sesión', async () => {
-      cambiarAjuste.mockResolvedValue({ numeroDeEmpleadoObligatorio: true })
-      const { recargar } = renderCon()
-      await cargada()
-      expect(interruptor().checked).toBe(false)
-      expect(interruptor()).toHaveAccessibleDescription(
-        'Se pide al dar de alta y al editar a una persona. Quien aún no lo tiene puede seguir entrando.',
-      )
-
-      fireEvent.click(interruptor())
-
-      expect(interruptor()).toBeDisabled()
-      await waitFor(() => expect(recargar).toHaveBeenCalled())
-      expect(cambiarAjuste).toHaveBeenCalledWith(true)
-      await waitFor(() => expect(interruptor()).toBeEnabled())
-    })
-
-    it('encendido se puede apagar', async () => {
-      cambiarAjuste.mockResolvedValue({ numeroDeEmpleadoObligatorio: false })
-      renderCon(CON_NUMERO_OBLIGATORIO)
-      await cargada()
-      expect(interruptor().checked).toBe(true)
-
-      fireEvent.click(interruptor())
-
-      await waitFor(() => expect(cambiarAjuste).toHaveBeenCalledWith(false))
-    })
-
-    it('si no se pudo cambiar lo dice y deja reintentar', async () => {
-      cambiarAjuste.mockRejectedValue(new ApiError(403, 'No tienes permiso para realizar esta acción.'))
-      const { recargar } = renderCon()
-      await cargada()
-
-      fireEvent.click(interruptor())
-
-      expect(await within(ajuste()).findByRole('alert')).toHaveTextContent('No tienes permiso para realizar esta acción.')
-      expect(interruptor()).toBeEnabled()
-      expect(recargar).not.toHaveBeenCalled()
-    })
-
-    it('al reintentar borra el error anterior', async () => {
-      cambiarAjuste.mockRejectedValueOnce(new ApiError(500, 'Falla.')).mockResolvedValueOnce({
-        numeroDeEmpleadoObligatorio: true,
-      })
+    it('el ajuste ya no está aquí: pasó a Configuración › Empresa', async () => {
       renderCon()
       await cargada()
-      fireEvent.click(interruptor())
-      await within(ajuste()).findByRole('alert')
 
-      fireEvent.click(interruptor())
-
-      await waitFor(() => expect(within(ajuste()).queryByRole('alert')).not.toBeInTheDocument())
-    })
-
-    it('sin ConfigurarEmpresa no se muestra el ajuste', async () => {
-      renderCon(SIN_DIRECCION)
-      await cargada()
-
-      expect(screen.queryByRole('region', { name: 'Número de empleado' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('checkbox', { name: 'El número de empleado es obligatorio' })).not.toBeInTheDocument()
     })
   })
 

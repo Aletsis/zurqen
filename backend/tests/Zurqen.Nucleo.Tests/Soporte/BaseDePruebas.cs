@@ -59,7 +59,7 @@ internal static class BaseDePruebas
     /// </summary>
     public static async Task<Guid> CrearEmpresa()
     {
-        var empresa = Nucleo.Dominio.Empresas.Empresa.Crear(RfcAleatorio(), "EMPRESA DE PRUEBA", "626", "06600").Valor;
+        var empresa = Nucleo.Dominio.Empresas.Empresa.Crear(RfcDePrueba.Moral(), "EMPRESA DE PRUEBA", "626", "06600").Valor;
         await using var db = Contexto(empresa.Id);
         db.Empresas.Add(empresa);
         db.Funciones.AddRange(Funcion.DeSistema());
@@ -99,6 +99,4 @@ internal static class BaseDePruebas
     }
 
     public static string CorreoAleatorio() => $"persona-{Guid.NewGuid():N}@prueba.mx";
-
-    private static string RfcAleatorio() => "TST" + Guid.NewGuid().ToString("N")[..9].ToUpperInvariant();
 }

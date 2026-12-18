@@ -85,11 +85,14 @@ Plataforma modular (decidida el 17 de diciembre de 2026; se construye en el S2, 
 Patrones del Núcleo, a seguir en los demás módulos (las clases base están en `Zurqen.Compartido`):
 
 - Entidades heredan de `Entidad` (UUID v7) o `EntidadDeEmpresa`; setters privados y fábricas que regresan
-  `Resultado<T>`. Conceptos con reglas propias son objetos de valor (ej. `Prefijo`).
+  `Resultado<T>`. Conceptos con reglas propias son objetos de valor (ej. `Prefijo`; el RFC es `Rfc`, en `Zurqen.Compartido`).
 - Errores esperados: `ErrorDeValidacion` (400), `ErrorNoEncontrado` (404), `ErrorDeConflicto` (409),
   `ErrorDeRegla` (422). Solo `ResultadoHttp` los traduce a ProblemDetails.
 - Un caso de uso = un `IManejador<TSolicitud, TRespuesta>` que depende de interfaces (repositorio,
   `IUnidadDeTrabajo`); se prueba con dobles en memoria. Los endpoints solo traducen HTTP ↔ caso de uso.
+- Archivos por `IAlmacenArchivos` (`Zurqen.Compartido`, D6 del S2), siempre de la empresa activa; la tabla guarda la clave.
+  Guarda el archivo nuevo antes de confirmar la transacción y borra el anterior después. El tipo se decide por el
+  contenido, nunca por el nombre.
 - Listados con `SolicitudDePagina` / `Pagina<T>` (cursor opaco sobre el id).
 - Todo movimiento (RF-NUC-05): cada caso de uso que cambia datos llama `IBitacora.Registrar` (`Zurqen.Nucleo.Contratos`) antes de guardar el cambio, con
   `antes`/`despues`; las propiedades con secretos llevan `[Secreto]` y nunca van en tipos anónimos. La tabla
@@ -167,6 +170,9 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Validación y reglas de negocio regresan resultados (400/409/422); las excepciones son para fallas inesperadas.
 - Frontend: los tipos de la API se generan desde `/openapi/v1.json`; no escribas tipos de la API a mano.
   Código por módulo en `frontend/src/modulos/<modulo>/`, lo compartido en `frontend/src/compartido/`.
+  Consultas con TanStack Query (`ProveedorDeConsultas`); formularios con React Hook Form y `Campo`, con los errores del
+  servidor puestos en su campo por `mostrarErrores`: no repitas las validaciones en el cliente. Catálogos cortos del SAT
+  con `SelectorDeCatalogo`.
 - Pruebas: dominio con pruebas unitarias; persistencia y RLS contra PostgreSQL real (sin bases en memoria);
   CFDI validado contra el XSD del SAT y el sandbox del PAC. Frontend con Vitest y Testing Library, junto al
   archivo que prueban (`*.test.ts(x)`).
@@ -181,7 +187,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   reutilizarse, como `JsonSerializerOptions`.
 - Secretos: nunca en el repositorio. En desarrollo, `dotnet user-secrets` (Api y Worker comparten el `UserSecretsId`
   `zurqen`); fuera de desarrollo, variables de entorno del servicio. Las llaves de Data Protection van en
-  `Zurqen:Llaves:Carpeta`, obligatoria fuera de Development. Los hosts no arrancan fuera de Development con
+  `Zurqen:Llaves:Carpeta` y los archivos de las empresas en `Zurqen:Archivos:Carpeta` (la misma para API y Worker), ambas
+  obligatorias fuera de Development. Los hosts no arrancan fuera de Development con
   `postgres` o `zurqen_owner` en la cadena ni sin `Zurqen:Instalacion` (`SeguridadDelHost` en `Zurqen.Compartido`).
 
 ## Git

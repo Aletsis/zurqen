@@ -16,7 +16,7 @@ namespace Zurqen.Api.Tests;
 
 /// <summary>
 /// La API con un entorno y una cadena de conexión a elegir, para probar lo que cambia entre ellos. Fuera de
-/// desarrollo guarda las llaves en una carpeta temporal, salvo que se pida probar sin ella, y es una instalación
+/// desarrollo guarda las llaves y los archivos en carpetas temporales, salvo que se pida probar sin ellas, y es una instalación
 /// dedicada como la de zurqen_test, salvo que se pida otro modo (null: sin modo).
 /// </summary>
 public sealed class FabricaDeApi(
@@ -25,10 +25,12 @@ public sealed class FabricaDeApi(
     bool conCarpetaDeLlaves = true,
     int intentosPorMinuto = 10000,
     string? modoDeInstalacion = "Dedicada",
-    bool conCandadoDeInstalacion = true)
+    bool conCandadoDeInstalacion = true,
+    bool conCarpetaDeArchivos = true)
     : WebApplicationFactory<Program>
 {
     private readonly DirectoryInfo _llaves = Directory.CreateTempSubdirectory("zurqen-llaves-");
+    private readonly DirectoryInfo _archivos = Directory.CreateTempSubdirectory("zurqen-archivos-");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -38,6 +40,11 @@ public sealed class FabricaDeApi(
         if (conCarpetaDeLlaves)
         {
             builder.UseSetting(SeguridadDelHost.ClaveCarpetaDeLlaves, _llaves.FullName);
+        }
+
+        if (conCarpetaDeArchivos)
+        {
+            builder.UseSetting(SeguridadDelHost.ClaveCarpetaDeArchivos, _archivos.FullName);
         }
 
         if (modoDeInstalacion is not null)
@@ -56,6 +63,7 @@ public sealed class FabricaDeApi(
     {
         await base.DisposeAsync();
         _llaves.Delete(recursive: true);
+        _archivos.Delete(recursive: true);
     }
 }
 
@@ -131,6 +139,16 @@ public sealed class HostApiTests(ZurqenApiFactory desarrollo) : IClassFixture<Zu
         var error = Assert.Throws<InvalidOperationException>(() => produccion.CreateClient());
 
         Assert.StartsWith("Falta Zurqen:Llaves:Carpeta:", error.Message);
+    }
+
+    [Fact]
+    public async Task Fuera_de_desarrollo_la_API_no_arranca_sin_carpeta_de_archivos()
+    {
+        await using var produccion = new FabricaDeApi("Production", conCarpetaDeArchivos: false);
+
+        var error = Assert.Throws<InvalidOperationException>(() => produccion.CreateClient());
+
+        Assert.StartsWith("Falta Zurqen:Archivos:Carpeta:", error.Message);
     }
 
     [Fact]

@@ -3,7 +3,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
+using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Infraestructura;
 
 namespace Zurqen.Compartido.Composicion;
 
@@ -118,5 +120,44 @@ public static class SeguridadDelHost
                 $"Falta {ClaveCarpetaDeLlaves}: la carpeta donde se guardan las llaves que cifran las sesiones. "
                 + "Defínela fuera del repositorio, legible solo por el usuario del servicio.");
         }
+    }
+
+    /// <summary>Carpeta de los archivos de las empresas: logotipo y, después, XML y PDF (S2, D6).</summary>
+    public const string ClaveCarpetaDeArchivos = "Zurqen:Archivos:Carpeta";
+
+    /// <summary>
+    /// Registra <see cref="IAlmacenArchivos"/> en disco, en <see cref="ClaveCarpetaDeArchivos"/>. Es obligatoria fuera de
+    /// desarrollo, para que los archivos queden donde se respaldan; en desarrollo, si falta, se usa <c>Zurqen/archivos</c>
+    /// en la carpeta de datos locales del usuario. Tiene que ser una ruta absoluta: una relativa cambiaría según desde
+    /// dónde se arranque el proceso, y la API y el Worker usarían carpetas distintas.
+    /// </summary>
+    public static void AgregarAlmacenDeArchivos(this IHostApplicationBuilder builder)
+    {
+        var carpeta = builder.Configuration[ClaveCarpetaDeArchivos];
+        if (string.IsNullOrWhiteSpace(carpeta))
+        {
+            if (!builder.Environment.IsDevelopment())
+            {
+                throw new InvalidOperationException(
+                    $"Falta {ClaveCarpetaDeArchivos}: la carpeta donde se guardan los archivos de las empresas, como el "
+                    + "logotipo. Defínela fuera del repositorio, legible solo por el usuario del servicio, la misma en la "
+                    + "API y el Worker.");
+            }
+
+            carpeta = Path.Combine(
+                Environment.GetFolderPath(
+                    Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+                NombreDeAplicacion,
+                "archivos");
+        }
+
+        if (!Path.IsPathFullyQualified(carpeta))
+        {
+            throw new InvalidOperationException(
+                $"{ClaveCarpetaDeArchivos} vale \"{carpeta}\"; debe ser una ruta absoluta.");
+        }
+
+        builder.Services.AddSingleton(new CarpetaDeArchivos(carpeta));
+        builder.Services.AddScoped<IAlmacenArchivos, AlmacenArchivosEnDisco>();
     }
 }

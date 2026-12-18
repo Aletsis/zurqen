@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import ModuloInactivo from './compartido/componentes/ModuloInactivo.tsx'
 import ModuloPendiente from './compartido/componentes/ModuloPendiente.tsx'
 import Navegacion from './compartido/componentes/Navegacion.tsx'
+import ProveedorDeConsultas from './compartido/consultas/ProveedorDeConsultas.tsx'
 import ActivarSegundoFactor from './compartido/sesion/ActivarSegundoFactor.tsx'
 import CambiarContrasena from './compartido/sesion/CambiarContrasena.tsx'
 import IniciarSesion from './compartido/sesion/IniciarSesion.tsx'
@@ -38,13 +39,16 @@ function Principal() {
     recargar().catch(() => {})
   }, [pathname, recargar])
 
-  const visibles = estado.tipo === 'con-sesion' ? modulosDelMenu(estado.sesion, modulos) : []
+  const sesion = estado.tipo === 'con-sesion' ? estado.sesion : null
+  const visibles = sesion ? modulosDelMenu(sesion, modulos) : []
 
   return (
     <div className="app">
       <Navegacion modulos={visibles} pie={<MenuDeUsuario />} />
       <main className="content">
-        <Outlet />
+        <ProveedorDeConsultas key={`${sesion?.usuario.id}/${sesion?.empresa.id}`}>
+          <Outlet />
+        </ProveedorDeConsultas>
       </main>
     </div>
   )

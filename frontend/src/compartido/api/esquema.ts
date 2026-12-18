@@ -390,6 +390,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nucleo/empresa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Datos fiscales y logotipo de la empresa activa. */
+        get: operations["ObtenerEmpresa"];
+        /**
+         * Cambia los datos fiscales de la empresa activa.
+         * @description Como están en la constancia de situación fiscal. El régimen y el código postal deben estar vigentes en los catálogos del SAT y el régimen, aplicar al tipo de persona del RFC (400 por campo). 409 si otra empresa tiene ese RFC. Si cambia, queda en la bitácora con antes y después.
+         */
+        put: operations["CambiarDatosFiscales"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nucleo/empresa/logotipo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** La imagen del logotipo de la empresa activa (PNG o JPEG). */
+        get: operations["ObtenerLogotipo"];
+        /**
+         * Sube o reemplaza el logotipo de la empresa activa.
+         * @description multipart/form-data con la imagen en el campo archivo: PNG o JPEG de hasta 1 MB. El tipo se reconoce por el contenido, no por el nombre. Queda en la bitácora.
+         */
+        put: operations["CambiarLogotipo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/nucleo/empresa/numero-de-empleado-obligatorio": {
         parameters: {
             query?: never;
@@ -445,6 +487,12 @@ export interface components {
             contrasenaActual: null | string;
             contrasenaNueva: null | string;
         };
+        CambiarDatosFiscales: {
+            rfc: null | string;
+            razonSocial: null | string;
+            regimenFiscal: null | string;
+            codigoPostal: null | string;
+        };
         CambiarNumeroDeEmpleadoObligatorio: {
             obligatorio: null | boolean;
         };
@@ -496,6 +544,13 @@ export interface components {
             razonSocial: string;
             numeroDeEmpleadoObligatorio: boolean;
         };
+        EmpresaDto: {
+            rfc: string;
+            razonSocial: string;
+            regimenFiscal: string;
+            codigoPostal: string;
+            logotipo: null | components["schemas"]["LogotipoDto"];
+        };
         EstadoDeModulo: {
             activo: null | boolean;
         };
@@ -543,6 +598,8 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        /** Format: binary */
+        IFormFile: string;
         IniciarSesion: {
             correo: null | string;
             contrasena: null | string;
@@ -554,6 +611,12 @@ export interface components {
             aceptaNombreDeUsuario: boolean;
         };
         JsonElement: unknown;
+        LogotipoDto: {
+            version: string;
+            tipoDeContenido: string;
+            /** Format: int32 */
+            bytes: number | string;
+        };
         MatrizDePermisosDto: {
             catalogo: components["schemas"]["PermisoDelCatalogoDto"][];
             funciones: components["schemas"]["FuncionConPermisosDto"][];
@@ -665,6 +728,8 @@ export interface components {
             debeCambiarContrasena: boolean;
             segundoFactor: components["schemas"]["SegundoFactorDeSesionDto"];
         };
+        /** Format: binary */
+        Stream: string;
         /** @enum {unknown} */
         TipoDocumento: "Cotizacion" | "Factura" | "NotaCredito" | "Pago";
         UsarCodigoDeRecuperacion: {
@@ -2139,6 +2204,214 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ObtenerEmpresa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmpresaDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CambiarDatosFiscales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CambiarDatosFiscales"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmpresaDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ObtenerLogotipo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": components["schemas"]["Stream"];
+                    "image/jpeg": components["schemas"]["Stream"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CambiarLogotipo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    archivo?: components["schemas"]["IFormFile"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmpresaDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

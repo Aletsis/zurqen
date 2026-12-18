@@ -19,4 +19,8 @@
     <ProjectReference Include="..\..\src\Zurqen.Worker\Zurqen.Worker.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Zurqen.Nucleo.Tests\Soporte\RfcDePrueba.cs" Link="Soporte\RfcDePrueba.cs" />
+  </ItemGroup>
+
 </Project>

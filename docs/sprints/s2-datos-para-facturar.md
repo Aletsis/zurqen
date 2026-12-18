@@ -203,6 +203,26 @@ Decisiones al implementarlo:
   Configuración › Empresa.
 - Pruebas: dominio, manejadores con dobles, endpoint de logotipo (tipo y tamaño), almacén en disco con carpeta temporal.
 
+Decisiones al implementarlo:
+
+- **Leer también exige `ConfigurarEmpresa`**: hoy solo la pantalla de Configuración usa los datos completos; lo que los
+  demás necesitan (nombre y RFC) ya viene en `/sesion`.
+- **RFC**: se valida forma, fecha y tipo de persona, no el dígito verificador: hay RFC expedidos por el SAT que no lo
+  cumplen. Los genéricos son válidos como `Rfc`, pero no para una empresa.
+- **Régimen y código postal son 400 por campo**, con todos los errores juntos, para que cada uno salga en su campo. Un RFC
+  que ya tiene otra empresa es 409.
+- **`crear-empresa-inicial` solo valida la forma**: puede correr antes de importar los catálogos. Régimen y código postal
+  se revisan contra el SAT al guardar los datos fiscales en la pantalla.
+- **Logotipo**: el tipo sale del contenido (firma PNG o JPEG), nunca del nombre ni de lo que declara el navegador. La
+  empresa guarda la clave, el tipo y el peso; cada logotipo tiene una clave nueva. El archivo se escribe antes de
+  confirmar la transacción y el anterior se borra después: si algo falla puede quedar un archivo huérfano, nunca una
+  empresa que apunte a un archivo que no existe. Pasar de 2 MB corta la petición con 413.
+- **`Zurqen:Archivos:Carpeta`**, obligatoria fuera de desarrollo en la API y el Worker, con la misma ruta. Dentro, una
+  carpeta por empresa; solo la lee el usuario del servicio.
+- **Base del frontend (D7)**: `ProveedorDeConsultas` (caché propia por persona y empresa; un 4xx no se reintenta), `Campo` y
+  `mostrarErrores` (errores del ProblemDetails en su campo) y `SelectorDeCatalogo` para los catálogos cortos. La tabla con
+  cursor llega con su primer uso (PR 7) y el selector con búsqueda, con el suyo (PR 8).
+
 ### PR 4 · `feat/nucleo-sucursales` — RF-NUC-14
 
 - `Sucursal`: clave (única en la empresa), nombre, código postal de expedición vigente en `c_CodigoPostal` (por

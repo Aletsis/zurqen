@@ -191,7 +191,8 @@ h1 {
   font-weight: 600;
 }
 
-.campo input {
+.campo input,
+.campo select {
   font: inherit;
   font-weight: 400;
   padding: 0.5rem 0.75rem;
@@ -201,8 +202,17 @@ h1 {
   color: var(--text);
 }
 
-.campo input[aria-invalid='true'] {
+.campo input[aria-invalid='true'],
+.campo select[aria-invalid='true'] {
   border-color: var(--error);
+}
+
+.campo small {
+  font-weight: 400;
+}
+
+.ayuda {
+  color: var(--text-muted);
 }
 
 .boton,
@@ -478,6 +488,41 @@ h1 {
 
 /* Configuración › Módulos (S2, PR 1). */
 .modulo .acciones {
+  margin-top: 0.75rem;
+}
+
+/* Configuración › Empresa (S2, PR 3). */
+.empresa {
+  display: grid;
+  /* minmax(0, …): un texto largo no ensancha la columna. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+
+.empresa h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.empresa .formulario {
+  width: 100%;
+}
+
+/* Fondo claro en los dos temas: así se verá el logotipo en la cotización y la factura. */
+.logotipo {
+  display: block;
+  max-width: 100%;
+  max-height: 8rem;
+  margin: 0 0 0.75rem;
+  padding: 0.75rem;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.empresa .error,
+.empresa .aviso {
   margin-top: 0.75rem;
 }
 

@@ -1,0 +1,390 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../../compartido/api/errores.ts'
+import { type ClaveSat, buscarClaveSat, listarClavesSat } from '../../../compartido/catalogos/api.ts'
+import type { EstadoDeSesion } from '../../../compartido/sesion/contexto.ts'
+import { ConContexto } from '../../../pruebas/ConContexto.tsx'
+import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
+import {
+  type Empresa as DatosDeEmpresa,
+  cambiarDatosFiscales,
+  cambiarLogotipo,
+  cambiarNumeroDeEmpleadoObligatorio,
+  obtenerEmpresa,
+} from '../api.ts'
+import Empresa from './Empresa.tsx'
+
+vi.mock('../api.ts', () => ({
+  obtenerEmpresa: vi.fn(),
+  cambiarDatosFiscales: vi.fn(),
+  cambiarLogotipo: vi.fn(),
+  cambiarNumeroDeEmpleadoObligatorio: vi.fn(),
+  urlDelLogotipo: (version: string) => `/logotipo?v=${version}`,
+}))
+vi.mock('../../../compartido/catalogos/api.ts', () => ({ listarClavesSat: vi.fn(), buscarClaveSat: vi.fn() }))
+
+const obtener = vi.mocked(obtenerEmpresa)
+const cambiar = vi.mocked(cambiarDatosFiscales)
+const subir = vi.mocked(cambiarLogotipo)
+const cambiarAjuste = vi.mocked(cambiarNumeroDeEmpleadoObligatorio)
+const buscarClave = vi.mocked(buscarClaveSat)
+
+const clave = (c: string, descripcion: string, fisica: boolean, moral: boolean): ClaveSat => ({
+  clave: c,
+  descripcion,
+  vigenteDesde: '2022-01-01',
+  vigenteHasta: null,
+  atributos: { fisica: String(fisica), moral: String(moral) },
+})
+
+const REGIMENES = [
+  clave('601', 'General de Ley Personas Morales', false, true),
+  clave('612', 'Personas Físicas con Actividades Empresariales', true, false),
+  clave('626', 'Régimen Simplificado de Confianza', true, true),
+]
+
+const EMPRESA: DatosDeEmpresa = {
+  rfc: 'ABC010101AB1',
+  razonSocial: 'ABC COMERCIAL',
+  regimenFiscal: '601',
+  codigoPostal: '64000',
+  logotipo: null,
+}
+const CON_LOGOTIPO: DatosDeEmpresa = {
+  ...EMPRESA,
+  logotipo: { version: 'v1', tipoDeContenido: 'image/png', bytes: 100 },
+}
+
+const region = (nombre: string) => screen.getByRole('region', { name: nombre })
+const boton = (nombre: string) => screen.getByRole('button', { name: nombre })
+
+async function renderizar(estado: EstadoDeSesion = conSesion()) {
+  const contexto = contextoFalso(estado)
+  render(
+    <ConContexto valor={contexto}>
+      <Empresa />
+    </ConContexto>,
+  )
+  await screen.findByRole('region', { name: 'Datos fiscales' })
+  return contexto
+}
+
+describe('Empresa', () => {
+  beforeEach(() => {
+    obtener.mockReset().mockResolvedValue(EMPRESA)
+    cambiar.mockReset()
+    subir.mockReset()
+    cambiarAjuste.mockReset()
+    vi.mocked(listarClavesSat).mockReset().mockResolvedValue(REGIMENES)
+    buscarClave.mockReset().mockResolvedValue(clave('64000', 'Nuevo León', false, false))
+  })
+
+  it('mientras carga lo dice', () => {
+    render(
+      <ConContexto valor={contextoFalso(conSesion())}>
+        <Empresa />
+      </ConContexto>,
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando datos de la empresa…')
+  })
+
+  it('si no se pudieron leer muestra el motivo', async () => {
+    obtener.mockRejectedValue(new ApiError(403, 'No tienes permiso.'))
+    render(
+      <ConContexto valor={contextoFalso(conSesion())}>
+        <Empresa />
+      </ConContexto>,
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No tienes permiso.')
+    expect(screen.getByRole('heading', { name: 'Empresa' })).toBeInTheDocument()
+  })
+
+  describe('datos fiscales (RF-NUC-06)', () => {
+    const rfc = () => screen.getByLabelText<HTMLInputElement>('RFC')
+    const nombre = () => screen.getByLabelText<HTMLInputElement>('Nombre o razón social')
+    const regimen = () => screen.getByLabelText<HTMLSelectElement>('Régimen fiscal')
+    const cp = () => screen.getByLabelText<HTMLInputElement>('Código postal del domicilio fiscal')
+    const escribir = (campo: HTMLElement, value: string) => fireEvent.change(campo, { target: { value } })
+    const regimenes = () => [...regimen().options].map((o) => o.textContent)
+    const enviar = () => fireEvent.click(boton('Guardar datos fiscales'))
+
+    it('muestra los datos guardados, el tipo de persona y el estado del código postal', async () => {
+      await renderizar()
+      await waitFor(() => expect(cp()).toHaveAccessibleDescription('Nuevo León'))
+
+      expect(rfc()).toHaveValue('ABC010101AB1')
+      expect(rfc()).toHaveAccessibleDescription('Persona moral')
+      expect(nombre()).toHaveValue('ABC COMERCIAL')
+      expect(nombre()).toHaveAccessibleDescription('Exactamente como aparece en la constancia de situación fiscal.')
+      expect(regimen()).toHaveValue('601')
+      expect(regimenes()).toEqual([
+        '601 · General de Ley Personas Morales',
+        '626 · Régimen Simplificado de Confianza',
+      ])
+      expect(buscarClave).toHaveBeenCalledWith('CodigoPostal', '64000', expect.anything())
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('al cambiar el RFC ofrece los regímenes de ese tipo de persona y conserva el elegido', async () => {
+      await renderizar()
+      await waitFor(() => expect(regimenes()).toHaveLength(2))
+
+      escribir(rfc(), 'ABCD010101AB1')
+
+      expect(rfc()).toHaveAccessibleDescription('Persona física')
+      expect(regimenes().map((t) => t?.slice(0, 3))).toEqual(['601', '612', '626'])
+      expect(regimen()).toHaveValue('601')
+      escribir(regimen(), '612')
+      expect(regimenes().map((t) => t?.slice(0, 3))).toEqual(['612', '626'])
+    })
+
+    it('con el RFC a medias no supone el tipo de persona', async () => {
+      await renderizar()
+      await waitFor(() => expect(regimenes()).toHaveLength(2))
+
+      escribir(rfc(), 'ABC')
+
+      expect(rfc()).not.toHaveAccessibleDescription()
+      expect(regimenes()).toHaveLength(3)
+    })
+
+    it('avisa si el nombre lleva el tipo de sociedad', async () => {
+      await renderizar()
+
+      escribir(nombre(), 'ABC S.A. de C.V.')
+
+      expect(nombre()).toHaveAccessibleDescription(/en el CFDI 4\.0 el nombre va sin el tipo de sociedad/)
+    })
+
+    it('solo busca el código postal completo y dice si no está vigente', async () => {
+      buscarClave.mockImplementation(async (_, c) => (c === '64000' ? REGIMENES[0] : null))
+      await renderizar()
+
+      escribir(cp(), '9999')
+      expect(cp()).not.toHaveAccessibleDescription()
+      escribir(cp(), '99999')
+
+      await waitFor(() => expect(cp()).toHaveAccessibleDescription('No está vigente en el catálogo del SAT.'))
+      expect(buscarClave.mock.calls.map(([, c]) => c)).toEqual(['64000', '99999'])
+    })
+
+    it('guarda, muestra lo que quedó y vuelve a leer la sesión', async () => {
+      cambiar.mockResolvedValue({ ...EMPRESA, rfc: 'XYZ010101AB1', razonSocial: 'XYZ' })
+      const { recargar } = await renderizar()
+      escribir(rfc(), 'xyz010101ab1')
+      escribir(nombre(), ' XYZ ')
+      escribir(regimen(), '626')
+      escribir(cp(), '06600')
+
+      enviar()
+
+      expect(await screen.findByText('Datos fiscales guardados.')).toBeInTheDocument()
+      expect(cambiar).toHaveBeenCalledWith({
+        rfc: 'xyz010101ab1',
+        razonSocial: ' XYZ ',
+        regimenFiscal: '626',
+        codigoPostal: '06600',
+      })
+      expect(rfc()).toHaveValue('XYZ010101AB1')
+      expect(nombre()).toHaveValue('XYZ')
+      await waitFor(() => expect(recargar).toHaveBeenCalled())
+
+      escribir(nombre(), 'OTRO')
+      expect(screen.queryByText('Datos fiscales guardados.')).not.toBeInTheDocument()
+    })
+
+    it('si la sesión no se puede releer, los datos igual quedaron guardados', async () => {
+      cambiar.mockResolvedValue(EMPRESA)
+      const { recargar } = await renderizar()
+      vi.mocked(recargar).mockRejectedValue(new Error('Sin red.'))
+
+      enviar()
+
+      await waitFor(() => expect(recargar).toHaveBeenCalled())
+      expect(await screen.findByText('Datos fiscales guardados.')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('los errores del servidor van en su campo y se quitan al guardar bien', async () => {
+      cambiar.mockRejectedValueOnce(
+        new ApiError(400, 'Revisa los datos.', {
+          errors: {
+            rfc: ['El RFC no es válido.'],
+            razonSocial: ['El nombre es muy largo.'],
+            regimenFiscal: ['El régimen no aplica.'],
+            codigoPostal: ['El código postal no está vigente.'],
+          },
+        }),
+      )
+      cambiar.mockResolvedValueOnce(EMPRESA)
+      const { recargar } = await renderizar()
+
+      enviar()
+
+      await waitFor(() => expect(rfc()).toHaveAccessibleDescription('El RFC no es válido. Persona moral'))
+      expect(rfc()).toHaveAttribute('aria-invalid', 'true')
+      expect(rfc()).toHaveFocus()
+      expect(regimen()).toHaveAccessibleDescription('El régimen no aplica.')
+      expect(nombre()).toHaveAccessibleDescription(/^El nombre es muy largo\./)
+      expect(cp()).toHaveAccessibleDescription(/^El código postal no está vigente\./)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(recargar).not.toHaveBeenCalled()
+
+      enviar()
+      expect(await screen.findByText('Datos fiscales guardados.')).toBeInTheDocument()
+      expect(rfc()).not.toHaveAttribute('aria-invalid')
+    })
+
+    it('un error que no es de un campo se muestra arriba del botón', async () => {
+      cambiar.mockRejectedValue(new ApiError(409, 'Ya hay otra empresa registrada con el RFC ABC010101AB1.'))
+      await renderizar()
+
+      enviar()
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Ya hay otra empresa registrada')
+      expect(boton('Guardar datos fiscales')).toBeEnabled()
+    })
+
+    it('mientras guarda no deja enviar dos veces', async () => {
+      let terminar: (empresa: DatosDeEmpresa) => void = () => {}
+      cambiar.mockReturnValue(new Promise((r) => (terminar = r)))
+      await renderizar()
+
+      enviar()
+
+      expect(await screen.findByRole('button', { name: 'Guardando…' })).toBeDisabled()
+      terminar(EMPRESA)
+      await waitFor(() => expect(boton('Guardar datos fiscales')).toBeEnabled())
+    })
+  })
+
+  describe('logotipo (RF-NUC-10)', () => {
+    const png = new File(['png'], 'logo.png', { type: 'image/png' })
+    const elegir = (etiqueta: string, archivo?: File) =>
+      fireEvent.change(screen.getByLabelText(etiqueta), { target: { files: archivo ? [archivo] : [] } })
+
+    beforeEach(() => {
+      URL.createObjectURL = vi.fn(() => 'blob:vista')
+      URL.revokeObjectURL = vi.fn()
+    })
+
+    it('se ve antes de guardarlo y después queda el guardado', async () => {
+      subir.mockResolvedValue(CON_LOGOTIPO)
+      await renderizar()
+      expect(screen.getByText('La empresa todavía no tiene logotipo.')).toBeInTheDocument()
+
+      elegir('Elegir logotipo', png)
+
+      expect(screen.getByRole('img', { name: 'Vista previa del logotipo nuevo' })).toHaveAttribute('src', 'blob:vista')
+      expect(subir).not.toHaveBeenCalled()
+      fireEvent.click(boton('Guardar logotipo'))
+
+      expect(await screen.findByRole('img', { name: 'Logotipo de la empresa' })).toHaveAttribute('src', '/logotipo?v=v1')
+      expect(subir.mock.calls[0][0]).toBe(png)
+      expect(within(region('Logotipo')).getByRole('status')).toHaveTextContent('Logotipo guardado.')
+      expect(screen.getByLabelText('Cambiar logotipo')).toBeInTheDocument()
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:vista')
+      expect(screen.queryByRole('button', { name: 'Guardar logotipo' })).not.toBeInTheDocument()
+    })
+
+    it('cancelar regresa al logotipo actual', async () => {
+      obtener.mockResolvedValue(CON_LOGOTIPO)
+      await renderizar()
+      elegir('Cambiar logotipo', png)
+
+      fireEvent.click(boton('Cancelar'))
+
+      expect(screen.getByRole('img', { name: 'Logotipo de la empresa' })).toBeInTheDocument()
+      expect(subir).not.toHaveBeenCalled()
+    })
+
+    it('cerrar el selector sin elegir no cambia nada', async () => {
+      await renderizar()
+
+      elegir('Elegir logotipo')
+
+      expect(screen.queryByRole('img')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Elegir logotipo')).not.toHaveAttribute('aria-invalid')
+    })
+
+    it('un archivo de otro tipo no se envía y se explica; uno bueno quita el error', async () => {
+      await renderizar()
+
+      elegir('Elegir logotipo', new File(['x'], 'logo.svg', { type: 'image/svg+xml' }))
+
+      expect(screen.getByLabelText('Elegir logotipo')).toHaveAccessibleDescription(
+        'El logotipo debe ser una imagen PNG o JPEG. PNG o JPEG de hasta 1 MB. Aparecerá en cotizaciones y facturas.',
+      )
+      expect(screen.queryByRole('img')).not.toBeInTheDocument()
+      elegir('Elegir logotipo', png)
+      expect(screen.getByLabelText('Elegir logotipo')).not.toHaveAttribute('aria-invalid')
+    })
+
+    it('si el servidor lo rechaza muestra su motivo y deja reintentar', async () => {
+      subir.mockRejectedValueOnce(
+        new ApiError(400, 'Revisa los datos.', { errors: { archivo: ['El logotipo debe ser una imagen PNG o JPEG.'] } }),
+      )
+      subir.mockRejectedValueOnce(new ApiError(413, 'Lo que enviaste pesa más de lo que esta dirección acepta.'))
+      await renderizar()
+      elegir('Elegir logotipo', png)
+
+      fireEvent.click(boton('Guardar logotipo'))
+      expect(await screen.findByText('El logotipo debe ser una imagen PNG o JPEG.')).toBeInTheDocument()
+      fireEvent.click(boton('Guardar logotipo'))
+
+      expect(await screen.findByText('Lo que enviaste pesa más de lo que esta dirección acepta.')).toBeInTheDocument()
+      fireEvent.click(boton('Cancelar'))
+      await waitFor(() => expect(screen.getByLabelText('Elegir logotipo')).not.toHaveAttribute('aria-invalid'))
+    })
+  })
+
+  describe('número de empleado (RF-NUC-11)', () => {
+    const ajuste = () => region('Número de empleado')
+    const interruptor = () =>
+      within(ajuste()).getByRole<HTMLInputElement>('checkbox', { name: 'El número de empleado es obligatorio' })
+
+    it('se enciende y se vuelve a leer la sesión', async () => {
+      cambiarAjuste.mockResolvedValue({ numeroDeEmpleadoObligatorio: true })
+      const { recargar } = await renderizar()
+      expect(interruptor().checked).toBe(false)
+      expect(interruptor()).toHaveAccessibleDescription(
+        'Se pide al dar de alta y al editar a una persona. Quien aún no lo tiene puede seguir entrando.',
+      )
+
+      fireEvent.click(interruptor())
+
+      await waitFor(() => expect(recargar).toHaveBeenCalled())
+      expect(cambiarAjuste).toHaveBeenCalledWith(true)
+      await waitFor(() => expect(interruptor()).toBeEnabled())
+    })
+
+    it('encendido se puede apagar', async () => {
+      cambiarAjuste.mockResolvedValue({ numeroDeEmpleadoObligatorio: false })
+      await renderizar(
+        conSesion({
+          empresa: { id: 'e1', rfc: 'ABC010101AB1', razonSocial: 'ABC', numeroDeEmpleadoObligatorio: true },
+        }),
+      )
+      expect(interruptor().checked).toBe(true)
+
+      fireEvent.click(interruptor())
+
+      await waitFor(() => expect(cambiarAjuste).toHaveBeenCalledWith(false))
+    })
+
+    it('si no se pudo cambiar lo dice, y al reintentar borra el error', async () => {
+      cambiarAjuste.mockRejectedValueOnce(new ApiError(403, 'No tienes permiso.'))
+      cambiarAjuste.mockResolvedValueOnce({ numeroDeEmpleadoObligatorio: true })
+      const { recargar } = await renderizar()
+
+      fireEvent.click(interruptor())
+      expect(await within(ajuste()).findByRole('alert')).toHaveTextContent('No tienes permiso.')
+      expect(recargar).not.toHaveBeenCalled()
+      fireEvent.click(interruptor())
+
+      await waitFor(() => expect(within(ajuste()).queryByRole('alert')).not.toBeInTheDocument())
+    })
+  })
+})

@@ -539,6 +539,42 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .HasConstraintName("fk_bitacora_usuarios_usuario_id");
                 });
 
+            modelBuilder.Entity("Zurqen.Nucleo.Dominio.Empresas.Empresa", b =>
+                {
+                    b.OwnsOne("Zurqen.Nucleo.Dominio.Empresas.Logotipo", "Logotipo", b1 =>
+                        {
+                            b1.Property<Guid>("EmpresaId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("Archivo")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("logotipo_archivo");
+
+                            b1.Property<int>("Bytes")
+                                .HasColumnType("integer")
+                                .HasColumnName("logotipo_bytes");
+
+                            b1.Property<string>("TipoDeContenido")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("logotipo_tipo_de_contenido");
+
+                            b1.HasKey("EmpresaId");
+
+                            b1.ToTable("empresas", "nucleo");
+
+                            b1.WithOwner()
+                                .HasForeignKey("EmpresaId")
+                                .HasConstraintName("fk_empresas_empresas_id");
+                        });
+
+                    b.Navigation("Logotipo");
+                });
+
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Funciones.Funcion", b =>
                 {
                     b.HasOne("Zurqen.Nucleo.Dominio.Empresas.Empresa", null)

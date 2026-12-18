@@ -1,14 +1,12 @@
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Dominio.CatalogosSat;
 
 namespace Zurqen.Nucleo.Dominio.Empresas;
 
-/// <summary>
-/// Contribuyente emisor. Cada empresa ve solo sus propios datos.
-/// La validación completa del RFC y los demás datos fiscales llega con RF-NUC-06 (S2); aquí solo se revisa la forma.
-/// </summary>
+/// <summary>Contribuyente emisor. Cada empresa ve solo sus propios datos.</summary>
 public sealed class Empresa : Entidad
 {
-    private Empresa(string rfc, string razonSocial, string regimenFiscal, string codigoPostal)
+    private Empresa(Rfc rfc, string razonSocial, string regimenFiscal, string codigoPostal)
     {
         Rfc = rfc;
         RazonSocial = razonSocial;
@@ -16,8 +14,7 @@ public sealed class Empresa : Entidad
         CodigoPostal = codigoPostal;
     }
 
-    /// <summary>RFC: 12 caracteres para persona moral, 13 para persona física.</summary>
-    public string Rfc { get; private set; }
+    public Rfc Rfc { get; private set; }
 
     /// <summary>Nombre o razón social exactamente como aparece en la constancia de situación fiscal.</summary>
     public string RazonSocial { get; private set; }
@@ -25,8 +22,11 @@ public sealed class Empresa : Entidad
     /// <summary>Clave del catálogo c_RegimenFiscal del SAT (por ejemplo 626, RESICO).</summary>
     public string RegimenFiscal { get; private set; }
 
-    /// <summary>Código postal del domicilio fiscal (lugar de expedición).</summary>
+    /// <summary>Código postal del domicilio fiscal; el de expedición es de cada sucursal (S2, D10).</summary>
     public string CodigoPostal { get; private set; }
+
+    /// <summary>Null mientras no se suba uno (RF-NUC-10).</summary>
+    public Logotipo? Logotipo { get; private set; }
 
     /// <summary>
     /// Ajuste de la empresa (RF-NUC-11): si está encendido, el número de empleado se exige al dar de alta y al editar
@@ -46,36 +46,45 @@ public sealed class Empresa : Entidad
         return true;
     }
 
-    public static Resultado<Empresa> Crear(string? rfc, string? razonSocial, string? regimenFiscal, string? codigoPostal)
+    /// <summary>
+    /// Alta con los datos revisados solo en su forma: al crear la empresa inicial puede no haber catálogos del SAT
+    /// todavía. <see cref="ActualizarDatosFiscales"/> sí los revisa.
+    /// </summary>
+    public static Resultado<Empresa> Crear(string? rfc, string? razonSocial, string? regimenFiscal, string? codigoPostal) =>
+        DatosFiscales.Crear(rfc, razonSocial, regimenFiscal, codigoPostal)
+            .Mapear(d => new Empresa(d.Rfc, d.RazonSocial, d.RegimenFiscal, d.CodigoPostal));
+
+    /// <summary>
+    /// Cambia los datos fiscales (RF-NUC-06) si el régimen y el código postal están vigentes y son compatibles con el
+    /// RFC. Regresa si cambió algo.
+    /// </summary>
+    /// <param name="regimen">La clave del régimen en el catálogo, o null si no está vigente.</param>
+    /// <param name="codigoPostal">La clave del código postal en el catálogo, o null si no está vigente.</param>
+    public Resultado<bool> ActualizarDatosFiscales(DatosFiscales datos, ClaveSat? regimen, ClaveSat? codigoPostal)
     {
-        var errores = new Dictionary<string, string[]>();
-        var rfcLimpio = rfc?.Trim().ToUpperInvariant() ?? string.Empty;
-        var razon = razonSocial?.Trim() ?? string.Empty;
-        var regimen = regimenFiscal?.Trim() ?? string.Empty;
-        var cp = codigoPostal?.Trim() ?? string.Empty;
-
-        if (rfcLimpio.Length is not (12 or 13))
+        if (datos.RevisarEnCatalogos(regimen, codigoPostal) is { } error)
         {
-            errores["rfc"] = ["El RFC debe tener 12 caracteres (persona moral) o 13 (persona física)."];
+            return error;
         }
 
-        if (razon.Length is 0 or > 300)
+        if ((datos.Rfc, datos.RazonSocial, datos.RegimenFiscal, datos.CodigoPostal)
+            == (Rfc, RazonSocial, RegimenFiscal, CodigoPostal))
         {
-            errores["razonSocial"] = ["La razón social es obligatoria y admite hasta 300 caracteres."];
+            return false;
         }
 
-        if (regimen.Length != 3 || !regimen.All(char.IsAsciiDigit))
-        {
-            errores["regimenFiscal"] = ["El régimen fiscal es la clave de 3 dígitos del catálogo del SAT, por ejemplo 601."];
-        }
+        Rfc = datos.Rfc;
+        RazonSocial = datos.RazonSocial;
+        RegimenFiscal = datos.RegimenFiscal;
+        CodigoPostal = datos.CodigoPostal;
+        return true;
+    }
 
-        if (cp.Length != 5 || !cp.All(char.IsAsciiDigit))
-        {
-            errores["codigoPostal"] = ["El código postal debe tener 5 dígitos."];
-        }
-
-        return errores.Count > 0
-            ? new ErrorDeValidacion(errores)
-            : new Empresa(rfcLimpio, razon, regimen, cp);
+    /// <summary>Pone el logotipo y regresa el anterior, para borrar su archivo.</summary>
+    public Logotipo? CambiarLogotipo(Logotipo logotipo)
+    {
+        var anterior = Logotipo;
+        Logotipo = logotipo;
+        return anterior;
     }
 }
