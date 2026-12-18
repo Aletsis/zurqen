@@ -10,6 +10,7 @@ import {
   listarBitacora,
   listarFuncionesAsignables,
   listarModulos,
+  listarSucursales,
   listarUsuarios,
   obtenerEmpresa,
   obtenerFiltrosDeBitacora,
@@ -27,6 +28,7 @@ vi.mock('../api.ts', () => ({
   listarModulos: vi.fn(),
   cambiarModulo: vi.fn(),
   obtenerEmpresa: vi.fn(),
+  listarSucursales: vi.fn(),
 }))
 
 const renderEn = (ruta: string, estado = conSesion()) =>
@@ -48,21 +50,23 @@ describe('Configuracion', () => {
     vi.mocked(listarBitacora).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
     vi.mocked(obtenerFiltrosDeBitacora).mockReset().mockResolvedValue({ personas: [], acciones: [] })
     vi.mocked(obtenerEmpresa).mockReset().mockRejectedValue(new ApiError(403, 'No tienes permiso.'))
+    vi.mocked(listarSucursales).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
     vi.mocked(listarModulos).mockReset().mockResolvedValue(modulosDePrueba())
   })
 
-  it('a Dirección le muestra Empresa, Usuarios, Funciones y permisos, Módulos, Bitácora y lo que llega después', () => {
+  it('a Dirección le muestra Empresa, Sucursales, Usuarios, Funciones y permisos, Módulos, Bitácora y lo que llega después', () => {
     renderEn('/configuracion')
 
     expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
     expect(screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
       ['Empresa', '/configuracion/empresa'],
+      ['Sucursales', '/configuracion/sucursales'],
       ['Usuarios', '/configuracion/usuarios'],
       ['Funciones y permisos', '/configuracion/permisos'],
       ['Módulos', '/configuracion/modulos'],
       ['Bitácora', '/configuracion/bitacora'],
     ])
-    expect(screen.getByText('Sucursales, series de folios, CSD y e.firma llegan en el S2.')).toBeInTheDocument()
+    expect(screen.getByText('Series de folios, CSD y e.firma llegan en el S2.')).toBeInTheDocument()
   })
 
   it('con solo AdministrarUsuarios muestra solo Usuarios', () => {
@@ -161,7 +165,7 @@ describe('Configuracion', () => {
 
   it('con ConfigurarEmpresa muestra y abre Empresa (RF-NUC-06)', async () => {
     renderEn('/configuracion', conSesion({ permisos: ['ConfigurarEmpresa'] }))
-    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Empresa'])
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Empresa', 'Sucursales'])
     fireEvent.click(screen.getByRole('link', { name: 'Empresa' }))
 
     expect(await screen.findByRole('heading', { name: 'Empresa' })).toBeInTheDocument()
@@ -173,5 +177,20 @@ describe('Configuracion', () => {
 
     expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
     expect(obtenerEmpresa).not.toHaveBeenCalled()
+  })
+
+  it('con ConfigurarEmpresa abre Sucursales (RF-NUC-14)', async () => {
+    renderEn('/configuracion', conSesion({ permisos: ['ConfigurarEmpresa'] }))
+    fireEvent.click(screen.getByRole('link', { name: 'Sucursales' }))
+
+    expect(await screen.findByRole('heading', { name: 'Sucursales' })).toBeInTheDocument()
+    expect(listarSucursales).toHaveBeenCalled()
+  })
+
+  it('sin ConfigurarEmpresa, ir directo a Sucursales regresa a Configuración', () => {
+    renderEn('/configuracion/sucursales', conSesion({ permisos: ['AdministrarUsuarios'] }))
+
+    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
+    expect(listarSucursales).not.toHaveBeenCalled()
   })
 })

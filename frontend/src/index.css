@@ -526,6 +526,12 @@ h1 {
   margin-top: 0.75rem;
 }
 
+/* El mensaje de una página, separado del botón que le sigue. */
+main > .aviso,
+main > .error {
+  margin-bottom: 0.75rem;
+}
+
 /* Diálogo modal (compartido/componentes/Dialogo.tsx). */
 .dialogo {
   width: min(32rem, calc(100vw - 2rem));
@@ -536,6 +542,12 @@ h1 {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 1rem 1.25rem;
+}
+
+.dialogo form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
 }
 
 .dialogo::backdrop {

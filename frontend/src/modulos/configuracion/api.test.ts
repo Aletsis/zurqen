@@ -3,17 +3,23 @@ import { modulosDePrueba } from '../../pruebas/modulos.ts'
 import { FUNCIONES, matrizDePrueba } from '../../pruebas/permisos.ts'
 import {
   type PermisosDeFuncion,
+  type Sucursal,
   type UsuarioDeEmpresa,
+  activarSucursal,
   cambiarDatosFiscales,
   cambiarNumeroDeEmpleadoObligatorio,
   cambiarModulo,
   cambiarPermisos,
+  crearSucursal,
   crearUsuario,
+  desactivarSucursal,
   desactivarUsuario,
+  editarSucursal,
   editarUsuario,
   listarBitacora,
   listarFuncionesAsignables,
   listarModulos,
+  listarSucursales,
   listarUsuarios,
   obtenerEmpresa,
   obtenerFiltrosDeBitacora,
@@ -289,5 +295,45 @@ describe('API de la empresa (RF-NUC-06, RF-NUC-10)', () => {
   it('la dirección del logotipo cambia con su versión', () => {
     expect(new URL(urlDelLogotipo('v 1')).pathname).toBe('/api/v1/nucleo/empresa/logotipo')
     expect(new URL(urlDelLogotipo('v 1')).search).toBe('?v=v%201')
+  })
+})
+
+describe('API de sucursales (RF-NUC-14)', () => {
+  const sucursal: Sucursal = { id: 's1', clave: 'NORTE', nombre: 'Norte', codigoPostal: '64000', activa: true }
+  const datos = { clave: 'NORTE', nombre: 'Norte', codigoPostal: '64000' }
+  const RUTA = '/api/v1/nucleo/sucursales'
+
+  beforeEach(() => {
+    fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(sucursal))
+  })
+
+  it('lista por páginas', async () => {
+    const pagina = { elementos: [sucursal], siguienteCursor: 'c2' }
+    fetch.mockResolvedValue(Response.json(pagina))
+
+    await expect(listarSucursales('c1')).resolves.toEqual(pagina)
+    expect(peticion().method).toBe('GET')
+    expect(new URL(peticion().url).pathname).toBe(RUTA)
+    expect(new URL(peticion().url).search).toBe('?cursor=c1')
+  })
+
+  it.each([
+    ['agrega', () => crearSucursal(datos), 'POST', RUTA],
+    ['edita', () => editarSucursal('s1', datos), 'PUT', `${RUTA}/s1`],
+  ])('%s con los datos capturados', async (_, llamar, metodo, ruta) => {
+    await expect(llamar()).resolves.toEqual(sucursal)
+    expect(peticion().method).toBe(metodo)
+    expect(new URL(peticion().url).pathname).toBe(ruta)
+    expect(peticion().headers.get('X-Zurqen')).toBe('1')
+    expect(await peticion().json()).toEqual(datos)
+  })
+
+  it.each([
+    ['desactivar', desactivarSucursal],
+    ['activar', activarSucursal],
+  ])('%s usa su propia ruta', async (accion, llamar) => {
+    await expect(llamar('s1')).resolves.toEqual(sucursal)
+    expect(peticion().method).toBe('POST')
+    expect(new URL(peticion().url).pathname).toBe(`${RUTA}/s1/${accion}`)
   })
 })
