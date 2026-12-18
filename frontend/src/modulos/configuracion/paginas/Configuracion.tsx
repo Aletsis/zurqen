@@ -1,7 +1,4 @@
-import type { ComponentType, ReactNode } from 'react'
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
-import { useSesion } from '../../../compartido/sesion/contexto.ts'
-import { type Permiso, tieneAlguno } from '../../../compartido/sesion/permisos.ts'
+import PaginaConSecciones, { type Seccion } from '../../../compartido/componentes/PaginaConSecciones.tsx'
 import { CONFIGURACION } from '../textos.ts'
 import Bitacora from './Bitacora.tsx'
 import Certificados from './Certificados.tsx'
@@ -11,14 +8,6 @@ import Modulos from './Modulos.tsx'
 import Series from './Series.tsx'
 import Sucursales from './Sucursales.tsx'
 import Usuarios from './Usuarios.tsx'
-
-type Seccion = {
-  ruta: string
-  nombre: string
-  descripcion: string
-  permisos: readonly Permiso[]
-  pagina: ComponentType
-}
 
 const SECCIONES: readonly Seccion[] = [
   {
@@ -79,50 +68,7 @@ const SECCIONES: readonly Seccion[] = [
   },
 ]
 
-/** Solo muestra la sección a quien tiene su permiso; a los demás los regresa al inicio de Configuración. */
-function ConPermiso({ permisos, children }: { permisos: readonly Permiso[]; children: ReactNode }) {
-  const { estado } = useSesion()
-  const puede = estado.tipo === 'con-sesion' && tieneAlguno(estado.sesion, permisos)
-  return puede ? children : <Navigate to={CONFIGURACION.ruta} replace />
-}
-
-function Secciones() {
-  const { estado } = useSesion()
-  const visibles = SECCIONES.filter((s) => estado.tipo === 'con-sesion' && tieneAlguno(estado.sesion, s.permisos))
-
-  return (
-    <>
-      <h1>{CONFIGURACION.nombre}</h1>
-      <p className="subtitle">{CONFIGURACION.descripcion}</p>
-      <ul className="secciones">
-        {visibles.map((s) => (
-          <li key={s.ruta} className="card">
-            <Link to={s.ruta}>{s.nombre}</Link>
-            <p>{s.descripcion}</p>
-          </li>
-        ))}
-      </ul>
-    </>
-  )
-}
-
 /** Configuración (RF-NUC-03): cada sección tiene su ruta y exige su permiso. */
 export default function Configuracion() {
-  return (
-    <Routes>
-      <Route index element={<Secciones />} />
-      {SECCIONES.map(({ ruta, permisos, pagina: Pagina }) => (
-        <Route
-          key={ruta}
-          path={ruta}
-          element={
-            <ConPermiso permisos={permisos}>
-              <Pagina />
-            </ConPermiso>
-          }
-        />
-      ))}
-      <Route path="*" element={<Navigate to={CONFIGURACION.ruta} replace />} />
-    </Routes>
-  )
+  return <PaginaConSecciones {...CONFIGURACION} secciones={SECCIONES} />
 }
