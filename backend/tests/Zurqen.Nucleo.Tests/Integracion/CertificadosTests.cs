@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Infraestructura.Cifrado;
+using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Certificados;
 using Zurqen.Nucleo.Infraestructura.Certificados;
 using Zurqen.Nucleo.Infraestructura.Datos;
@@ -29,7 +30,7 @@ public sealed class CertificadosTests
         var nuevo = Nuevo(archivos);
         await using var db = BaseDePruebas.Contexto(empresaId);
         new CertificadosRepositorioEf(db).Agregar(nuevo);
-        Assert.True((await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(default)).EsExito);
+        Assert.True((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default)).EsExito);
         return nuevo;
     }
 
@@ -121,14 +122,14 @@ public sealed class CertificadosTests
             await repositorio.BloquearAsync(default);
             (await repositorio.ObtenerActivoParaCambiarAsync(TipoDeCertificado.Csd, default))!.Reemplazar();
             repositorio.Agregar(nuevo);
-            Assert.True((await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(default)).EsExito);
+            Assert.True((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default)).EsExito);
             Assert.Equal(2, await db.Certificados.CountAsync());
         }
 
         Assert.Equal(nuevo.Id, Assert.Single(await Activos(empresaId)).Id);
         await using var otro = BaseDePruebas.Contexto(empresaId);
         otro.Certificados.Add(Nuevo(CertificadosDePrueba.Csd(Rfc)));
-        Assert.IsType<ErrorDeConflicto>((await new UnidadDeTrabajoEf(otro).GuardarCambiosAsync(default)).Error);
+        Assert.IsType<ErrorDeConflicto>((await new UnidadDeTrabajoEf(otro.Transaccion).GuardarCambiosAsync(default)).Error);
     }
 
     [Fact]

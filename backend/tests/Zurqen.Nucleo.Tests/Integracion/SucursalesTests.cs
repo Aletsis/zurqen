@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Sucursales;
 using Zurqen.Nucleo.Infraestructura.Datos;
 using Zurqen.Nucleo.Infraestructura.Sucursales;
@@ -21,7 +22,7 @@ public sealed class SucursalesTests
         var norte = Crear.Sucursal();
         await using var db = BaseDePruebas.Contexto(empresaId);
         new SucursalesRepositorioEf(db).Agregar(norte);
-        Assert.True((await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(default)).EsExito);
+        Assert.True((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default)).EsExito);
         return (empresaId, norte);
     }
 
@@ -86,7 +87,7 @@ public sealed class SucursalesTests
             var norte = (await new SucursalesRepositorioEf(db).ObtenerParaCambiarAsync(a.Norte.Id, default))!;
             Assert.True(norte.Editar(DatosDeSucursal.Crear("CENTRO", "Centro", "06600").Valor, Soporte.Claves.CodigoPostal("06600")).Valor);
             Assert.True(norte.Desactivar(hayOtraActiva: true).EsExito);
-            Assert.True((await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(default)).EsExito);
+            Assert.True((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default)).EsExito);
         }
 
         await using var lectura = BaseDePruebas.Contexto(a.EmpresaId);
@@ -109,7 +110,7 @@ public sealed class SucursalesTests
         Assert.False(await repositorio.ExisteClaveAsync("SUR", null, default));
 
         repositorio.Agregar(Crear.Sucursal());
-        Assert.IsType<ErrorDeConflicto>((await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(default)).Error);
+        Assert.IsType<ErrorDeConflicto>((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default)).Error);
     }
 
     [Fact]

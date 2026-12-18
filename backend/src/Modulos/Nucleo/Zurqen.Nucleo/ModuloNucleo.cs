@@ -18,6 +18,7 @@ using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Sucursales;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Contratos.Bitacora;
+using Zurqen.Nucleo.Contratos.Folios;
 using Zurqen.Nucleo.Contratos.Modulos;
 using Zurqen.Nucleo.Contratos.Sucursales;
 using Zurqen.Nucleo.Endpoints.Consola;
@@ -52,16 +53,7 @@ public sealed class ModuloNucleo : IModulo
 
     public void RegistrarServicios(IServiceCollection servicios, IConfiguration configuracion)
     {
-        servicios.AgregarMultiempresa();
-        // La cadena se lee al crear el contexto: así el documento OpenAPI se genera en el build sin base de datos.
-        servicios.AddDbContext<NucleoDbContext>((sp, options) => options.UsarZurqen(
-            configuracion.GetConnectionString("Zurqen")
-                ?? throw new InvalidOperationException(
-                    "Falta ConnectionStrings:Zurqen. En desarrollo, defínela con dotnet user-secrets (ver README)."),
-            sp.GetRequiredService<IEmpresaActual>(),
-            NucleoDbContext.Esquema,
-            sp.GetRequiredService<IUsuarioActual>()));
-        servicios.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajoEf>();
+        servicios.AgregarContexto<NucleoDbContext>(configuracion, NucleoDbContext.Esquema);
 
         // RNF-SEG-06: el host no arranca si la base se instaló con otro modo.
         servicios.TryAddSingleton(TimeProvider.System);
@@ -72,8 +64,13 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IManejador<ObtenerInstalacion, InstalacionDto>, ObtenerInstalacionManejador>();
         servicios.AddHostedService<CandadoDeInstalacion>();
 
+        // RF-NUC-09: series por sucursal y toma de folios.
         servicios.AddScoped<ISeriesRepositorio, SeriesRepositorioEf>();
+        servicios.AddScoped<IFoliador, FoliadorEf>();
         servicios.AddScoped<IManejador<CrearSerie, SerieDto>, CrearSerieManejador>();
+        servicios.AddScoped<IManejador<EditarSerie, SerieDto>, EditarSerieManejador>();
+        servicios.AddScoped<IManejador<CambiarEstadoDeSerie, SerieDto>, CambiarEstadoDeSerieManejador>();
+        servicios.AddScoped<IManejador<ElegirSeriePredeterminada, SerieDto>, ElegirSeriePredeterminadaManejador>();
         servicios.AddScoped<IManejador<ListarSeries, Pagina<SerieDto>>, ListarSeriesManejador>();
         servicios.AddScoped<IManejador<ObtenerSerie, SerieDto>, ObtenerSerieManejador>();
 

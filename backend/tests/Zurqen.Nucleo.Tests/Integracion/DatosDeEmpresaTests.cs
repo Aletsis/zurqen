@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Infraestructura.Datos;
 using Zurqen.Nucleo.Infraestructura.Empresas;
@@ -19,7 +20,7 @@ public sealed class DatosDeEmpresaTests
         var empresa = (await new EmpresasRepositorioEf(db).ObtenerParaCambiarAsync(empresaId, default))!;
         Assert.True(empresa.ActualizarDatosFiscales(
             Datos(rfc), Claves.Regimen601, Claves.CodigoPostal("64000")).Valor);
-        return await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(default);
+        return await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default);
     }
 
     [Fact]

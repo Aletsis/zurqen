@@ -80,7 +80,8 @@ public sealed class BitacoraApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
     {
         var (cliente, persona) = await DireccionQueVolvioAEntrar();
         var respuesta = await cliente.PostAsJsonAsync(
-            "/api/v1/nucleo/series", new Zurqen.Nucleo.Aplicacion.Series.CrearSerie(Zurqen.Nucleo.Dominio.Series.TipoDocumento.Factura, "F"), Json);
+            "/api/v1/nucleo/series", new Zurqen.Nucleo.Aplicacion.Series.CrearSerie(
+                await MatrizDe(cliente), Zurqen.Nucleo.Contratos.Folios.TipoDocumento.Factura, "F"), Json);
         Exigir(respuesta, HttpStatusCode.Created);
         var serie = (await respuesta.Content.ReadFromJsonAsync<Zurqen.Nucleo.Aplicacion.Series.SerieDto>(Json))!;
 

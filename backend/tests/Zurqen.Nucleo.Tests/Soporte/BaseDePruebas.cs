@@ -100,5 +100,9 @@ internal static class BaseDePruebas
         return await db.Funciones.Where(f => buscadas.Contains(f.Plantilla)).Select(f => f.Id).ToListAsync();
     }
 
+    /// <summary>La sucursal con la que nació la empresa del contexto.</summary>
+    public static Task<Sucursal> Matriz(NucleoDbContext db) =>
+        db.Sucursales.AsNoTracking().SingleAsync(s => s.Clave == Sucursal.ClaveDeLaMatriz);
+
     public static string CorreoAleatorio() => $"persona-{Guid.NewGuid():N}@prueba.mx";
 }

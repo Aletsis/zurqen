@@ -30,15 +30,7 @@ public sealed class ModuloFiscal : IModulo
 
     public void RegistrarServicios(IServiceCollection servicios, IConfiguration configuracion)
     {
-        servicios.AgregarMultiempresa();
-        // La cadena se lee al crear el contexto: así el documento OpenAPI se genera en el build sin base de datos.
-        servicios.AddDbContext<FiscalDbContext>((sp, options) => options.UsarZurqen(
-            configuracion.GetConnectionString("Zurqen")
-                ?? throw new InvalidOperationException(
-                    "Falta ConnectionStrings:Zurqen. En desarrollo, defínela con dotnet user-secrets (ver README)."),
-            sp.GetRequiredService<IEmpresaActual>(),
-            FiscalDbContext.Esquema,
-            sp.GetRequiredService<IUsuarioActual>()));
+        servicios.AgregarContexto<FiscalDbContext>(configuracion, FiscalDbContext.Esquema);
         servicios.TryAddSingleton(TimeProvider.System);
 
         // RF-FIS-01: consulta con el rol de la aplicación, importación con zurqen_catalogos.

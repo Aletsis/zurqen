@@ -102,7 +102,7 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
             .Select(e => (e.RoutePattern.RawText, Politica: e.Metadata.GetMetadata<IAuthorizeData>()?.Policy))
             .ToList();
 
-        Assert.Equal(5, politicas.Count);
+        Assert.Equal(9, politicas.Count);
         Assert.All(politicas.Where(p => p.RawText!.Contains("/series")), p => Assert.Equal("Permiso:AdministrarSeries", p.Politica));
         var deLaBitacora = politicas.Where(p => p.RawText!.Contains("/bitacora")).ToList();
         Assert.Equal(2, deLaBitacora.Count);
@@ -160,7 +160,7 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
         var (ventas, _) = await Entrar(Plantilla.Ventas);
 
         var series = await ventas.GetAsync(Series);
-        var crear = await ventas.PostAsJsonAsync(Series, new { tipoDocumento = "Factura", prefijo = "V" });
+        var crear = await ventas.PostAsJsonAsync(Series, new { sucursalId = Guid.NewGuid(), tipoDocumento = "Factura", prefijo = "V" });
         var bitacora = await ventas.GetAsync(Bitacora);
 
         Assert.All(new[] { series, crear, bitacora }, r => Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode));

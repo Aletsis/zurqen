@@ -31,7 +31,7 @@ public static class DeclaracionesDelNucleo
             "Consultar quién hizo cada movimiento en la empresa, cuándo y desde dónde.",
             PlantillasConPermiso.Administracion),
         D(PermisoDelNucleo.AdministrarSeries, Facturacion, "Administrar series de folios",
-            "Crear series y consultar sus folios.", PlantillasConPermiso.Administracion),
+            "Crear, editar y desactivar las series de cada sucursal y elegir la predeterminada.", PlantillasConPermiso.Administracion),
         D(PermisoDelNucleo.VerFacturas, Facturacion, "Ver facturas",
             "Consultar las facturas emitidas y descargar su XML y su PDF.", PlantillasConPermiso.Administracion),
         D(PermisoDelNucleo.Timbrar, Facturacion, "Timbrar facturas",

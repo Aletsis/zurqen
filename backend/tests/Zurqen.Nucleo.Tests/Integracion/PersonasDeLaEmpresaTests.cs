@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Infraestructura.Datos;
@@ -58,7 +59,7 @@ public sealed class PersonasDeLaEmpresaTests
             nuevas = await BaseDePruebas.FuncionIds(db, Plantilla.Administracion, Plantilla.Direccion);
             var membresia = await new MembresiasRepositorioEf(db).ObtenerAsync(a, beto.Id, default);
             membresia!.CambiarFunciones(nuevas);
-            Assert.True((await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(default)).EsExito);
+            Assert.True((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default)).EsExito);
         }
 
         await using var lectura = BaseDePruebas.Contexto(a);
@@ -92,7 +93,7 @@ public sealed class PersonasDeLaEmpresaTests
         await using var db = BaseDePruebas.Contexto(a);
         var membresia = await db.Membresias.SingleAsync(m => m.UsuarioId == carla.Id);
         membresia.CambiarNumeroDeEmpleado(Numero("E-1"));
-        var guardado = await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(default);
+        var guardado = await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default);
 
         Assert.IsType<ErrorDeConflicto>(guardado.Error);
     }
@@ -148,7 +149,7 @@ public sealed class PersonasDeLaEmpresaTests
             empresa!.ExigirNumeroDeEmpleado(true);
             var usuario = await db.Usuarios.SingleAsync(u => u.Id == ana.Id);
             usuario.CambiarNombre(NombreDePersona.Crear("Ana", "López", "Paz").Valor);
-            Assert.True((await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(default)).EsExito);
+            Assert.True((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default)).EsExito);
         }
 
         await using var lectura = BaseDePruebas.Contexto(a, ana.Id);
@@ -229,7 +230,7 @@ public sealed class PersonasDeLaEmpresaTests
         Assert.False(espera.IsCompleted);
 
         (await primero.Membresias.SingleAsync(m => m.UsuarioId == beto.Id)).Desactivar();
-        Assert.True((await new UnidadDeTrabajoEf(primero).GuardarCambiosAsync(default)).EsExito);
+        Assert.True((await new UnidadDeTrabajoEf(primero.Transaccion).GuardarCambiosAsync(default)).EsExito);
         Assert.Null(primero.Database.CurrentTransaction);
 
         Assert.Equal([ana.Id], await espera.WaitAsync(TimeSpan.FromSeconds(10)));

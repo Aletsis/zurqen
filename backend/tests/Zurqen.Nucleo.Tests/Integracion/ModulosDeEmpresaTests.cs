@@ -24,7 +24,7 @@ public sealed class ModulosDeEmpresaTests
         var repositorio = new ModulosDeEmpresaRepositorioEf(db);
         await repositorio.ListarParaCambiarAsync(CancellationToken.None);
         repositorio.Agregar(modulo);
-        await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(CancellationToken.None);
+        await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(CancellationToken.None);
         return (empresaId, modulo);
     }
 
@@ -117,7 +117,7 @@ public sealed class ModulosDeEmpresaTests
             var repositorio = new ModulosDeEmpresaRepositorioEf(db);
             var modulo = Assert.Single(await repositorio.ListarParaCambiarAsync(CancellationToken.None));
             modulo.Desactivar(Ahora.AddDays(1), usuarioId);
-            Assert.True((await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(CancellationToken.None)).EsExito);
+            Assert.True((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(CancellationToken.None)).EsExito);
         }
 
         await using var leer = BaseDePruebas.Contexto(a.EmpresaId);
@@ -138,7 +138,7 @@ public sealed class ModulosDeEmpresaTests
 
         Assert.Equal(
             "El registro ya existe.",
-            (await new UnidadDeTrabajoEf(db).GuardarCambiosAsync(CancellationToken.None)).Error!.Mensaje);
+            (await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(CancellationToken.None)).Error!.Mensaje);
     }
 
     [Fact]

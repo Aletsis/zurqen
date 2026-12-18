@@ -111,6 +111,10 @@ describe('bitácora (RF-NUC-05)', () => {
     ['usuario.contrasena-cambiada', 'Contraseña cambiada'],
     ['empresa.creada', 'Empresa dada de alta'],
     ['serie.creada', 'Serie de folios creada'],
+    ['serie.editada', 'Prefijo de la serie cambiado'],
+    ['serie.activada', 'Serie de folios activada'],
+    ['serie.desactivada', 'Serie de folios desactivada'],
+    ['serie.predeterminada-elegida', 'Serie predeterminada cambiada'],
     ['modulo.activado', 'Módulo activado'],
     ['modulo.desactivado', 'Módulo desactivado'],
   ])('nombra la acción %s como "%s"', (accion, nombre) => {

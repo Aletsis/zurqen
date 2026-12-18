@@ -111,7 +111,7 @@ backend/
   src/
     Zurqen.Api/                  Host HTTP: composición, autenticación, middleware
     Zurqen.Worker/               Host de tareas: outbox, timbrado, descarga SAT, recordatorios
-    Compartido/Zurqen.Compartido/  Clases base (Entidad, Resultado, IManejador, Pagina, RLS); no es módulo
+    Compartido/Zurqen.Compartido/  Clases base (Entidad, Resultado, IManejador, Pagina, RLS, transacción); no es módulo
     Modulos/
       Nucleo/                    Empresas, sucursales, módulos activos, usuarios, funciones, series, CSD, e.firma, bitácora
         Zurqen.Nucleo/
@@ -161,9 +161,11 @@ Desde el Sprint 1 el Núcleo vive en `Modulos/Nucleo`, con sus tablas en el esqu
 
 **Pendiente:** la tabla outbox y su entrega en el Worker se construyen con el primer evento que tenga consumidor (`ModuloActivado` o `CfdiTimbrado` hacia Impuestos). La activación de módulos del S2 no espera al outbox: los módulos que se activan en la V1 antes del S6 (Comercial, Facturación) no preparan datos iniciales, así que `ModuloActivado` se publica desde que Impuestos lo consume. Hasta entonces, el Worker solo compone módulos y ejecuta comandos de consola.
 
-**Bitácora (S1, PR 5; todo movimiento desde el PR 8):** cada caso de uso que cambia datos registra el movimiento con `IBitacora.Registrar` de `Zurqen.Nucleo.Contratos`, antes de guardar el cambio; quién, desde qué IP y cuándo salen del contexto de la petición. El registro se agrega al `NucleoDbContext`, así que en el Núcleo se guarda en la misma transacción que el cambio. Los datos de `antes` y `despues` que lleven secretos se pasan como tipos con nombre y esas propiedades se marcan con `[Secreto]`.
+**Bitácora (S1, PR 5; todo movimiento desde el PR 8):** cada caso de uso que cambia datos registra el movimiento con `IBitacora.Registrar` de `Zurqen.Nucleo.Contratos`, antes de guardar el cambio; quién, desde qué IP y cuándo salen del contexto de la petición. El registro se agrega al `NucleoDbContext`, así que se guarda en la misma transacción que el cambio, también cuando este es de otro módulo (ver Transacción compartida). Los datos de `antes` y `despues` que lleven secretos se pasan como tipos con nombre y esas propiedades se marcan con `[Secreto]`.
 
-**Pendiente para el S2:** el CSD y la e.firma quedaron en el Núcleo, así que comparten su transacción. El primer módulo con DbContext propio que registre en la bitácora necesita que su cambio y el registro compartan transacción: el `NucleoDbContext` de la petición debe usar la conexión y la transacción del contexto de ese módulo (`Database.UseTransaction`), detrás de una unidad de trabajo común. Se diseña en ese PR, con una prueba de que una transacción revertida en ese módulo no deja registro.
+**Transacción compartida (S2, PR 6; D4):** los DbContexts de una petición usan la misma conexión y la misma transacción, aunque sean de módulos distintos. Cada módulo registra el suyo con `AgregarContexto` y lo hereda de `ContextoDeModulo`; `IUnidadDeTrabajo` guarda todos y confirma una sola vez. Así, el folio y el registro de la bitácora (Núcleo) se confirman o se revierten junto con el documento del módulo que los pidió. No cambia las reglas de dependencia: un módulo sigue sin ver las tablas de otro, y los efectos en otro módulo siguen yendo por eventos.
+
+**Folios (S2, PR 6; RF-NUC-09):** quien emite un documento llama `IFoliador.TomarSiguienteAsync` (`Zurqen.Nucleo.Contratos`) ya con el documento validado y después guarda. El folio avanza con un `UPDATE … RETURNING`, que bloquea la serie hasta confirmar: dos documentos nunca reciben el mismo folio, y uno que no se guarda no deja hueco.
 
 **Secretos en la base (S2, PR 5; RNF-SEG-03):** el CSD, la e.firma y sus contraseñas se guardan con `ICifradorDeSecretos` (`Zurqen.Compartido`): cada secreto se cifra con AES-256-GCM y su propia llave de datos, y esta se cifra con la llave maestra de `IProveedorLlaves`. La fila guarda la versión de la llave maestra. La llave maestra vive en archivos del servidor, fuera de la base y de sus respaldos: quien obtenga un respaldo de la base no puede abrir los certificados, y quien pierda la llave tiene que volver a subirlos.
 
@@ -176,7 +178,7 @@ Estas reglas aplican a todo módulo desde el Sprint 1; una regla que se rompe se
 | Dinero | `decimal` en C#; `numeric(18,6)` para precios unitarios y `numeric(18,2)` para importes. En JSON los montos viajan como texto (`"1234.50"`) para que JavaScript no los redondee. Solo el servidor calcula totales; la interfaz muestra una vista previa. |
 | Impuestos | Un solo motor de cálculo en `Zurqen.Fiscal`, usado por cotización y por CFDI, con las reglas de redondeo del Anexo 20. Cada regla tiene pruebas con casos reales. |
 | Fechas | `timestamptz` en UTC para auditoría. La fecha del CFDI es la hora local del lugar de expedición, calculada desde el código postal de expedición de la sucursal (RF-NUC-14). |
-| Identificadores | UUID v7 en todas las tablas. Los folios se toman de la serie con bloqueo de fila (`FOR UPDATE`), sin huecos ni duplicados. |
+| Identificadores | UUID v7 en todas las tablas. Los folios se toman de la serie con bloqueo de fila (`IFoliador`), sin huecos ni duplicados. |
 | Datos | Una base, un esquema por módulo (`nucleo`, `fiscal`, `comercial`, `facturacion`, `impuestos`, `contabilidad`), un DbContext y sus propias migraciones por módulo. Toda tabla de negocio con `empresa_id` y RLS. Un módulo nunca consulta tablas de otro. Excepción (S2, D3): los catálogos del SAT en `fiscal` son globales, sin `empresa_id` ni RLS; `zurqen_app` solo los lee y los escribe el comando `importar-catalogos` con el rol `zurqen_catalogos`. Los demás módulos los consultan por `ICatalogosSat` (`Zurqen.Compartido`). |
 | API | REST en `/api/v1/<modulo>/<recurso>`, errores con ProblemDetails (RFC 9457), paginación por cursor, enums como texto. Las operaciones que no deben repetirse (timbrar, registrar pago) exigen el encabezado `Idempotency-Key`. |
 | Contrato frontend | El cliente TypeScript se genera desde `/openapi/v1.json` en cada build; nadie escribe tipos de la API a mano. |

@@ -1,4 +1,4 @@
-namespace Zurqen.Nucleo.Dominio.Series;
+namespace Zurqen.Nucleo.Contratos.Folios;
 
 /// <summary>Documento que numera una serie de folios.</summary>
 public enum TipoDocumento

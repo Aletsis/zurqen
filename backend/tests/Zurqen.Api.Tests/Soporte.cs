@@ -14,6 +14,7 @@ using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Sesion;
+using Zurqen.Nucleo.Aplicacion.Sucursales;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
@@ -241,6 +242,11 @@ internal static class Sesiones
         builder.UsarZurqen(ZurqenApiFactory.ConnectionString, empresa, NucleoDbContext.Esquema, new UsuarioActual());
         return new NucleoDbContext(builder.Options);
     }
+
+    /// <summary>El id de la sucursal con la que nació la empresa de la sesión.</summary>
+    public static async Task<Guid> MatrizDe(HttpClient cliente) =>
+        (await cliente.GetFromJsonAsync<Pagina<SucursalDto>>("/api/v1/nucleo/sucursales", Json))!
+            .Elementos.Single(s => s.Clave == "MATRIZ").Id;
 
     public static void Exigir(HttpResponseMessage respuesta, HttpStatusCode esperado)
     {

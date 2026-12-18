@@ -8,7 +8,9 @@ namespace Zurqen.Fiscal.Infraestructura.Datos;
 /// Contexto de Fiscal, con sus tablas en el esquema <c>fiscal</c>. Los catálogos del SAT son globales (S2, D3): no
 /// llevan <c>empresa_id</c> ni RLS, <c>zurqen_app</c> solo los lee y solo <c>zurqen_catalogos</c> los escribe.
 /// </summary>
-public sealed class FiscalDbContext(DbContextOptions<FiscalDbContext> options) : DbContext(options)
+public sealed class FiscalDbContext(
+    DbContextOptions<FiscalDbContext> options, TransaccionCompartida? transaccion = null)
+    : ContextoDeModulo(options, transaccion)
 {
     public const string Esquema = "fiscal";
 
