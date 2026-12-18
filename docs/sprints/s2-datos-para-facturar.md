@@ -235,6 +235,26 @@ Decisiones al implementarlo:
 - Frontend: Configuración › Sucursales.
 - Sin límites por persona (RF-NUC-15, posterior).
 
+Decisiones al implementarlo:
+
+- **La "Matriz" es una sucursal como las demás**: se le puede cambiar la clave, el nombre y el código postal, y
+  desactivarla si hay otra activa. Ninguna regla la busca por su nombre.
+- **Su código postal se copia una sola vez**, al crear la empresa o en la migración. Cambiar después el domicilio fiscal
+  no mueve el de ninguna sucursal: el lugar de expedición solo cambia cuando alguien lo decide en Sucursales. En el alta de
+  la empresa no se revisa contra el SAT, porque puede correr antes de importar los catálogos; al editarla, sí.
+- **Clave**: hasta 10 letras sin acento, números o guiones, en mayúsculas. Es única en la empresa aunque la sucursal esté
+  desactivada (409).
+- **También se puede volver a activar** (`POST /sucursales/{id}/activar`), porque la clave sigue ocupada y las series
+  seguirán colgando de ella. No hay `DELETE`, ni en la API ni en los permisos de `zurqen_app`.
+- **Siempre queda una activa** (422): cambiar el estado bloquea la fila de la empresa antes de leer, igual que los
+  módulos (`NucleoDbContext.BloquearEmpresaAsync`), para que dos bajas simultáneas no dejen a la empresa sin ninguna.
+- **Leer también exige `ConfigurarEmpresa`**: hoy solo las usa su pantalla. La pantalla de series (PR 6), que es de
+  `AdministrarSeries`, necesitará la lista; ese PR abre la lectura.
+- **`IConsultaSucursales.ObtenerAsync` regresa también las desactivadas**, con `Activa`, porque los documentos ya emitidos
+  las siguen mostrando. Quien emite uno nuevo revisa que esté activa.
+- **Bitácora**: `sucursal.creada`, `sucursal.editada`, `sucursal.activada` y `sucursal.desactivada`. La "Matriz" de una
+  empresa nueva va dentro de `empresa.creada`.
+
 ### PR 5 · `feat/nucleo-certificados` — RF-NUC-07, RF-NUC-08
 
 - Lectura del `.cer` (X.509 DER): RFC del sujeto (OID 2.5.4.45), número de certificado (20 dígitos), vigencia,

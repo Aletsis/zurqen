@@ -7,8 +7,8 @@ Diseño, arquitectura, plan de sprints, PRD y SRS: [`docs/`](docs/README.md). Re
 [`CLAUDE.md`](CLAUDE.md).
 
 **Estado (diciembre de 2026)**: sprint 2, datos para facturar. Ya funcionan, en navegador, el acceso seguro (segundo factor,
-funciones, permisos y bitácora), los módulos activables, los catálogos del SAT y los datos fiscales y el logotipo de la
-empresa. Las sucursales, los certificados, las series y Comercial llegan en el resto del S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
+funciones, permisos y bitácora), los módulos activables, los catálogos del SAT, los datos fiscales y el logotipo de la
+empresa, y las sucursales. Los certificados, las series y Comercial llegan en el resto del S2 ([calendario](docs/arquitectura-y-sprints.md#calendario)).
 
 ## Contenido
 
@@ -23,7 +23,7 @@ empresa. Las sucursales, los certificados, las series y Comercial llegan en el r
 | Carpeta | Contenido |
 | --- | --- |
 | `frontend/` | Interfaz React + TypeScript + Vite (web): `src/compartido/` (API, sesión, consultas, formularios, catálogos, componentes) y `src/modulos/<modulo>/` |
-| `frontend/src/modulos/configuracion` | Pantallas de Configuración: empresa, usuarios, funciones y permisos, bitácora |
+| `frontend/src/modulos/configuracion` | Pantallas de Configuración: empresa, sucursales, usuarios, funciones y permisos, bitácora |
 | `frontend/src/pruebas` | Ayudas de Vitest compartidas (contexto, sesión, permisos) |
 | `frontend/herramientas/tipos-api` | Genera `src/compartido/api/esquema.ts` desde el OpenAPI del backend |
 | `frontend/src-tauri/` | Shell Tauri 2: Windows, macOS, Linux, Android, iOS |

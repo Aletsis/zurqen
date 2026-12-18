@@ -80,7 +80,8 @@ Plataforma modular (decidida el 17 de diciembre de 2026; se construye en el S2, 
   `Zurqen.Nucleo.Contratos`). Desactivar nunca borra datos.
 - Sucursales en el Núcleo: toda empresa nace con "Matriz". La empresa sigue siendo el único límite de RLS; lo que es de
   una sucursal (series y, después, almacenes o cajas) lleva `sucursal_id`. El lugar de expedición del CFDI sale de la
-  sucursal.
+  sucursal, que los demás módulos leen por `IConsultaSucursales` (`Zurqen.Nucleo.Contratos`). El código postal de la
+  sucursal no sigue al del domicilio fiscal, y una sucursal se desactiva, nunca se borra.
 
 Patrones del Núcleo, a seguir en los demás módulos (las clases base están en `Zurqen.Compartido`):
 
@@ -93,6 +94,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Archivos por `IAlmacenArchivos` (`Zurqen.Compartido`, D6 del S2), siempre de la empresa activa; la tabla guarda la clave.
   Guarda el archivo nuevo antes de confirmar la transacción y borra el anterior después. El tipo se decide por el
   contenido, nunca por el nombre.
+- Reglas que dependen de varias filas (módulos y sus dependencias, al menos una sucursal activa): llama
+  `NucleoDbContext.BloquearEmpresaAsync` desde el repositorio antes de leerlas; el candado dura hasta guardar.
 - Listados con `SolicitudDePagina` / `Pagina<T>` (cursor opaco sobre el id).
 - Todo movimiento (RF-NUC-05): cada caso de uso que cambia datos llama `IBitacora.Registrar` (`Zurqen.Nucleo.Contratos`) antes de guardar el cambio, con
   `antes`/`despues`; las propiedades con secretos llevan `[Secreto]` y nunca van en tipos anónimos. La tabla
