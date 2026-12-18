@@ -7,6 +7,7 @@ using Zurqen.Nucleo.Dominio.Instalacion;
 using Zurqen.Nucleo.Dominio.Modulos;
 using Zurqen.Nucleo.Dominio.Permisos;
 using Zurqen.Nucleo.Dominio.Series;
+using Zurqen.Nucleo.Dominio.Sucursales;
 using Zurqen.Nucleo.Dominio.Usuarios;
 
 namespace Zurqen.Nucleo.Infraestructura.Datos;
@@ -20,6 +21,8 @@ public sealed class NucleoDbContext(DbContextOptions<NucleoDbContext> options) :
     public const string Esquema = "nucleo";
 
     public DbSet<Empresa> Empresas => Set<Empresa>();
+
+    public DbSet<Sucursal> Sucursales => Set<Sucursal>();
 
     public DbSet<Serie> Series => Set<Serie>();
 

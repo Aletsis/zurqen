@@ -1,4 +1,5 @@
 using Zurqen.Nucleo.Dominio.Empresas;
+using Zurqen.Nucleo.Dominio.Sucursales;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using DominioSeries = Zurqen.Nucleo.Dominio.Series;
 
@@ -35,4 +36,7 @@ internal static class Crear
     }
 
     public static Empresa Empresa() => Nucleo.Dominio.Empresas.Empresa.Crear("ABC010101AB1", "ABC SA DE CV", "601", "64000").Valor;
+
+    public static Sucursal Sucursal(string clave = "NORTE", string nombre = "Sucursal Norte", string cp = "64000") =>
+        Nucleo.Dominio.Sucursales.Sucursal.Crear(DatosDeSucursal.Crear(clave, nombre, cp).Valor, Claves.CodigoPostal(cp)).Valor;
 }

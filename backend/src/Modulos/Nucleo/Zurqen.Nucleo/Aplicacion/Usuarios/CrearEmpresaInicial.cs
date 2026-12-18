@@ -3,10 +3,12 @@ using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.Funciones;
 using Zurqen.Nucleo.Aplicacion.Sesion;
+using Zurqen.Nucleo.Aplicacion.Sucursales;
 using Zurqen.Nucleo.Contratos.Bitacora;
 using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Dominio.Funciones;
+using Zurqen.Nucleo.Dominio.Sucursales;
 using Zurqen.Nucleo.Dominio.Usuarios;
 
 namespace Zurqen.Nucleo.Aplicacion.Usuarios;
@@ -14,7 +16,7 @@ namespace Zurqen.Nucleo.Aplicacion.Usuarios;
 /// <summary>
 /// Alta de una empresa y de su primera persona de Dirección con una contraseña temporal (comando
 /// <c>crear-empresa-inicial</c> del Worker, S1 D10). La empresa nace con sus funciones de sistema (Ventas,
-/// Administración y Dirección); las demás personas las da de alta Dirección (PR 7).
+/// Administración y Dirección) y con la sucursal "Matriz" (RF-NUC-14); las demás personas las da de alta Dirección (PR 7).
 /// </summary>
 public sealed record CrearEmpresaInicial(
     string? Rfc,
@@ -32,6 +34,7 @@ public sealed record EmpresaEnBitacora(
     string RazonSocial,
     string RegimenFiscal,
     string CodigoPostal,
+    SucursalEnBitacora Sucursal,
     PersonaDeDireccionEnBitacora Direccion);
 
 public sealed record PersonaDeDireccionEnBitacora(
@@ -44,6 +47,7 @@ public sealed class CrearEmpresaInicialManejador(
     IUsuariosRepositorio usuarios,
     IMembresiasRepositorio membresias,
     IFuncionesRepositorio funciones,
+    ISucursalesRepositorio sucursales,
     IActivacionDeEmpresa activacion,
     IContrasenas contrasenas,
     IGeneradorDeContrasenas generador,
@@ -78,6 +82,8 @@ public sealed class CrearEmpresaInicialManejador(
             funciones.Agregar(funcion);
         }
 
+        var matriz = Sucursal.Matriz(empresa.Valor);
+        sucursales.Agregar(matriz);
         usuarios.Agregar(usuario.Valor);
         membresias.Agregar(membresia);
         var e = empresa.Valor;
@@ -88,7 +94,7 @@ public sealed class CrearEmpresaInicialManejador(
             e.Id,
             null,
             new EmpresaEnBitacora(
-                e.Rfc.Valor, e.RazonSocial, e.RegimenFiscal, e.CodigoPostal,
+                e.Rfc.Valor, e.RazonSocial, e.RegimenFiscal, e.CodigoPostal, SucursalEnBitacora.De(matriz),
                 new PersonaDeDireccionEnBitacora(u.Id, u.Nombre, u.ApellidoPaterno, u.ApellidoMaterno, u.Correo.Valor)));
 
         var guardado = await unidadDeTrabajo.GuardarCambiosAsync(ct);
