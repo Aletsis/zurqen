@@ -95,6 +95,68 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                     b.ToTable("bitacora", "nucleo");
                 });
 
+            modelBuilder.Entity("Zurqen.Nucleo.Dominio.Certificados.Certificado", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<byte[]>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("contenido");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<string>("Numero")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character(20)")
+                        .HasColumnName("numero")
+                        .IsFixedLength();
+
+                    b.Property<string>("Rfc")
+                        .IsRequired()
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)")
+                        .HasColumnName("rfc");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("tipo");
+
+                    b.Property<DateTimeOffset>("VigenteDesde")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("vigente_desde");
+
+                    b.Property<DateTimeOffset>("VigenteHasta")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("vigente_hasta");
+
+                    b.HasKey("Id")
+                        .HasName("pk_certificados");
+
+                    b.HasIndex("EmpresaId", "Tipo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_certificados_empresa_id_tipo")
+                        .HasFilter("activo");
+
+                    b.ToTable("certificados", "nucleo");
+                });
+
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Empresas.Empresa", b =>
                 {
                     b.Property<Guid>("Id")
@@ -585,6 +647,70 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_bitacora_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("Zurqen.Nucleo.Dominio.Certificados.Certificado", b =>
+                {
+                    b.HasOne("Zurqen.Nucleo.Dominio.Empresas.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_certificados_empresas_empresa_id");
+
+                    b.OwnsOne("Zurqen.Compartido.Dominio.SecretoCifrado", "Contrasena", b1 =>
+                        {
+                            b1.Property<Guid>("CertificadoId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<byte[]>("Sobre")
+                                .IsRequired()
+                                .HasColumnType("bytea")
+                                .HasColumnName("contrasena_sobre");
+
+                            b1.Property<int>("VersionDeLlave")
+                                .HasColumnType("integer")
+                                .HasColumnName("contrasena_version_de_llave");
+
+                            b1.HasKey("CertificadoId");
+
+                            b1.ToTable("certificados", "nucleo");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CertificadoId")
+                                .HasConstraintName("fk_certificados_certificados_id");
+                        });
+
+                    b.OwnsOne("Zurqen.Compartido.Dominio.SecretoCifrado", "LlavePrivada", b1 =>
+                        {
+                            b1.Property<Guid>("CertificadoId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<byte[]>("Sobre")
+                                .IsRequired()
+                                .HasColumnType("bytea")
+                                .HasColumnName("llave_privada_sobre");
+
+                            b1.Property<int>("VersionDeLlave")
+                                .HasColumnType("integer")
+                                .HasColumnName("llave_privada_version_de_llave");
+
+                            b1.HasKey("CertificadoId");
+
+                            b1.ToTable("certificados", "nucleo");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CertificadoId")
+                                .HasConstraintName("fk_certificados_certificados_id");
+                        });
+
+                    b.Navigation("Contrasena")
+                        .IsRequired();
+
+                    b.Navigation("LlavePrivada")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Empresas.Empresa", b =>
