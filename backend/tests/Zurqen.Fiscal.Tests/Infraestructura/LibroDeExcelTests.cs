@@ -33,6 +33,16 @@ public sealed class LibroDeExcelTests : IDisposable
     }
 
     [Fact]
+    public async Task Deja_de_leer_si_se_cancela()
+    {
+        var ruta = Path.Combine(carpeta, "extracto.xlsx");
+        LibroXlsx.Escribir(ruta, ExtractoDelSat.Hojas);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => new LibroDeExcel().LeerAsync(ruta, _ => true, new CancellationToken(canceled: true)));
+    }
+
+    [Fact]
     public async Task Un_archivo_que_no_existe_es_un_error_de_validacion()
     {
         var ruta = Path.Combine(carpeta, "no-existe.xls");

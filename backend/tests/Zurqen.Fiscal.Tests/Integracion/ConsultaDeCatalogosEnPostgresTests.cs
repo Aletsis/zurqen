@@ -76,10 +76,14 @@ public sealed class ConsultaDeCatalogosEnPostgresTests
         await using var db = ContextoDeLaApp();
         var catalogos = new CatalogosSat(new ConsultaDeCatalogosEf(db));
 
+        var primerDia = await catalogos.ObtenerVigenteAsync(CatalogoSat.RegimenFiscal, marca, new DateOnly(2022, 1, 1), default);
+        var antes = await catalogos.ObtenerVigenteAsync(CatalogoSat.RegimenFiscal, marca, new DateOnly(2021, 12, 31), default);
         var vigente = await catalogos.ObtenerVigenteAsync(CatalogoSat.RegimenFiscal, marca, new DateOnly(2026, 12, 31), default);
         var vencida = await catalogos.ObtenerVigenteAsync(CatalogoSat.RegimenFiscal, marca, new DateOnly(2027, 1, 1), default);
         var otroCatalogo = await catalogos.ObtenerVigenteAsync(CatalogoSat.UsoCfdi, marca, new DateOnly(2026, 1, 1), default);
 
+        Assert.Equal("Régimen", primerDia!.Descripcion);
+        Assert.Null(antes);
         Assert.Equal("Régimen", vigente!.Descripcion);
         Assert.Null(vencida);
         Assert.Null(otroCatalogo);

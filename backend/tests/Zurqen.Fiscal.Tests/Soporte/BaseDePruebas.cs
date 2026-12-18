@@ -48,14 +48,17 @@ internal static class BaseDePruebas
 
     public static readonly DateTimeOffset Ahora = new(2026, 12, 17, 18, 0, 0, TimeSpan.Zero);
 
-    /// <summary>Guarda las claves como una importación, con el rol zurqen_catalogos.</summary>
+    /// <summary>
+    /// Guarda las claves como una importación, con el rol zurqen_catalogos. El archivo se llama como la primera clave:
+    /// la tabla es global, y así cada prueba encuentra su propio registro.
+    /// </summary>
     public static async Task<string> Guardar(CatalogoSat catalogo, params ClaveLeida[] claves)
     {
         await using var almacen = new AlmacenDeCatalogosEf(new ConexionDeCatalogos(Catalogos));
         var leido = Catalogo(catalogo, claves);
         await almacen.GuardarAsync(
             claves.Select(c => ClaveDeCatalogo.Crear(catalogo, c, Ahora)).ToList(),
-            ImportacionDeCatalogo.Registrar(leido, "prueba.xls", claves.Length, 0),
+            ImportacionDeCatalogo.Registrar(leido, $"{claves[0].Clave}.xls", claves.Length, 0),
             default);
         return claves[0].Clave;
     }

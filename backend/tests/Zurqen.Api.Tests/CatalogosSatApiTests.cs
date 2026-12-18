@@ -58,6 +58,22 @@ public sealed class CatalogosSatApiTests(ZurqenApiFactory fabrica) : IClassFixtu
     }
 
     [Fact]
+    public async Task Pide_las_vigentes_en_una_fecha_o_todas_pero_no_las_dos()
+    {
+        var (ventas, _) = await EntrarComoVentas();
+
+        var enFecha = await ventas.GetAsync($"{FormasDePago}?vigentesAl=2026-01-01");
+        var todas = await ventas.GetAsync($"{FormasDePago}?todas=true");
+        var ambas = await ventas.GetAsync($"{FormasDePago}?vigentesAl=2026-01-01&todas=true");
+
+        Assert.Equal(HttpStatusCode.OK, enFecha.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, todas.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, ambas.StatusCode);
+        var problema = await ambas.Content.ReadFromJsonAsync<ValidationProblemDetails>(Json);
+        Assert.Equal(["Pide las vigentes en una fecha o todas, no las dos cosas."], problema!.Errors["vigentesAl"]);
+    }
+
+    [Fact]
     public async Task Sin_sesion_recibe_401()
     {
         Assert.Equal(HttpStatusCode.Unauthorized, (await Cliente(fabrica).GetAsync(FormasDePago)).StatusCode);

@@ -41,7 +41,10 @@ public sealed class ConsultaDeCatalogosEf(FiscalDbContext db) : IConsultaDeCatal
     private static IQueryable<ClaveDeCatalogo> Vigentes(IQueryable<ClaveDeCatalogo> consulta, DateOnly fecha) =>
         consulta.Where(c => c.VigenteDesde <= fecha && (c.VigenteHasta == null || c.VigenteHasta >= fecha));
 
-    /// <summary>Lo que se busca es texto literal: % y _ no son comodines.</summary>
+    /// <summary>
+    /// Lo que se busca es texto literal: % no es comodín. El _ no hace falta escaparlo: la búsqueda normalizada lo
+    /// convierte en espacio (<see cref="TextoDeBusqueda"/>).
+    /// </summary>
     private static string Escapar(string palabra) =>
-        palabra.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
+        palabra.Replace(@"\", @"\\").Replace("%", @"\%");
 }

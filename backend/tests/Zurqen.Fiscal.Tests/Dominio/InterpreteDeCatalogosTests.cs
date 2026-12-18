@@ -8,12 +8,14 @@ namespace Zurqen.Fiscal.Tests.Dominio;
 /// <summary>RF-FIS-01: interpretación del catCFDI.xls con un extracto del archivo real del SAT.</summary>
 public sealed class InterpreteDeCatalogosTests
 {
-    private static readonly IReadOnlyList<CatalogoLeido> Leidos =
+    // Uno por prueba, no estático: las pruebas de mutación activan cada mutante en el mismo proceso, y un resultado
+    // guardado una sola vez no volvería a pasar por el código mutado.
+    private readonly IReadOnlyList<CatalogoLeido> Leidos =
         InterpreteDeCatalogos.Interpretar(LibroEnMemoria.DelExtracto()).Valor;
 
-    private static CatalogoLeido De(CatalogoSat catalogo) => Leidos.Single(c => c.Catalogo == catalogo);
+    private CatalogoLeido De(CatalogoSat catalogo) => Leidos.Single(c => c.Catalogo == catalogo);
 
-    private static ClaveLeida Clave(CatalogoSat catalogo, string clave) => De(catalogo).Claves.Single(c => c.Clave == clave);
+    private ClaveLeida Clave(CatalogoSat catalogo, string clave) => De(catalogo).Claves.Single(c => c.Clave == clave);
 
     [Fact]
     public void Lee_todos_los_catalogos_de_la_V1_una_vez()
@@ -135,7 +137,16 @@ public sealed class InterpreteDeCatalogosTests
         Assert.Equal("0.160000", iva16.Clave);
         Assert.Equal("IVA tasa 0.160000, traslado", iva16.Descripcion);
         Assert.Equal("IVA tasa de 0.000000 a 0.160000, retención", retencion.Descripcion);
-        Assert.Equal("0.000000", retencion.Atributos["minimo"]);
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["tipo"] = "Rango",
+            ["minimo"] = "0.000000",
+            ["maximo"] = "0.160000",
+            ["impuesto"] = "IVA",
+            ["factor"] = "Tasa",
+            ["traslado"] = "false",
+            ["retencion"] = "true",
+        }, retencion.Atributos);
         Assert.False(iva16.Atributos.ContainsKey("minimo"));
         Assert.Equal("72.160500", cuota.Clave);
         Assert.Equal("IEPS cuota de 0.000000 a 72.160500, traslado y retención", cuota.Descripcion);
@@ -254,6 +265,37 @@ public sealed class InterpreteDeCatalogosTests
         var claves = InterpreteDeCatalogos.Interpretar(hojas).Valor.Single(c => c.Catalogo == CatalogoSat.MetodoPago).Claves;
 
         Assert.Equal(["PUE"], claves.Select(c => c.Clave));
+    }
+
+    [Fact]
+    public void El_bloque_de_version_puede_empezar_en_otra_columna_y_traer_menos_valores()
+    {
+        var hojas = ConMetodoPago(
+        [
+            ["Catálogo de Método de Pago."],
+            [null, "Versión CFDI", "Versión catálogo", "Revisión catálogo", "Fecha publicación de catálogo"],
+            [null, 4.0d, 2.0d],
+            Encabezado(),
+            ["PUE", "Una", Fecha()],
+        ]);
+
+        var leido = InterpreteDeCatalogos.Interpretar(hojas).Valor.Single(c => c.Catalogo == CatalogoSat.MetodoPago);
+
+        Assert.Equal(new VersionDelSat("2", "0", null, null), leido.Version);
+        Assert.Equal(["PUE"], leido.Claves.Select(c => c.Clave));
+    }
+
+    [Fact]
+    public void Una_hoja_que_termina_en_el_bloque_de_version_o_en_los_encabezados_no_falla()
+    {
+        var sinValores = ConMetodoPago([["Catálogo"], ["Versión CFDI", "Versión catálogo"]]);
+        var sinDatos = ConMetodoPago([.. Version(), Encabezado()]);
+
+        var error = Assert.IsType<ErrorDeValidacion>(InterpreteDeCatalogos.Interpretar(sinValores).Error);
+        var vacio = InterpreteDeCatalogos.Interpretar(sinDatos).Valor.Single(c => c.Catalogo == CatalogoSat.MetodoPago);
+
+        Assert.Equal(["La hoja c_MetodoPago no tiene el bloque de versión del SAT."], error.Errores["archivo"]);
+        Assert.Empty(vacio.Claves);
     }
 
     private static DateTime Fecha() => new(2022, 1, 1);

@@ -25,8 +25,10 @@ public sealed class CatalogosEnPostgresTests
         Assert.Equal(("Régimen de prueba", CatalogoSat.RegimenFiscal, Ahora),
             (clave.Descripcion, clave.Catalogo, clave.ActualizadaEn));
         Assert.Equal(new Dictionary<string, string> { ["fisica"] = "true", ["moral"] = "false" }, clave.Atributos);
-        Assert.Contains(await db.Importaciones.Where(i => i.Archivo == "prueba.xls").ToListAsync(),
-            i => i.Catalogo == CatalogoSat.RegimenFiscal && i.Nuevas == 1);
+        var importacion = await db.Importaciones.SingleAsync(i => i.Archivo == $"{marca}.xls");
+        Assert.Equal((CatalogoSat.RegimenFiscal, "1", "0", new DateOnly(2026, 12, 4), 1, 1, 0),
+            (importacion.Catalogo, importacion.Version, importacion.Revision, importacion.PublicadoEl, importacion.Filas,
+                importacion.Nuevas, importacion.Cambiadas));
     }
 
     [Fact]
@@ -59,6 +61,16 @@ public sealed class CatalogosEnPostgresTests
         Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(error.InnerException).SqlState);
         // La misma clave en otro catálogo sí se puede.
         await Guardar(CatalogoSat.FormaPago, Leida(marca, "Otra"));
+    }
+
+    [Fact]
+    public async Task Sin_la_cadena_de_zurqen_catalogos_explica_que_falta_y_cerrar_sin_usarlo_no_falla()
+    {
+        await using var almacen = new AlmacenDeCatalogosEf(new ConexionDeCatalogos(" "));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => almacen.ClavesAsync(CatalogoSat.Moneda, default));
+
+        Assert.StartsWith("Falta ConnectionStrings:CatalogosSat, la conexión con el rol zurqen_catalogos", error.Message);
     }
 
     public static TheoryData<string> EscriturasDeLaApp =>
