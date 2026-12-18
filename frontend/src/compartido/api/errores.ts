@@ -42,3 +42,7 @@ function fallo(response: Response, error: unknown): ApiError {
 function mensajeDe(problema: ProblemDetails | undefined): string | undefined {
   return problema?.detail ?? problema?.title ?? undefined
 }
+
+/** Lo que se le muestra a la persona cuando una operación falla. */
+export const mensajeDeError = (e: unknown): string =>
+  e instanceof Error ? e.message : 'No se pudo completar la operación.'

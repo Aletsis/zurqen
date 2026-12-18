@@ -191,7 +191,8 @@ h1 {
   font-weight: 600;
 }
 
-.campo input {
+.campo input,
+.campo select {
   font: inherit;
   font-weight: 400;
   padding: 0.5rem 0.75rem;
@@ -201,8 +202,17 @@ h1 {
   color: var(--text);
 }
 
-.campo input[aria-invalid='true'] {
+.campo input[aria-invalid='true'],
+.campo select[aria-invalid='true'] {
   border-color: var(--error);
+}
+
+.campo small {
+  font-weight: 400;
+}
+
+.ayuda {
+  color: var(--text-muted);
 }
 
 .boton,

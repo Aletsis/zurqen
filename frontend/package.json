@@ -15,10 +15,12 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
     "@tauri-apps/api": "^2.13.0",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
     "react-router-dom": "^7.18.7",
     "uqr": "0.1.3"
   },
