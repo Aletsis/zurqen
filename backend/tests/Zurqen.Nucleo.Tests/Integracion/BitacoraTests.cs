@@ -222,13 +222,13 @@ public sealed class BitacoraTests
         var empresa = await BaseDePruebas.CrearEmpresa();
         await using (var db = BaseDePruebas.Contexto(empresa))
         {
-            db.Series.Add(Crear.Serie("A"));
+            db.Series.Add(Crear.Serie("A", sucursal: await BaseDePruebas.Matriz(db)));
             await db.SaveChangesAsync();
         }
 
         await using (var db = BaseDePruebas.Contexto(empresa))
         {
-            db.Series.Add(Crear.Serie("A"));
+            db.Series.Add(Crear.Serie("A", sucursal: await BaseDePruebas.Matriz(db)));
             Bitacora(db, empresa, null).Registrar("serie.creada", "serie", null);
             await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
         }

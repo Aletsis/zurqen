@@ -384,6 +384,10 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activa");
+
                     b.Property<DateTimeOffset>("CreadoEn")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("creado_en");
@@ -391,6 +395,10 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                     b.Property<Guid>("EmpresaId")
                         .HasColumnType("uuid")
                         .HasColumnName("empresa_id");
+
+                    b.Property<bool>("Predeterminada")
+                        .HasColumnType("boolean")
+                        .HasColumnName("predeterminada");
 
                     b.Property<string>("Prefijo")
                         .IsRequired()
@@ -402,6 +410,10 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .HasColumnType("bigint")
                         .HasColumnName("siguiente_folio");
 
+                    b.Property<Guid>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
                     b.Property<string>("TipoDocumento")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -411,11 +423,24 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                     b.HasKey("Id")
                         .HasName("pk_series");
 
+                    b.HasIndex("EmpresaId", "SucursalId")
+                        .HasDatabaseName("ix_series_empresa_id_sucursal_id");
+
+                    b.HasIndex("SucursalId", "TipoDocumento")
+                        .IsUnique()
+                        .HasDatabaseName("ix_series_sucursal_id_tipo_documento")
+                        .HasFilter("predeterminada");
+
                     b.HasIndex("EmpresaId", "TipoDocumento", "Prefijo")
                         .IsUnique()
                         .HasDatabaseName("ix_series_empresa_id_tipo_documento_prefijo");
 
-                    b.ToTable("series", "nucleo");
+                    b.ToTable("series", "nucleo", t =>
+                        {
+                            t.HasCheckConstraint("ck_series_predeterminada_activa", "activa OR NOT predeterminada");
+
+                            t.HasCheckConstraint("ck_series_siguiente_folio", "siguiente_folio >= 1");
+                        });
                 });
 
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Sucursales.Sucursal", b =>
@@ -458,6 +483,9 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
 
                     b.HasKey("Id")
                         .HasName("pk_sucursales");
+
+                    b.HasAlternateKey("EmpresaId", "Id")
+                        .HasName("ak_sucursales_empresa_id_id");
 
                     b.HasIndex("EmpresaId", "Clave")
                         .IsUnique()
@@ -788,6 +816,14 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_series_empresas_empresa_id");
+
+                    b.HasOne("Zurqen.Nucleo.Dominio.Sucursales.Sucursal", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId", "SucursalId")
+                        .HasPrincipalKey("EmpresaId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_series_sucursales_empresa_id_sucursal_id");
                 });
 
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Sucursales.Sucursal", b =>

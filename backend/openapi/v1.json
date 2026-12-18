@@ -520,8 +520,17 @@
         "tags": [
           "Series"
         ],
+        "summary": "Series de la empresa activa, activas o no, en orden de alta; de una sucursal si se indica.",
         "operationId": "ListarSeries",
         "parameters": [
+          {
+            "name": "sucursalId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           {
             "name": "cursor",
             "in": "query",
@@ -589,6 +598,8 @@
         "tags": [
           "Series"
         ],
+        "summary": "Da de alta una serie en una sucursal; empieza en el folio 1.",
+        "description": "El prefijo se guarda en mayúsculas y es único en la empresa por tipo de documento (409). La primera activa de su tipo en la sucursal queda como predeterminada. Se niega si la sucursal está desactivada (422). Queda en la bitácora.",
         "operationId": "CrearSerie",
         "requestBody": {
           "content": {
@@ -650,6 +661,16 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -659,7 +680,318 @@
         "tags": [
           "Series"
         ],
+        "summary": "Una serie de la empresa activa.",
         "operationId": "ObtenerSerie",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SerieDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Series"
+        ],
+        "summary": "Cambia el prefijo de una serie sin folios tomados.",
+        "description": "Con las mismas reglas del alta. Si ya se tomó un folio, se niega (422). Si cambia, queda en la bitácora.",
+        "operationId": "EditarSerie",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiosDeSerie"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SerieDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nucleo/series/{id}/predeterminada": {
+      "post": {
+        "tags": [
+          "Series"
+        ],
+        "summary": "La hace predeterminada para su tipo de documento en su sucursal; la anterior deja de serlo.",
+        "description": "Se niega si está desactivada (422). Si cambia, queda en la bitácora.",
+        "operationId": "ElegirSeriePredeterminada",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SerieDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nucleo/series/{id}/desactivar": {
+      "post": {
+        "tags": [
+          "Series"
+        ],
+        "summary": "Desactiva una serie: deja de dar folios y conserva los que ya dio.",
+        "description": "Se niega si es la predeterminada y hay otra activa de su tipo en la sucursal (422). Si cambia, queda en la bitácora.",
+        "operationId": "DesactivarSerie",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SerieDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nucleo/series/{id}/activar": {
+      "post": {
+        "tags": [
+          "Series"
+        ],
+        "summary": "Vuelve a activar una serie, que sigue en el folio donde se quedó.",
+        "description": "Si la sucursal no tiene otra activa de su tipo, queda como predeterminada. Si cambia, queda en la bitácora.",
+        "operationId": "ActivarSerie",
         "parameters": [
           {
             "name": "id",
@@ -2905,6 +3237,20 @@
           }
         }
       },
+      "CambiosDeSerie": {
+        "required": [
+          "prefijo"
+        ],
+        "type": "object",
+        "properties": {
+          "prefijo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "CambiosDeSucursal": {
         "required": [
           "clave",
@@ -3082,16 +3428,24 @@
       },
       "CrearSerie": {
         "required": [
+          "sucursalId",
           "tipoDocumento",
           "prefijo"
         ],
         "type": "object",
         "properties": {
+          "sucursalId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "tipoDocumento": {
             "$ref": "#/components/schemas/TipoDocumento"
           },
           "prefijo": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4010,13 +4364,20 @@
       "SerieDto": {
         "required": [
           "id",
+          "sucursalId",
           "tipoDocumento",
           "prefijo",
-          "siguienteFolio"
+          "siguienteFolio",
+          "activa",
+          "predeterminada"
         ],
         "type": "object",
         "properties": {
           "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sucursalId": {
             "type": "string",
             "format": "uuid"
           },
@@ -4033,6 +4394,12 @@
               "string"
             ],
             "format": "int64"
+          },
+          "activa": {
+            "type": "boolean"
+          },
+          "predeterminada": {
+            "type": "boolean"
           }
         }
       },

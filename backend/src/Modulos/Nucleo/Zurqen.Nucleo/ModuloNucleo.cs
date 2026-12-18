@@ -18,6 +18,7 @@ using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Sucursales;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Contratos.Bitacora;
+using Zurqen.Nucleo.Contratos.Folios;
 using Zurqen.Nucleo.Contratos.Modulos;
 using Zurqen.Nucleo.Contratos.Sucursales;
 using Zurqen.Nucleo.Endpoints.Consola;
@@ -63,8 +64,12 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IManejador<ObtenerInstalacion, InstalacionDto>, ObtenerInstalacionManejador>();
         servicios.AddHostedService<CandadoDeInstalacion>();
 
+        // RF-NUC-09: series por sucursal y toma de folios.
         servicios.AddScoped<ISeriesRepositorio, SeriesRepositorioEf>();
         servicios.AddScoped<IManejador<CrearSerie, SerieDto>, CrearSerieManejador>();
+        servicios.AddScoped<IManejador<EditarSerie, SerieDto>, EditarSerieManejador>();
+        servicios.AddScoped<IManejador<CambiarEstadoDeSerie, SerieDto>, CambiarEstadoDeSerieManejador>();
+        servicios.AddScoped<IManejador<ElegirSeriePredeterminada, SerieDto>, ElegirSeriePredeterminadaManejador>();
         servicios.AddScoped<IManejador<ListarSeries, Pagina<SerieDto>>, ListarSeriesManejador>();
         servicios.AddScoped<IManejador<ObtenerSerie, SerieDto>, ObtenerSerieManejador>();
 

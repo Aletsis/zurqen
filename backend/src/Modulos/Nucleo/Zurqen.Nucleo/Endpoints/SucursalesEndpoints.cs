@@ -13,10 +13,13 @@ internal static class SucursalesEndpoints
 {
     public static void MapearSucursales(this IEndpointRouteBuilder rutas)
     {
-        var g = rutas.MapGroup("/sucursales").WithTags("Sucursales")
-            .RequerirPermiso(PermisoDelNucleo.ConfigurarEmpresa);
+        var g = rutas.MapGroup("/sucursales").WithTags("Sucursales");
+        // Cada serie es de una sucursal: quien las administra necesita la lista (RF-NUC-09).
+        var lectura = g.MapGroup("/")
+            .RequerirAlgunPermiso(PermisoDelNucleo.ConfigurarEmpresa, PermisoDelNucleo.AdministrarSeries);
+        var escritura = g.MapGroup("/").RequerirPermiso(PermisoDelNucleo.ConfigurarEmpresa);
 
-        g.MapGet("/", async (
+        lectura.MapGet("/", async (
                 string? cursor,
                 int? limite,
                 IManejador<ListarSucursales, Pagina<SucursalDto>> manejador,
@@ -29,7 +32,7 @@ internal static class SucursalesEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
-        g.MapPost("/", async (
+        escritura.MapPost("/", async (
                 CrearSucursal comando, IManejador<CrearSucursal, SucursalDto> manejador, CancellationToken ct) =>
             (await manejador.ManejarAsync(comando, ct)).AHttp(s => TypedResults.Created((string?)null, s)))
             .WithName("CrearSucursal")
@@ -43,7 +46,7 @@ internal static class SucursalesEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        g.MapPut("/{id:guid}", async (
+        escritura.MapPut("/{id:guid}", async (
                 Guid id,
                 CambiosDeSucursal datos,
                 IManejador<EditarSucursal, SucursalDto> manejador,
@@ -59,7 +62,7 @@ internal static class SucursalesEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        g.MapPost("/{id:guid}/desactivar", async (
+        escritura.MapPost("/{id:guid}/desactivar", async (
                 Guid id, IManejador<CambiarEstadoDeSucursal, SucursalDto> manejador, CancellationToken ct) =>
             (await manejador.ManejarAsync(new CambiarEstadoDeSucursal(id, false), ct)).AHttp(TypedResults.Ok))
             .WithName("DesactivarSucursal")
@@ -71,7 +74,7 @@ internal static class SucursalesEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        g.MapPost("/{id:guid}/activar", async (
+        escritura.MapPost("/{id:guid}/activar", async (
                 Guid id, IManejador<CambiarEstadoDeSucursal, SucursalDto> manejador, CancellationToken ct) =>
             (await manejador.ManejarAsync(new CambiarEstadoDeSucursal(id, true), ct)).AHttp(TypedResults.Ok))
             .WithName("ActivarSucursal")

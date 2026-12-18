@@ -1,49 +1,55 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Nucleo.Aplicacion.Sucursales;
 using Zurqen.Nucleo.Contratos.Bitacora;
+using Zurqen.Nucleo.Contratos.Folios;
 using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Dominio.Series;
 
 namespace Zurqen.Nucleo.Aplicacion.Series;
 
-public sealed record CrearSerie(TipoDocumento TipoDocumento, string Prefijo);
+/// <summary>Alta de una serie en una sucursal de la empresa activa (RF-NUC-09).</summary>
+public sealed record CrearSerie(Guid SucursalId, TipoDocumento TipoDocumento, string? Prefijo);
 
-public sealed class CrearSerieManejador(ISeriesRepositorio series, IBitacora bitacora, IUnidadDeTrabajo unidadDeTrabajo)
+/// <summary>La primera serie activa de un tipo en la sucursal queda como predeterminada.</summary>
+public sealed class CrearSerieManejador(
+    ISeriesRepositorio series, ISucursalesRepositorio sucursales, IBitacora bitacora, IUnidadDeTrabajo unidadDeTrabajo)
     : IManejador<CrearSerie, SerieDto>
 {
     public async Task<Resultado<SerieDto>> ManejarAsync(CrearSerie comando, CancellationToken ct)
     {
         var prefijo = Prefijo.Crear(comando.Prefijo);
-        if (prefijo.Error is { } errorDePrefijo)
+        await series.BloquearCambiosAsync(ct);
+        var sucursal = await sucursales.ObtenerAsync(comando.SucursalId, ct);
+        var sinSucursal = sucursal is null
+            ? ErrorDeValidacion.EnCampo("sucursalId", "Elige una sucursal de la empresa.")
+            : null;
+        if (ErrorDeValidacion.Unir(sinSucursal, prefijo.Error) is { } invalidos)
         {
-            return errorDePrefijo;
+            return invalidos;
         }
 
-        var serie = Serie.Crear(comando.TipoDocumento, prefijo.Valor);
-        if (serie.Error is { } errorDeSerie)
+        var predeterminada = await series.ObtenerPredeterminadaAsync(comando.SucursalId, comando.TipoDocumento, ct);
+        var serie = Serie.Crear(sucursal!, comando.TipoDocumento, prefijo.Valor, predeterminada is not null);
+        if (serie.Error is { } rechazo)
         {
-            return errorDeSerie;
+            return rechazo;
         }
 
-        if (await series.ExisteAsync(comando.TipoDocumento, prefijo.Valor, ct))
+        var nueva = serie.Valor;
+        if (await series.ExisteAsync(nueva.TipoDocumento, nueva.Prefijo, null, ct))
         {
-            return Duplicada(comando.TipoDocumento, prefijo.Valor);
+            return ErroresDeSeries.Duplicada(nueva.TipoDocumento, nueva.Prefijo);
         }
 
-        series.Agregar(serie.Valor);
+        series.Agregar(nueva);
         bitacora.Registrar(
-            AccionesDelNucleo.SerieCreada, AccionesDelNucleo.EntidadSerie, serie.Valor.Id, null, SerieDto.Desde(serie.Valor));
+            AccionesDelNucleo.SerieCreada,
+            AccionesDelNucleo.EntidadSerie,
+            nueva.Id,
+            null,
+            SerieEnBitacora.De(nueva, sucursal!));
         var guardado = await unidadDeTrabajo.GuardarCambiosAsync(ct);
-
-        // Si otra petición creó la misma serie entre la revisión y el guardado, la base la rechaza.
-        return guardado.Error switch
-        {
-            null => SerieDto.Desde(serie.Valor),
-            ErrorDeConflicto => Duplicada(comando.TipoDocumento, prefijo.Valor),
-            var otro => otro,
-        };
+        return guardado.Error is { } error ? error : SerieDto.Desde(nueva);
     }
-
-    private static ErrorDeConflicto Duplicada(TipoDocumento tipo, Prefijo prefijo) =>
-        new($"Ya existe la serie {prefijo} para {tipo}.");
 }

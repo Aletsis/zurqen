@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Zurqen.Nucleo.Contratos.Folios;
 using Zurqen.Nucleo.Dominio.Series;
 using Zurqen.Nucleo.Tests.Soporte;
 
@@ -14,9 +15,8 @@ public sealed class AislamientoMultiempresaTests
     private static async Task<(Guid EmpresaId, Guid SerieId)> CrearEmpresaConSerie(string prefijo)
     {
         var empresaId = await BaseDePruebas.CrearEmpresa();
-        var serie = Crear.Serie(prefijo);
-
         await using var db = BaseDePruebas.Contexto(empresaId);
+        var serie = Crear.Serie(prefijo, sucursal: await BaseDePruebas.Matriz(db));
         db.Series.Add(serie);
         await db.SaveChangesAsync();
         return (empresaId, serie.Id);
@@ -65,7 +65,7 @@ public sealed class AislamientoMultiempresaTests
     }
 
     [Fact]
-    public async Task No_se_pueden_modificar_ni_borrar_datos_de_otra_empresa()
+    public async Task No_se_pueden_modificar_datos_de_otra_empresa_ni_borrar_series()
     {
         var a = await CrearEmpresaConSerie("F");
         var b = await CrearEmpresaConSerie("G");
@@ -74,10 +74,13 @@ public sealed class AislamientoMultiempresaTests
         {
             var modificadas = await db.Series.Where(s => s.Id == b.SerieId)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.SiguienteFolio, 999));
-            var borradas = await db.Series.Where(s => s.Id == b.SerieId).ExecuteDeleteAsync();
-
             Assert.Equal(0, modificadas);
-            Assert.Equal(0, borradas);
+            foreach (var id in new[] { a.SerieId, b.SerieId })
+            {
+                var ex = await Assert.ThrowsAsync<PostgresException>(
+                    () => db.Series.Where(s => s.Id == id).ExecuteDeleteAsync());
+                Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, ex.SqlState);
+            }
         }
 
         await using var dbB = BaseDePruebas.Contexto(b.EmpresaId);
@@ -90,10 +93,11 @@ public sealed class AislamientoMultiempresaTests
     {
         var a = await BaseDePruebas.CrearEmpresa();
         var b = await BaseDePruebas.CrearEmpresa();
-        var serie = Crear.Serie("SYNC");
+        Serie serie;
 
         using (var db = BaseDePruebas.Contexto(a))
         {
+            serie = Crear.Serie("SYNC", sucursal: db.Sucursales.AsNoTracking().Single());
             db.Series.Add(serie);
             db.SaveChanges();
         }

@@ -100,6 +100,24 @@ public sealed class SucursalesApiTests(FabricaConCatalogos fabrica) : IClassFixt
     }
 
     [Fact]
+    public async Task Quien_administra_series_las_lee_pero_no_las_cambia()
+    {
+        var persona = await CrearEmpresaConDireccion(fabrica);
+        var cliente = Cliente(fabrica);
+        var correo = await AgregarPersona(persona.EmpresaId, Contrasena, Plantilla.Administracion);
+        await LeerInicio(await IniciarSesion(cliente, correo, Contrasena));
+
+        var matriz = Assert.Single(await Listar(cliente));
+
+        Exigir(await Crear(cliente, "NORTE"), HttpStatusCode.Forbidden);
+        Exigir(
+            await cliente.PutAsJsonAsync($"{Ruta}/{matriz.Id}", new CambiosDeSucursal("X", "X", "64000"), Json),
+            HttpStatusCode.Forbidden);
+        Exigir(await cliente.PostAsync($"{Ruta}/{matriz.Id}/desactivar", null), HttpStatusCode.Forbidden);
+        Exigir(await cliente.PostAsync($"{Ruta}/{matriz.Id}/activar", null), HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public void Los_demas_modulos_pueden_consultar_las_sucursales()
     {
         using var alcance = fabrica.Services.CreateScope();

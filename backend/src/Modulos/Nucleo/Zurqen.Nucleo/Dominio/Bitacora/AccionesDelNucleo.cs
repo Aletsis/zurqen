@@ -84,8 +84,21 @@ public static class AccionesDelNucleo
 
     public const string EFirmaReemplazada = "efirma.reemplazada";
 
-    /// <summary>Alta de una serie de folios (RF-NUC-04).</summary>
+    /// <summary>
+    /// Alta de una serie de folios (RF-NUC-09). Tomar un folio no se registra aparte: lo lleva el documento que lo tomó.
+    /// </summary>
     public const string SerieCreada = "serie.creada";
+
+    /// <summary>Cambió el prefijo de una serie sin folios tomados.</summary>
+    public const string SerieEditada = "serie.editada";
+
+    public const string SerieActivada = "serie.activada";
+
+    /// <summary>La serie dejó de dar folios; los que ya dio se conservan.</summary>
+    public const string SerieDesactivada = "serie.desactivada";
+
+    /// <summary>Cambió la serie predeterminada: antes lleva la que lo era y después la que quedó.</summary>
+    public const string SeriePredeterminadaElegida = "serie.predeterminada-elegida";
 
     /// <summary>
     /// La empresa activó un módulo (RF-NUC-13). Antes y después llevan la clave, el nombre y si quedó activo.

@@ -2,28 +2,67 @@ using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Series;
 using Zurqen.Nucleo.Aplicacion.Sucursales;
+using Zurqen.Nucleo.Contratos.Folios;
 using Zurqen.Nucleo.Dominio.Series;
 using Zurqen.Nucleo.Dominio.Sucursales;
 
 namespace Zurqen.Nucleo.Tests.Soporte;
 
-/// <summary>Repositorio en memoria para probar casos de uso sin base de datos.</summary>
+/// <summary>Series en memoria; recuerda si se bloquearon los cambios antes de leer y exige una sola predeterminada.</summary>
 internal sealed class SeriesEnMemoria : ISeriesRepositorio
 {
     public List<Serie> Guardadas { get; } = [];
 
+    /// <summary>Si lo que decide el cambio se leyó ya con el candado puesto.</summary>
+    public bool LeidaConBloqueo { get; private set; }
+
+    private bool bloqueadas;
+
     public Task<Serie?> ObtenerAsync(Guid id, CancellationToken ct) =>
         Task.FromResult(Guardadas.SingleOrDefault(s => s.Id == id));
 
-    public Task<bool> ExisteAsync(TipoDocumento tipoDocumento, Prefijo prefijo, CancellationToken ct) =>
-        Task.FromResult(Guardadas.Any(s => s.TipoDocumento == tipoDocumento && s.Prefijo == prefijo));
+    public Task<Serie?> ObtenerParaCambiarAsync(Guid id, CancellationToken ct)
+    {
+        LeidaConBloqueo = bloqueadas;
+        return ObtenerAsync(id, ct);
+    }
 
-    public Task<IReadOnlyList<Serie>> ListarAsync(SolicitudDePagina pagina, CancellationToken ct) =>
+    public Task<bool> ExisteAsync(TipoDocumento tipoDocumento, Prefijo prefijo, Guid? exceptoId, CancellationToken ct) =>
+        Task.FromResult(Guardadas.Any(s =>
+            s.TipoDocumento == tipoDocumento && s.Prefijo == prefijo && s.Id != exceptoId));
+
+    public Task<IReadOnlyList<Serie>> ListarAsync(Guid? sucursalId, SolicitudDePagina pagina, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<Serie>>(Guardadas
+            .Where(s => sucursalId is null || s.SucursalId == sucursalId)
             .Where(s => pagina.DespuesDe is not { } d || s.Id.CompareTo(d) > 0)
             .OrderBy(s => s.Id)
             .Take(pagina.CantidadALeer)
             .ToList());
+
+    public Task BloquearCambiosAsync(CancellationToken ct)
+    {
+        bloqueadas = true;
+        return Task.CompletedTask;
+    }
+
+    public Task<Serie?> ObtenerPredeterminadaAsync(Guid sucursalId, TipoDocumento tipoDocumento, CancellationToken ct)
+    {
+        LeidaConBloqueo = bloqueadas;
+        return Task.FromResult(Guardadas.SingleOrDefault(s =>
+            s.SucursalId == sucursalId && s.TipoDocumento == tipoDocumento && s.Predeterminada));
+    }
+
+    public Task<bool> HayOtraActivaAsync(Serie serie, CancellationToken ct) =>
+        Task.FromResult(Guardadas.Any(s =>
+            s.SucursalId == serie.SucursalId && s.TipoDocumento == serie.TipoDocumento && s.Activa && s.Id != serie.Id));
+
+    public List<Guid> SinMarca { get; } = [];
+
+    public Task QuitarPredeterminadaAsync(Guid id, CancellationToken ct)
+    {
+        SinMarca.Add(id);
+        return Task.CompletedTask;
+    }
 
     public void Agregar(Serie serie) => Guardadas.Add(serie);
 }

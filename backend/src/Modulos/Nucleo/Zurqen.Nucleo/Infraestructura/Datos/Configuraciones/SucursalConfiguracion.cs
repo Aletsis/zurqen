@@ -14,6 +14,8 @@ internal sealed class SucursalConfiguracion : IEntityTypeConfiguration<Sucursal>
         e.Property(x => x.Nombre).HasMaxLength(DatosDeSucursal.LongitudMaximaDeNombre);
         e.Property(x => x.CodigoPostal).HasMaxLength(5).IsFixedLength();
         e.HasOne<Empresa>().WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.Restrict);
+        // Destino de la llave foránea compuesta de series: la sucursal debe ser de la misma empresa.
+        e.HasAlternateKey(x => new { x.EmpresaId, x.Id });
         e.HasIndex(x => new { x.EmpresaId, x.Clave }).IsUnique();
     }
 }

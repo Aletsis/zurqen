@@ -1,3 +1,4 @@
+using Zurqen.Nucleo.Contratos.Folios;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Dominio.Sucursales;
 using Zurqen.Nucleo.Dominio.Usuarios;
@@ -10,9 +11,13 @@ internal static class Crear
 {
     public static DominioSeries.Prefijo Prefijo(string valor) => DominioSeries.Prefijo.Crear(valor).Valor;
 
+    /// <summary>Serie activa que no es la predeterminada; sin sucursal, de una que no está guardada.</summary>
     public static DominioSeries.Serie Serie(
-        string prefijo, DominioSeries.TipoDocumento tipo = DominioSeries.TipoDocumento.Cotizacion) =>
-        DominioSeries.Serie.Crear(tipo, Prefijo(prefijo)).Valor;
+        string prefijo,
+        TipoDocumento tipo = TipoDocumento.Cotizacion,
+        Sucursal? sucursal = null,
+        bool predeterminada = false) =>
+        DominioSeries.Serie.Crear(sucursal ?? Sucursal(), tipo, Prefijo(prefijo), !predeterminada).Valor;
 
     public static Usuario Usuario(string correo = "ana@empresa.mx", string? contrasena = null)
     {
