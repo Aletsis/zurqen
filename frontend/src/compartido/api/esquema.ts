@@ -410,6 +410,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fiscal/catalogos/{catalogo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Claves de un catálogo del SAT, vigentes hoy salvo que se pida otra fecha o todas. */
+        get: operations["ListarClavesSat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -433,6 +450,19 @@ export interface components {
         };
         CambiarPermisos: {
             funciones: null | components["schemas"]["PermisosDeFuncion"][];
+        };
+        /** @enum {unknown} */
+        CatalogoSat: "RegimenFiscal" | "UsoCfdi" | "ClaveProdServ" | "ClaveUnidad" | "CodigoPostal" | "Estado" | "FormaPago" | "MetodoPago" | "Moneda" | "Impuesto" | "TipoFactor" | "TasaOCuota" | "ObjetoImp" | "TipoDeComprobante" | "Exportacion" | "TipoRelacion";
+        ClaveSat: {
+            clave: string;
+            descripcion: string;
+            /** Format: date */
+            vigenteDesde: string;
+            /** Format: date */
+            vigenteHasta: null | string;
+            atributos: {
+                [key: string]: string;
+            };
         };
         ConfirmarActivacion: {
             codigo: null | string;
@@ -539,6 +569,10 @@ export interface components {
         };
         /** @enum {unknown} */
         OrigenDeRegistro: "Web" | "Consola";
+        PaginaOfClaveSat: {
+            elementos: components["schemas"]["ClaveSat"][];
+            siguienteCursor: null | string;
+        };
         PaginaOfRegistroDeBitacoraDto: {
             elementos: components["schemas"]["RegistroDeBitacoraDto"][];
             siguienteCursor: null | string;
@@ -552,7 +586,7 @@ export interface components {
             siguienteCursor: null | string;
         };
         /** @enum {string} */
-        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar";
+        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar" | "VerCatalogosSat";
         PermisoDeFuncionDto: {
             permiso: components["schemas"]["Permiso"];
             concedido: boolean;
@@ -2134,6 +2168,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AjustesDeEmpresaDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListarClavesSat: {
+        parameters: {
+            query?: {
+                buscar?: string;
+                vigentesAl?: string;
+                todas?: boolean;
+                cursor?: string;
+                limite?: number | string;
+            };
+            header?: never;
+            path: {
+                catalogo: components["schemas"]["CatalogoSat"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaOfClaveSat"];
                 };
             };
             /** @description Bad Request */

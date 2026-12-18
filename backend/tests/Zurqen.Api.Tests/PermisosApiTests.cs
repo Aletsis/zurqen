@@ -82,7 +82,7 @@ public sealed class PermisosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         Assert.Equal(["Ventas", "Administración", "Dirección"], matriz.Funciones.Select(f => f.Nombre));
         Assert.Equal(Todos.Count, matriz.Catalogo.Count);
         Assert.Equal("Configurar la empresa", matriz.Catalogo[0].Nombre);
-        Assert.Empty(Concedidos(matriz, Plantilla.Ventas));
+        Assert.Equal([PermisosDelNucleo.VerCatalogosSat], Concedidos(matriz, Plantilla.Ventas));
         Assert.Equal(Todos, Concedidos(matriz, Plantilla.Direccion));
         Assert.Equal(5, De(matriz, Plantilla.Direccion).Permisos.Count(p => p.ConCandado));
         Assert.True(De(matriz, Plantilla.Direccion).SegundoFactor.ConCandado);
@@ -117,7 +117,7 @@ public sealed class PermisosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
     {
         var (direccion, persona) = await Direccion();
         var ventas = await Entrar(persona.EmpresaId, Plantilla.Ventas);
-        Assert.Empty((await ventas.GetFromJsonAsync<SesionDto>(Sesion, Json))!.Permisos);
+        Assert.Equal([PermisosDelNucleo.VerCatalogosSat], (await ventas.GetFromJsonAsync<SesionDto>(Sesion, Json))!.Permisos);
 
         var matriz = await Leer<MatrizDePermisosDto>(
             await Cambiar(direccion, await Pedir(direccion, Plantilla.Ventas, [PermisosDelNucleo.VerFacturas], true)));
@@ -149,7 +149,7 @@ public sealed class PermisosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         var problema = await Leer<ProblemDetails>(respuesta, HttpStatusCode.UnprocessableEntity);
         Assert.Contains("Dirección siempre conserva", problema.Detail);
         var matriz = await Leer<MatrizDePermisosDto>(await direccion.GetAsync(Permisos));
-        Assert.Empty(Concedidos(matriz, Plantilla.Ventas));
+        Assert.Equal([PermisosDelNucleo.VerCatalogosSat], Concedidos(matriz, Plantilla.Ventas));
         var pagina = await Leer<Pagina<RegistroDeBitacoraDto>>(await direccion.GetAsync(Bitacora + "?accion=permisos.cambiados"));
         Assert.Empty(pagina.Elementos);
     }
@@ -191,7 +191,7 @@ public sealed class PermisosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
             await FuncionId(persona.EmpresaId, Plantilla.Administracion),
             antes.GetProperty("id").GetGuid());
         Assert.Equal(
-            ["VerBitacora", "AdministrarSeries", "VerFacturas", "Timbrar", "Cancelar"],
+            ["VerBitacora", "AdministrarSeries", "VerFacturas", "Timbrar", "Cancelar", "VerCatalogosSat"],
             antes.GetProperty("permisos").EnumerateArray().Select(p => p.GetString()));
         Assert.Equal(
             ["AdministrarUsuarios", "VerBitacora"],
@@ -210,7 +210,9 @@ public sealed class PermisosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         var ajena = await Cambiar(direccion, new PermisosDeFuncion(deLaOtra, [PermisosDelNucleo.VerBitacora], false));
 
         Assert.Equal(HttpStatusCode.Forbidden, (await ventasDeLaOtra.GetAsync(Bitacora)).StatusCode);
-        Assert.Empty((await ventasDeLaOtra.GetFromJsonAsync<SesionDto>(Sesion, Json))!.Permisos);
+        Assert.Equal(
+            [PermisosDelNucleo.VerCatalogosSat],
+            (await ventasDeLaOtra.GetFromJsonAsync<SesionDto>(Sesion, Json))!.Permisos);
         // Una función de otra empresa ni siquiera se ve: es como si no existiera.
         Assert.Equal(
             ["Una de las funciones no existe en esta empresa."],

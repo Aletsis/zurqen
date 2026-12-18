@@ -46,17 +46,23 @@ Comercial llegan en el S2 ([calendario](docs/arquitectura-y-sprints.md#calendari
 
 ## Base de datos (una sola vez)
 
-Dos roles: `zurqen_owner` es dueño de las tablas y corre migraciones; `zurqen_app` es el que usa la API.
-El aislamiento entre empresas lo hace PostgreSQL Row-Level Security con la variable `app.empresa_id`.
+Tres roles: `zurqen_owner` es dueño de las tablas y corre migraciones; `zurqen_app` es el que usa la API;
+`zurqen_catalogos` solo escribe los catálogos del SAT (comando `importar-catalogos`). El aislamiento entre empresas lo
+hace PostgreSQL Row-Level Security con la variable `app.empresa_id`. Crea los roles antes de migrar: cada migración da
+sus permisos solo a los roles que ya existen.
 
 ```bash
 psql -U postgres -h localhost <<'SQL'
 CREATE ROLE zurqen_owner LOGIN PASSWORD 'zurqen_owner_dev';
 CREATE ROLE zurqen_app LOGIN PASSWORD 'zurqen_app_dev' NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE zurqen_catalogos LOGIN PASSWORD 'zurqen_catalogos_dev' NOSUPERUSER NOBYPASSRLS;
 CREATE DATABASE zurqen OWNER zurqen_owner;
 CREATE DATABASE zurqen_test OWNER zurqen_owner;
 SQL
 ```
+
+Si tus bases son del S1 y ya tienen los dos primeros roles, crea solo `zurqen_catalogos` antes de aplicar la migración
+de Fiscal (S2 · PR 2).
 
 ```bash
 cd backend
@@ -92,7 +98,22 @@ Ninguna contraseña vive en el repositorio. La cadena de conexión de desarrollo
 cd backend
 dotnet user-secrets set ConnectionStrings:Zurqen "Host=localhost;Database=zurqen;Username=zurqen_app;Password=zurqen_app_dev" --project src/Zurqen.Api
 dotnet user-secrets list --project src/Zurqen.Worker   # la misma cadena
+dotnet user-secrets set ConnectionStrings:CatalogosSat "Host=localhost;Database=zurqen;Username=zurqen_catalogos;Password=zurqen_catalogos_dev" --project src/Zurqen.Worker
 ```
+
+### Catálogos del SAT (RF-FIS-01)
+
+Descarga el `catCFDI_V_4_AAAAMMDD.xls` vigente de la página del Anexo 20 del SAT
+(http://omawww.sat.gob.mx/tramitesyservicios/Paginas/anexo_20.htm) e impórtalo con el Worker. Volver a correrlo con el
+mismo archivo no cambia nada; con una versión nueva, actualiza lo que cambió y registra la versión del SAT en
+`fiscal.importaciones_de_catalogo`:
+
+```bash
+dotnet run --project backend/src/Zurqen.Worker -- importar-catalogos --archivo ~/Descargas/catCFDI_V_4_20261204.xls
+```
+
+El comando usa `ConnectionStrings:CatalogosSat` (rol `zurqen_catalogos`); la API y el Worker arrancan sin ella. Fuera de
+desarrollo se pasa solo al correr el comando (`ConnectionStrings__CatalogosSat=...`).
 
 Las llaves de Data Protection (cifran la cookie de sesión y los tokens de Identity) van en la carpeta de
 `Zurqen:Llaves:Carpeta`. En desarrollo es opcional: sin ella se usa `~/.aspnet/DataProtection-Keys`.

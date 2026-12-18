@@ -43,6 +43,7 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       ZURQEN_MIGRACIONES_CS: Host=localhost;Database=zurqen_test;Username=zurqen_owner;Password=zurqen_owner_dev
       ZURQEN_TEST_CS: Host=localhost;Database=zurqen_test;Username=zurqen_app;Password=zurqen_app_dev
+      ZURQEN_CATALOGOS_TEST_CS: Host=localhost;Database=zurqen_test;Username=zurqen_catalogos;Password=zurqen_catalogos_dev
     defaults:
       run:
         working-directory: backend
@@ -54,11 +55,13 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Crear roles y base de pruebas
-        # Mismos roles que en desarrollo: las pruebas corren con zurqen_app, sin BYPASSRLS.
+        # Mismos roles que en desarrollo: las pruebas corren con zurqen_app, sin BYPASSRLS, y la importación de los
+        # catálogos del SAT con zurqen_catalogos. Los roles van antes de migrar: las migraciones les dan sus permisos.
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE zurqen_owner LOGIN PASSWORD 'zurqen_owner_dev';
           CREATE ROLE zurqen_app LOGIN PASSWORD 'zurqen_app_dev' NOSUPERUSER NOBYPASSRLS;
+          CREATE ROLE zurqen_catalogos LOGIN PASSWORD 'zurqen_catalogos_dev' NOSUPERUSER NOBYPASSRLS;
           CREATE DATABASE zurqen_test OWNER zurqen_owner;
           SQL
 
@@ -120,6 +123,7 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       ZURQEN_MIGRACIONES_CS: Host=localhost;Database=zurqen_test;Username=zurqen_owner;Password=zurqen_owner_dev
       ZURQEN_TEST_CS: Host=localhost;Database=zurqen_test;Username=zurqen_app;Password=zurqen_app_dev
+      ZURQEN_CATALOGOS_TEST_CS: Host=localhost;Database=zurqen_test;Username=zurqen_catalogos;Password=zurqen_catalogos_dev
     defaults:
       run:
         working-directory: backend
@@ -137,6 +141,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE zurqen_owner LOGIN PASSWORD 'zurqen_owner_dev';
           CREATE ROLE zurqen_app LOGIN PASSWORD 'zurqen_app_dev' NOSUPERUSER NOBYPASSRLS;
+          CREATE ROLE zurqen_catalogos LOGIN PASSWORD 'zurqen_catalogos_dev' NOSUPERUSER NOBYPASSRLS;
           CREATE DATABASE zurqen_test OWNER zurqen_owner;
           SQL
 

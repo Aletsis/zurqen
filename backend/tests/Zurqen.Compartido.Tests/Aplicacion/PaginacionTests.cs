@@ -50,6 +50,8 @@ public sealed class PaginacionTests
     [Theory]
     [InlineData("no-es-cursor")]
     [InlineData("AAAAAAAAAAA")] // Base64 válido, pero de 8 bytes y no de 16.
+    [InlineData("no")] // Base64 inválido: TryDecodeFromChars lanza en lugar de regresar false.
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAA!")]
     public void Rechaza_un_cursor_que_no_emitio_el_servidor(string cursor)
     {
         var error = Assert.IsType<ErrorDeValidacion>(SolicitudDePagina.Crear(cursor, 10).Error);

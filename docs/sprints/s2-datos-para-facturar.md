@@ -81,9 +81,9 @@ los requisitos citados. El frontend de cada historia va en su mismo PR.
 | 2 | mar 29 dic | `nucleo.modulos_de_empresa`, activar y desactivar con dependencias y bitácora, política `ModuloActivo:<clave>` | 1 |
 | 3 | mié 30 dic | Permisos declarados por módulo: catálogo y plantillas armados desde los manifiestos (D9) | 1 |
 | 4 | jue 31 dic | Módulos activos en `/sesion`, manifiesto de los módulos del frontend, Configuración › Módulos | 1 |
-| 5 | lun 4 ene | Crear el módulo Fiscal (`Modulos/Fiscal/Zurqen.Fiscal`, esquema `fiscal`, módulo base), `Rfc` en `Zurqen.Compartido`, pruebas de arquitectura para Fiscal | 2 |
+| 5 | lun 4 ene | Crear el módulo Fiscal (`Modulos/Fiscal/Zurqen.Fiscal`, esquema `fiscal`, módulo base) y pruebas de arquitectura para Fiscal | 2 |
 | 6 | mar 5 ene | Importador de catálogos del SAT y consulta con búsqueda | 2 |
-| 7 | mié 6 ene | Base del frontend (TanStack Query, tabla con cursor, selector de catálogo, errores de campo). Datos fiscales de la empresa | 3 |
+| 7 | mié 6 ene | `Rfc` en `Zurqen.Compartido`. Base del frontend (TanStack Query, tabla con cursor, selector de catálogo, errores de campo). Datos fiscales de la empresa | 3 |
 | 8 | jue 7 ene | Logotipo con `IAlmacenArchivos`, pantalla de Configuración › Empresa | 3 |
 | 9 | vie 8 ene | Sucursales: tabla, "Matriz" en cada empresa, código postal de expedición validado, `IConsultaSucursales` | 4 |
 | 10 | lun 11 ene | Configuración › Sucursales y prueba de aislamiento | 4 |
@@ -158,12 +158,38 @@ Decisiones al implementarlo:
   `c_Impuesto`, `c_TipoFactor`, `c_TasaOCuota`, `c_ObjetoImp`, `c_TipoDeComprobante`, `c_Exportacion`, `c_TipoRelacion`.
 - Cada fila con `vigente_desde` / `vigente_hasta`; cada importación registra versión y fecha de publicación del SAT.
 - Importación idempotente desde el `catCFDI.xls` oficial con un comando del Worker
-  (`dotnet run --project backend/src/Zurqen.Worker -- importar-catalogos <archivo>`); la lógica vive en Fiscal.
+  (`dotnet run --project backend/src/Zurqen.Worker -- importar-catalogos --archivo <archivo>`); la lógica vive en Fiscal.
 - `GET /api/v1/fiscal/catalogos/{catalogo}?buscar=&vigentesAl=` paginado; búsqueda por clave o descripción con índice
   `pg_trgm` en `c_ClaveProdServ` (≈52 mil filas) y `c_CodigoPostal` (≈95 mil).
 - Implementación de `ICatalogosSat` (D2). Fiscal se declara módulo base en su manifiesto.
 - Pruebas: parser con un extracto del archivo del SAT, reimportación sin duplicar, vigencia, búsqueda, y que
   `zurqen_app` no pueda escribir en `fiscal`.
+
+Decisiones al implementarlo:
+
+- **Rol `zurqen_catalogos`**: el Worker corre con `zurqen_app`, que solo lee `fiscal`, así que el comando escribe con su
+  propia conexión (`ConnectionStrings:CatalogosSat`) y un rol que puede insertar y actualizar los catálogos, pero no
+  borrarlos. La API y el Worker arrancan sin esa cadena. Las pruebas de importación usan el mismo rol, nunca
+  `zurqen_owner`. El rol se crea antes de migrar (README y CI).
+- **Una tabla para todos los catálogos**: `fiscal.claves_de_catalogo` (catálogo, clave, descripción, vigencia y
+  `atributos` en `jsonb` con lo propio de cada uno: persona física y moral, regímenes del receptor, huso horario…).
+  `ICatalogosSat` y la API entregan `ClaveSat` con esos atributos; `CatalogoSat` documenta cuáles tiene cada catálogo.
+  La unicidad es por `identidad`, que es la clave salvo en `c_TasaOCuota` (no tiene clave: se distingue por impuesto,
+  factor, tipo, valores y uso) y `c_Estado` (país y clave).
+- **Se agrega `c_Estado`**: la descripción de cada código postal es el nombre de su estado.
+- **El archivo se lee por texto, no por posición**: el bloque de versión y los encabezados se ubican por su texto, con
+  la segunda fila de encabezados donde la hay; Excel guarda muchas claves como número, así que se completan los ceros
+  (`1` → `01` en `c_FormaPago`). `c_CodigoPostal` viene en dos hojas. Con el archivo del 4 de diciembre de 2026 se leen
+  95,748 códigos postales y 52,513 claves de productos en unos 3 segundos.
+- **Idempotente y sin borrar**: una fila igual no se toca; una que cambió se actualiza; una que el SAT deja de publicar
+  se conserva. Cada catálogo se guarda en su transacción y deja su registro en `fiscal.importaciones_de_catalogo`
+  (versión, revisión, fecha de publicación, archivo, filas, nuevas y cambiadas). Al ser global, no va a la bitácora.
+- **Búsqueda**: texto normalizado (minúsculas, sin acentos) con clave, descripción y, en productos, las "palabras
+  similares" del SAT; cada palabra buscada debe aparecer (`LIKE` con índice `pg_trgm`). Sin `vigentesAl`, la consulta
+  entrega las vigentes hoy en el centro de México; `todas=true` incluye las vencidas.
+- **Permiso `VerCatalogosSat`** (grupo Fiscal), que Ventas y Administración tienen por omisión.
+- **`Rfc` pasa al PR 3**, donde lo usan los datos fiscales de la empresa.
+- **Cursor inválido**: `CursorDePagina` respondía 500 con un texto que no es Base64; ahora es 400, en todos los listados.
 
 ### PR 3 · `feat/nucleo-empresa` — RF-NUC-06, RF-NUC-10
 

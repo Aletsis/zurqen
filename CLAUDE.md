@@ -19,11 +19,12 @@ Todo el código, comentarios, mensajes de error y textos de interfaz van en espa
 
 ```bash
 dotnet build backend
-dotnet test backend                                   # usa la base zurqen_test con el rol zurqen_app
+dotnet test backend                                   # usa zurqen_test con zurqen_app (y zurqen_catalogos para importar)
 backend/herramientas/cobertura.sh                     # pruebas + cobertura; falla bajo 80 % de líneas o ramas
 backend/herramientas/mutaciones.sh [base|--todo]     # mutación de lo que cambió desde origin/main; falla bajo 80 %
 dotnet run --project backend/src/Zurqen.Api           # http://localhost:5080
 dotnet run --project backend/src/Zurqen.Worker        # host de tareas y comandos de consola (sin endpoints)
+dotnet run --project backend/src/Zurqen.Worker -- importar-catalogos --archivo <catCFDI.xls>   # catálogos del SAT
 cd backend && dotnet ef migrations add <Nombre> --project src/Modulos/<Modulo>/Zurqen.<Modulo> --output-dir Infraestructura/Datos/Migraciones
 backend/herramientas/migraciones.sh aplicar           # dotnet ef database update de cada módulo, en orden
 backend/herramientas/migraciones.sh verificar         # falla si un modelo tiene cambios sin migración
@@ -63,8 +64,10 @@ por carpeta: `src/Modulos/<Modulo>/Zurqen.<Modulo>[.Contratos]/`):
 Dentro de un módulo: `Dominio/` (sin EF Core ni ASP.NET), `Aplicacion/` (sin `Infraestructura` ni `Endpoints`),
 `Infraestructura/`, `Endpoints/`. Cada módulo implementa `IModulo` (registra servicios y rutas bajo
 `/api/v1/<modulo>`); los hosts solo los recorren.
-Estado actual (S2): existen el Núcleo (`backend/src/Modulos/Nucleo/`, esquema `nucleo`, `NucleoDbContext`) y
-`Zurqen.Nucleo.Contratos`; Fiscal y Comercial llegan en el S2.
+Estado actual (S2): existen el Núcleo (`backend/src/Modulos/Nucleo/`, esquema `nucleo`, `NucleoDbContext`) con
+`Zurqen.Nucleo.Contratos`, y Fiscal (`backend/src/Modulos/Fiscal/`, esquema `fiscal`, `FiscalDbContext`, catálogos del
+SAT) con `Zurqen.Fiscal.Contratos`; Comercial llega en el S2. Los demás módulos consultan los catálogos por
+`ICatalogosSat` (`Zurqen.Compartido`, D2 del S2), nunca por las tablas de Fiscal.
 
 Plataforma modular (decidida el 17 de diciembre de 2026; se construye en el S2, PRs 1 y 4, ver
 `docs/arquitectura-y-sprints.md#módulos-activables`):
@@ -103,7 +106,10 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   `nucleo.buscar_usuario_para_inicio_de_sesion(correo)`. No copies este patrón a otras tablas.
 - Excepción (S1 · PR 11, RNF-SEG-06): `nucleo.instalacion` es global, de una sola fila, sin `empresa_id` ni RLS: guarda el
   modo de instalación, que no es de ninguna empresa. `zurqen_app` solo tiene `SELECT`, `INSERT` y `UPDATE`. No es un
-  patrón para datos de negocio; los catálogos del SAT (S2) serán la otra excepción.
+  patrón para datos de negocio.
+- Excepción (S2 · PR 2, D3): los catálogos del SAT (`fiscal.claves_de_catalogo` y `fiscal.importaciones_de_catalogo`) son
+  globales, sin `empresa_id` ni RLS. `zurqen_app` solo tiene `SELECT`; los escribe el comando `importar-catalogos` con
+  el rol `zurqen_catalogos` (`ConnectionStrings:CatalogosSat`), que puede insertar y actualizar, pero no borrar.
 - `nucleo.membresias` también deja leer las membresías propias en otras empresas: al listar las de la empresa activa,
   filtra por `empresa_id`.
 - `EmpresaRlsInterceptor` fija `app.empresa_id` en cada conexión; sin empresa activa no se ve ninguna fila.

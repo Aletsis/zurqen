@@ -5,6 +5,7 @@ using Zurqen.Api.Multiempresa;
 using Zurqen.Api.Seguridad;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Endpoints;
+using Zurqen.Fiscal;
 using Zurqen.Nucleo;
 using Zurqen.Nucleo.Infraestructura.Datos;
 
@@ -25,7 +26,7 @@ if (!escribiendoOpenApi)
 builder.AgregarProxiesDeConfianza();
 
 // El host solo compone módulos; cada uno registra sus servicios y publica sus rutas.
-IModulo[] modulos = [new ModuloNucleo()];
+IModulo[] modulos = [new ModuloNucleo(), new ModuloFiscal()];
 builder.Services.AgregarModulos(builder.Configuration, modulos);
 
 // El build solo describe los endpoints: no corre las tareas de arranque (como el candado del modo de instalación),
@@ -61,12 +62,14 @@ else
     app.UseHttpsRedirection();
 }
 
-// Las peticiones mal formadas (JSON inválido, parámetros) conservan su 400; lo demás es 500.
+// Las peticiones mal formadas (JSON inválido, parámetros) conservan su 400; lo demás es 500. Los 400 no se registran
+// como fallas: son errores de quien llama.
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
     StatusCodeSelector = e => e is BadHttpRequestException malFormada
         ? malFormada.StatusCode
         : StatusCodes.Status500InternalServerError,
+    SuppressDiagnosticsCallback = c => c.Exception is BadHttpRequestException,
 });
 app.UseStatusCodePages();
 app.UseCors();

@@ -1801,6 +1801,108 @@
           }
         }
       }
+    },
+    "/api/v1/fiscal/catalogos/{catalogo}": {
+      "get": {
+        "tags": [
+          "Catálogos del SAT"
+        ],
+        "summary": "Claves de un catálogo del SAT, vigentes hoy salvo que se pida otra fecha o todas.",
+        "operationId": "ListarClavesSat",
+        "parameters": [
+          {
+            "name": "catalogo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CatalogoSat"
+            }
+          },
+          {
+            "name": "buscar",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vigentesAl",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "todas",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaOfClaveSat"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1893,6 +1995,61 @@
             ],
             "items": {
               "$ref": "#/components/schemas/PermisosDeFuncion"
+            }
+          }
+        }
+      },
+      "CatalogoSat": {
+        "enum": [
+          "RegimenFiscal",
+          "UsoCfdi",
+          "ClaveProdServ",
+          "ClaveUnidad",
+          "CodigoPostal",
+          "Estado",
+          "FormaPago",
+          "MetodoPago",
+          "Moneda",
+          "Impuesto",
+          "TipoFactor",
+          "TasaOCuota",
+          "ObjetoImp",
+          "TipoDeComprobante",
+          "Exportacion",
+          "TipoRelacion"
+        ]
+      },
+      "ClaveSat": {
+        "required": [
+          "clave",
+          "descripcion",
+          "vigenteDesde",
+          "vigenteHasta",
+          "atributos"
+        ],
+        "type": "object",
+        "properties": {
+          "clave": {
+            "type": "string"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "vigenteDesde": {
+            "type": "string",
+            "format": "date"
+          },
+          "vigenteHasta": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "atributos": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
             }
           }
         }
@@ -2360,6 +2517,27 @@
           "Consola"
         ]
       },
+      "PaginaOfClaveSat": {
+        "required": [
+          "elementos",
+          "siguienteCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "elementos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClaveSat"
+            }
+          },
+          "siguienteCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "PaginaOfRegistroDeBitacoraDto": {
         "required": [
           "elementos",
@@ -2435,7 +2613,8 @@
           "AdministrarSeries",
           "VerFacturas",
           "Timbrar",
-          "Cancelar"
+          "Cancelar",
+          "VerCatalogosSat"
         ],
         "type": "string"
       },
@@ -2968,6 +3147,9 @@
     },
     {
       "name": "Empresa"
+    },
+    {
+      "name": "Catálogos del SAT"
     }
   ]
 }
