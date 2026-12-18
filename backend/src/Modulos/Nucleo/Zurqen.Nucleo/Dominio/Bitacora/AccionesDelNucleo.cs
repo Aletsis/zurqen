@@ -52,6 +52,14 @@ public static class AccionesDelNucleo
     /// <summary>Cambió un ajuste de la empresa, como el número de empleado obligatorio (RF-NUC-11).</summary>
     public const string AjustesDeEmpresaCambiados = "empresa.ajustes-cambiados";
 
+    /// <summary>Cambió el RFC, la razón social, el régimen o el código postal de la empresa (RF-NUC-06).</summary>
+    public const string DatosFiscalesCambiados = "empresa.datos-fiscales-cambiados";
+
+    /// <summary>
+    /// Se subió un logotipo (RF-NUC-10). Antes y después llevan su archivo, tipo y tamaño, no la imagen.
+    /// </summary>
+    public const string LogotipoCambiado = "empresa.logotipo-cambiado";
+
     /// <summary>Alta de una serie de folios (RF-NUC-04).</summary>
     public const string SerieCreada = "serie.creada";
 

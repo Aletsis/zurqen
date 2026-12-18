@@ -1,0 +1,77 @@
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Aplicacion.CatalogosSat;
+using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Dominio.CatalogosSat;
+using Zurqen.Nucleo.Contratos.Bitacora;
+using Zurqen.Nucleo.Dominio.Bitacora;
+using Zurqen.Nucleo.Dominio.Empresas;
+
+namespace Zurqen.Nucleo.Aplicacion.Empresas;
+
+/// <summary>Cambia los datos fiscales de la empresa activa, como están en su constancia (RF-NUC-06).</summary>
+public sealed record CambiarDatosFiscales(
+    string? Rfc, string? RazonSocial, string? RegimenFiscal, string? CodigoPostal);
+
+/// <summary>Los datos fiscales en la bitácora (RF-NUC-05).</summary>
+public sealed record DatosFiscalesEnBitacora(string Rfc, string RazonSocial, string RegimenFiscal, string CodigoPostal)
+{
+    internal static DatosFiscalesEnBitacora De(Empresa e) =>
+        new(e.Rfc.Valor, e.RazonSocial, e.RegimenFiscal, e.CodigoPostal);
+}
+
+/// <summary>
+/// Revisa el régimen y el código postal en los catálogos del SAT vigentes hoy en el centro de México (S2, D2). Si nada
+/// cambia, no guarda ni registra.
+/// </summary>
+public sealed class CambiarDatosFiscalesManejador(
+    IEmpresaActual empresaActual,
+    IEmpresasRepositorio empresas,
+    ICatalogosSat catalogos,
+    IBitacora bitacora,
+    IUnidadDeTrabajo unidadDeTrabajo,
+    TimeProvider reloj)
+    : IManejador<CambiarDatosFiscales, EmpresaDto>
+{
+    public async Task<Resultado<EmpresaDto>> ManejarAsync(CambiarDatosFiscales comando, CancellationToken ct)
+    {
+        var datos = DatosFiscales.Crear(
+            comando.Rfc, comando.RazonSocial, comando.RegimenFiscal, comando.CodigoPostal);
+        if (datos.Error is { } invalidos)
+        {
+            return invalidos;
+        }
+
+        var hoy = FechaDeMexico.Hoy(reloj);
+        var regimen = await catalogos.ObtenerVigenteAsync(
+            CatalogoSat.RegimenFiscal, datos.Valor.RegimenFiscal, hoy, ct);
+        var codigoPostal = await catalogos.ObtenerVigenteAsync(
+            CatalogoSat.CodigoPostal, datos.Valor.CodigoPostal, hoy, ct);
+
+        var empresa = await empresas.ObtenerActivaParaCambiarAsync(empresaActual, ct);
+        var antes = DatosFiscalesEnBitacora.De(empresa);
+        var cambio = empresa.ActualizarDatosFiscales(datos.Valor, regimen, codigoPostal);
+        if (cambio.Error is { } noAplican)
+        {
+            return noAplican;
+        }
+
+        if (!cambio.Valor)
+        {
+            return EmpresaDto.De(empresa);
+        }
+
+        bitacora.Registrar(
+            AccionesDelNucleo.DatosFiscalesCambiados,
+            AccionesDelNucleo.EntidadEmpresa,
+            empresa.Id,
+            antes,
+            DatosFiscalesEnBitacora.De(empresa));
+        var guardado = await unidadDeTrabajo.GuardarCambiosAsync(ct);
+        return guardado.Error switch
+        {
+            null => EmpresaDto.De(empresa),
+            ErrorDeConflicto => new ErrorDeConflicto($"Ya hay otra empresa registrada con el RFC {empresa.Rfc}."),
+            var otro => otro,
+        };
+    }
+}

@@ -1740,6 +1740,248 @@
         }
       }
     },
+    "/api/v1/nucleo/empresa": {
+      "get": {
+        "tags": [
+          "Empresa"
+        ],
+        "summary": "Datos fiscales y logotipo de la empresa activa.",
+        "operationId": "ObtenerEmpresa",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmpresaDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Empresa"
+        ],
+        "summary": "Cambia los datos fiscales de la empresa activa.",
+        "description": "Como están en la constancia de situación fiscal. El régimen y el código postal deben estar vigentes en los catálogos del SAT y el régimen, aplicar al tipo de persona del RFC (400 por campo). 409 si otra empresa tiene ese RFC. Si cambia, queda en la bitácora con antes y después.",
+        "operationId": "CambiarDatosFiscales",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiarDatosFiscales"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmpresaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nucleo/empresa/logotipo": {
+      "get": {
+        "tags": [
+          "Empresa"
+        ],
+        "summary": "La imagen del logotipo de la empresa activa (PNG o JPEG).",
+        "operationId": "ObtenerLogotipo",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Empresa"
+        ],
+        "summary": "Sube o reemplaza el logotipo de la empresa activa.",
+        "description": "multipart/form-data con la imagen en el campo archivo: PNG o JPEG de hasta 1 MB. El tipo se reconoce por el contenido, no por el nombre. Queda en la bitácora.",
+        "operationId": "CambiarLogotipo",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "archivo": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmpresaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/nucleo/empresa/numero-de-empleado-obligatorio": {
       "put": {
         "tags": [
@@ -1961,6 +2203,41 @@
             ]
           },
           "contrasenaNueva": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CambiarDatosFiscales": {
+        "required": [
+          "rfc",
+          "razonSocial",
+          "regimenFiscal",
+          "codigoPostal"
+        ],
+        "type": "object",
+        "properties": {
+          "rfc": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "razonSocial": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "regimenFiscal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "codigoPostal": {
             "type": [
               "null",
               "string"
@@ -2217,6 +2494,40 @@
           }
         }
       },
+      "EmpresaDto": {
+        "required": [
+          "rfc",
+          "razonSocial",
+          "regimenFiscal",
+          "codigoPostal",
+          "logotipo"
+        ],
+        "type": "object",
+        "properties": {
+          "rfc": {
+            "type": "string"
+          },
+          "razonSocial": {
+            "type": "string"
+          },
+          "regimenFiscal": {
+            "type": "string"
+          },
+          "codigoPostal": {
+            "type": "string"
+          },
+          "logotipo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LogotipoDto"
+              }
+            ]
+          }
+        }
+      },
       "EstadoDeModulo": {
         "required": [
           "activo"
@@ -2408,6 +2719,10 @@
           }
         }
       },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
+      },
       "IniciarSesion": {
         "required": [
           "correo",
@@ -2452,6 +2767,30 @@
         }
       },
       "JsonElement": { },
+      "LogotipoDto": {
+        "required": [
+          "version",
+          "tipoDeContenido",
+          "bytes"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "tipoDeContenido": {
+            "type": "string"
+          },
+          "bytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "MatrizDePermisosDto": {
         "required": [
           "catalogo",
@@ -2959,6 +3298,10 @@
             "$ref": "#/components/schemas/SegundoFactorDeSesionDto"
           }
         }
+      },
+      "Stream": {
+        "type": "string",
+        "format": "binary"
       },
       "TipoDocumento": {
         "enum": [

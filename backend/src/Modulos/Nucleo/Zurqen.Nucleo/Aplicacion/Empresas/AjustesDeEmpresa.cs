@@ -34,11 +34,7 @@ public sealed class CambiarNumeroDeEmpleadoObligatorioManejador(
             return ErrorDeValidacion.EnCampo("obligatorio", "Indica si el número de empleado es obligatorio.");
         }
 
-        var empresaId = empresaActual.EmpresaId
-            ?? throw new InvalidOperationException("Cambiar los ajustes exige una empresa activa.");
-        var empresa = await empresas.ObtenerParaCambiarAsync(empresaId, ct)
-            ?? throw new InvalidOperationException("La empresa activa no existe.");
-
+        var empresa = await empresas.ObtenerActivaParaCambiarAsync(empresaActual, ct);
         var antes = new AjustesDeEmpresaDto(empresa.NumeroDeEmpleadoObligatorio);
         if (!empresa.ExigirNumeroDeEmpleado(obligatorio))
         {

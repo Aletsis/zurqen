@@ -58,7 +58,7 @@ public sealed class UsuariosRepositorioEfTests
         var empresaActual = new EmpresaActual();
         var usuarioActual = new UsuarioActual();
         var empresa = Nucleo.Dominio.Empresas.Empresa.Crear(
-            "ALT" + Guid.NewGuid().ToString("N")[..9], "ALTA CONJUNTA", "601", "64000").Valor;
+            RfcDePrueba.Moral(), "ALTA CONJUNTA", "601", "64000").Valor;
         var persona = Usuario.Crear(BaseDePruebas.CorreoAleatorio(), "Nueva", "Pruebas", null).Valor;
         var funciones = Funcion.DeSistema();
         var membresia = Membresia.Crear(persona.Id, [funciones[2].Id]).Valor;

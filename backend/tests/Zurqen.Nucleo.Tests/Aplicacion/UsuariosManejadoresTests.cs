@@ -32,7 +32,7 @@ public sealed class CrearEmpresaInicialManejadorTests
         var usuario = Assert.Single(usuarios.Guardados);
         var membresia = Assert.Single(membresias.Guardadas);
         Assert.Equal(new EmpresaInicialCreada(empresa.Id, usuario.Id, "ana@empresa.mx", "temp-oral-1234-abcd"), creada);
-        Assert.Equal("ABC010101AB1", empresa.Rfc);
+        Assert.Equal("ABC010101AB1", empresa.Rfc.Valor);
         Assert.Equal(empresa.Id, empresas.Activa);
         Assert.Equal("cifrada:temp-oral-1234-abcd", usuario.HashDeContrasena);
         Assert.True(usuario.DebeCambiarContrasena);

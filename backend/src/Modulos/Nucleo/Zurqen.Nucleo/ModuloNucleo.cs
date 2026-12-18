@@ -84,6 +84,12 @@ public sealed class ModuloNucleo : IModulo
         servicios.AgregarAutenticacion();
         servicios.AddScoped<IEmpresasRepositorio, EmpresasRepositorioEf>();
         servicios.AddScoped<IActivacionDeEmpresa, ActivacionDeEmpresa>();
+
+        // RF-NUC-06 y RF-NUC-10. ICatalogosSat lo implementa Fiscal (S2, D2) e IAlmacenArchivos lo registra el host (D6).
+        servicios.AddScoped<IManejador<ObtenerEmpresa, EmpresaDto>, ObtenerEmpresaManejador>();
+        servicios.AddScoped<IManejador<CambiarDatosFiscales, EmpresaDto>, CambiarDatosFiscalesManejador>();
+        servicios.AddScoped<IManejador<CambiarLogotipo, EmpresaDto>, CambiarLogotipoManejador>();
+        servicios.AddScoped<IManejador<ObtenerLogotipo, ImagenDeLogotipo>, ObtenerLogotipoManejador>();
         servicios.AddScoped<IUsuariosRepositorio, UsuariosRepositorioEf>();
         servicios.AddScoped<IMembresiasRepositorio, MembresiasRepositorioEf>();
         servicios.AddScoped<IFuncionesRepositorio, FuncionesRepositorioEf>();

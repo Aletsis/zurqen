@@ -74,7 +74,7 @@ public sealed class ObtenerSesionManejador(
         var usuario = acceso.Usuario;
         return new SesionDto(
             new UsuarioDeSesionDto(usuario.Id, usuario.Correo.Valor, usuario.NombreCompleto),
-            new EmpresaDeSesionDto(empresa.Id, empresa.Rfc, empresa.RazonSocial, empresa.NumeroDeEmpleadoObligatorio),
+            new EmpresaDeSesionDto(empresa.Id, empresa.Rfc.Valor, empresa.RazonSocial, empresa.NumeroDeEmpleadoObligatorio),
             acceso.Funciones.Select(f => new FuncionDeSesionDto(f.Id, f.Nombre)).ToList(),
             acceso.Permisos,
             await modulosActivos.ObtenerAsync(ct),
