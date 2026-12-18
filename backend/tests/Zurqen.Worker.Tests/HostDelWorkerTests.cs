@@ -91,7 +91,7 @@ public sealed class HostDelWorkerTests
     {
         using var host = HostDelWorker.Construir(
             ["--environment", "Production", "--ConnectionStrings:Zurqen=Host=db;Username=zurqen_app",
-                "--Zurqen:Instalacion=Compartida"]);
+                "--Zurqen:Instalacion=Compartida", $"--Zurqen:Archivos:Carpeta={Path.GetTempPath()}"]);
 
         Assert.Equal(Environments.Production, host.Services.GetRequiredService<IHostEnvironment>().EnvironmentName);
         Assert.Equal(ModoDeInstalacion.Compartida, host.Services.GetRequiredService<InstalacionConfigurada>().Modo);
@@ -111,6 +111,16 @@ public sealed class HostDelWorkerTests
         var error = Assert.Throws<InvalidOperationException>(() => HostDelWorker.Construir(args));
 
         Assert.StartsWith(motivo, error.Message);
+    }
+
+    [Fact]
+    public void Fuera_de_desarrollo_no_arranca_sin_carpeta_de_archivos()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => HostDelWorker.Construir(
+            ["--environment", "Production", "--ConnectionStrings:Zurqen=Host=db;Username=zurqen_app",
+                "--Zurqen:Instalacion=Compartida"]));
+
+        Assert.StartsWith("Falta Zurqen:Archivos:Carpeta:", error.Message);
     }
 
     [Fact]

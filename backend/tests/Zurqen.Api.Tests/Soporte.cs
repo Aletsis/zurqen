@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Zurqen.Api.Seguridad;
 using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Sesion;
@@ -34,6 +35,17 @@ public class ZurqenApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Zurqen", ConnectionString);
         builder.UseSetting(RegistroDeAutenticacion.ClaveDeLimitePorMinuto, "10000");
+        builder.UseSetting(SeguridadDelHost.ClaveCarpetaDeArchivos, Archivos.FullName);
+    }
+
+    /// <summary>Carpeta temporal de los archivos de las empresas.</summary>
+    public DirectoryInfo Archivos { get; } = Directory.CreateTempSubdirectory("zurqen-archivos-");
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        Archivos.Delete(recursive: true);
+        GC.SuppressFinalize(this);
     }
 }
 
@@ -106,7 +118,7 @@ internal static class Sesiones
             .GetRequiredService<IManejador<CrearEmpresaInicial, EmpresaInicialCreada>>();
         var creada = (await manejador.ManejarAsync(
             new CrearEmpresaInicial(
-                "API" + Guid.NewGuid().ToString("N")[..9].ToUpperInvariant(),
+                RfcDePrueba.Moral(),
                 "EMPRESA API",
                 "601",
                 "64000",

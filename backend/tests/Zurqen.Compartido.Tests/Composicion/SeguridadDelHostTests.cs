@@ -3,8 +3,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Infraestructura;
 
 namespace Zurqen.Compartido.Tests.Composicion;
 
@@ -199,6 +201,63 @@ public sealed class SeguridadDelHostTests : IDisposable
 
         Assert.Equal(ModoDeInstalacion.Compartida, host.Services.GetRequiredService<InstalacionConfigurada>().Modo);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public void Fuera_de_desarrollo_sin_carpeta_de_archivos_no_arranca_y_lo_dice(string? carpeta)
+    {
+        var builder = carpeta is null
+            ? Builder("Production")
+            : Builder("Production", (SeguridadDelHost.ClaveCarpetaDeArchivos, carpeta));
+
+        var error = Assert.Throws<InvalidOperationException>(builder.AgregarAlmacenDeArchivos);
+
+        Assert.Equal(
+            "Falta Zurqen:Archivos:Carpeta: la carpeta donde se guardan los archivos de las empresas, como el logotipo. "
+            + "Defínela fuera del repositorio, legible solo por el usuario del servicio, la misma en la API y el Worker.",
+            error.Message);
+    }
+
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Development")]
+    public void La_carpeta_de_archivos_es_una_ruta_absoluta(string entorno)
+    {
+        var builder = Builder(entorno, (SeguridadDelHost.ClaveCarpetaDeArchivos, "datos/archivos"));
+
+        var error = Assert.Throws<InvalidOperationException>(builder.AgregarAlmacenDeArchivos);
+
+        Assert.Equal("Zurqen:Archivos:Carpeta vale \"datos/archivos\"; debe ser una ruta absoluta.", error.Message);
+    }
+
+    [Fact]
+    public void El_almacen_de_archivos_usa_la_carpeta_configurada()
+    {
+        var builder = Builder("Production", (SeguridadDelHost.ClaveCarpetaDeArchivos, _carpeta.FullName));
+
+        builder.AgregarAlmacenDeArchivos();
+
+        Assert.Equal(_carpeta.FullName, CarpetaRegistrada(builder));
+        Assert.Contains(builder.Services, s => s.ServiceType == typeof(IAlmacenArchivos)
+            && s.ImplementationType == typeof(AlmacenArchivosEnDisco) && s.Lifetime == ServiceLifetime.Scoped);
+    }
+
+    [Fact]
+    public void En_desarrollo_sin_carpeta_los_archivos_van_a_los_datos_locales_del_usuario()
+    {
+        var builder = Builder("Development");
+
+        builder.AgregarAlmacenDeArchivos();
+
+        var carpeta = CarpetaRegistrada(builder);
+        Assert.True(Path.IsPathFullyQualified(carpeta));
+        Assert.EndsWith(Path.Combine("Zurqen", "archivos"), carpeta);
+    }
+
+    private static string CarpetaRegistrada(IHostApplicationBuilder builder) =>
+        ((CarpetaDeArchivos)builder.Services.Single(s => s.ServiceType == typeof(CarpetaDeArchivos))
+            .ImplementationInstance!).Ruta;
 
     private string Proteger(string entorno, string texto) =>
         Proveedor(entorno).CreateProtector("pruebas").Protect(texto);
