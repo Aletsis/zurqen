@@ -66,6 +66,7 @@ public sealed class ModuloNucleo : IModulo
 
         // RF-NUC-09: series por sucursal y toma de folios.
         servicios.AddScoped<ISeriesRepositorio, SeriesRepositorioEf>();
+        servicios.AddScoped<IFoliador, FoliadorEf>();
         servicios.AddScoped<IManejador<CrearSerie, SerieDto>, CrearSerieManejador>();
         servicios.AddScoped<IManejador<EditarSerie, SerieDto>, EditarSerieManejador>();
         servicios.AddScoped<IManejador<CambiarEstadoDeSerie, SerieDto>, CambiarEstadoDeSerieManejador>();

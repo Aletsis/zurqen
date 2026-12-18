@@ -199,6 +199,26 @@ public sealed class SeriesRepositorioEfTests
     }
 
     [Fact]
+    public async Task Leerla_para_cambiar_detiene_a_quien_quiera_tomar_un_folio()
+    {
+        var (empresaId, matriz) = await Empresa();
+        var serie = Crear.Serie("A", sucursal: matriz);
+        await Guardar(empresaId, serie);
+        await using var cambio = BaseDePruebas.Contexto(empresaId);
+        await new SeriesRepositorioEf(cambio).ObtenerParaCambiarAsync(serie.Id, default);
+
+        await using var toma = BaseDePruebas.Contexto(empresaId);
+        await toma.Database.BeginTransactionAsync();
+        await toma.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '200ms'");
+        // EF Core envuelve el error de una consulta que se puede reintentar.
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => new FoliadorEf(toma)
+            .TomarSiguienteAsync(serie.Id, TipoDocumento.Cotizacion, default));
+
+        Assert.Equal(
+            PostgresErrorCodes.LockNotAvailable, Assert.IsType<PostgresException>(ex.GetBaseException()).SqlState);
+    }
+
+    [Fact]
     public async Task Dos_cambios_de_series_simultaneos_se_esperan()
     {
         var (empresaId, _) = await Empresa();

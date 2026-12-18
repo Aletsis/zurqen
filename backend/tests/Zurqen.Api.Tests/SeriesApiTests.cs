@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Aplicacion.Series;
 using Zurqen.Nucleo.Contratos.Folios;
@@ -9,7 +11,7 @@ using static Zurqen.Api.Tests.Sesiones;
 
 namespace Zurqen.Api.Tests;
 
-/// <summary>RF-NUC-09 de punta a punta: series de la empresa activa.</summary>
+/// <summary>RF-NUC-09 de punta a punta: series de la empresa activa y toma de folios con los servicios del host.</summary>
 public sealed class SeriesApiTests(ZurqenApiFactory fabrica) : IClassFixture<ZurqenApiFactory>
 {
     private const string Ruta = "/api/v1/nucleo/series";
@@ -29,6 +31,18 @@ public sealed class SeriesApiTests(ZurqenApiFactory fabrica) : IClassFixture<Zur
 
     private static Task<HttpResponseMessage> Accion(HttpClient cliente, SerieDto serie, string accion) =>
         cliente.PostAsync($"{Ruta}/{serie.Id}/{accion}", null);
+
+    /// <summary>Toma un folio como lo hará otro módulo: pide el puerto al host y guarda con la unidad de trabajo.</summary>
+    private async Task<FolioTomado> Tomar(Guid empresaId, Guid serieId)
+    {
+        await using var alcance = fabrica.Services.CreateAsyncScope();
+        alcance.ServiceProvider.GetRequiredService<EmpresaActual>().Establecer(empresaId);
+        var tomado = await alcance.ServiceProvider.GetRequiredService<IFoliador>()
+            .TomarSiguienteAsync(serieId, TipoDocumento.Factura, default);
+        Assert.True((await alcance.ServiceProvider.GetRequiredService<IUnidadDeTrabajo>()
+            .GuardarCambiosAsync(default)).EsExito);
+        return tomado.Valor;
+    }
 
     [Fact]
     public async Task Cada_empresa_ve_solo_sus_series()
@@ -116,5 +130,22 @@ public sealed class SeriesApiTests(ZurqenApiFactory fabrica) : IClassFixture<Zur
         Assert.Equal(["sucursalId"], sinSucursal.Errors.Keys);
         Assert.Equal("La serie A está desactivada; actívala antes de hacerla predeterminada.", desactivada.Detail);
         Exigir(await Accion(a, serie with { Id = Guid.NewGuid() }, "activar"), HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Los_demas_modulos_toman_folios_y_con_ellos_el_prefijo_queda_fijo()
+    {
+        var (a, persona) = await ConSesion(fabrica);
+        var serie = await Creada(a, "F");
+
+        Assert.Equal(new FolioTomado(serie.Id, serie.SucursalId, "F", 1), await Tomar(persona.EmpresaId, serie.Id));
+        Assert.Equal(2, (await Tomar(persona.EmpresaId, serie.Id)).Folio);
+
+        Assert.Equal(serie with { SiguienteFolio = 3 }, await Leer<SerieDto>(await a.GetAsync($"{Ruta}/{serie.Id}")));
+        var negada = await Leer<ProblemDetails>(
+            await a.PutAsJsonAsync($"{Ruta}/{serie.Id}", new CambiosDeSerie("G"), Json),
+            HttpStatusCode.UnprocessableEntity);
+        Assert.Equal(
+            "La serie F ya tiene folios tomados y su prefijo no se puede cambiar; desactívala y crea otra.", negada.Detail);
     }
 }
