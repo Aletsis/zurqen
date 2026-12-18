@@ -86,7 +86,10 @@ public static class InterpreteDeCatalogos
                 }
 
                 var fila = new FilaDeCatalogo(hoja.Nombre, i + 1, celdas, columnas);
-                if (definicion.Leer(fila, lectura) is not { } contenido)
+                // Sin patrón "is not { } contenido": Stryker.NET no puede mutar esa condición sin dejar la variable sin
+                // asignar, y entonces descarta todos los mutantes del método.
+                var contenido = definicion.Leer(fila, lectura);
+                if (contenido is null)
                 {
                     continue;
                 }
