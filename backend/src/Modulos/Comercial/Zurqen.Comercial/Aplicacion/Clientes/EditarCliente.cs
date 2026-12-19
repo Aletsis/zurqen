@@ -8,14 +8,9 @@ using Zurqen.Nucleo.Contratos.Bitacora;
 namespace Zurqen.Comercial.Aplicacion.Clientes;
 
 /// <summary>El cuerpo de <c>PUT /clientes/{id}</c>.</summary>
+/// <param name="DatosFiscales">null los quita: ya no se le puede facturar a su nombre y su RFC queda libre.</param>
 public sealed record CambiosDeCliente(
-    string? Rfc,
-    string? NombreFiscal,
-    string? RegimenFiscal,
-    string? CodigoPostal,
-    string? UsoCfdi,
-    string? Correo,
-    string? Telefono);
+    string? Nombre, DatosFiscalesCapturados? DatosFiscales, string? Correo, string? Telefono);
 
 /// <summary>Cambia los datos de un cliente activo (RF-COM-01).</summary>
 public sealed record EditarCliente(Guid Id, CambiosDeCliente Datos);
@@ -32,8 +27,7 @@ public sealed class EditarClienteManejador(
     public async Task<Resultado<ClienteDto>> ManejarAsync(EditarCliente comando, CancellationToken ct)
     {
         var d = comando.Datos;
-        var datos = DatosDeCliente.Crear(
-            d.Rfc, d.NombreFiscal, d.RegimenFiscal, d.CodigoPostal, d.UsoCfdi, d.Correo, d.Telefono);
+        var datos = DatosDeCliente.Crear(d.Nombre, d.DatosFiscales?.Validar(), d.Correo, d.Telefono);
         if (datos.Error is { } invalidos)
         {
             return invalidos;
@@ -44,7 +38,7 @@ public sealed class EditarClienteManejador(
             return ErroresDeClientes.NoExiste();
         }
 
-        if (await catalogos.RevisarAsync(datos.Valor, reloj, ct) is { } noVigentes)
+        if (await catalogos.RevisarAsync(datos.Valor.Fiscales, reloj, ct) is { } noVigentes)
         {
             return noVigentes;
         }
@@ -55,9 +49,9 @@ public sealed class EditarClienteManejador(
             return ClienteDto.De(cliente);
         }
 
-        if (await clientes.ExisteRfcActivoAsync(cliente.Rfc, cliente.Id, ct))
+        if (cliente.Rfc is { } rfc && await clientes.ExisteRfcActivoAsync(rfc, cliente.Id, ct))
         {
-            return ErroresDeClientes.Duplicado(cliente.Rfc);
+            return ErroresDeClientes.Duplicado(rfc);
         }
 
         bitacora.Registrar(
@@ -67,11 +61,6 @@ public sealed class EditarClienteManejador(
             antes,
             ClienteEnBitacora.De(cliente));
         var guardado = await unidadDeTrabajo.GuardarCambiosAsync(ct);
-        return guardado.Error switch
-        {
-            null => ClienteDto.De(cliente),
-            ErrorDeConflicto => ErroresDeClientes.Duplicado(cliente.Rfc),
-            var otro => otro,
-        };
+        return guardado.Error is { } error ? ErroresDeClientes.AlGuardar(error, cliente.Rfc) : ClienteDto.De(cliente);
     }
 }

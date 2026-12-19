@@ -27,7 +27,7 @@ internal static class ClientesEndpoints
             (await manejador.ManejarAsync(new ListarClientes(buscar, cursor, limite), ct)).AHttp(TypedResults.Ok))
             .WithName("ListarClientes")
             .WithSummary("Clientes activos de la empresa activa, en orden de alta.")
-            .WithDescription("buscar: palabras del RFC o del nombre fiscal, sin importar acentos ni mayúsculas.")
+            .WithDescription("buscar: palabras del nombre, del RFC o del nombre fiscal, sin importar acentos ni mayúsculas.")
             .Produces<Pagina<ClienteDto>>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -39,9 +39,10 @@ internal static class ClientesEndpoints
             .WithName("CrearCliente")
             .WithSummary("Da de alta un cliente en la empresa activa.")
             .WithDescription(
-                "El régimen, el código postal y el uso de CFDI deben estar vigentes en los catálogos del SAT, y el régimen "
-                + "y el uso, aplicar al tipo de persona del RFC (400). El RFC no se repite entre los clientes activos "
-                + "(409). Queda en la bitácora.")
+                "Solo el nombre es obligatorio. datosFiscales va completo o no va; sin él no se le puede facturar a su "
+                + "nombre. El régimen, el código postal y el uso de CFDI deben estar vigentes en los catálogos del SAT, y "
+                + "el régimen y el uso, aplicar al tipo de persona del RFC; CN01 y CP01 no se admiten (400). El RFC no se "
+                + "repite entre los clientes activos (409). Queda en la bitácora.")
             .Produces<ClienteDto>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -56,7 +57,7 @@ internal static class ClientesEndpoints
             (await manejador.ManejarAsync(new EditarCliente(id, datos), ct)).AHttp(TypedResults.Ok))
             .WithName("EditarCliente")
             .WithSummary("Cambia los datos de un cliente activo.")
-            .WithDescription("Con las mismas reglas del alta. Si cambia, queda en la bitácora con antes y después.")
+            .WithDescription("Con las mismas reglas del alta; sin datosFiscales, se quitan los que tenía. Si cambia, queda en la bitácora con antes y después.")
             .Produces<ClienteDto>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)

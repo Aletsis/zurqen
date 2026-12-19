@@ -55,12 +55,21 @@ internal sealed class CatalogosFalsos : ICatalogosSat
 internal static class Crear
 {
     public static Cliente Cliente(
-        string rfc = "ABC010101AB1", string nombre = "ACEROS DEL NORTE", string? correo = null, string? telefono = null)
+        string rfc = "ABC010101AB1",
+        string nombreFiscal = "ACEROS DEL NORTE",
+        string? correo = null,
+        string? telefono = null,
+        string nombre = "Aceros")
     {
         var moral = rfc.Length == 12;
         return Comercial.Dominio.Clientes.Cliente.Crear(
-            DatosDeCliente.Crear(rfc, nombre, moral ? "601" : "612", "64000", "G03", correo, telefono).Valor);
+            DatosDeCliente.Crear(
+                nombre, DatosFiscales.Crear(rfc, nombreFiscal, moral ? "601" : "612", "64000", "G03"), correo, telefono).Valor);
     }
+
+    /// <summary>Un prospecto: todavía no se le puede facturar.</summary>
+    public static Cliente SinDatosFiscales(string nombre = "Aceros") =>
+        Comercial.Dominio.Clientes.Cliente.Crear(DatosDeCliente.Crear(nombre, null, null, null).Valor);
 }
 
 internal sealed class ClientesEnMemoria : IClientesRepositorio

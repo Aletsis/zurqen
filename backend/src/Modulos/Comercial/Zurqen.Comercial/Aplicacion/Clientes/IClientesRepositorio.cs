@@ -14,7 +14,7 @@ public interface IClientesRepositorio
     Task<Cliente?> ObtenerActivoParaCambiarAsync(Guid id, CancellationToken ct);
 
     /// <summary>
-    /// Lee hasta <see cref="SolicitudDePagina.CantidadALeer"/> clientes activos cuyo RFC o nombre contiene cada una de las
+    /// Lee hasta <see cref="SolicitudDePagina.CantidadALeer"/> clientes activos cuyo nombre, RFC o nombre fiscal contiene cada una de las
     /// <paramref name="palabras"/>, en orden de alta.
     /// </summary>
     Task<IReadOnlyList<Cliente>> ListarActivosAsync(

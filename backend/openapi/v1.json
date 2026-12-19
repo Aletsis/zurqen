@@ -3113,7 +3113,7 @@
           "Clientes"
         ],
         "summary": "Clientes activos de la empresa activa, en orden de alta.",
-        "description": "buscar: palabras del RFC o del nombre fiscal, sin importar acentos ni mayúsculas.",
+        "description": "buscar: palabras del nombre, del RFC o del nombre fiscal, sin importar acentos ni mayúsculas.",
         "operationId": "ListarClientes",
         "parameters": [
           {
@@ -3191,7 +3191,7 @@
           "Clientes"
         ],
         "summary": "Da de alta un cliente en la empresa activa.",
-        "description": "El régimen, el código postal y el uso de CFDI deben estar vigentes en los catálogos del SAT, y el régimen y el uso, aplicar al tipo de persona del RFC (400). El RFC no se repite entre los clientes activos (409). Queda en la bitácora.",
+        "description": "Solo el nombre es obligatorio. datosFiscales va completo o no va; sin él no se le puede facturar a su nombre. El régimen, el código postal y el uso de CFDI deben estar vigentes en los catálogos del SAT, y el régimen y el uso, aplicar al tipo de persona del RFC; CN01 y CP01 no se admiten (400). El RFC no se repite entre los clientes activos (409). Queda en la bitácora.",
         "operationId": "CrearCliente",
         "requestBody": {
           "content": {
@@ -3263,7 +3263,7 @@
           "Clientes"
         ],
         "summary": "Cambia los datos de un cliente activo.",
-        "description": "Con las mismas reglas del alta. Si cambia, queda en la bitácora con antes y después.",
+        "description": "Con las mismas reglas del alta; sin datosFiscales, se quitan los que tenía. Si cambia, queda en la bitácora con antes y después.",
         "operationId": "EditarCliente",
         "parameters": [
           {
@@ -3538,44 +3538,27 @@
       },
       "CambiosDeCliente": {
         "required": [
-          "rfc",
-          "nombreFiscal",
-          "regimenFiscal",
-          "codigoPostal",
-          "usoCfdi",
+          "nombre",
+          "datosFiscales",
           "correo",
           "telefono"
         ],
         "type": "object",
         "properties": {
-          "rfc": {
+          "nombre": {
             "type": [
               "null",
               "string"
             ]
           },
-          "nombreFiscal": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "regimenFiscal": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "codigoPostal": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "usoCfdi": {
-            "type": [
-              "null",
-              "string"
+          "datosFiscales": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DatosFiscalesCapturados"
+              }
             ]
           },
           "correo": {
@@ -3759,11 +3742,8 @@
       "ClienteDto": {
         "required": [
           "id",
-          "rfc",
-          "nombreFiscal",
-          "regimenFiscal",
-          "codigoPostal",
-          "usoCfdi",
+          "nombre",
+          "datosFiscales",
           "correo",
           "telefono"
         ],
@@ -3773,20 +3753,18 @@
             "type": "string",
             "format": "uuid"
           },
-          "rfc": {
+          "nombre": {
             "type": "string"
           },
-          "nombreFiscal": {
-            "type": "string"
-          },
-          "regimenFiscal": {
-            "type": "string"
-          },
-          "codigoPostal": {
-            "type": "string"
-          },
-          "usoCfdi": {
-            "type": "string"
+          "datosFiscales": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DatosFiscalesDeClienteDto"
+              }
+            ]
           },
           "correo": {
             "type": [
@@ -3829,44 +3807,27 @@
       },
       "CrearCliente": {
         "required": [
-          "rfc",
-          "nombreFiscal",
-          "regimenFiscal",
-          "codigoPostal",
-          "usoCfdi",
+          "nombre",
+          "datosFiscales",
           "correo",
           "telefono"
         ],
         "type": "object",
         "properties": {
-          "rfc": {
+          "nombre": {
             "type": [
               "null",
               "string"
             ]
           },
-          "nombreFiscal": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "regimenFiscal": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "codigoPostal": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "usoCfdi": {
-            "type": [
-              "null",
-              "string"
+          "datosFiscales": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DatosFiscalesCapturados"
+              }
             ]
           },
           "correo": {
@@ -4030,6 +3991,75 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "DatosFiscalesCapturados": {
+        "required": [
+          "rfc",
+          "nombreFiscal",
+          "regimenFiscal",
+          "codigoPostal",
+          "usoCfdi"
+        ],
+        "type": "object",
+        "properties": {
+          "rfc": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nombreFiscal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "regimenFiscal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "codigoPostal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usoCfdi": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DatosFiscalesDeClienteDto": {
+        "required": [
+          "rfc",
+          "nombreFiscal",
+          "regimenFiscal",
+          "codigoPostal",
+          "usoCfdi"
+        ],
+        "type": "object",
+        "properties": {
+          "rfc": {
+            "type": "string"
+          },
+          "nombreFiscal": {
+            "type": "string"
+          },
+          "regimenFiscal": {
+            "type": "string"
+          },
+          "codigoPostal": {
+            "type": "string"
+          },
+          "usoCfdi": {
+            "type": "string"
           }
         }
       },
