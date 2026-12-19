@@ -15,7 +15,6 @@ import { useSesion } from '../../../compartido/sesion/contexto.ts'
 import { tieneAlguno } from '../../../compartido/sesion/permisos.ts'
 import {
   type Cliente,
-  type DatosDeCliente,
   crearCliente,
   desactivarCliente,
   editarCliente,
@@ -24,7 +23,21 @@ import {
 
 const CONSULTA = 'clientes'
 
-const CAMPOS = ['rfc', 'nombreFiscal', 'regimenFiscal', 'codigoPostal', 'usoCfdi', 'correo', 'telefono'] as const
+const CAMPOS = [
+  'nombre',
+  'correo',
+  'telefono',
+  'rfc',
+  'nombreFiscal',
+  'regimenFiscal',
+  'codigoPostal',
+  'usoCfdi',
+] as const
+
+type Valores = Record<(typeof CAMPOS)[number], string> & { conDatosFiscales: boolean }
+
+/** Usos solo para recibos de nómina y de pago: el servidor no los admite para un cliente. */
+const USOS_QUE_NO_SON_DE_CLIENTES = ['CN01', 'CP01']
 
 /** Alta (sin `cliente`) o edición de un cliente; los errores del servidor van en su campo. */
 function FormularioDeCliente(props: {
@@ -33,23 +46,26 @@ function FormularioDeCliente(props: {
   onCancelar: () => void
 }) {
   const { cliente, onGuardado, onCancelar } = props
-  const titulo = cliente ? `Editar ${cliente.nombreFiscal}` : 'Agregar cliente'
+  const fiscales = cliente?.datosFiscales
+  const titulo = cliente ? `Editar ${cliente.nombre}` : 'Agregar cliente'
   const [error, setError] = useState<string | null>(null)
-  const form = useForm<DatosDeCliente>({
+  const form = useForm<Valores>({
     defaultValues: {
-      rfc: cliente?.rfc ?? '',
-      nombreFiscal: cliente?.nombreFiscal ?? '',
-      regimenFiscal: cliente?.regimenFiscal ?? '',
-      codigoPostal: cliente?.codigoPostal ?? '',
-      usoCfdi: cliente?.usoCfdi ?? '',
+      nombre: cliente?.nombre ?? '',
       correo: cliente?.correo ?? '',
       telefono: cliente?.telefono ?? '',
+      conDatosFiscales: !!fiscales,
+      rfc: fiscales?.rfc ?? '',
+      nombreFiscal: fiscales?.nombreFiscal ?? '',
+      regimenFiscal: fiscales?.regimenFiscal ?? '',
+      codigoPostal: fiscales?.codigoPostal ?? '',
+      usoCfdi: fiscales?.usoCfdi ?? '',
     },
   })
   const { errors, isSubmitting } = form.formState
-  const [rfc, nombreFiscal, codigoPostal] = useWatch({
+  const [conDatosFiscales, rfc, nombreFiscal, codigoPostal] = useWatch({
     control: form.control,
-    name: ['rfc', 'nombreFiscal', 'codigoPostal'],
+    name: ['conDatosFiscales', 'rfc', 'nombreFiscal', 'codigoPostal'],
   })
   const esPublico = rfc.trim().toUpperCase() === PUBLICO_EN_GENERAL
   const persona = tipoDePersona(rfc)
@@ -64,7 +80,8 @@ function FormularioDeCliente(props: {
     if (form.getValues('nombreFiscal').trim() === '') form.setValue('nombreFiscal', 'PUBLICO EN GENERAL')
   }
 
-  const guardar = form.handleSubmit(async (datos) => {
+  const guardar = form.handleSubmit(async ({ nombre, correo, telefono, conDatosFiscales: con, ...datosFiscales }) => {
+    const datos = { nombre, datosFiscales: con ? datosFiscales : null, correo, telefono }
     setError(null)
     try {
       onGuardado(await (cliente ? editarCliente(cliente.id, datos) : crearCliente(datos)))
@@ -77,79 +94,14 @@ function FormularioDeCliente(props: {
     <Dialogo titulo={titulo} cerrable={!isSubmitting} onCerrar={onCancelar}>
       <form aria-label={titulo} onSubmit={(e) => void guardar(e)}>
         <Campo
-          etiqueta="RFC"
-          error={errors.rfc?.message}
-          ayuda={
-            esPublico ? 'Público en general' : persona && (persona === 'moral' ? 'Persona moral' : 'Persona física')
-          }
+          etiqueta="Nombre"
+          error={errors.nombre?.message}
+          ayuda="Como lo conocen en la empresa. Puede ser su nombre comercial."
         >
           {(control) => (
-            <input
-              {...control}
-              {...form.register('rfc', { onChange: (e: { target: { value: string } }) => alCambiarRfc(e.target.value) })}
-              required
-              maxLength={13}
-              autoCapitalize="characters"
-              spellCheck={false}
-              readOnly={isSubmitting}
-            />
+            <input {...control} {...form.register('nombre')} required maxLength={300} readOnly={isSubmitting} />
           )}
         </Campo>
-        <Campo
-          etiqueta="Nombre fiscal"
-          error={errors.nombreFiscal?.message}
-          ayuda={
-            tieneRegimenDeCapital(nombreFiscal)
-              ? 'Revisa su constancia: en el CFDI 4.0 el nombre va sin el tipo de sociedad, como "S.A. de C.V."'
-              : 'Exactamente como aparece en su constancia de situación fiscal.'
-          }
-        >
-          {(control) => (
-            <input {...control} {...form.register('nombreFiscal')} required maxLength={300} readOnly={isSubmitting} />
-          )}
-        </Campo>
-        <Controller
-          control={form.control}
-          name="regimenFiscal"
-          render={({ field }) => (
-            <SelectorDeCatalogo
-              catalogo="RegimenFiscal"
-              etiqueta="Régimen fiscal"
-              valor={field.value}
-              aplica={aplica}
-              error={errors.regimenFiscal?.message}
-              ref={field.ref}
-              onCambio={field.onChange}
-            />
-          )}
-        />
-        <Campo etiqueta="Código postal del domicilio fiscal" error={errors.codigoPostal?.message} ayuda={estado}>
-          {(control) => (
-            <input
-              {...control}
-              {...form.register('codigoPostal')}
-              required
-              inputMode="numeric"
-              maxLength={5}
-              readOnly={isSubmitting}
-            />
-          )}
-        </Campo>
-        <Controller
-          control={form.control}
-          name="usoCfdi"
-          render={({ field }) => (
-            <SelectorDeCatalogo
-              catalogo="UsoCfdi"
-              etiqueta="Uso de CFDI por defecto"
-              valor={field.value}
-              aplica={aplica}
-              error={errors.usoCfdi?.message}
-              ref={field.ref}
-              onCambio={field.onChange}
-            />
-          )}
-        />
         {/* type="text": el navegador no valida por su cuenta; el error del servidor sale en el campo. */}
         <Campo etiqueta="Correo (opcional)" error={errors.correo?.message}>
           {(control) => (
@@ -169,6 +121,100 @@ function FormularioDeCliente(props: {
             <input {...control} {...form.register('telefono')} inputMode="tel" maxLength={25} readOnly={isSubmitting} />
           )}
         </Campo>
+        <label className="permiso">
+          <input
+            type="checkbox"
+            {...form.register('conDatosFiscales')}
+            disabled={isSubmitting}
+            aria-describedby="ayuda-datos-fiscales"
+          />
+          <span>Tiene datos fiscales</span>
+        </label>
+        <small id="ayuda-datos-fiscales" className="ayuda">
+          {conDatosFiscales
+            ? 'Cópialos de su constancia de situación fiscal.'
+            : fiscales
+              ? 'Al guardar se quitarán los que tiene y ya no se le podrá facturar a su nombre.'
+              : 'Hacen falta para facturarle a su nombre. Puedes agregarlos después.'}
+        </small>
+        {conDatosFiscales && (
+          <>
+            <Campo
+              etiqueta="RFC"
+              error={errors.rfc?.message}
+              ayuda={
+                esPublico ? 'Público en general' : persona && (persona === 'moral' ? 'Persona moral' : 'Persona física')
+              }
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  {...form.register('rfc', { onChange: (e: { target: { value: string } }) => alCambiarRfc(e.target.value) })}
+                  required
+                  maxLength={13}
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  readOnly={isSubmitting}
+                />
+              )}
+            </Campo>
+            <Campo
+              etiqueta="Nombre fiscal"
+              error={errors.nombreFiscal?.message}
+              ayuda={
+                tieneRegimenDeCapital(nombreFiscal)
+                  ? 'Revisa su constancia: en el CFDI 4.0 el nombre va sin el tipo de sociedad, como "S.A. de C.V."'
+                  : 'Exactamente como aparece en su constancia de situación fiscal.'
+              }
+            >
+              {(control) => (
+                <input {...control} {...form.register('nombreFiscal')} required maxLength={300} readOnly={isSubmitting} />
+              )}
+            </Campo>
+            <Controller
+              control={form.control}
+              name="regimenFiscal"
+              render={({ field }) => (
+                <SelectorDeCatalogo
+                  catalogo="RegimenFiscal"
+                  etiqueta="Régimen fiscal"
+                  valor={field.value}
+                  aplica={aplica}
+                  error={errors.regimenFiscal?.message}
+                  ref={field.ref}
+                  onCambio={field.onChange}
+                />
+              )}
+            />
+            <Campo etiqueta="Código postal del domicilio fiscal" error={errors.codigoPostal?.message} ayuda={estado}>
+              {(control) => (
+                <input
+                  {...control}
+                  {...form.register('codigoPostal')}
+                  required
+                  inputMode="numeric"
+                  maxLength={5}
+                  readOnly={isSubmitting}
+                />
+              )}
+            </Campo>
+            <Controller
+              control={form.control}
+              name="usoCfdi"
+              render={({ field }) => (
+                <SelectorDeCatalogo
+                  catalogo="UsoCfdi"
+                  etiqueta="Uso de CFDI por defecto"
+                  valor={field.value}
+                  aplica={(c) => aplica(c) && !USOS_QUE_NO_SON_DE_CLIENTES.includes(c.clave)}
+                  error={errors.usoCfdi?.message}
+                  ref={field.ref}
+                  onCambio={field.onChange}
+                />
+              )}
+            />
+          </>
+        )}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -192,10 +238,10 @@ function ConfirmarBaja(props: { cliente: Cliente; onBaja: () => void; onCancelar
   const { cliente, onBaja, onCancelar } = props
   const baja = useMutation({ mutationFn: () => desactivarCliente(cliente.id), onSuccess: onBaja })
   return (
-    <Dialogo titulo={`Dar de baja a ${cliente.nombreFiscal}`} cerrable={!baja.isPending} onCerrar={onCancelar}>
+    <Dialogo titulo={`Dar de baja a ${cliente.nombre}`} cerrable={!baja.isPending} onCerrar={onCancelar}>
       <p>
         Dejará de aparecer en la lista y en los documentos nuevos. Lo que ya le emitiste se conserva, y si regresa puedes
-        volver a darlo de alta con el mismo RFC.
+        volver a darlo de alta.
       </p>
       {baja.error && (
         <p className="error" role="alert">
@@ -215,11 +261,24 @@ function ConfirmarBaja(props: { cliente: Cliente; onBaja: () => void; onCancelar
 }
 
 const COLUMNAS: readonly Columna<Cliente>[] = [
-  { titulo: 'Nombre fiscal', celda: (c) => c.nombreFiscal },
-  { titulo: 'RFC', celda: (c) => c.rfc },
-  { titulo: 'Régimen', celda: (c) => c.regimenFiscal },
-  { titulo: 'C.P.', celda: (c) => c.codigoPostal },
-  { titulo: 'Uso de CFDI', celda: (c) => c.usoCfdi },
+  {
+    titulo: 'Nombre',
+    celda: ({ nombre, datosFiscales }) => (
+      <>
+        {nombre}{' '}
+        {datosFiscales && datosFiscales.nombreFiscal !== nombre && (
+          <small className="ayuda">{datosFiscales.nombreFiscal}</small>
+        )}
+      </>
+    ),
+  },
+  {
+    titulo: 'RFC',
+    celda: (c) => c.datosFiscales?.rfc ?? <span className="etiqueta suelta">Faltan datos fiscales</span>,
+  },
+  { titulo: 'Régimen', celda: (c) => c.datosFiscales?.regimenFiscal },
+  { titulo: 'C.P.', celda: (c) => c.datosFiscales?.codigoPostal },
+  { titulo: 'Uso de CFDI', celda: (c) => c.datosFiscales?.usoCfdi },
   { titulo: 'Correo', celda: (c) => c.correo },
   { titulo: 'Teléfono', celda: (c) => c.telefono },
 ]
@@ -265,7 +324,7 @@ export default function Clientes() {
         <button
           type="button"
           className="boton-secundario"
-          aria-label={`Editar ${cliente.nombreFiscal}`}
+          aria-label={`Editar ${cliente.nombre}`}
           onClick={() => abrir({ tipo: 'formulario', cliente })}
         >
           Editar
@@ -273,7 +332,7 @@ export default function Clientes() {
         <button
           type="button"
           className="boton-secundario"
-          aria-label={`Dar de baja a ${cliente.nombreFiscal}`}
+          aria-label={`Dar de baja a ${cliente.nombre}`}
           onClick={() => abrir({ tipo: 'baja', cliente })}
         >
           Dar de baja
@@ -286,8 +345,8 @@ export default function Clientes() {
     <>
       <h1>Clientes</h1>
       <p className="subtitle">
-        A quién le cotizas y facturas, con los datos de su constancia de situación fiscal. Cada cambio queda en la
-        bitácora.
+        A quién le cotizas, vendes y facturas. Para facturarle a su nombre hacen falta sus datos fiscales. Cada cambio queda
+        en la bitácora.
       </p>
       {aviso && (
         <p className="aviso" role="status">
@@ -318,7 +377,7 @@ export default function Clientes() {
           cliente={abierto.cliente}
           onCancelar={() => setAbierto(null)}
           onGuardado={(c) =>
-            cerrarCon(abierto.cliente ? `Datos de ${c.nombreFiscal} guardados.` : `${c.nombreFiscal} quedó agregado.`)
+            cerrarCon(abierto.cliente ? `Datos de ${c.nombre} guardados.` : `${c.nombre} quedó agregado.`)
           }
         />
       )}
@@ -326,7 +385,7 @@ export default function Clientes() {
         <ConfirmarBaja
           cliente={abierto.cliente}
           onCancelar={() => setAbierto(null)}
-          onBaja={() => cerrarCon(`${abierto.cliente.nombreFiscal} quedó dado de baja.`)}
+          onBaja={() => cerrarCon(`${abierto.cliente.nombre} quedó dado de baja.`)}
         />
       )}
 
