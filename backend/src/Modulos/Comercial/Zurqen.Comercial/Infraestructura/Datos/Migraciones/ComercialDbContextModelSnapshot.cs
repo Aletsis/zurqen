@@ -40,7 +40,6 @@ namespace Zurqen.Comercial.Infraestructura.Datos.Migraciones
                         .HasColumnName("busqueda");
 
                     b.Property<string>("CodigoPostal")
-                        .IsRequired()
                         .HasMaxLength(5)
                         .HasColumnType("character(5)")
                         .HasColumnName("codigo_postal")
@@ -59,21 +58,24 @@ namespace Zurqen.Comercial.Infraestructura.Datos.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("empresa_id");
 
-                    b.Property<string>("NombreFiscal")
+                    b.Property<string>("Nombre")
                         .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("NombreFiscal")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("nombre_fiscal");
 
                     b.Property<string>("RegimenFiscal")
-                        .IsRequired()
                         .HasMaxLength(3)
                         .HasColumnType("character(3)")
                         .HasColumnName("regimen_fiscal")
                         .IsFixedLength();
 
                     b.Property<string>("Rfc")
-                        .IsRequired()
                         .HasMaxLength(13)
                         .HasColumnType("character varying(13)")
                         .HasColumnName("rfc");
@@ -85,7 +87,6 @@ namespace Zurqen.Comercial.Infraestructura.Datos.Migraciones
                         .IsFixedLength();
 
                     b.Property<string>("UsoCfdi")
-                        .IsRequired()
                         .HasMaxLength(4)
                         .HasColumnType("character varying(4)")
                         .HasColumnName("uso_cfdi");
@@ -101,7 +102,10 @@ namespace Zurqen.Comercial.Infraestructura.Datos.Migraciones
                         .HasDatabaseName("ix_clientes_empresa_id_rfc")
                         .HasFilter("activo");
 
-                    b.ToTable("clientes", "comercial");
+                    b.ToTable("clientes", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_clientes_datos_fiscales_completos", "num_nulls(rfc, nombre_fiscal, regimen_fiscal, codigo_postal, uso_cfdi) IN (0, 5)");
+                        });
                 });
 #pragma warning restore 612, 618
         }

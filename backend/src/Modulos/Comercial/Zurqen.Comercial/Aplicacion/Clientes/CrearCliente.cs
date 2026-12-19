@@ -7,15 +7,10 @@ using Zurqen.Nucleo.Contratos.Bitacora;
 
 namespace Zurqen.Comercial.Aplicacion.Clientes;
 
-/// <summary>Alta de un cliente en la empresa activa (RF-COM-01). El correo y el teléfono son opcionales.</summary>
+/// <summary>Alta de un cliente en la empresa activa (RF-COM-01). Solo el nombre es obligatorio.</summary>
+/// <param name="DatosFiscales">null para quien todavía no se le factura.</param>
 public sealed record CrearCliente(
-    string? Rfc,
-    string? NombreFiscal,
-    string? RegimenFiscal,
-    string? CodigoPostal,
-    string? UsoCfdi,
-    string? Correo,
-    string? Telefono);
+    string? Nombre, DatosFiscalesCapturados? DatosFiscales, string? Correo, string? Telefono);
 
 public sealed class CrearClienteManejador(
     IClientesRepositorio clientes,
@@ -28,26 +23,20 @@ public sealed class CrearClienteManejador(
     public async Task<Resultado<ClienteDto>> ManejarAsync(CrearCliente comando, CancellationToken ct)
     {
         var datos = DatosDeCliente.Crear(
-            comando.Rfc,
-            comando.NombreFiscal,
-            comando.RegimenFiscal,
-            comando.CodigoPostal,
-            comando.UsoCfdi,
-            comando.Correo,
-            comando.Telefono);
+            comando.Nombre, comando.DatosFiscales?.Validar(), comando.Correo, comando.Telefono);
         if (datos.Error is { } invalidos)
         {
             return invalidos;
         }
 
-        if (await catalogos.RevisarAsync(datos.Valor, reloj, ct) is { } noVigentes)
+        if (await catalogos.RevisarAsync(datos.Valor.Fiscales, reloj, ct) is { } noVigentes)
         {
             return noVigentes;
         }
 
-        if (await clientes.ExisteRfcActivoAsync(datos.Valor.Rfc, null, ct))
+        if (datos.Valor.Fiscales?.Rfc is { } rfc && await clientes.ExisteRfcActivoAsync(rfc, null, ct))
         {
-            return ErroresDeClientes.Duplicado(datos.Valor.Rfc);
+            return ErroresDeClientes.Duplicado(rfc);
         }
 
         var nuevo = Cliente.Crear(datos.Valor);
@@ -59,13 +48,6 @@ public sealed class CrearClienteManejador(
             null,
             ClienteEnBitacora.De(nuevo));
         var guardado = await unidadDeTrabajo.GuardarCambiosAsync(ct);
-
-        // Si otra petición dio de alta el mismo RFC entre la revisión y el guardado, la base lo rechaza (RF-COM-02).
-        return guardado.Error switch
-        {
-            null => ClienteDto.De(nuevo),
-            ErrorDeConflicto => ErroresDeClientes.Duplicado(nuevo.Rfc),
-            var otro => otro,
-        };
+        return guardado.Error is { } error ? ErroresDeClientes.AlGuardar(error, nuevo.Rfc) : ClienteDto.De(nuevo);
     }
 }

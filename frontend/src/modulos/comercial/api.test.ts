@@ -3,11 +3,14 @@ import { type Cliente, crearCliente, desactivarCliente, editarCliente, listarCli
 
 const RUTA = '/api/v1/comercial/clientes'
 const datos = {
-  rfc: 'ABC010101AB1',
-  nombreFiscal: 'ACEROS',
-  regimenFiscal: '601',
-  codigoPostal: '64000',
-  usoCfdi: 'G03',
+  nombre: 'Aceros',
+  datosFiscales: {
+    rfc: 'ABC010101AB1',
+    nombreFiscal: 'ACEROS',
+    regimenFiscal: '601',
+    codigoPostal: '64000',
+    usoCfdi: 'G03',
+  },
   correo: '',
   telefono: '',
 }

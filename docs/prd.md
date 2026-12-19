@@ -83,7 +83,7 @@ Cada historia tiene un ID que el SRS usa para rastrear sus requisitos. El sprint
 | HU-NUC-07 | Como dirección quiero registrar las sucursales de la empresa, cada una con su código postal de expedición y sus series de folios, para facturar desde cada una | V1 | S2 |
 | HU-NUC-08 | Como dirección quiero limitar a una persona a ciertas sucursales, eligiendo si solo no puede operar en las demás o si tampoco las ve, para que trabaje solo en las que le corresponden | Posterior | Con el primer módulo que opere por sucursal |
 | HU-NUC-09 | Como cliente del SaaS quiero contratar un paquete de módulos y agregar módulos sueltos con su costo para pagar solo lo que uso | Posterior | Al vender como SaaS |
-| HU-COM-01 | Como ventas quiero registrar clientes con sus datos fiscales para facturarles sin errores | V1 | S2 |
+| HU-COM-01 | Como ventas quiero registrar clientes y prospectos, con sus datos fiscales cuando los tenga, para cotizarles desde el primer contacto y facturarles sin errores | V1 | S2 |
 | HU-COM-02 | Como ventas quiero un catálogo de productos y servicios con claves SAT para no recapturarlos al cotizar y facturar | V1 | S2 |
 | HU-COM-03 | Como ventas quiero generar una cotización en PDF con el logo de la empresa para entregarla al cliente | V1 | S4 |
 | HU-FAC-01 | Como administración quiero convertir una cotización en factura para no recapturar | V1 | S4 |

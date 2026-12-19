@@ -29,24 +29,22 @@ const desactivar = vi.mocked(desactivarCliente)
 
 const ACEROS: Cliente = {
   id: 'c1',
-  rfc: 'ABC010101AB1',
-  nombreFiscal: 'ACEROS DEL NORTE',
-  regimenFiscal: '601',
-  codigoPostal: '64000',
-  usoCfdi: 'G03',
+  nombre: 'Aceros Norte',
+  datosFiscales: {
+    rfc: 'ABC010101AB1',
+    nombreFiscal: 'ACEROS DEL NORTE',
+    regimenFiscal: '601',
+    codigoPostal: '64000',
+    usoCfdi: 'G03',
+  },
   correo: 'pagos@aceros.mx',
   telefono: '8112345678',
 }
-const ANA: Cliente = {
-  id: 'c2',
-  rfc: 'ABCD010101AB1',
-  nombreFiscal: 'ANA LÓPEZ',
-  regimenFiscal: '612',
-  codigoPostal: '06600',
-  usoCfdi: 'D01',
-  correo: null,
-  telefono: null,
-}
+const ANA: Cliente = { id: 'c2', nombre: 'Ana López', datosFiscales: null, correo: null, telefono: null }
+const SIN_FISCALES = ['', '', '', '', '']
+const CON_DATOS = 'Tiene datos fiscales'
+/** El encabezado de su fila: el nombre y, debajo, el fiscal. */
+const NOMBRE_DE_ACEROS = 'Aceros Norte ACEROS DEL NORTE'
 const AYUDA_DEL_NOMBRE = 'Exactamente como aparece en su constancia de situación fiscal.'
 
 const clave = (c: string, fisica: boolean, moral: boolean): ClaveSat => ({
@@ -57,7 +55,13 @@ const clave = (c: string, fisica: boolean, moral: boolean): ClaveSat => ({
   atributos: { fisica: String(fisica), moral: String(moral) },
 })
 const REGIMENES = [clave('601', false, true), clave('612', true, false), clave('616', true, false)]
-const USOS = [clave('D01', true, false), clave('G03', true, true), clave('S01', true, true)]
+const USOS = [
+  clave('CN01', true, false),
+  clave('CP01', true, true),
+  clave('D01', true, false),
+  clave('G03', true, true),
+  clave('S01', true, true),
+]
 
 const pagina = (elementos: Cliente[], siguienteCursor: string | null = null): PaginaDeClientes => ({
   elementos,
@@ -76,16 +80,15 @@ const boton = (nombre: string) => screen.getByRole('button', { name: nombre })
 const campo = (etiqueta: string) => screen.getByLabelText<HTMLInputElement>(etiqueta)
 const escribir = (etiqueta: string, value: string) => fireEvent.change(campo(etiqueta), { target: { value } })
 const opciones = (etiqueta: string) => within(campo(etiqueta)).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)
-const valores = () =>
-  [
-    'RFC',
-    'Nombre fiscal',
-    'Régimen fiscal',
-    'Código postal del domicilio fiscal',
-    'Uso de CFDI por defecto',
-    'Correo (opcional)',
-    'Teléfono (opcional)',
-  ].map((e) => campo(e).value)
+const CONTACTO = ['Nombre', 'Correo (opcional)', 'Teléfono (opcional)']
+const FISCALES = [
+  'RFC',
+  'Nombre fiscal',
+  'Régimen fiscal',
+  'Código postal del domicilio fiscal',
+  'Uso de CFDI por defecto',
+]
+const valores = (etiquetas: string[]) => etiquetas.map((e) => campo(e).value)
 
 const montar = (estado = conSesion({ permisos: ['VerClientes', 'AdministrarClientes'] })) =>
   render(
@@ -101,9 +104,17 @@ async function renderizar(...clientes: Cliente[]) {
   else await screen.findByText('Todavía no hay clientes.')
 }
 
-/** Abre el alta con los datos obligatorios llenos, para poder enviarla. */
+/** Abre el alta con los datos fiscales a la vista. */
+function abrirAltaFiscal() {
+  fireEvent.click(boton('Agregar cliente'))
+  fireEvent.click(campo(CON_DATOS))
+}
+
+/** Abre el alta con todo lo necesario para facturar, para poder enviarla. */
 async function llenarAlta() {
   fireEvent.click(boton('Agregar cliente'))
+  escribir('Nombre', 'Aceros Norte')
+  fireEvent.click(campo(CON_DATOS))
   escribir('RFC', 'abc010101ab1')
   escribir('Nombre fiscal', 'ACEROS DEL NORTE')
   escribir('Código postal del domicilio fiscal', '64000')
@@ -142,7 +153,7 @@ describe('Clientes (RF-COM-01)', () => {
     await renderizar(ACEROS, ANA)
 
     expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
-      'Nombre fiscal',
+      'Nombre',
       'RFC',
       'Régimen',
       'C.P.',
@@ -151,13 +162,22 @@ describe('Clientes (RF-COM-01)', () => {
       'Teléfono',
       'Acciones',
     ])
-    expect(within(fila('ACEROS DEL NORTE')).getAllByRole('cell').slice(0, 6).map((c) => c.textContent)).toEqual([
+    expect(within(fila(NOMBRE_DE_ACEROS)).getAllByRole('cell').slice(0, 6).map((c) => c.textContent)).toEqual([
       'ABC010101AB1',
       '601',
       '64000',
       'G03',
       'pagos@aceros.mx',
       '8112345678',
+    ])
+    expect(within(fila(NOMBRE_DE_ACEROS)).getByText('ACEROS DEL NORTE')).toHaveClass('ayuda')
+    expect(within(fila('Ana López')).getAllByRole('cell').slice(0, 6).map((c) => c.textContent)).toEqual([
+      'Faltan datos fiscales',
+      '',
+      '',
+      '',
+      '',
+      '',
     ])
     expect(listar).toHaveBeenCalledWith('', undefined, expect.anything())
     expect(screen.getByRole('region', { name: 'Clientes de la empresa' })).toBeInTheDocument()
@@ -186,10 +206,10 @@ describe('Clientes (RF-COM-01)', () => {
 
     expect(listar).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('region')).toHaveAttribute('aria-busy', 'true')
-    expect(fila('ACEROS DEL NORTE')).toBeInTheDocument()
+    expect(fila(NOMBRE_DE_ACEROS)).toBeInTheDocument()
     busqueda.terminar(pagina([ANA]))
-    await waitFor(() => expect(screen.queryByText('ACEROS DEL NORTE')).not.toBeInTheDocument())
-    expect(fila('ANA LÓPEZ')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Aceros Norte')).not.toBeInTheDocument())
+    expect(fila('Ana López')).toBeInTheDocument()
     expect(screen.getByRole('region')).toHaveAttribute('aria-busy', 'false')
   })
 
@@ -214,8 +234,8 @@ describe('Clientes (RF-COM-01)', () => {
     expect(await screen.findByRole('button', { name: 'Cargando…' })).toBeDisabled()
     segunda.terminar(pagina([ANA]))
 
-    expect(await screen.findByRole('rowheader', { name: 'ANA LÓPEZ' })).toBeInTheDocument()
-    expect(fila('ACEROS DEL NORTE')).toBeInTheDocument()
+    expect(await screen.findByRole('rowheader', { name: 'Ana López' })).toBeInTheDocument()
+    expect(fila(NOMBRE_DE_ACEROS)).toBeInTheDocument()
     expect(listar.mock.calls.map(([, cursor]) => cursor)).toEqual([undefined, 'cur1'])
     expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument()
   })
@@ -225,7 +245,9 @@ describe('Clientes (RF-COM-01)', () => {
     crear.mockResolvedValue(ACEROS)
     fireEvent.click(boton('Agregar cliente'))
     expect(screen.getByRole('dialog', { name: 'Agregar cliente' })).toBeInTheDocument()
-    expect(valores()).toEqual(['', '', '', '', '', '', ''])
+    expect(valores(CONTACTO)).toEqual(['', '', ''])
+    expect(campo(CON_DATOS)).not.toBeChecked()
+    expect(screen.queryByLabelText('RFC')).not.toBeInTheDocument()
     fireEvent.click(boton('Cancelar'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
@@ -233,54 +255,96 @@ describe('Clientes (RF-COM-01)', () => {
     listar.mockResolvedValue(pagina([ACEROS]))
     fireEvent.click(boton('Guardar'))
 
-    expect(await screen.findByRole('rowheader', { name: 'ACEROS DEL NORTE' })).toBeInTheDocument()
+    expect(await screen.findByRole('rowheader', { name: NOMBRE_DE_ACEROS })).toBeInTheDocument()
     expect(crear).toHaveBeenCalledWith({
-      rfc: 'abc010101ab1',
-      nombreFiscal: 'ACEROS DEL NORTE',
-      regimenFiscal: '601',
-      codigoPostal: '64000',
-      usoCfdi: 'G03',
+      nombre: 'Aceros Norte',
+      datosFiscales: {
+        rfc: 'abc010101ab1',
+        nombreFiscal: 'ACEROS DEL NORTE',
+        regimenFiscal: '601',
+        codigoPostal: '64000',
+        usoCfdi: 'G03',
+      },
       correo: '',
       telefono: '',
     })
     expect(editar).not.toHaveBeenCalled()
-    expect(screen.getByRole('status')).toHaveTextContent('ACEROS DEL NORTE quedó agregado.')
+    expect(screen.getByRole('status')).toHaveTextContent('Aceros Norte quedó agregado.')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     fireEvent.click(boton('Agregar cliente'))
-    expect(screen.queryByText('ACEROS DEL NORTE quedó agregado.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Aceros Norte quedó agregado.')).not.toBeInTheDocument()
+  })
+
+  it('un prospecto solo necesita su nombre', async () => {
+    await renderizar()
+    crear.mockResolvedValue(ANA)
+    fireEvent.click(boton('Agregar cliente'))
+    expect(campo('Nombre')).toBeRequired()
+    expect(campo('Nombre')).toHaveAccessibleDescription(
+      'Como lo conocen en la empresa. Puede ser su nombre comercial.',
+    )
+    expect(campo(CON_DATOS)).toHaveAccessibleDescription(
+      'Hacen falta para facturarle a su nombre. Puedes agregarlos después.',
+    )
+    escribir('Nombre', 'Ana López')
+    fireEvent.click(boton('Guardar'))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Ana López quedó agregado.')
+    expect(crear).toHaveBeenCalledWith({ nombre: 'Ana López', datosFiscales: null, correo: '', telefono: '' })
   })
 
   it('edita con los datos actuales a la vista', async () => {
     await renderizar(ACEROS, ANA)
-    fireEvent.click(boton('Editar ANA LÓPEZ'))
-    expect(valores()).toEqual(['ABCD010101AB1', 'ANA LÓPEZ', '612', '06600', 'D01', '', ''])
+    fireEvent.click(boton('Editar Ana López'))
+    expect(valores(CONTACTO)).toEqual(['Ana López', '', ''])
+    fireEvent.click(campo(CON_DATOS))
+    expect(campo(CON_DATOS)).toHaveAccessibleDescription('Cópialos de su constancia de situación fiscal.')
+    expect(valores(FISCALES)).toEqual(SIN_FISCALES)
     fireEvent.click(boton('Cancelar'))
 
-    fireEvent.click(boton('Editar ACEROS DEL NORTE'))
-    expect(screen.getByRole('dialog', { name: 'Editar ACEROS DEL NORTE' })).toBeInTheDocument()
-    expect(valores()).toEqual([
-      'ABC010101AB1',
-      'ACEROS DEL NORTE',
-      '601',
-      '64000',
-      'G03',
-      'pagos@aceros.mx',
-      '8112345678',
-    ])
-    editar.mockResolvedValue({ ...ACEROS, nombreFiscal: 'ACEROS DEL SUR' })
-    escribir('Nombre fiscal', 'ACEROS DEL SUR')
+    fireEvent.click(boton('Editar Aceros Norte'))
+    expect(screen.getByRole('dialog', { name: 'Editar Aceros Norte' })).toBeInTheDocument()
+    expect(valores(CONTACTO)).toEqual(['Aceros Norte', 'pagos@aceros.mx', '8112345678'])
+    expect(valores(FISCALES)).toEqual(['ABC010101AB1', 'ACEROS DEL NORTE', '601', '64000', 'G03'])
+    editar.mockResolvedValue({ ...ACEROS, nombre: 'Aceros Sur' })
+    escribir('Nombre', 'Aceros Sur')
     fireEvent.click(boton('Guardar'))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Datos de ACEROS DEL SUR guardados.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Datos de Aceros Sur guardados.')
     const { id: _, ...datos } = ACEROS
-    expect(editar).toHaveBeenCalledWith('c1', { ...datos, nombreFiscal: 'ACEROS DEL SUR' })
+    expect(editar).toHaveBeenCalledWith('c1', { ...datos, nombre: 'Aceros Sur' })
     expect(crear).not.toHaveBeenCalled()
+  })
+
+  it('avisa antes de quitar los datos fiscales, y al volver a marcarlos siguen ahí', async () => {
+    await renderizar(ACEROS)
+    fireEvent.click(boton('Editar Aceros Norte'))
+    fireEvent.click(campo(CON_DATOS))
+    expect(campo(CON_DATOS)).toHaveAccessibleDescription(
+      'Al guardar se quitarán los que tiene y ya no se le podrá facturar a su nombre.',
+    )
+    expect(screen.queryByLabelText('RFC')).not.toBeInTheDocument()
+    fireEvent.click(campo(CON_DATOS))
+    expect(valores(FISCALES)).toEqual(['ABC010101AB1', 'ACEROS DEL NORTE', '601', '64000', 'G03'])
+
+    fireEvent.click(campo(CON_DATOS))
+    editar.mockResolvedValue({ ...ACEROS, datosFiscales: null })
+    fireEvent.click(boton('Guardar'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const { id: _, ...datos } = ACEROS
+    expect(editar).toHaveBeenCalledWith('c1', { ...datos, datosFiscales: null })
+  })
+
+  it('no repite el nombre fiscal si es el mismo', async () => {
+    await renderizar({ ...ACEROS, nombre: 'ACEROS DEL NORTE' })
+
+    expect(fila('ACEROS DEL NORTE')).toBeInTheDocument()
   })
 
   it('solo ofrece los regímenes y usos del tipo de persona del RFC', async () => {
     await renderizar()
-    fireEvent.click(boton('Agregar cliente'))
+    abrirAltaFiscal()
     await waitFor(() => expect(opciones('Régimen fiscal')).toEqual(['', '601', '612', '616']))
     await waitFor(() => expect(opciones('Uso de CFDI por defecto')).toEqual(['', 'D01', 'G03', 'S01']))
     expect(campo('RFC')).not.toHaveAccessibleDescription()
@@ -289,7 +353,7 @@ describe('Clientes (RF-COM-01)', () => {
     expect(campo('RFC')).toHaveAccessibleDescription('Persona moral')
     expect(opciones('Régimen fiscal')).toEqual(['', '601'])
     expect(opciones('Uso de CFDI por defecto')).toEqual(['', 'G03', 'S01'])
-    expect(valores().slice(1, 5)).toEqual(['', '', '', ''])
+    expect(valores(FISCALES).slice(1)).toEqual(['', '', '', ''])
 
     escribir('RFC', 'ABCD010101AB1')
     expect(campo('RFC')).toHaveAccessibleDescription('Persona física')
@@ -298,12 +362,12 @@ describe('Clientes (RF-COM-01)', () => {
 
   it('con el RFC del público en general llena lo que fija el SAT, sin pisar el nombre', async () => {
     await renderizar()
-    fireEvent.click(boton('Agregar cliente'))
+    abrirAltaFiscal()
 
     escribir('RFC', ' xaxx010101000')
 
     expect(campo('RFC')).toHaveAccessibleDescription('Público en general')
-    await waitFor(() => expect(valores().slice(1, 5)).toEqual(['PUBLICO EN GENERAL', '616', '', 'S01']))
+    await waitFor(() => expect(valores(FISCALES).slice(1)).toEqual(['PUBLICO EN GENERAL', '616', '', 'S01']))
 
     escribir('Nombre fiscal', 'MOSTRADOR')
     escribir('RFC', 'XAXX01010100')
@@ -314,7 +378,7 @@ describe('Clientes (RF-COM-01)', () => {
   it('avisa si el nombre lleva el tipo de sociedad y de qué estado es el código postal', async () => {
     vi.mocked(buscarClaveSat).mockResolvedValue({ ...clave('64000', true, true), descripcion: 'Nuevo León' })
     await renderizar()
-    fireEvent.click(boton('Agregar cliente'))
+    abrirAltaFiscal()
     expect(campo('Nombre fiscal')).toHaveAccessibleDescription(AYUDA_DEL_NOMBRE)
     expect(campo('Teléfono (opcional)')).toHaveAccessibleDescription('10 dígitos.')
 
@@ -333,6 +397,7 @@ describe('Clientes (RF-COM-01)', () => {
   it('los errores del servidor van en su campo y no cierran el diálogo', async () => {
     await renderizar()
     const errors = {
+      nombre: ['Nombre vacío.'],
       rfc: ['RFC malo.'],
       nombreFiscal: ['Nombre malo.'],
       regimenFiscal: ['Régimen malo.'],
@@ -349,15 +414,7 @@ describe('Clientes (RF-COM-01)', () => {
 
     fireEvent.click(boton('Guardar'))
     expect(await screen.findByText('RFC malo.')).toBeInTheDocument()
-    const etiquetas = [
-      'RFC',
-      'Nombre fiscal',
-      'Régimen fiscal',
-      'Código postal del domicilio fiscal',
-      'Uso de CFDI por defecto',
-      'Correo (opcional)',
-      'Teléfono (opcional)',
-    ]
+    const etiquetas = ['Nombre', ...FISCALES, 'Correo (opcional)', 'Teléfono (opcional)']
     Object.values(errors).forEach(([mensaje], i) => {
       expect(campo(etiquetas[i])).toHaveAccessibleDescription(new RegExp(mensaje))
       expect(campo(etiquetas[i])).toBeInvalid()
@@ -381,14 +438,14 @@ describe('Clientes (RF-COM-01)', () => {
     await renderizar(ACEROS, ANA)
     const baja = pendiente<void>()
     desactivar.mockRejectedValueOnce(new ApiError(404, 'El cliente no existe.')).mockReturnValueOnce(baja.promesa)
-    fireEvent.click(boton('Dar de baja a ANA LÓPEZ'))
-    const dialogo = screen.getByRole('dialog', { name: 'Dar de baja a ANA LÓPEZ' })
-    expect(dialogo).toHaveTextContent('puedes volver a darlo de alta con el mismo RFC.')
+    fireEvent.click(boton('Dar de baja a Ana López'))
+    const dialogo = screen.getByRole('dialog', { name: 'Dar de baja a Ana López' })
+    expect(dialogo).toHaveTextContent('puedes volver a darlo de alta.')
     fireEvent.click(boton('Cancelar'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(desactivar).not.toHaveBeenCalled()
 
-    fireEvent.click(boton('Dar de baja a ANA LÓPEZ'))
+    fireEvent.click(boton('Dar de baja a Ana López'))
     fireEvent.click(boton('Sí, dar de baja'))
     expect(await screen.findByRole('alert')).toHaveTextContent('El cliente no existe.')
 
@@ -400,9 +457,9 @@ describe('Clientes (RF-COM-01)', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     baja.terminar()
 
-    expect(await screen.findByRole('status')).toHaveTextContent('ANA LÓPEZ quedó dado de baja.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Ana López quedó dado de baja.')
     expect(desactivar).toHaveBeenCalledWith('c2')
-    await waitFor(() => expect(screen.queryByRole('rowheader', { name: 'ANA LÓPEZ' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('rowheader', { name: 'Ana López' })).not.toBeInTheDocument())
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

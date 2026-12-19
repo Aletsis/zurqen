@@ -73,8 +73,11 @@ public sealed class ClientesApiTests(FabricaDeClientes fabrica) : IClassFixture<
         return (direccion, ventas);
     }
 
-    private static CrearCliente Datos(string rfc, string nombre = "ACEROS DEL NORTE") =>
-        new(rfc, nombre, "601", "64000", "G03", "pagos@aceros.mx", "81 1234 5678");
+    private static CrearCliente Datos(string rfc, string nombre = "Aceros") =>
+        new(nombre, Fiscales(rfc), "pagos@aceros.mx", "81 1234 5678");
+
+    private static DatosFiscalesCapturados Fiscales(string rfc, string uso = "G03") =>
+        new(rfc, "ACEROS DEL NORTE", "601", "64000", uso);
 
     private static Task<HttpResponseMessage> Alta(HttpClient cliente, CrearCliente datos) =>
         cliente.PostAsJsonAsync(Ruta, datos, Json);
@@ -91,14 +94,21 @@ public sealed class ClientesApiTests(FabricaDeClientes fabrica) : IClassFixture<
         var creado = await Leer<ClienteDto>(await Alta(ventas, Datos(rfc.ToLowerInvariant())), HttpStatusCode.Created);
         Assert.Equal(
             new ClienteDto(
-                creado.Id, rfc, "ACEROS DEL NORTE", "601", "64000", "G03", "pagos@aceros.mx", "8112345678"), creado);
+                creado.Id,
+                "Aceros",
+                new DatosFiscalesDeClienteDto(rfc, "ACEROS DEL NORTE", "601", "64000", "G03"),
+                "pagos@aceros.mx",
+                "8112345678"),
+            creado);
         Assert.Equal([creado], await Listar(ventas, $"?buscar={rfc[..5]}%20norté"));
         Assert.Empty(await Listar(ventas, "?buscar=sur"));
 
         var editado = await Leer<ClienteDto>(await ventas.PutAsJsonAsync(
-            $"{Ruta}/{creado.Id}", new CambiosDeCliente(rfc, "ACEROS DEL SUR", "601", "64000", "S01", null, null), Json));
+            $"{Ruta}/{creado.Id}", new CambiosDeCliente("Aceros Sur", Fiscales(rfc, "S01"), null, null), Json));
         Assert.Equal(
-            creado with { NombreFiscal = "ACEROS DEL SUR", UsoCfdi = "S01", Correo = null, Telefono = null }, editado);
+            new ClienteDto(
+                creado.Id, "Aceros Sur", creado.DatosFiscales! with { UsoCfdi = "S01" }, Correo: null, Telefono: null),
+            editado);
 
         Exigir(await ventas.PostAsync($"{Ruta}/{creado.Id}/desactivar", null), HttpStatusCode.NoContent);
         Assert.Empty(await Listar(ventas));
@@ -133,14 +143,17 @@ public sealed class ClientesApiTests(FabricaDeClientes fabrica) : IClassFixture<
         var (direccion, _) = await ConComercial();
 
         var malFormado = await Leer<ValidationProblemDetails>(
-            await Alta(direccion, new CrearCliente(null, null, null, null, null, "x", "1")), HttpStatusCode.BadRequest);
+            await Alta(direccion, new CrearCliente(null, new DatosFiscalesCapturados(null, null, null, null, null), "x", "1")), HttpStatusCode.BadRequest);
         var sinVigencia = await Leer<ValidationProblemDetails>(
-            await Alta(direccion, Datos(RfcDePrueba.Moral()) with { RegimenFiscal = "609", UsoCfdi = "Z99" }),
+            await Alta(direccion, Datos("") with
+            {
+                DatosFiscales = Fiscales(RfcDePrueba.Moral(), "Z99") with { RegimenFiscal = "609" },
+            }),
             HttpStatusCode.BadRequest);
         var busqueda = await Leer<ValidationProblemDetails>(
             await direccion.GetAsync($"{Ruta}?buscar={new string('a', 101)}"), HttpStatusCode.BadRequest);
 
-        Assert.Equal(7, malFormado.Errors.Count);
+        Assert.Equal(8, malFormado.Errors.Count);
         Assert.Equal(["regimenFiscal", "usoCfdi"], sinVigencia.Errors.Keys.Order());
         Assert.Equal(["buscar"], busqueda.Errors.Keys);
     }
@@ -149,13 +162,26 @@ public sealed class ClientesApiTests(FabricaDeClientes fabrica) : IClassFixture<
     public async Task El_publico_en_general_se_registra_con_616_y_S01()
     {
         var (direccion, _) = await ConComercial();
-        var publico = new CrearCliente(Rfc.PublicoEnGeneral, "PUBLICO EN GENERAL", "616", "64000", "S01", null, null);
+        var fiscales = new DatosFiscalesCapturados(Rfc.PublicoEnGeneral, "PUBLICO EN GENERAL", "616", "64000", "S01");
+        var publico = new CrearCliente("Mostrador", fiscales, null, null);
 
         var error = await Leer<ValidationProblemDetails>(
-            await Alta(direccion, publico with { UsoCfdi = "G03" }), HttpStatusCode.BadRequest);
+            await Alta(direccion, publico with { DatosFiscales = fiscales with { UsoCfdi = "G03" } }), HttpStatusCode.BadRequest);
 
         Assert.Equal(["El público en general lleva el uso de CFDI S01."], error.Errors["usoCfdi"]);
         Exigir(await Alta(direccion, publico), HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task RF_COM_01_un_prospecto_se_registra_solo_con_su_nombre()
+    {
+        var (_, ventas) = await ConComercial();
+
+        var creado = await Leer<ClienteDto>(
+            await ventas.PostAsJsonAsync(Ruta, new { nombre = "Prospecto" }, Json), HttpStatusCode.Created);
+
+        Assert.Equal(new ClienteDto(creado.Id, "Prospecto", null, null, null), creado);
+        Assert.Equal([creado], await Listar(ventas, "?buscar=prospecto"));
     }
 
     [Fact]
