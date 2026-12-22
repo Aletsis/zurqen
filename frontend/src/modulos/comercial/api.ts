@@ -20,6 +20,13 @@ export type DireccionDeCliente = components['schemas']['DireccionDeClienteDto']
 /** Lo que se captura de una dirección de cliente; sus errores llegan en "direccion.<campo>". */
 export type DatosDeDireccionDeCliente = components['schemas']['DireccionDeClienteCapturada']
 
+/** Un producto o servicio (RF-COM-03). Su precio viaja como texto, en pesos y antes de impuestos. */
+export type Producto = components['schemas']['ProductoDto']
+export type PaginaDeProductos = components['schemas']['PaginaOfProductoDto']
+/** Lo que se captura de un producto o servicio; el servidor valida. */
+export type DatosDeProducto = components['schemas']['ProductoCapturado']
+export type IvaPorDefecto = NonNullable<Producto['iva']>
+
 /**
  * Clientes activos de la empresa activa, en orden de alta (RF-COM-01), cuyo nombre, RFC o nombre fiscal tiene las
  * palabras de `buscar`; exige VerClientes o AdministrarClientes.
@@ -76,3 +83,20 @@ export const desactivarDireccionDeCliente = (clienteId: string, direccionId: str
       params: { path: { id: clienteId, direccionId } },
     }),
   )
+
+/**
+ * Productos y servicios activos de la empresa activa, en orden de alta (RF-COM-03), cuyo número de identificación,
+ * descripción o clave del SAT tiene las palabras de `buscar`; exige VerProductos o AdministrarProductos.
+ */
+export const listarProductos = (buscar: string, cursor?: string, signal?: AbortSignal): Promise<PaginaDeProductos> =>
+  exigir(api.GET('/api/v1/comercial/productos', { params: { query: { buscar: buscar || undefined, cursor } }, signal }))
+
+export const crearProducto = (datos: DatosDeProducto): Promise<Producto> =>
+  exigir(api.POST('/api/v1/comercial/productos', { body: datos }))
+
+export const editarProducto = (id: string, datos: DatosDeProducto): Promise<Producto> =>
+  exigir(api.PUT('/api/v1/comercial/productos/{id}', { params: { path: { id } }, body: datos }))
+
+/** Baja lógica: deja de listarse y los documentos que lo usaron lo conservan. */
+export const desactivarProducto = (id: string): Promise<void> =>
+  cumplir(api.POST('/api/v1/comercial/productos/{id}/desactivar', { params: { path: { id } } }))
