@@ -1,5 +1,7 @@
 using Zurqen.Comercial.Aplicacion.Clientes;
+using Zurqen.Comercial.Aplicacion.Productos;
 using Zurqen.Comercial.Dominio.Clientes;
+using Zurqen.Comercial.Dominio.Productos;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Aplicacion.CatalogosSat;
 using Zurqen.Compartido.Dominio;
@@ -26,6 +28,18 @@ internal static class Claves
         new(clave, clave.StartsWith('0') ? "Ciudad de México" : "Nuevo León", new DateOnly(2022, 1, 1), null,
             new Dictionary<string, string>());
 
+    /// <summary>Una clave de los catálogos sin atributos que importen aquí.</summary>
+    public static ClaveSat Simple(string clave) =>
+        new(clave, "De prueba", new DateOnly(2022, 1, 1), null, new Dictionary<string, string>());
+
+    /// <summary>Una fila de c_TasaOCuota.</summary>
+    public static ClaveSat Tasa(string clave, string impuesto, bool traslado = true) =>
+        new(clave, impuesto, new DateOnly(2022, 1, 1), null, new Dictionary<string, string>
+        {
+            ["impuesto"] = impuesto,
+            ["traslado"] = traslado ? "true" : "false",
+        });
+
     private static ClaveSat Clave(string clave, string descripcion, bool fisica, bool moral) =>
         new(clave, descripcion, new DateOnly(2022, 1, 1), null, new Dictionary<string, string>
         {
@@ -34,7 +48,10 @@ internal static class Claves
         });
 }
 
-/// <summary>Catálogos con tres regímenes, tres usos y dos códigos postales; recuerda en qué fechas se consultó.</summary>
+/// <summary>
+/// Catálogos con tres regímenes, tres usos, dos códigos postales, las claves de una laptop y las tasas como las publica el
+/// SAT, salvo la de 0 %; recuerda en qué fechas se consultó.
+/// </summary>
 internal sealed class CatalogosFalsos : ICatalogosSat
 {
     public List<DateOnly> Fechas { get; } = [];
@@ -47,14 +64,30 @@ internal sealed class CatalogosFalsos : ICatalogosSat
             CatalogoSat.RegimenFiscal => [Claves.Regimen601, Claves.Regimen612, Claves.Regimen616],
             CatalogoSat.UsoCfdi => [Claves.UsoG03, Claves.UsoD01, Claves.UsoS01],
             CatalogoSat.CodigoPostal => [Claves.CodigoPostal("64000"), Claves.CodigoPostal("06600")],
+            CatalogoSat.ClaveProdServ => [Claves.Simple("43211503")],
+            CatalogoSat.ClaveUnidad => [Claves.Simple("H87")],
+            CatalogoSat.ObjetoImp => [Claves.Simple("01"), Claves.Simple("02")],
             _ => [],
         };
         return Task.FromResult(claves.SingleOrDefault(c => c.Clave == clave));
     }
 
-    public async Task<IReadOnlyList<ClaveSat>> ListarVigentesAsync(
-        CatalogoSat catalogo, string clave, DateOnly fecha, CancellationToken ct) =>
-        await ObtenerVigenteAsync(catalogo, clave, fecha, ct) is { } vigente ? [vigente] : [];
+    public Task<IReadOnlyList<ClaveSat>> ListarVigentesAsync(
+        CatalogoSat catalogo, string clave, DateOnly fecha, CancellationToken ct)
+    {
+        Fechas.Add(fecha);
+        ClaveSat[] claves = catalogo == CatalogoSat.TasaOCuota
+            ?
+            [
+                Claves.Tasa("0.160000", "IVA", traslado: false),
+                Claves.Tasa("0.160000", "IVA"),
+                Claves.Tasa("0.080000", "IEPS"),
+                Claves.Tasa("0.080000", "IVA Crédito aplicado del 50%"),
+                Claves.Tasa("0.000000", "IEPS"),
+            ]
+            : [];
+        return Task.FromResult<IReadOnlyList<ClaveSat>>([.. claves.Where(c => c.Clave == clave)]);
+    }
 }
 
 internal static class Crear
@@ -91,6 +124,36 @@ internal static class Crear
     /// <summary>Un prospecto: todavía no se le puede facturar.</summary>
     public static Cliente SinDatosFiscales(string nombre = "Aceros") =>
         Comercial.Dominio.Clientes.Cliente.Crear(DatosDeCliente.Crear(nombre, null, null, null).Valor);
+
+    /// <summary>Una laptop, como se captura.</summary>
+    public static ProductoCapturado Laptop(string descripcion = "Laptop", string? precio = "15999.90") =>
+        new(descripcion, "LAP-01", "43211503", "H87", precio, "02", IvaPorDefecto.Tasa16);
+
+    public static Producto Producto(string descripcion = "Laptop", string? precio = "15999.90") =>
+        Comercial.Dominio.Productos.Producto.Crear(Laptop(descripcion, precio).Validar().Valor);
+}
+
+internal sealed class ProductosEnMemoria : IProductosRepositorio
+{
+    public List<Producto> Guardados { get; } = [];
+
+    public IReadOnlyList<string>? PalabrasBuscadas { get; private set; }
+
+    public Task<IReadOnlyList<Producto>> ObtenerAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Producto>>([.. Guardados.Where(p => ids.Contains(p.Id))]);
+
+    public Task<Producto?> ObtenerActivoParaCambiarAsync(Guid id, CancellationToken ct) =>
+        Task.FromResult(Guardados.SingleOrDefault(p => p.Id == id && p.Activo));
+
+    public Task<IReadOnlyList<Producto>> ListarActivosAsync(
+        IReadOnlyList<string> palabras, SolicitudDePagina pagina, CancellationToken ct)
+    {
+        PalabrasBuscadas = palabras;
+        return Task.FromResult<IReadOnlyList<Producto>>(
+            [.. Guardados.Where(p => p.Activo).Take(pagina.CantidadALeer)]);
+    }
+
+    public void Agregar(Producto producto) => Guardados.Add(producto);
 }
 
 internal sealed class ClientesEnMemoria : IClientesRepositorio

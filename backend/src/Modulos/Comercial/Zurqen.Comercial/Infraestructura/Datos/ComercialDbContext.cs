@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Zurqen.Comercial.Dominio.Clientes;
+using Zurqen.Comercial.Dominio.Productos;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Infraestructura;
 
@@ -16,6 +17,8 @@ public sealed class ComercialDbContext(
     public const string Esquema = "comercial";
 
     public DbSet<Cliente> Clientes => Set<Cliente>();
+
+    public DbSet<Producto> Productos => Set<Producto>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
