@@ -6,22 +6,6 @@ using Zurqen.Compartido.Dominio.CatalogosSat;
 
 namespace Zurqen.Comercial.Aplicacion.Clientes;
 
-/// <summary>Una dirección en México.</summary>
-/// <param name="Estado">Sale del código postal.</param>
-/// <param name="Municipio">El municipio o la alcaldía.</param>
-public sealed record DireccionDto(
-    string Calle,
-    string NumeroExterior,
-    string? NumeroInterior,
-    string Colonia,
-    string CodigoPostal,
-    string Municipio,
-    string Estado)
-{
-    internal static DireccionDto De(Direccion d) =>
-        new(d.Calle, d.NumeroExterior, d.NumeroInterior, d.Colonia, d.CodigoPostal, d.Municipio, d.Estado);
-}
-
 /// <summary>Datos fiscales de un cliente. Van todos o ninguno.</summary>
 /// <param name="CodigoPostal">El de su domicilio fiscal, el que lleva el CFDI.</param>
 /// <param name="UsoCfdi">El uso de CFDI por defecto.</param>
@@ -93,19 +77,6 @@ internal static class ErroresDeClientes
 
 internal static class RevisionDeClientes
 {
-    /// <summary>
-    /// El código postal en el catálogo del SAT, vigente hoy en el centro de México (S2, D2), para validar la dirección que
-    /// lo lleva; null si no existe, no está vigente o no tiene la forma de un código postal (la dirección dice por qué).
-    /// </summary>
-    public static async Task<ClaveSat?> BuscarCodigoPostalAsync(
-        this ICatalogosSat catalogos, string? codigoPostal, TimeProvider reloj, CancellationToken ct)
-    {
-        var cp = codigoPostal?.Trim() ?? string.Empty;
-        return ReglasDeCodigoPostal.RevisarForma(cp) is null
-            ? await catalogos.ObtenerVigenteAsync(CatalogoSat.CodigoPostal, cp, FechaDeMexico.Hoy(reloj), ct)
-            : null;
-    }
-
     /// <summary>Los datos de un cliente ya revisados: los fiscales, con su código postal.</summary>
     public static async Task<Resultado<DatosDeCliente>> ValidarAsync(
         this ICatalogosSat catalogos,
