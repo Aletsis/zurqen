@@ -34,5 +34,23 @@ internal static class CatalogosEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        rutas.MapGet("/catalogos/{catalogo}/sugerencias", async (
+                CatalogoSat catalogo,
+                string? buscar,
+                IManejador<SugerirClavesSat, IReadOnlyList<ClaveSat>> manejador,
+                CancellationToken ct) =>
+            (await manejador.ManejarAsync(new SugerirClavesSat(catalogo, buscar), ct)).AHttp(TypedResults.Ok))
+            .WithTags("Catálogos del SAT")
+            .WithName("SugerirClavesSat")
+            .WithSummary("Las 20 claves vigentes hoy que más se parecen a lo que se busca, la más parecida primero.")
+            .WithDescription(
+                "buscar: una clave o palabras de la descripción o de las palabras similares, sin importar acentos ni "
+                + "mayúsculas. Primero va la que tiene esa clave y después las que empiezan así.")
+            .RequerirPermiso(PermisoFiscal.VerCatalogosSat)
+            .Produces<IReadOnlyList<ClaveSat>>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
     }
 }

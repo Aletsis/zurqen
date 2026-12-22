@@ -680,6 +680,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fiscal/catalogos/{catalogo}/sugerencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Las 20 claves vigentes hoy que más se parecen a lo que se busca, la más parecida primero.
+         * @description buscar: una clave o palabras de la descripción o de las palabras similares, sin importar acentos ni mayúsculas. Primero va la que tiene esa clave y después las que empiezan así.
+         */
+        get: operations["SugerirClavesSat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/comercial/clientes": {
         parameters: {
             query?: never;
@@ -3708,6 +3728,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginaOfClaveSat"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SugerirClavesSat: {
+        parameters: {
+            query?: {
+                buscar?: string;
+            };
+            header?: never;
+            path: {
+                catalogo: components["schemas"]["CatalogoSat"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaveSat"][];
                 };
             };
             /** @description Bad Request */

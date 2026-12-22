@@ -42,6 +42,21 @@ public sealed class CatalogosSatApiTests(ZurqenApiFactory fabrica) : IClassFixtu
     }
 
     [Fact]
+    public async Task Ventas_pide_sugerencias_de_un_catalogo()
+    {
+        var (ventas, _) = await EntrarComoVentas();
+
+        var respuesta = await ventas.GetAsync($"{FormasDePago}/sugerencias?buscar=efectivo");
+        var vacia = await ventas.GetAsync($"{FormasDePago}/sugerencias");
+
+        Exigir(respuesta, HttpStatusCode.OK);
+        Assert.NotNull(await respuesta.Content.ReadFromJsonAsync<List<ClaveSat>>(Json));
+        Exigir(vacia, HttpStatusCode.BadRequest);
+        var problema = await vacia.Content.ReadFromJsonAsync<ValidationProblemDetails>(Json);
+        Assert.Equal(["Escribe qué buscar, con hasta 100 caracteres."], problema!.Errors["buscar"]);
+    }
+
+    [Fact]
     public async Task Sin_el_permiso_recibe_403()
     {
         var (ventas, empresaId) = await EntrarComoVentas();

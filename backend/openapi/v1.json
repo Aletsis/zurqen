@@ -3107,6 +3107,78 @@
         }
       }
     },
+    "/api/v1/fiscal/catalogos/{catalogo}/sugerencias": {
+      "get": {
+        "tags": [
+          "Catálogos del SAT"
+        ],
+        "summary": "Las 20 claves vigentes hoy que más se parecen a lo que se busca, la más parecida primero.",
+        "description": "buscar: una clave o palabras de la descripción o de las palabras similares, sin importar acentos ni mayúsculas. Primero va la que tiene esa clave y después las que empiezan así.",
+        "operationId": "SugerirClavesSat",
+        "parameters": [
+          {
+            "name": "catalogo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CatalogoSat"
+            }
+          },
+          {
+            "name": "buscar",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClaveSat"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/comercial/clientes": {
       "get": {
         "tags": [

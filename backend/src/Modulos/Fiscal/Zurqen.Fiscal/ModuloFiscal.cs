@@ -37,6 +37,7 @@ public sealed class ModuloFiscal : IModulo
         servicios.AddScoped<IConsultaDeCatalogos, ConsultaDeCatalogosEf>();
         servicios.AddScoped<ICatalogosSat, CatalogosSat>();
         servicios.AddScoped<IManejador<ListarClavesSat, Pagina<ClaveSat>>, ListarClavesSatManejador>();
+        servicios.AddScoped<IManejador<SugerirClavesSat, IReadOnlyList<ClaveSat>>, SugerirClavesSatManejador>();
         servicios.AddSingleton(new ConexionDeCatalogos(configuracion.GetConnectionString(ConexionDeCatalogos.Nombre)));
         servicios.AddScoped<IAlmacenDeCatalogos, AlmacenDeCatalogosEf>();
         servicios.AddSingleton<ILibroDeCatalogos, LibroDeExcel>();

@@ -27,6 +27,18 @@ public sealed class ConsultaDeCatalogosEf(FiscalDbContext db) : IConsultaDeCatal
         return await consulta.Paginar(pagina).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<ClaveDeCatalogo>> SugerirAsync(
+        CatalogoSat catalogo, string texto, DateOnly vigentesAl, int maximo, CancellationToken ct) =>
+        // La búsqueda guardada empieza con la clave y sigue con la descripción.
+        await Vigentes(db.Claves.AsNoTracking().Where(c => c.Catalogo == catalogo), vigentesAl)
+            .ConPalabras(TextoDeBusqueda.Palabras(texto))
+            .OrderByDescending(c => c.Clave.ToLower() == texto)
+            .ThenByDescending(c => c.Busqueda.StartsWith(c.Clave.ToLower() + " " + texto))
+            .ThenBy(c => c.Descripcion.Length)
+            .ThenBy(c => c.Clave)
+            .Take(maximo)
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyList<ClaveDeCatalogo>> ObtenerVigentesAsync(
         CatalogoSat catalogo, string clave, DateOnly fecha, CancellationToken ct) =>
         await Vigentes(db.Claves.AsNoTracking().Where(c => c.Catalogo == catalogo && c.Clave == clave), fecha)
