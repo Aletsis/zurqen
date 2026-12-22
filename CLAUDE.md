@@ -83,6 +83,8 @@ Plataforma modular (decidida el 17 de diciembre de 2026; se construye en el S2, 
   una sucursal (series y, después, almacenes o cajas) lleva `sucursal_id`. El lugar de expedición del CFDI sale de la
   sucursal, que los demás módulos leen por `IConsultaSucursales` (`Zurqen.Nucleo.Contratos`). El código postal de la
   sucursal no sigue al del domicilio fiscal, y una sucursal se desactiva, nunca se borra.
+- `Empresa.Domicilio` y `Sucursal.Direccion` son una `Direccion` completa o null (la empresa y su "Matriz" nacen solo con el
+  código postal): no supongas que existen. `CodigoPostal` siempre está y es lo único que necesita el CFDI.
 
 Patrones del Núcleo, a seguir en los demás módulos (las clases base están en `Zurqen.Compartido`):
 
