@@ -26,6 +26,13 @@ public sealed record ErrorDeValidacion(IReadOnlyDictionary<string, string[]> Err
             .ToDictionary(g => g.Key, g => g.SelectMany(par => par.Value).ToArray());
         return porCampo.Count > 0 ? new ErrorDeValidacion(porCampo) : null;
     }
+
+    /// <summary>
+    /// Los mismos errores, con cada campo dentro de <paramref name="objeto"/> ("calle" pasa a ser "domicilio.calle"), para
+    /// que cada uno llegue a su campo cuando el objeto va dentro de otro.
+    /// </summary>
+    public ErrorDeValidacion Dentro(string objeto) =>
+        new(Errores.ToDictionary(par => $"{objeto}.{par.Key}", par => par.Value));
 }
 
 /// <summary>La operación choca con el estado actual (por ejemplo, un registro duplicado).</summary>
