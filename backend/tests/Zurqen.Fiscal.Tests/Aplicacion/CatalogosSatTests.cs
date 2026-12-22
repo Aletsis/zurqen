@@ -19,6 +19,7 @@ public sealed class CatalogosSatTests
         var consulta = new ConsultaEnMemoria();
 
         Assert.Null(await new CatalogosSat(consulta).ObtenerVigenteAsync(CatalogoSat.RegimenFiscal, clave, Hoy, default));
+        Assert.Empty(await new CatalogosSat(consulta).ListarVigentesAsync(CatalogoSat.TasaOCuota, clave, Hoy, default));
         Assert.Null(consulta.Obtenida);
     }
 
@@ -32,6 +33,19 @@ public sealed class CatalogosSatTests
         var clave = await new CatalogosSat(consulta).ObtenerVigenteAsync(CatalogoSat.TasaOCuota, " 0.080000 ", Hoy, default);
 
         Assert.Equal("IVA", clave!.Descripcion);
+        Assert.Equal((CatalogoSat.TasaOCuota, "0.080000", Hoy), consulta.Obtenida);
+    }
+
+    [Fact]
+    public async Task Lista_todas_las_filas_que_comparten_la_clave()
+    {
+        var iva = ClaveDeCatalogo.Crear(CatalogoSat.TasaOCuota, Leida("0.080000", "IVA", identidad: "a"), DateTimeOffset.UnixEpoch);
+        var ieps = ClaveDeCatalogo.Crear(CatalogoSat.TasaOCuota, Leida("0.080000", "IEPS", identidad: "b"), DateTimeOffset.UnixEpoch);
+        var consulta = new ConsultaEnMemoria(iva, ieps);
+
+        var claves = await new CatalogosSat(consulta).ListarVigentesAsync(CatalogoSat.TasaOCuota, " 0.080000 ", Hoy, default);
+
+        Assert.Equal(["IVA", "IEPS"], claves.Select(c => c.Descripcion));
         Assert.Equal((CatalogoSat.TasaOCuota, "0.080000", Hoy), consulta.Obtenida);
     }
 

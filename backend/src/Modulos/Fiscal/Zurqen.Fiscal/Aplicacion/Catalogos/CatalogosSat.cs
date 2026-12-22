@@ -7,14 +7,12 @@ namespace Zurqen.Fiscal.Aplicacion.Catalogos;
 public sealed class CatalogosSat(IConsultaDeCatalogos consulta) : ICatalogosSat
 {
     public async Task<ClaveSat?> ObtenerVigenteAsync(
-        CatalogoSat catalogo, string clave, DateOnly fecha, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(clave))
-        {
-            return null;
-        }
+        CatalogoSat catalogo, string clave, DateOnly fecha, CancellationToken ct) =>
+        (await ListarVigentesAsync(catalogo, clave, fecha, ct)).FirstOrDefault();
 
-        var vigentes = await consulta.ObtenerVigentesAsync(catalogo, clave.Trim(), fecha, ct);
-        return vigentes.Count > 0 ? vigentes[0].AClaveSat() : null;
-    }
+    public async Task<IReadOnlyList<ClaveSat>> ListarVigentesAsync(
+        CatalogoSat catalogo, string clave, DateOnly fecha, CancellationToken ct) =>
+        string.IsNullOrWhiteSpace(clave)
+            ? []
+            : [.. (await consulta.ObtenerVigentesAsync(catalogo, clave.Trim(), fecha, ct)).Select(c => c.AClaveSat())];
 }

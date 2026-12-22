@@ -42,6 +42,10 @@ internal sealed class CatalogosFalsos : ICatalogosSat
         };
         return Task.FromResult(claves.SingleOrDefault(c => c.Clave == clave));
     }
+
+    public async Task<IReadOnlyList<ClaveSat>> ListarVigentesAsync(
+        CatalogoSat catalogo, string clave, DateOnly fecha, CancellationToken ct) =>
+        await ObtenerVigenteAsync(catalogo, clave, fecha, ct) is { } vigente ? [vigente] : [];
 }
 
 /// <summary>Almacén de archivos en memoria.</summary>

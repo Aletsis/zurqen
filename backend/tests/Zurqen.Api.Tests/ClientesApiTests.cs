@@ -43,6 +43,10 @@ public sealed class FabricaDeClientes : ZurqenApiFactory
                     ["fisica"] = clave is "601" ? "false" : "true",
                 })
                 : null);
+
+        public async Task<IReadOnlyList<ClaveSat>> ListarVigentesAsync(
+            CatalogoSat catalogo, string clave, DateOnly fecha, CancellationToken ct) =>
+            await ObtenerVigenteAsync(catalogo, clave, fecha, ct) is { } vigente ? [vigente] : [];
     }
 }
 
