@@ -136,7 +136,8 @@ empresa guarda cuáles tiene activos. Así una migración nunca depende de qué 
 
 El negocio pidió una cotización simple: un PDF con logotipo para entregar al cliente y que después se convierta en factura. No lleva autorizaciones, envío por correo, versiones ni seguimiento de oportunidades.
 
-- **Clientes**: empresas, personas físicas, prospectos y público en general. Solo el nombre es obligatorio; los datos fiscales (RFC, nombre fiscal exacto, régimen fiscal, código postal y uso de CFDI por defecto) van completos o se agregan después, y hacen falta para facturar a su nombre.
+- **Clientes**: empresas, personas físicas, prospectos y público en general. Solo el nombre es obligatorio; los datos fiscales (RFC, nombre fiscal exacto, régimen fiscal, uso de CFDI por defecto y domicilio fiscal completo, con el estado tomado del código postal) van completos o se agregan después, y hacen falta para facturar a su nombre. Del público en general basta el código postal.
+- **Direcciones de entrega o servicio**: cada cliente puede tener varias, aparte de su domicilio fiscal, con una predeterminada. Las usarán las cotizaciones y, después de la V2, Pedidos; cada documento guarda el id de la dirección y una copia de cómo estaba al usarla, para que cambiarla o darla de baja no altere lo ya emitido.
 - **Catálogo**: productos y servicios por proyecto, con clave SAT de producto o servicio, clave de unidad, precio en pesos e impuestos por defecto.
 - **Cotización**: partidas del catálogo con cantidad, precio e impuestos calculados con el mismo motor que la factura, para que el total coincida al centavo; PDF con logotipo.
 - **Conversión a factura**: copia cliente, partidas e impuestos y guarda la referencia a la cotización de origen.
@@ -227,7 +228,8 @@ Toda tabla de negocio lleva `empresa_id`, llaves UUID v7, campos de auditoría (
 | Instalación | Núcleo | Modo (dedicada o compartida) con que se instaló el servidor; una sola fila global, sin `empresa_id` |
 | Bitácora | Núcleo | Usuario, origen (web o consola del Worker), acción, entidad, antes/después sin secretos, IP, fecha; solo se agrega, nunca se edita |
 | Catálogo SAT | Fiscal | Nombre, clave, descripción, vigencia desde/hasta |
-| Cliente | Comercial | Nombre, correo, teléfono; datos fiscales opcionales: RFC, nombre fiscal, régimen, CP, uso de CFDI |
+| Cliente | Comercial | Nombre, correo, teléfono; datos fiscales opcionales: RFC, nombre fiscal, régimen, uso de CFDI, domicilio fiscal (calle, números, colonia, CP, municipio, estado) |
+| Dirección de cliente | Comercial | Cliente, nombre, dirección (como la fiscal), referencias, quién recibe y su teléfono, para entregas o servicios, activa; el cliente apunta a su predeterminada |
 | Producto / Servicio | Comercial | Clave SAT, clave de unidad, precio, objeto de impuesto, impuestos por defecto |
 | Cotización + Partida | Comercial | Folio, cliente, fecha, totales; cantidad, precio e impuestos por partida |
 | CFDI + Concepto + Impuesto | Facturación | Tipo, serie/folio, UUID, estatus SAT, forma y método de pago, XML, PDF, cotización de origen |

@@ -25,6 +25,7 @@ sucursales) y siete días hábiles, que salen del colchón antes del S3.
 | HU-FAC-02 (base) Folios sin huecos | RF-NUC-09 | Debe |
 | HU-COM-02 Catálogo con claves SAT | RF-FIS-01, RF-COM-03 | Debe |
 | HU-COM-01 Clientes con datos fiscales | RF-COM-01, RF-COM-02 | Debe |
+| HU-COM-04 Direcciones de entrega o servicio | RF-COM-07 | Debe |
 
 Requisitos no funcionales que el S2 debe cumplir: RNF-SEG-02 (RLS y aislamiento), RNF-SEG-03 (CSD y e.firma cifrados,
 nunca al navegador ni a registros), RNF-MAN-01 (almacenamiento y llaves detrás de interfaces, reglas de dependencia en CI), RNF-MAN-03 (un módulo nuevo no
@@ -390,6 +391,30 @@ muchas cotizan a prospectos o venden a quien no pide factura. Se hizo antes de q
 - **La búsqueda** incluye el nombre, el RFC y el nombre fiscal.
 - **Queda para después**, cada uno con su requisito: varios contactos y direcciones por cliente, crédito y condiciones de venta,
   clientes extranjeros y campos propios de cada empresa.
+
+Ajuste del 22 de diciembre de 2026 (`feat/comercial-direcciones-de-cliente`, RF-COM-01 y RF-COM-07, HU-COM-04): los datos
+fiscales piden el domicilio fiscal completo, y la dirección donde se entrega o se presta un servicio no siempre es esa. Se hizo
+antes de que las cotizaciones (S4) y Pedidos (después de la V2) usaran direcciones.
+
+- **Domicilio fiscal completo** dentro de `DatosFiscales`: calle, número exterior (S/N si no tiene), número interior opcional,
+  colonia, código postal y municipio o alcaldía. El estado no se captura: es la descripción del código postal en `c_CodigoPostal`.
+  Va completo o no va, y una restricción de la tabla lo garantiza. Del público en general (`XAXX010101000`) basta el código postal.
+- **Los clientes que ya existían conservan solo su código postal** hasta que se editen; la lista los marca con «Falta el domicilio
+  fiscal». Quien facture en el S3 decide si lo exige.
+- **`Direccion`** es un objeto de valor de `Zurqen.Compartido` (con `DireccionCapturada` y sus reglas), para que la usen otros
+  módulos. País no se guarda todavía: los clientes extranjeros siguen fuera de la V1.
+- **Direcciones de entrega o servicio** en `comercial.direcciones_de_cliente`, de 0 a n por cliente: nombre para reconocerla,
+  dirección, referencias, quién recibe y su teléfono, y si es para entregas, servicios o ambos (al menos uno). La primera queda
+  como predeterminada (`clientes.direccion_predeterminada_id`, sin llave foránea para no formar un ciclo); al dar de baja la
+  predeterminada pasa a serlo la activa más antigua. Se dan de baja, nunca se borran (`zurqen_app` no tiene `DELETE`).
+- **Rutas** bajo `/clientes/{id}/direcciones`: listar (`VerClientes` o `AdministrarClientes`), agregar, editar, `predeterminar`
+  y `desactivar` (`AdministrarClientes`). Bitácora: `direccion_de_cliente.creada`, `.editada`, `.predeterminada` y
+  `.desactivada`. Los errores de la dirección llegan como `direccion.<campo>` (y los del domicilio, `domicilio.<campo>`).
+- **`IConsultaClientes.ListarDireccionesAsync`** regresa las activas, la predeterminada primero. Quien las use en un documento
+  (cotización, pedido) guarda el id **y una copia** de la dirección: cambiarla o darla de baja no altera lo ya emitido.
+- **Pantalla**: el domicilio fiscal va en la sección de datos fiscales, con el estado a la vista; el botón «Direcciones» de cada
+  cliente abre sus direcciones, con «Usar el domicilio fiscal» para copiarlo al agregar una.
+- RLS con `FORCE`, permisos a `zurqen_app` y prueba de aislamiento de la tabla nueva.
 
 ### PR 8 · `feat/comercial-productos` — RF-COM-03
 

@@ -86,6 +86,7 @@ Cada historia tiene un ID que el SRS usa para rastrear sus requisitos. El sprint
 | HU-COM-01 | Como ventas quiero registrar clientes y prospectos, con sus datos fiscales cuando los tenga, para cotizarles desde el primer contacto y facturarles sin errores | V1 | S2 |
 | HU-COM-02 | Como ventas quiero un catálogo de productos y servicios con claves SAT para no recapturarlos al cotizar y facturar | V1 | S2 |
 | HU-COM-03 | Como ventas quiero generar una cotización en PDF con el logo de la empresa para entregarla al cliente | V1 | S4 |
+| HU-COM-04 | Como ventas quiero guardar las direcciones donde se le entrega o se le da servicio a cada cliente, aparte de su domicilio fiscal, para no recapturarlas al cotizar y, después, al levantar pedidos | V1 | S2 |
 | HU-FAC-01 | Como administración quiero convertir una cotización en factura para no recapturar | V1 | S4 |
 | HU-FAC-02 | Como administración quiero emitir facturas de contado (PUE) y a crédito (PPD) para dejar de usar el portal del SAT | V1 | S3 |
 | HU-FAC-03 | Como administración quiero registrar los cobros de facturas a crédito y emitir su complemento de pago | V1 | S4 |
