@@ -5,7 +5,7 @@ using Zurqen.Compartido.Dominio;
 namespace Zurqen.Comercial.Aplicacion.Clientes;
 
 /// <summary>Clientes activos de la empresa activa, en orden de alta (RF-COM-01).</summary>
-/// <param name="Buscar">Palabras que deben aparecer en el RFC o en el nombre fiscal, sin importar acentos.</param>
+/// <param name="Buscar">Palabras que deben aparecer en el nombre, el RFC o el nombre fiscal, sin importar acentos.</param>
 public sealed record ListarClientes(string? Buscar, string? Cursor, int? Limite);
 
 public sealed class ListarClientesManejador(IClientesRepositorio clientes)
@@ -35,6 +35,12 @@ public sealed class ConsultaClientes(IClientesRepositorio clientes) : IConsultaC
     public async Task<ClienteDeEmpresa?> ObtenerAsync(Guid id, CancellationToken ct) =>
         await clientes.ObtenerAsync(id, ct) is { } c
             ? new ClienteDeEmpresa(
-                c.Id, c.Rfc.Valor, c.NombreFiscal, c.RegimenFiscal, c.CodigoPostal, c.UsoCfdi, c.Correo?.Valor, c.Activo)
+                c.Id,
+                c.Nombre,
+                c.Fiscales is { } f
+                    ? new DatosFiscalesDeCliente(f.Rfc.Valor, f.NombreFiscal, f.RegimenFiscal, f.CodigoPostal, f.UsoCfdi)
+                    : null,
+                c.Correo?.Valor,
+                c.Activo)
             : null;
 }

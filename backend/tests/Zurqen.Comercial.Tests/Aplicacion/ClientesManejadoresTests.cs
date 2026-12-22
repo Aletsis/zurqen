@@ -23,7 +23,16 @@ public sealed class ClientesManejadoresTests
     private Task<Resultado<ClienteDto>> Alta(
         string rfc = "ABC010101AB1", string regimen = "601", string cp = "64000", IUnidadDeTrabajo? otra = null) =>
         new CrearClienteManejador(clientes, catalogos, bitacora, otra ?? unidad, reloj).ManejarAsync(
-            new CrearCliente(rfc, "ACEROS DEL NORTE", regimen, cp, "G03", "pagos@aceros.mx", "81 1234 5678"), default);
+            new CrearCliente(
+                "Aceros",
+                new DatosFiscalesCapturados(rfc, "ACEROS DEL NORTE", regimen, cp, "G03"),
+                "pagos@aceros.mx",
+                "81 1234 5678"),
+            default);
+
+    private Task<Resultado<ClienteDto>> AltaSinDatosFiscales(string? nombre = "Prospecto", IUnidadDeTrabajo? otra = null) =>
+        new CrearClienteManejador(clientes, catalogos, bitacora, otra ?? unidad, reloj).ManejarAsync(
+            new CrearCliente(nombre, null, null, null), default);
 
     private Task<Resultado<ClienteDto>> Editar(
         Guid id,
@@ -32,7 +41,16 @@ public sealed class ClientesManejadoresTests
         string cp = "64000",
         IUnidadDeTrabajo? otra = null) =>
         new EditarClienteManejador(clientes, catalogos, bitacora, otra ?? unidad, reloj).ManejarAsync(
-            new EditarCliente(id, new CambiosDeCliente(rfc, nombre, "601", cp, "G03", null, null)), default);
+            new EditarCliente(id, new CambiosDeCliente(
+                "Aceros", new DatosFiscalesCapturados(rfc, nombre, "601", cp, "G03"), null, null)),
+            default);
+
+    private Task<Resultado<ClienteDto>> EditarSinDatosFiscales(Guid id, IUnidadDeTrabajo? otra = null) =>
+        new EditarClienteManejador(clientes, catalogos, bitacora, otra ?? unidad, reloj).ManejarAsync(
+            new EditarCliente(id, new CambiosDeCliente("Aceros", null, null, null)), default);
+
+    private static DatosFiscalesDeClienteDto Fiscales(string nombre = "ACEROS DEL NORTE") =>
+        new("ABC010101AB1", nombre, "601", "64000", "G03");
 
     private Task<Resultado<SinContenido>> Baja(Guid id, IUnidadDeTrabajo? otra = null) =>
         new DesactivarClienteManejador(clientes, bitacora, otra ?? unidad).ManejarAsync(new DesactivarCliente(id), default);
@@ -48,7 +66,7 @@ public sealed class ClientesManejadoresTests
     }
 
     private static ClienteEnBitacora EnBitacora(string nombre = "ACEROS DEL NORTE", bool activo = true) =>
-        new("ABC010101AB1", nombre, "601", "64000", "G03", null, null, activo);
+        new("Aceros", Fiscales(nombre), null, null, activo);
 
     private void NadaSeGuardo()
     {
@@ -63,9 +81,7 @@ public sealed class ClientesManejadoresTests
 
         var guardado = Assert.Single(clientes.Guardados);
         Assert.Equal(
-            new ClienteDto(
-                guardado.Id, "ABC010101AB1", "ACEROS DEL NORTE", "601", "64000", "G03", "pagos@aceros.mx", "8112345678"),
-            dto);
+            new ClienteDto(guardado.Id, "Aceros", Fiscales(), "pagos@aceros.mx", "8112345678"), dto);
         Assert.Equal(1, unidad.Guardados);
         Assert.Equal([new DateOnly(2026, 12, 31)], catalogos.Fechas.Distinct());
         Assert.Equal(
@@ -74,9 +90,48 @@ public sealed class ClientesManejadoresTests
                 "cliente",
                 guardado.Id,
                 null,
-                new ClienteEnBitacora(
-                    "ABC010101AB1", "ACEROS DEL NORTE", "601", "64000", "G03", "pagos@aceros.mx", "8112345678", true)),
+                new ClienteEnBitacora("Aceros", Fiscales(), "pagos@aceros.mx", "8112345678", true)),
             Assert.Single(bitacora.Registros));
+    }
+
+    [Fact]
+    public async Task RF_COM_01_un_cliente_sin_datos_fiscales_se_da_de_alta_sin_consultar_los_catalogos()
+    {
+        Guardado();
+
+        var dto = (await AltaSinDatosFiscales()).Valor;
+        Assert.True((await AltaSinDatosFiscales()).EsExito);
+
+        Assert.Equal(new ClienteDto(clientes.Guardados[1].Id, "Prospecto", null, null, null), dto);
+        Assert.Equal(new ClienteEnBitacora("Prospecto", null, null, null, true), bitacora.Registros[0].Despues);
+        Assert.Equal(3, clientes.Guardados.Count);
+        Assert.Empty(catalogos.Fechas);
+    }
+
+    [Fact]
+    public async Task RF_COM_01_los_datos_fiscales_se_quitan_y_se_agregan_al_editar()
+    {
+        var cliente = Guardado();
+
+        Assert.Null((await EditarSinDatosFiscales(cliente.Id)).Valor.DatosFiscales);
+        Assert.Equal(
+            new RegistroPedido(
+                "cliente.editado", "cliente", cliente.Id, EnBitacora(), EnBitacora() with { DatosFiscales = null }),
+            Assert.Single(bitacora.Registros));
+        Assert.True((await Alta()).EsExito);
+
+        Assert.Equal(
+            new ErrorDeConflicto("Ya hay un cliente con el RFC ABC010101AB1."), (await Editar(cliente.Id)).Error);
+        Assert.Equal("XYZ010101AB1", (await Editar(cliente.Id, "XYZ010101AB1")).Valor.DatosFiscales!.Rfc);
+    }
+
+    [Fact]
+    public async Task Sin_rfc_un_conflicto_al_guardar_se_propaga_tal_cual()
+    {
+        var conflicto = new ErrorDeConflicto("El registro ya existe.");
+
+        Assert.Equal(conflicto, (await AltaSinDatosFiscales(otra: QueFalla(conflicto))).Error);
+        Assert.Equal(conflicto, (await EditarSinDatosFiscales(Guardado().Id, QueFalla(conflicto))).Error);
     }
 
     [Fact]
@@ -143,7 +198,7 @@ public sealed class ClientesManejadoresTests
         var dto = (await Editar(cliente.Id, nombre: "ACEROS DEL SUR")).Valor;
 
         Assert.Equal(
-            new ClienteDto(cliente.Id, "ABC010101AB1", "ACEROS DEL SUR", "601", "64000", "G03", null, null), dto);
+            new ClienteDto(cliente.Id, "Aceros", Fiscales("ACEROS DEL SUR"), null, null), dto);
         Assert.Equal(1, unidad.Guardados);
         Assert.Equal(
             new RegistroPedido("cliente.editado", "cliente", cliente.Id, EnBitacora(), EnBitacora("ACEROS DEL SUR")),
@@ -155,7 +210,7 @@ public sealed class ClientesManejadoresTests
     {
         var cliente = Guardado();
 
-        Assert.Equal("ACEROS DEL NORTE", (await Editar(cliente.Id)).Valor.NombreFiscal);
+        Assert.Equal(Fiscales(), (await Editar(cliente.Id)).Valor.DatosFiscales);
         NadaSeGuardo();
     }
 
@@ -233,14 +288,21 @@ public sealed class ClientesManejadoresTests
         var consulta = new ConsultaClientes(clientes);
         var cliente = Crear.Cliente(correo: "pagos@aceros.mx");
         clientes.Agregar(cliente);
-        var sinCorreo = Guardado("XYZ010101AB1");
+        var prospecto = Crear.SinDatosFiscales("Prospecto");
+        clientes.Agregar(prospecto);
         cliente.Desactivar();
 
         Assert.Equal(
             new ClienteDeEmpresa(
-                cliente.Id, "ABC010101AB1", "ACEROS DEL NORTE", "601", "64000", "G03", "pagos@aceros.mx", false),
+                cliente.Id,
+                "Aceros",
+                new DatosFiscalesDeCliente("ABC010101AB1", "ACEROS DEL NORTE", "601", "64000", "G03"),
+                "pagos@aceros.mx",
+                false),
             await consulta.ObtenerAsync(cliente.Id, default));
-        Assert.Equal((null, true), await consulta.ObtenerAsync(sinCorreo.Id, default) is { } c ? (c.Correo, c.Activo) : default);
+        Assert.Equal(
+            new ClienteDeEmpresa(prospecto.Id, "Prospecto", null, null, true),
+            await consulta.ObtenerAsync(prospecto.Id, default));
         Assert.Null(await consulta.ObtenerAsync(Guid.NewGuid(), default));
     }
 }

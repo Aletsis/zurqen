@@ -376,6 +376,21 @@ Decisiones al implementarlo:
 - **Bitácora**: `cliente.creado`, `cliente.editado` y `cliente.desactivado`. Guardar sin cambios no deja movimiento.
 - **Pantalla**: `TablaConCursor` (listado con "Cargar más") y `PaginaConSecciones` (inicio de un módulo) son compartidas.
 
+Ajuste del 19 de diciembre de 2026 (`feat/comercial-clientes-sin-datos-fiscales`): ZURQEN es para empresas de cualquier ramo, y
+muchas cotizan a prospectos o venden a quien no pide factura. Se hizo antes de que Facturación y las cotizaciones usaran
+`IConsultaClientes`.
+
+- **Solo el nombre es obligatorio**, y es como lo conoce la empresa: puede ser el comercial. Los clientes que ya existían
+  tomaron su nombre fiscal. El nombre puede repetirse.
+- **Los datos fiscales van todos o ninguno** (`datosFiscales`, o null): así basta con que existan para saber que están completos,
+  y una restricción de la tabla lo garantiza. Se validan igual que antes, y se pueden agregar o quitar al editar.
+- **Quien facture (S3) revisa que el cliente tenga `DatosFiscales`**, además de que esté activo, y vuelve a validar sus claves.
+- **El RFC sigue sin repetirse** entre los clientes activos, y puede haber varios sin RFC.
+- **CN01 (nómina) y CP01 (pagos) ya no se admiten** como uso por defecto: ninguna factura a un cliente los lleva.
+- **La búsqueda** incluye el nombre, el RFC y el nombre fiscal.
+- **Queda para después**, cada uno con su requisito: varios contactos y direcciones por cliente, crédito y condiciones de venta,
+  clientes extranjeros y campos propios de cada empresa.
+
 ### PR 8 · `feat/comercial-productos` — RF-COM-03
 
 - `Producto`: descripción, número de identificación opcional, clave de producto o servicio y clave de unidad vigentes,
@@ -407,7 +422,7 @@ Decisiones al implementarlo:
 5. Sube la e.firma de prueba.
 6. Agrega una segunda sucursal con otro código postal de expedición.
 7. Crea las series de factura, pago y cotización de cada sucursal; se muestra la prueba de concurrencia de folios en CI.
-8. Ventas da de alta un cliente; el mismo RFC otra vez se rechaza.
+8. Ventas da de alta un prospecto solo con su nombre y después agrega sus datos fiscales; el mismo RFC en otro cliente se rechaza.
 9. Da de alta un producto buscando su clave SAT y su unidad.
 10. Un usuario de Ventas no puede ver ni cambiar el CSD.
 

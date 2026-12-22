@@ -103,6 +103,10 @@ h1 {
   font-weight: 400;
 }
 
+.etiqueta.suelta {
+  margin-left: 0;
+}
+
 .content {
   padding: 1.5rem 2rem;
   max-width: 1200px;
@@ -737,6 +741,11 @@ main > .error {
   min-width: 12rem;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.tabla tbody th .ayuda {
+  display: block;
+  font-weight: 400;
 }
 
 .tabla .acciones {

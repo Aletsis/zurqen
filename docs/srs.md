@@ -112,12 +112,12 @@ La cotización es simple a petición del negocio: sin envío por correo, autoriz
 
 | ID | Requisito | Prioridad | Origen | Sprint |
 | --- | --- | --- | --- | --- |
-| RF-COM-01 | Registrar clientes con RFC, nombre fiscal, régimen fiscal, código postal y uso de CFDI por defecto, validando el formato del RFC | Debe | HU-COM-01 | S2 |
-| RF-COM-02 | Impedir dos clientes con el mismo RFC en la empresa | Debe | HU-COM-01 | S2 |
+| RF-COM-01 | Registrar clientes con su nombre y, opcionales, correo y teléfono. Sus datos fiscales (RFC, nombre fiscal, régimen fiscal, código postal y uso de CFDI por defecto) se capturan completos o se dejan para después; sin ellos se les puede cotizar, pero no facturar a su nombre. Se validan el formato del RFC y las claves contra los catálogos del SAT | Debe | HU-COM-01 | S2 |
+| RF-COM-02 | Impedir dos clientes activos con el mismo RFC en la empresa; puede haber varios sin RFC | Debe | HU-COM-01 | S2 |
 | RF-COM-03 | Registrar productos y servicios con descripción, clave SAT de producto o servicio, clave de unidad, precio en pesos e impuestos por defecto | Debe | HU-COM-02 | S2 |
 | RF-COM-04 | Armar una cotización para un cliente con partidas del catálogo (cantidad, precio, impuestos) y totales calculados con el mismo motor que la factura | Debe | HU-COM-03 | S4 |
 | RF-COM-05 | Generar el PDF de la cotización con logotipo y datos de la empresa, listo para descargar | Debe | HU-COM-03 | S4 |
-| RF-COM-06 | Convertir una cotización en factura copiando cliente, partidas e impuestos, y guardar la referencia a la cotización | Debe | HU-FAC-01 | S4 |
+| RF-COM-06 | Convertir una cotización en factura copiando cliente, partidas e impuestos, y guardar la referencia a la cotización; si al cliente le faltan sus datos fiscales, los pide antes | Debe | HU-FAC-01 | S4 |
 
 ### 3.4 Facturación CFDI 4.0
 

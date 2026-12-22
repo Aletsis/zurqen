@@ -689,13 +689,13 @@ export interface paths {
         };
         /**
          * Clientes activos de la empresa activa, en orden de alta.
-         * @description buscar: palabras del RFC o del nombre fiscal, sin importar acentos ni mayúsculas.
+         * @description buscar: palabras del nombre, del RFC o del nombre fiscal, sin importar acentos ni mayúsculas.
          */
         get: operations["ListarClientes"];
         put?: never;
         /**
          * Da de alta un cliente en la empresa activa.
-         * @description El régimen, el código postal y el uso de CFDI deben estar vigentes en los catálogos del SAT, y el régimen y el uso, aplicar al tipo de persona del RFC (400). El RFC no se repite entre los clientes activos (409). Queda en la bitácora.
+         * @description Solo el nombre es obligatorio. datosFiscales va completo o no va; sin él no se le puede facturar a su nombre. El régimen, el código postal y el uso de CFDI deben estar vigentes en los catálogos del SAT, y el régimen y el uso, aplicar al tipo de persona del RFC; CN01 y CP01 no se admiten (400). El RFC no se repite entre los clientes activos (409). Queda en la bitácora.
          */
         post: operations["CrearCliente"];
         delete?: never;
@@ -714,7 +714,7 @@ export interface paths {
         get?: never;
         /**
          * Cambia los datos de un cliente activo.
-         * @description Con las mismas reglas del alta. Si cambia, queda en la bitácora con antes y después.
+         * @description Con las mismas reglas del alta; sin datosFiscales, se quitan los que tenía. Si cambia, queda en la bitácora con antes y después.
          */
         put: operations["EditarCliente"];
         post?: never;
@@ -775,11 +775,8 @@ export interface components {
             funciones: null | components["schemas"]["PermisosDeFuncion"][];
         };
         CambiosDeCliente: {
-            rfc: null | string;
-            nombreFiscal: null | string;
-            regimenFiscal: null | string;
-            codigoPostal: null | string;
-            usoCfdi: null | string;
+            nombre: null | string;
+            datosFiscales: null | components["schemas"]["DatosFiscalesCapturados"];
             correo: null | string;
             telefono: null | string;
         };
@@ -822,11 +819,8 @@ export interface components {
         ClienteDto: {
             /** Format: uuid */
             id: string;
-            rfc: string;
-            nombreFiscal: string;
-            regimenFiscal: string;
-            codigoPostal: string;
-            usoCfdi: string;
+            nombre: string;
+            datosFiscales: null | components["schemas"]["DatosFiscalesDeClienteDto"];
             correo: null | string;
             telefono: null | string;
         };
@@ -837,11 +831,8 @@ export interface components {
             contrasenaTemporal: string;
         };
         CrearCliente: {
-            rfc: null | string;
-            nombreFiscal: null | string;
-            regimenFiscal: null | string;
-            codigoPostal: null | string;
-            usoCfdi: null | string;
+            nombre: null | string;
+            datosFiscales: null | components["schemas"]["DatosFiscalesCapturados"];
             correo: null | string;
             telefono: null | string;
         };
@@ -870,6 +861,20 @@ export interface components {
             apellidoMaterno: null | string;
             numeroDeEmpleado: null | string;
             funciones: null | string[];
+        };
+        DatosFiscalesCapturados: {
+            rfc: null | string;
+            nombreFiscal: null | string;
+            regimenFiscal: null | string;
+            codigoPostal: null | string;
+            usoCfdi: null | string;
+        };
+        DatosFiscalesDeClienteDto: {
+            rfc: string;
+            nombreFiscal: string;
+            regimenFiscal: string;
+            codigoPostal: string;
+            usoCfdi: string;
         };
         EmpresaDeSesionDto: {
             /** Format: uuid */

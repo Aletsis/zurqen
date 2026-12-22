@@ -52,7 +52,7 @@ public sealed class AislamientoDeClientesTests
         await using var db = Contexto(empresaId);
         var leidos = await new ClientesRepositorioEf(db).ListarActivosAsync(
             TextoDeBusqueda.Palabras(buscar), SolicitudDePagina.Crear(cursor, limite).Valor, default);
-        return [.. leidos.Select(c => c.Rfc.Valor)];
+        return [.. leidos.Select(c => c.Rfc?.Valor ?? c.Nombre)];
     }
 
     [Fact]
@@ -110,8 +110,8 @@ public sealed class AislamientoDeClientesTests
         await using (var db = Contexto(empresaA))
         {
             var repositorio = new ClientesRepositorioEf(db);
-            Assert.True(await repositorio.ExisteRfcActivoAsync(primero.Rfc, null, default));
-            Assert.False(await repositorio.ExisteRfcActivoAsync(primero.Rfc, primero.Id, default));
+            Assert.True(await repositorio.ExisteRfcActivoAsync(primero.Rfc!, null, default));
+            Assert.False(await repositorio.ExisteRfcActivoAsync(primero.Rfc!, primero.Id, default));
             Assert.False(await repositorio.ExisteRfcActivoAsync(Rfc.Crear("XYZ010101AB1").Valor, null, default));
         }
 
@@ -122,7 +122,7 @@ public sealed class AislamientoDeClientesTests
             var repositorio = new ClientesRepositorioEf(db);
             (await repositorio.ObtenerActivoParaCambiarAsync(primero.Id, default))!.Desactivar();
             Assert.True((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default)).EsExito);
-            Assert.False(await repositorio.ExisteRfcActivoAsync(primero.Rfc, null, default));
+            Assert.False(await repositorio.ExisteRfcActivoAsync(primero.Rfc!, null, default));
             Assert.Null(await repositorio.ObtenerActivoParaCambiarAsync(primero.Id, default));
             Assert.False((await repositorio.ObtenerAsync(primero.Id, default))!.Activo);
         }
@@ -135,16 +135,40 @@ public sealed class AislamientoDeClientesTests
     [Fact]
     public async Task Todos_los_datos_se_guardan()
     {
-        var cliente = Crear.Cliente("ABCD010101AB1", "José Ñandú", "jose@correo.mx", "8112345678");
+        var cliente = Crear.Cliente("ABCD010101AB1", "José Ñandú", "jose@correo.mx", "8112345678", "Pepe");
         await Guardar(empresaA, cliente);
 
         await using var db = Contexto(empresaA);
         var leido = (await new ClientesRepositorioEf(db).ObtenerAsync(cliente.Id, default))!;
 
         Assert.Equal(
-            ("ABCD010101AB1", "José Ñandú", "612", "64000", "G03", "jose@correo.mx", "8112345678", true),
-            (leido.Rfc.Valor, leido.NombreFiscal, leido.RegimenFiscal, leido.CodigoPostal, leido.UsoCfdi,
+            ("Pepe", "ABCD010101AB1", "José Ñandú", "612", "64000", "G03", "jose@correo.mx", "8112345678", true),
+            (leido.Nombre, leido.Rfc!.Valor, leido.NombreFiscal, leido.RegimenFiscal, leido.CodigoPostal, leido.UsoCfdi,
                 leido.Correo!.Valor, leido.Telefono, leido.Activo));
+    }
+
+    [Fact]
+    public async Task RF_COM_01_puede_haber_varios_clientes_sin_datos_fiscales()
+    {
+        var uno = Crear.SinDatosFiscales("Prospecto Uno");
+        Assert.True((await Guardar(empresaA, uno, Crear.SinDatosFiscales("Prospecto Dos"))).EsExito);
+
+        Assert.Equal(["Prospecto Dos", "Prospecto Uno"], (await Rfcs(empresaA, "prospecto")).Order());
+        await using var db = Contexto(empresaA);
+        Assert.Null((await new ClientesRepositorioEf(db).ObtenerAsync(uno.Id, default))!.Fiscales);
+    }
+
+    [Fact]
+    public async Task RF_COM_01_la_base_no_admite_datos_fiscales_a_medias()
+    {
+        var cliente = Crear.Cliente();
+        await Guardar(empresaA, cliente);
+
+        await using var db = Contexto(empresaA);
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Clientes.Where(c => c.Id == cliente.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.CodigoPostal, (string?)null)));
+
+        Assert.Equal("ck_clientes_datos_fiscales_completos", ex.ConstraintName);
     }
 
     [Fact]
@@ -170,7 +194,7 @@ public sealed class AislamientoDeClientesTests
         var (uno, dos) = (Crear.Cliente("XYZ010101AB1"), Crear.Cliente("ABC010101AB1"));
         await Guardar(empresaA, uno);
         await Guardar(empresaA, dos);
-        var orden = new[] { uno, dos }.OrderBy(c => c.Id).Select(c => c.Rfc.Valor).ToList();
+        var orden = new[] { uno, dos }.OrderBy(c => c.Id).Select(c => c.Rfc!.Valor).ToList();
 
         Assert.Equal(orden, await Rfcs(empresaA));
         Assert.Equal(

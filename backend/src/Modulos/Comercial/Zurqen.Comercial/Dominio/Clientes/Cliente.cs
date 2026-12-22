@@ -3,31 +3,40 @@ using Zurqen.Compartido.Dominio;
 namespace Zurqen.Comercial.Dominio.Clientes;
 
 /// <summary>
-/// A quien la empresa cotiza y factura (RF-COM-01). Entre los clientes activos, el RFC no se repite (RF-COM-02). La baja
-/// es lógica: los documentos ya emitidos lo siguen mostrando, y su RFC puede volver a darse de alta.
+/// A quien la empresa cotiza, vende y factura (RF-COM-01). Sus datos fiscales son opcionales, todos o ninguno: sin ellos no
+/// se le puede facturar a su nombre. Entre los clientes activos, el RFC no se repite (RF-COM-02). La baja es lógica: los
+/// documentos ya emitidos lo siguen mostrando, y su RFC puede volver a darse de alta.
 /// </summary>
 public sealed class Cliente : EntidadDeEmpresa
 {
     /// <summary>Para EF Core.</summary>
     private Cliente()
     {
-        Rfc = null!;
-        NombreFiscal = RegimenFiscal = CodigoPostal = UsoCfdi = Busqueda = string.Empty;
+        Nombre = Busqueda = string.Empty;
     }
 
-    /// <summary>El RFC dice si es persona moral o física.</summary>
-    public Rfc Rfc { get; private set; }
+    /// <summary>Como lo conoce la empresa.</summary>
+    public string Nombre { get; private set; }
 
-    /// <summary>Exactamente como en la constancia: el CFDI 4.0 lo compara con el del SAT.</summary>
-    public string NombreFiscal { get; private set; }
+    /// <summary>Las columnas de <see cref="Fiscales"/>: todas tienen valor o ninguna lo tiene.</summary>
+    public Rfc? Rfc { get; private set; }
 
-    public string RegimenFiscal { get; private set; }
+    /// <inheritdoc cref="Rfc"/>
+    public string? NombreFiscal { get; private set; }
 
-    /// <summary>El de su domicilio fiscal.</summary>
-    public string CodigoPostal { get; private set; }
+    /// <inheritdoc cref="Rfc"/>
+    public string? RegimenFiscal { get; private set; }
 
-    /// <summary>El que se propone al facturarle.</summary>
-    public string UsoCfdi { get; private set; }
+    /// <inheritdoc cref="Rfc"/>
+    public string? CodigoPostal { get; private set; }
+
+    /// <inheritdoc cref="Rfc"/>
+    public string? UsoCfdi { get; private set; }
+
+    /// <summary>null si no se le puede facturar a su nombre.</summary>
+    public DatosFiscales? Fiscales => Rfc is null
+        ? null
+        : DatosFiscales.Reconstituir(Rfc, NombreFiscal!, RegimenFiscal!, CodigoPostal!, UsoCfdi!);
 
     public CorreoElectronico? Correo { get; private set; }
 
@@ -36,10 +45,10 @@ public sealed class Cliente : EntidadDeEmpresa
 
     public bool Activo { get; private set; } = true;
 
-    /// <summary>El RFC y el nombre como los compara <see cref="TextoDeBusqueda"/>.</summary>
+    /// <summary>El nombre, el RFC y el nombre fiscal como los compara <see cref="TextoDeBusqueda"/>.</summary>
     public string Busqueda { get; private set; }
 
-    /// <param name="datos">Ya revisados en los catálogos (<see cref="DatosDeCliente.RevisarEnCatalogos"/>).</param>
+    /// <param name="datos">Ya revisados en los catálogos (<see cref="DatosFiscales.RevisarEnCatalogos"/>).</param>
     public static Cliente Crear(DatosDeCliente datos)
     {
         var cliente = new Cliente();
@@ -48,23 +57,23 @@ public sealed class Cliente : EntidadDeEmpresa
     }
 
     /// <summary>Regresa si cambió algo. Lo ya emitido conserva los datos con que se emitió.</summary>
-    /// <param name="datos">Ya revisados en los catálogos (<see cref="DatosDeCliente.RevisarEnCatalogos"/>).</param>
+    /// <param name="datos">Ya revisados en los catálogos (<see cref="DatosFiscales.RevisarEnCatalogos"/>).</param>
     public bool Editar(DatosDeCliente datos)
     {
-        if ((datos.Rfc, datos.NombreFiscal, datos.RegimenFiscal, datos.CodigoPostal, datos.UsoCfdi, datos.Correo, datos.Telefono)
-            == (Rfc, NombreFiscal, RegimenFiscal, CodigoPostal, UsoCfdi, Correo, Telefono))
+        if ((datos.Nombre, datos.Fiscales, datos.Correo, datos.Telefono) == (Nombre, Fiscales, Correo, Telefono))
         {
             return false;
         }
 
-        Rfc = datos.Rfc;
-        NombreFiscal = datos.NombreFiscal;
-        RegimenFiscal = datos.RegimenFiscal;
-        CodigoPostal = datos.CodigoPostal;
-        UsoCfdi = datos.UsoCfdi;
+        Nombre = datos.Nombre;
+        Rfc = datos.Fiscales?.Rfc;
+        NombreFiscal = datos.Fiscales?.NombreFiscal;
+        RegimenFiscal = datos.Fiscales?.RegimenFiscal;
+        CodigoPostal = datos.Fiscales?.CodigoPostal;
+        UsoCfdi = datos.Fiscales?.UsoCfdi;
         Correo = datos.Correo;
         Telefono = datos.Telefono;
-        Busqueda = TextoDeBusqueda.Normalizar($"{Rfc.Valor} {NombreFiscal}");
+        Busqueda = TextoDeBusqueda.Normalizar($"{Nombre} {Rfc?.Valor} {NombreFiscal}");
         return true;
     }
 
