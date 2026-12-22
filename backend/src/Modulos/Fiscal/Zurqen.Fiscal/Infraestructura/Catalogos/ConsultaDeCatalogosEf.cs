@@ -18,13 +18,7 @@ public sealed class ConsultaDeCatalogosEf(FiscalDbContext db) : IConsultaDeCatal
         SolicitudDePagina pagina,
         CancellationToken ct)
     {
-        var consulta = db.Claves.AsNoTracking().Where(c => c.Catalogo == catalogo);
-        foreach (var palabra in palabras)
-        {
-            var patron = $"%{Escapar(palabra)}%";
-            consulta = consulta.Where(c => EF.Functions.Like(c.Busqueda, patron, @"\"));
-        }
-
+        var consulta = db.Claves.AsNoTracking().Where(c => c.Catalogo == catalogo).ConPalabras(palabras);
         if (vigentesAl is { } fecha)
         {
             consulta = Vigentes(consulta, fecha);
@@ -41,11 +35,4 @@ public sealed class ConsultaDeCatalogosEf(FiscalDbContext db) : IConsultaDeCatal
 
     private static IQueryable<ClaveDeCatalogo> Vigentes(IQueryable<ClaveDeCatalogo> consulta, DateOnly fecha) =>
         consulta.Where(c => c.VigenteDesde <= fecha && (c.VigenteHasta == null || c.VigenteHasta >= fecha));
-
-    /// <summary>
-    /// Lo que se busca es texto literal: % no es comodín. El _ no hace falta escaparlo: la búsqueda normalizada lo
-    /// convierte en espacio (<see cref="TextoDeBusqueda"/>).
-    /// </summary>
-    private static string Escapar(string palabra) =>
-        palabra.Replace(@"\", @"\\").Replace("%", @"\%");
 }
