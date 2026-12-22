@@ -117,6 +117,10 @@ describe('bitácora (RF-NUC-05)', () => {
     ['serie.predeterminada-elegida', 'Serie predeterminada cambiada'],
     ['modulo.activado', 'Módulo activado'],
     ['modulo.desactivado', 'Módulo desactivado'],
+    ['direccion_de_cliente.creada', 'Dirección de cliente agregada'],
+    ['direccion_de_cliente.editada', 'Dirección de cliente cambiada'],
+    ['direccion_de_cliente.predeterminada', 'Dirección predeterminada de cliente cambiada'],
+    ['direccion_de_cliente.desactivada', 'Dirección de cliente dada de baja'],
   ])('nombra la acción %s como "%s"', (accion, nombre) => {
     expect(nombreDeAccion(accion)).toBe(nombre)
   })
