@@ -265,6 +265,30 @@ h1 {
   font-weight: 400;
 }
 
+/* Lo que sugiere un campo con búsqueda (BuscadorDeCatalogo). En el flujo de la página: un diálogo recortaría un menú. */
+.sugerencias {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem;
+  max-height: 14rem;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 400;
+}
+
+.sugerencias li {
+  padding: 0.4rem 0.5rem;
+  border-radius: calc(var(--radius) / 2);
+  cursor: pointer;
+}
+
+.sugerencias li[aria-selected='true'],
+.sugerencias li:hover {
+  background: var(--accent-bg);
+}
+
 .ayuda {
   color: var(--text-muted);
 }
