@@ -121,6 +121,11 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Productos y servicios: también se dan de baja, nunca se borran. Se leen por `IConsultaProductos` (`Zurqen.Comercial.Contratos`),
   por lote de ids y con los dados de baja: revisa `Activo`. Solo objetos de impuesto 01 a 04, y el IVA solo con 02; las retenciones
   están en el contrato, pero todavía no se capturan.
+- Crecimiento ya decidido (variantes, punto de venta, almacenes; `docs/arquitectura-y-sprints.md#crecimiento-del-catálogo-las-ventas-y-los-almacenes`):
+  - Las partidas guardan el id del producto y una copia de sus datos, y la factura guarda su documento de origen. No supongas que
+    una partida equivale a un solo producto: con variantes llevará un desglose.
+  - Solo Facturación crea CFDI; los módulos que venden le mandan sus ventas con un evento de `Zurqen.Facturacion.Contratos`.
+  - No agregues a `comercial.productos` existencias, costos, series, lotes ni suministros: serán de los artículos de Almacenes.
 - Montos que llegan como texto: `MontoEnTexto` (`Zurqen.Compartido`) los lee y los escribe. Búsquedas de un listado: la entidad
   implementa `IConBusqueda` y el repositorio usa `ConPalabras`.
 - Una clave de `ICatalogosSat` puede tener varias filas vigentes (`c_TasaOCuota`): léelas con `ListarVigentesAsync`.

@@ -102,6 +102,65 @@ sucursal: la membresía guarda sus sucursales y el modo. En "solo operar", los c
 una sucursal revisan que esté entre las de la persona; en "tampoco ver", además, las consultas de los módulos filtran por
 esas sucursales. Sigue sin ser RLS, porque la empresa es el único límite de aislamiento.
 
+## Crecimiento del catálogo, las ventas y los almacenes
+
+Decisión del 22 de diciembre de 2026. Nada de esto se construye en la V1: son las reglas que deben respetar el S3 y el S4
+para que las variantes, el punto de venta y los almacenes lleguen sin rehacer lo anterior. Los nombres de tablas y eventos
+son tentativos.
+
+**Regla general.** `comercial.productos` solo lleva lo necesario para vender y facturar. Cada módulo guarda lo suyo en sus
+tablas, por id y sin llave foránea.
+
+**Lo que se respeta desde ahora**
+
+- **Copia en el documento (S3 y S4).** Cada partida guarda el id del producto y una copia de descripción, claves, unidad,
+  precio, objeto de impuesto e impuestos. Cambiar o dar de baja el producto no altera lo ya emitido.
+- **Origen de la factura (S3).** La factura guarda de qué módulo y documento viene, o que se creó desde cero.
+- **Partida y producto no son lo mismo (S4).** Ningún contrato supone que una partida equivale siempre a un solo producto.
+
+**Variantes** (talla, color…)
+
+- Cada variante es un producto completo, con su id; un **modelo** («Playera polo») las agrupa. Un producto sin variantes no
+  tiene modelo.
+- La **partida** es lo que ve el cliente y va al CFDI: 30 playeras polo a $150. Su **desglose** dice qué variantes la forman
+  (10 CH azul, 12 M azul, 8 G negra) y es lo que sale del almacén. Sin variantes no hay desglose.
+- El desglose se captura en una cuadrícula. Se puede cotizar el modelo con las variantes por definir, pero antes de entregar
+  el desglose debe estar completo y sumar la cantidad de la partida.
+- Una partida solo agrupa variantes con el mismo precio, claves, unidad e impuestos. Si la XXL cuesta más, va en otra.
+- La factura hereda las partidas de la cotización, sin reagruparlas, para que el redondeo no cambie los totales. El desglose
+  va en la descripción del concepto.
+
+**Facturación de las ventas de otros módulos**
+
+- Solo Facturación crea CFDI, individuales o globales. Punto de venta cobra y genera tickets.
+- Al cobrar, el módulo que vende escribe en el outbox un evento definido en `Zurqen.Facturacion.Contratos`
+  (`VentaPorFacturar`) y Facturación agrega la venta a **Ventas por facturar**. El evento es de Facturación, no de quien
+  vende, para que un módulo nuevo (Pedidos, por ejemplo) no la obligue a cambiar ni a referenciarlo.
+- La factura individual se pide desde el ticket o desde Facturación, con el mismo caso de uso. Lo que nadie pidió facturar
+  entra en la factura global del periodo, por sucursal.
+- Una venta está en una sola factura vigente. El módulo que vendió se entera por `CfdiTimbrado` y `CfdiCancelado`.
+- Punto de venta depende de Comercial y de Facturación.
+
+**Almacenes y suministros**
+
+- Un suministro es lo que la empresa compra para usar y no para vender: empaques, papelería, materia prima. No va en
+  `comercial.productos`, que exige precio de venta e impuestos.
+- Almacenes tiene sus propios **artículos**: todo lo que se guarda y se cuenta. Si también se vende, el artículo se liga a su
+  producto; con variantes, uno por variante.
+- Existencias, series, lotes, costos y equivalencias (caja y pieza) son del artículo, no del producto. El costo sale de los
+  movimientos; no es un campo fijo.
+- **Entradas** por Compras, ligadas al CFDI del proveedor descargado del SAT (RF-FAC-09). **Salidas** por venta, consumo interno
+  (con su área o sucursal), merma o receta: vender un café descuenta grano, vaso y tapa.
+- Lo que no se controla en existencias queda solo como gasto.
+
+**Por resolver al diseñar cada módulo**
+
+- Con el despacho, antes de la factura global: plazos y periodicidad, y qué hacer cuando un cliente pide factura de un ticket
+  que ya está en una global.
+- Cómo descuenta Almacenes lo vendido si está activo, sin que Punto de venta lo exija: hoy todas las dependencias del
+  manifiesto son obligatorias.
+- Con existencias, qué impide cambiar la unidad de un producto o darlo de baja.
+
 ## Estructura de la solución
 
 Cada módulo es un solo proyecto .NET con carpetas por capa, más un proyecto `Contratos` pequeño que es lo único que otros módulos pueden referenciar. Para un equipo chico, cuatro proyectos por módulo serían burocracia; las capas se hacen cumplir con pruebas de arquitectura.
@@ -276,8 +335,8 @@ Cada sprint cita las historias (HU) y los requisitos (RF) que entrega. El S0 (ba
 | S1 | 15–23 dic | Acceso seguro | Reestructura a módulos, usuarios con varias funciones, segundo factor, bitácora, secretos fuera del repositorio, CI (RF-NUC-01 a 05) |
 | S2 | 28 dic–20 ene | Datos para facturar | Módulos activables, sucursales, empresa con CSD y e.firma cifrados, logotipo, series por sucursal, catálogos del SAT, clientes y productos (RF-NUC-06 a 10, RF-NUC-13 y 14, RF-FIS-01, RF-COM-01 a 03) |
 | — | 21–22 ene | Colchón | Atrasos del S1 y el S2; probar el sandbox del PAC y confirmar las retenciones con el despacho antes de escribir el timbrado |
-| S3 | 25 ene–5 feb | Primera factura timbrada | Motor de impuestos, CFDI de ingreso PUE y PPD, sellado, timbrado en el sandbox del PAC, PDF (RF-FIS-02 a 04, RF-FAC-01 a 06) |
-| S4 | 8–19 feb | Crédito y cotización | Cobros con complemento de pagos, cotización en PDF que se convierte en factura (RF-FAC-07, RF-COM-04 a 06) |
+| S3 | 25 ene–5 feb | Primera factura timbrada | Motor de impuestos, CFDI de ingreso PUE y PPD, sellado, timbrado en el sandbox del PAC, PDF (RF-FIS-02 a 04, RF-FAC-01 a 06), con [origen y copia de cada partida](#crecimiento-del-catálogo-las-ventas-y-los-almacenes) |
+| S4 | 8–19 feb | Crédito y cotización | Cobros con complemento de pagos, cotización en PDF que se convierte en factura (RF-FAC-07, RF-COM-04 a 06), con las [reglas de las partidas](#crecimiento-del-catálogo-las-ventas-y-los-almacenes) |
 | S5 | 22 feb–5 mar | Cancelación, gastos y pagos | Cancelación con motivo, descarga del SAT de facturas de proveedores, registro de impuestos pagados, alertas (RF-FAC-08 y 09, RF-IMP-06 a 08) |
 | — | 8–12 mar | Colchón | Nombre de usuario en instalaciones dedicadas (RF-NUC-12); atrasos del S3 al S5; confirmar con el despacho los ejemplos de ISR RESICO e IVA y preparar el servidor propio |
 | S6 | 15–26 mar | Estimados y salida | Estimado de ISR RESICO e IVA, calendario de obligaciones y recordatorios, publicación en el servidor propio con HTTPS y respaldos (RF-IMP-01 a 05) |
