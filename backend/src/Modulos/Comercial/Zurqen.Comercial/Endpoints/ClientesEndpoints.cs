@@ -40,7 +40,9 @@ internal static class ClientesEndpoints
             .WithSummary("Da de alta un cliente en la empresa activa.")
             .WithDescription(
                 "Solo el nombre es obligatorio. datosFiscales va completo o no va; sin él no se le puede facturar a su "
-                + "nombre. El régimen, el código postal y el uso de CFDI deben estar vigentes en los catálogos del SAT, y "
+                + "nombre. Lleva el domicilio fiscal completo (del público en general basta el código postal), y el estado "
+                + "sale del código postal. El régimen, el código postal y el uso de CFDI deben estar vigentes en los "
+                + "catálogos del SAT, y "
                 + "el régimen y el uso, aplicar al tipo de persona del RFC; CN01 y CP01 no se admiten (400). El RFC no se "
                 + "repite entre los clientes activos (409). Queda en la bitácora.")
             .Produces<ClienteDto>(StatusCodes.Status201Created)
@@ -71,6 +73,93 @@ internal static class ClientesEndpoints
             .WithName("DesactivarCliente")
             .WithSummary("Da de baja un cliente; sus datos y documentos se conservan.")
             .WithDescription("Deja de listarse y su RFC puede volver a darse de alta. Queda en la bitácora.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        MapearDirecciones(lectura, escritura);
+    }
+
+    /// <summary>RF-COM-07: los lugares de entrega o servicio de un cliente.</summary>
+    private static void MapearDirecciones(RouteGroupBuilder lectura, RouteGroupBuilder escritura)
+    {
+        lectura.MapGet("/{id:guid}/direcciones", async (
+                Guid id,
+                IManejador<ListarDireccionesDeCliente, IReadOnlyList<DireccionDeClienteDto>> manejador,
+                CancellationToken ct) =>
+            (await manejador.ManejarAsync(new ListarDireccionesDeCliente(id), ct)).AHttp(TypedResults.Ok))
+            .WithName("ListarDireccionesDeCliente")
+            .WithSummary("Direcciones activas de entrega o servicio de un cliente, la predeterminada primero.")
+            .Produces<IReadOnlyList<DireccionDeClienteDto>>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        escritura.MapPost("/{id:guid}/direcciones", async (
+                Guid id,
+                DireccionDeClienteCapturada datos,
+                IManejador<AgregarDireccionDeCliente, DireccionDeClienteDto> manejador,
+                CancellationToken ct) =>
+            (await manejador.ManejarAsync(new AgregarDireccionDeCliente(id, datos), ct))
+                .AHttp(d => TypedResults.Created((string?)null, d)))
+            .WithName("AgregarDireccionDeCliente")
+            .WithSummary("Agrega una dirección de entrega o servicio a un cliente activo.")
+            .WithDescription(
+                "La dirección va completa y el estado sale del código postal, que debe estar vigente en el catálogo del "
+                + "SAT; sus errores van en direccion.<campo>. Al menos un uso: entrega o servicio. La primera queda como "
+                + "predeterminada. Queda en la bitácora.")
+            .Produces<DireccionDeClienteDto>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        escritura.MapPut("/{id:guid}/direcciones/{direccionId:guid}", async (
+                Guid id,
+                Guid direccionId,
+                DireccionDeClienteCapturada datos,
+                IManejador<EditarDireccionDeCliente, DireccionDeClienteDto> manejador,
+                CancellationToken ct) =>
+            (await manejador.ManejarAsync(new EditarDireccionDeCliente(id, direccionId, datos), ct))
+                .AHttp(TypedResults.Ok))
+            .WithName("EditarDireccionDeCliente")
+            .WithSummary("Cambia una dirección activa de un cliente activo.")
+            .WithDescription(
+                "Con las mismas reglas del alta. Los documentos que ya la usaron conservan su copia. Si cambia, queda en la "
+                + "bitácora con antes y después.")
+            .Produces<DireccionDeClienteDto>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        escritura.MapPost("/{id:guid}/direcciones/{direccionId:guid}/predeterminar", async (
+                Guid id,
+                Guid direccionId,
+                IManejador<PredeterminarDireccionDeCliente, SinContenido> manejador,
+                CancellationToken ct) =>
+            (await manejador.ManejarAsync(new PredeterminarDireccionDeCliente(id, direccionId), ct))
+                .AHttp(_ => TypedResults.NoContent()))
+            .WithName("PredeterminarDireccionDeCliente")
+            .WithSummary("Hace predeterminada una dirección activa: la que se propone al cotizar o pedir.")
+            .WithDescription("Queda en la bitácora.")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        escritura.MapPost("/{id:guid}/direcciones/{direccionId:guid}/desactivar", async (
+                Guid id,
+                Guid direccionId,
+                IManejador<DesactivarDireccionDeCliente, SinContenido> manejador,
+                CancellationToken ct) =>
+            (await manejador.ManejarAsync(new DesactivarDireccionDeCliente(id, direccionId), ct))
+                .AHttp(_ => TypedResults.NoContent()))
+            .WithName("DesactivarDireccionDeCliente")
+            .WithSummary("Da de baja una dirección; los documentos que la usaron la conservan.")
+            .WithDescription(
+                "Si era la predeterminada, pasa a serlo la activa más antigua. Queda en la bitácora.")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)

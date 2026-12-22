@@ -20,7 +20,7 @@ public sealed class ModuloComercial : IModulo
     public ManifiestoDeModulo Manifiesto { get; } = new(
         "comercial",
         "Comercial",
-        "Clientes con sus datos fiscales, listos para cotizarles y facturarles.",
+        "Clientes con sus datos fiscales y sus direcciones de entrega o servicio, listos para cotizarles y facturarles.",
         EsBase: false,
         Dependencias: [],
         Permisos: DeclaracionesComerciales.Todas);
@@ -37,6 +37,19 @@ public sealed class ModuloComercial : IModulo
         servicios.AddScoped<IManejador<CrearCliente, ClienteDto>, CrearClienteManejador>();
         servicios.AddScoped<IManejador<EditarCliente, ClienteDto>, EditarClienteManejador>();
         servicios.AddScoped<IManejador<DesactivarCliente, SinContenido>, DesactivarClienteManejador>();
+
+        // RF-COM-07.
+        servicios.AddScoped<
+            IManejador<ListarDireccionesDeCliente, IReadOnlyList<DireccionDeClienteDto>>,
+            ListarDireccionesDeClienteManejador>();
+        servicios.AddScoped<
+            IManejador<AgregarDireccionDeCliente, DireccionDeClienteDto>, AgregarDireccionDeClienteManejador>();
+        servicios.AddScoped<
+            IManejador<EditarDireccionDeCliente, DireccionDeClienteDto>, EditarDireccionDeClienteManejador>();
+        servicios.AddScoped<
+            IManejador<PredeterminarDireccionDeCliente, SinContenido>, PredeterminarDireccionDeClienteManejador>();
+        servicios.AddScoped<
+            IManejador<DesactivarDireccionDeCliente, SinContenido>, DesactivarDireccionDeClienteManejador>();
     }
 
     public void MapearEndpoints(IEndpointRouteBuilder rutas) => rutas.MapearClientes();

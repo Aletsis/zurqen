@@ -27,7 +27,7 @@ public sealed class EditarClienteManejador(
     public async Task<Resultado<ClienteDto>> ManejarAsync(EditarCliente comando, CancellationToken ct)
     {
         var d = comando.Datos;
-        var datos = DatosDeCliente.Crear(d.Nombre, d.DatosFiscales?.Validar(), d.Correo, d.Telefono);
+        var datos = await catalogos.ValidarAsync(d.Nombre, d.DatosFiscales, d.Correo, d.Telefono, reloj, ct);
         if (datos.Error is { } invalidos)
         {
             return invalidos;

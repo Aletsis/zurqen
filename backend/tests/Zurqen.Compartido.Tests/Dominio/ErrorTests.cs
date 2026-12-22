@@ -43,4 +43,18 @@ public sealed class ErrorTests
         Assert.Null(ErrorDeValidacion.Unir(null, new ErrorDeRegla("Otra cosa.")));
         Assert.Null(ErrorDeValidacion.Unir());
     }
+
+    [Fact]
+    public void Dentro_pone_cada_campo_dentro_del_objeto()
+    {
+        var error = ErrorDeValidacion.Unir(
+            ErrorDeValidacion.EnCampo("calle", "Falta la calle."),
+            ErrorDeValidacion.EnCampo("colonia", "Falta la colonia."))!;
+
+        var dentro = error.Dentro("domicilio");
+
+        Assert.Equal(["domicilio.calle", "domicilio.colonia"], dentro.Errores.Keys);
+        Assert.Equal(["Falta la calle."], dentro.Errores["domicilio.calle"]);
+        Assert.Equal(["Falta la colonia."], dentro.Errores["domicilio.colonia"]);
+    }
 }

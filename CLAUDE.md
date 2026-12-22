@@ -114,7 +114,10 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Un módulo no tiene llaves foráneas a las tablas de otro, ni siquiera a `nucleo.empresas`.
 - Clientes: se dan de baja, nunca se borran, y su RFC queda libre. Los demás módulos los leen por `IConsultaClientes`
   (`Zurqen.Comercial.Contratos`), que también regresa a los dados de baja: revisa `Activo` antes de usarlos en algo nuevo.
-  Solo el nombre es obligatorio; `DatosFiscales` va completo o es null, y sin él no se les factura a su nombre.
+  Solo el nombre es obligatorio; `DatosFiscales` va completo o es null (con el domicilio fiscal completo, salvo el público
+  en general, que solo lleva el código postal), y sin él no se les factura a su nombre. Las direcciones de entrega o
+  servicio (`direcciones_de_cliente`, una predeterminada, se dan de baja) se leen con `ListarDireccionesAsync`; un documento
+  que use una guarda su id y una copia de cómo estaba. Las direcciones en México son `Direccion` (`Zurqen.Compartido`).
 - Listados con `SolicitudDePagina` / `Pagina<T>` (cursor opaco sobre el id).
 - Todo movimiento (RF-NUC-05): cada caso de uso que cambia datos llama `IBitacora.Registrar` (`Zurqen.Nucleo.Contratos`) antes de guardar el cambio, con
   `antes`/`despues`; las propiedades con secretos llevan `[Secreto]` y nunca van en tipos anónimos. La tabla

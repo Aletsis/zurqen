@@ -5,12 +5,15 @@ namespace Zurqen.Comercial.Dominio.Clientes;
 
 /// <summary>
 /// Lo que hace falta para facturarle a un cliente (RF-COM-01), como en su constancia de situación fiscal. Van todos o
-/// ninguno. <see cref="Crear"/> revisa la forma y <see cref="RevisarEnCatalogos"/>, que las claves existan y apliquen al
-/// tipo de persona del RFC.
+/// ninguno. <see cref="Crear"/> revisa la forma y el domicilio fiscal, y <see cref="RevisarEnCatalogos"/>, que el régimen
+/// y el uso existan y apliquen al tipo de persona del RFC.
 /// </summary>
 public sealed record DatosFiscales
 {
     public const int LongitudMaximaDeNombre = 300;
+
+    /// <summary>El objeto en que van los errores del domicilio.</summary>
+    public const string CampoDelDomicilio = "domicilio";
 
     /// <summary>Con el RFC genérico del público en general, el SAT solo acepta este régimen y este uso.</summary>
     public const string RegimenDelPublicoEnGeneral = "616";
@@ -24,13 +27,15 @@ public sealed record DatosFiscales
     /// <summary>Solo para recibos de pago: lo pone ZURQEN al emitirlos, no el cliente.</summary>
     public const string UsoDePagos = "CP01";
 
-    private DatosFiscales(Rfc rfc, string nombreFiscal, string regimenFiscal, string codigoPostal, string usoCfdi)
+    private DatosFiscales(
+        Rfc rfc, string nombreFiscal, string regimenFiscal, string codigoPostal, string usoCfdi, Direccion? domicilio)
     {
         Rfc = rfc;
         NombreFiscal = nombreFiscal;
         RegimenFiscal = regimenFiscal;
         CodigoPostal = codigoPostal;
         UsoCfdi = usoCfdi;
+        Domicilio = domicilio;
     }
 
     /// <summary>Dice si es persona moral o física.</summary>
@@ -41,20 +46,41 @@ public sealed record DatosFiscales
 
     public string RegimenFiscal { get; }
 
-    /// <summary>El de su domicilio fiscal.</summary>
+    /// <summary>El de su domicilio fiscal: el único dato del domicilio que lleva el CFDI.</summary>
     public string CodigoPostal { get; }
 
     /// <summary>El que se propone al facturarle.</summary>
     public string UsoCfdi { get; }
 
+    /// <summary>
+    /// El domicilio fiscal completo. null en el público en general, que solo lleva el código postal, y en los clientes que
+    /// se dieron de alta antes de pedirlo: al editarlos, se pide.
+    /// </summary>
+    public Direccion? Domicilio { get; }
+
+    /// <param name="domicilio">
+    /// Completo; del público en general basta el código postal. Sus errores van en "domicilio.&lt;campo&gt;".
+    /// </param>
+    /// <param name="codigoPostalEnCatalogo">El código postal del domicilio en <c>c_CodigoPostal</c>, vigente, o null.</param>
     public static Resultado<DatosFiscales> Crear(
-        string? rfc, string? nombreFiscal, string? regimenFiscal, string? codigoPostal, string? usoCfdi)
+        string? rfc,
+        string? nombreFiscal,
+        string? regimenFiscal,
+        string? usoCfdi,
+        DireccionCapturada? domicilio,
+        ClaveSat? codigoPostalEnCatalogo)
     {
         var rfcValido = Rfc.Crear(rfc);
         var nombre = nombreFiscal?.Trim() ?? string.Empty;
         var regimen = regimenFiscal?.Trim() ?? string.Empty;
-        var cp = codigoPostal?.Trim() ?? string.Empty;
         var uso = usoCfdi?.Trim().ToUpperInvariant() ?? string.Empty;
+        var capturado = domicilio ?? new DireccionCapturada(null, null, null, null, null, null);
+        var cp = capturado.CodigoPostal?.Trim() ?? string.Empty;
+        var soloCodigoPostal = rfcValido is { EsExito: true, Valor.Valor: Rfc.PublicoEnGeneral } && capturado.SoloCodigoPostal;
+        var direccion = soloCodigoPostal ? null : Direccion.Crear(capturado, codigoPostalEnCatalogo);
+        var errorDelDomicilio = soloCodigoPostal
+            ? ReglasDeCodigoPostal.RevisarForma(cp) ?? ReglasDeCodigoPostal.RevisarVigencia(cp, codigoPostalEnCatalogo)
+            : direccion!.Error as ErrorDeValidacion;
 
         var errorDelRfc = rfcValido is { EsExito: true, Valor.Valor: Rfc.Extranjero }
             ? ErrorDeValidacion.EnCampo(
@@ -69,39 +95,34 @@ public sealed record DatosFiscales
             errorDelRfc,
             errorDelNombre,
             ReglasDeRegimenFiscal.RevisarForma(regimen),
-            ReglasDeCodigoPostal.RevisarForma(cp),
-            RevisarFormaDelUso(uso)) is { } error
+            RevisarFormaDelUso(uso),
+            errorDelDomicilio?.Dentro(CampoDelDomicilio)) is { } error
             ? error
-            : new DatosFiscales(rfcValido.Valor, nombre, regimen, cp, uso);
+            : new DatosFiscales(rfcValido.Valor, nombre, regimen, cp, uso, direccion?.Valor);
     }
 
     /// <summary>Reconstruye los datos ya validados que vienen de la base de datos.</summary>
     internal static DatosFiscales Reconstituir(
-        Rfc rfc, string nombreFiscal, string regimenFiscal, string codigoPostal, string usoCfdi) =>
-        new(rfc, nombreFiscal, regimenFiscal, codigoPostal, usoCfdi);
+        Rfc rfc, string nombreFiscal, string regimenFiscal, string codigoPostal, string usoCfdi, Direccion? domicilio) =>
+        new(rfc, nombreFiscal, regimenFiscal, codigoPostal, usoCfdi, domicilio);
 
     /// <summary>
-    /// null si el régimen, el código postal y el uso están vigentes en los catálogos del SAT y el régimen y el uso aplican
-    /// al tipo de persona del RFC. Recibe lo que encontró en cada catálogo (null: no existe o no está vigente). Que el uso
-    /// admita el régimen del cliente es RF-FIS-04, de Fiscal.
+    /// null si el régimen y el uso están vigentes en los catálogos del SAT y aplican al tipo de persona del RFC. Recibe lo
+    /// que encontró en cada catálogo (null: no existe o no está vigente). El código postal ya lo revisó <see cref="Crear"/>.
+    /// Que el uso admita el régimen del cliente es RF-FIS-04, de Fiscal.
     /// </summary>
-    public ErrorDeValidacion? RevisarEnCatalogos(ClaveSat? regimen, ClaveSat? codigoPostal, ClaveSat? uso)
-    {
-        var cp = ReglasDeCodigoPostal.RevisarVigencia(CodigoPostal, codigoPostal);
-        return Rfc.Valor == Rfc.PublicoEnGeneral
+    public ErrorDeValidacion? RevisarEnCatalogos(ClaveSat? regimen, ClaveSat? uso) =>
+        Rfc.Valor == Rfc.PublicoEnGeneral
             ? ErrorDeValidacion.Unir(
                 RegimenFiscal == RegimenDelPublicoEnGeneral
                     ? null
                     : ErrorDeValidacion.EnCampo(
                         "regimenFiscal", $"El público en general lleva el régimen {RegimenDelPublicoEnGeneral}."),
-                cp,
                 UsoCfdi == UsoDelPublicoEnGeneral
                     ? null
                     : ErrorDeValidacion.EnCampo(
                         "usoCfdi", $"El público en general lleva el uso de CFDI {UsoDelPublicoEnGeneral}."))
-            : ErrorDeValidacion.Unir(
-                ReglasDeRegimenFiscal.RevisarEnCatalogo(RegimenFiscal, Rfc, regimen), cp, RevisarUso(uso));
-    }
+            : ErrorDeValidacion.Unir(ReglasDeRegimenFiscal.RevisarEnCatalogo(RegimenFiscal, Rfc, regimen), RevisarUso(uso));
 
     private static ErrorDeValidacion? RevisarFormaDelUso(string uso) =>
         uso switch

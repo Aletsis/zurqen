@@ -11,10 +11,10 @@ namespace Zurqen.Comercial.Infraestructura.Clientes;
 public sealed class ClientesRepositorioEf(ComercialDbContext db) : IClientesRepositorio
 {
     public Task<Cliente?> ObtenerAsync(Guid id, CancellationToken ct) =>
-        db.Clientes.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, ct);
+        db.Clientes.AsNoTracking().Include(c => c.Direcciones).SingleOrDefaultAsync(c => c.Id == id, ct);
 
     public Task<Cliente?> ObtenerActivoParaCambiarAsync(Guid id, CancellationToken ct) =>
-        db.Clientes.SingleOrDefaultAsync(c => c.Id == id && c.Activo, ct);
+        db.Clientes.Include(c => c.Direcciones).SingleOrDefaultAsync(c => c.Id == id && c.Activo, ct);
 
     public async Task<IReadOnlyList<Cliente>> ListarActivosAsync(
         IReadOnlyList<string> palabras, SolicitudDePagina pagina, CancellationToken ct)
@@ -33,6 +33,8 @@ public sealed class ClientesRepositorioEf(ComercialDbContext db) : IClientesRepo
         db.Clientes.AnyAsync(c => c.Activo && c.Rfc == rfc && c.Id != exceptoId, ct);
 
     public void Agregar(Cliente cliente) => db.Clientes.Add(cliente);
+
+    public void AgregarDireccion(DireccionDeCliente direccion) => db.Set<DireccionDeCliente>().Add(direccion);
 
     /// <summary>
     /// Lo que se busca es texto literal: % no es comodín. El _ no hace falta escaparlo: la búsqueda normalizada lo

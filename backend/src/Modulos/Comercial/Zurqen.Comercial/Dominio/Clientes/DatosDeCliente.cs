@@ -9,7 +9,6 @@ namespace Zurqen.Comercial.Dominio.Clientes;
 public sealed record DatosDeCliente
 {
     public const int LongitudMaximaDeNombre = 300;
-    public const int DigitosDelTelefono = 10;
 
     private DatosDeCliente(string nombre, DatosFiscales? fiscales, CorreoElectronico? correo, string? telefono)
     {
@@ -38,27 +37,14 @@ public sealed record DatosDeCliente
     {
         var limpio = nombre?.Trim() ?? string.Empty;
         var correoValido = string.IsNullOrWhiteSpace(correo) ? null : CorreoElectronico.Crear(correo);
-        var digitos = DigitosDe(telefono);
+        var (digitos, errorDelTelefono) = ReglasDeTelefono.Revisar(telefono, "telefono");
 
         var errorDelNombre = limpio.Length is 0 or > LongitudMaximaDeNombre
             ? ErrorDeValidacion.EnCampo("nombre", "El nombre es obligatorio y admite hasta 300 caracteres.")
-            : null;
-        var errorDelTelefono = digitos is not null && (digitos.Length != DigitosDelTelefono || !digitos.All(char.IsAsciiDigit))
-            ? ErrorDeValidacion.EnCampo("telefono", "El teléfono debe tener 10 dígitos.")
             : null;
 
         return ErrorDeValidacion.Unir(errorDelNombre, correoValido?.Error, errorDelTelefono, fiscales?.Error) is { } error
             ? error
             : new DatosDeCliente(limpio, fiscales?.Valor, correoValido?.Valor, digitos);
-    }
-
-    /// <summary>
-    /// El teléfono sin los espacios, guiones, puntos y paréntesis con que se suele escribir, ni la lada de México; null si
-    /// no se capturó.
-    /// </summary>
-    private static string? DigitosDe(string? telefono)
-    {
-        var limpio = string.Concat((telefono ?? string.Empty).Where(c => !char.IsWhiteSpace(c) && !"-.()".Contains(c)));
-        return limpio.Length == 0 ? null : limpio.StartsWith("+52", StringComparison.Ordinal) ? limpio[3..] : limpio;
     }
 }

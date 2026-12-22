@@ -695,9 +695,30 @@ export interface paths {
         put?: never;
         /**
          * Da de alta un cliente en la empresa activa.
-         * @description Solo el nombre es obligatorio. datosFiscales va completo o no va; sin él no se le puede facturar a su nombre. El régimen, el código postal y el uso de CFDI deben estar vigentes en los catálogos del SAT, y el régimen y el uso, aplicar al tipo de persona del RFC; CN01 y CP01 no se admiten (400). El RFC no se repite entre los clientes activos (409). Queda en la bitácora.
+         * @description Solo el nombre es obligatorio. datosFiscales va completo o no va; sin él no se le puede facturar a su nombre. Lleva el domicilio fiscal completo (del público en general basta el código postal), y el estado sale del código postal. El régimen, el código postal y el uso de CFDI deben estar vigentes en los catálogos del SAT, y el régimen y el uso, aplicar al tipo de persona del RFC; CN01 y CP01 no se admiten (400). El RFC no se repite entre los clientes activos (409). Queda en la bitácora.
          */
         post: operations["CrearCliente"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comercial/clientes/{id}/direcciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Direcciones activas de entrega o servicio de un cliente, la predeterminada primero. */
+        get: operations["ListarDireccionesDeCliente"];
+        put?: never;
+        /**
+         * Agrega una dirección de entrega o servicio a un cliente activo.
+         * @description La dirección va completa y el estado sale del código postal, que debe estar vigente en el catálogo del SAT; sus errores van en direccion.<campo>. Al menos un uso: entrega o servicio. La primera queda como predeterminada. Queda en la bitácora.
+         */
+        post: operations["AgregarDireccionDeCliente"];
         delete?: never;
         options?: never;
         head?: never;
@@ -738,6 +759,66 @@ export interface paths {
          * @description Deja de listarse y su RFC puede volver a darse de alta. Queda en la bitácora.
          */
         post: operations["DesactivarCliente"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comercial/clientes/{id}/direcciones/{direccionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cambia una dirección activa de un cliente activo.
+         * @description Con las mismas reglas del alta. Los documentos que ya la usaron conservan su copia. Si cambia, queda en la bitácora con antes y después.
+         */
+        put: operations["EditarDireccionDeCliente"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comercial/clientes/{id}/direcciones/{direccionId}/predeterminar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hace predeterminada una dirección activa: la que se propone al cotizar o pedir.
+         * @description Queda en la bitácora.
+         */
+        post: operations["PredeterminarDireccionDeCliente"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comercial/clientes/{id}/direcciones/{direccionId}/desactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Da de baja una dirección; los documentos que la usaron la conservan.
+         * @description Si era la predeterminada, pasa a serlo la activa más antigua. Queda en la bitácora.
+         */
+        post: operations["DesactivarDireccionDeCliente"];
         delete?: never;
         options?: never;
         head?: never;
@@ -866,8 +947,8 @@ export interface components {
             rfc: null | string;
             nombreFiscal: null | string;
             regimenFiscal: null | string;
-            codigoPostal: null | string;
             usoCfdi: null | string;
+            domicilio: null | components["schemas"]["DireccionCapturada"];
         };
         DatosFiscalesDeClienteDto: {
             rfc: string;
@@ -875,6 +956,45 @@ export interface components {
             regimenFiscal: string;
             codigoPostal: string;
             usoCfdi: string;
+            domicilio: null | components["schemas"]["DireccionDto"];
+        };
+        DireccionCapturada: {
+            calle: null | string;
+            numeroExterior: null | string;
+            numeroInterior: null | string;
+            colonia: null | string;
+            codigoPostal: null | string;
+            municipio: null | string;
+        };
+        DireccionDeClienteCapturada: {
+            nombre: null | string;
+            direccion: null | components["schemas"]["DireccionCapturada"];
+            referencias: null | string;
+            recibe: null | string;
+            telefono: null | string;
+            paraEntrega: boolean;
+            paraServicio: boolean;
+        };
+        DireccionDeClienteDto: {
+            /** Format: uuid */
+            id: string;
+            nombre: string;
+            direccion: components["schemas"]["DireccionDto"];
+            referencias: null | string;
+            recibe: null | string;
+            telefono: null | string;
+            paraEntrega: boolean;
+            paraServicio: boolean;
+            predeterminada: boolean;
+        };
+        DireccionDto: {
+            calle: string;
+            numeroExterior: string;
+            numeroInterior: null | string;
+            colonia: string;
+            codigoPostal: string;
+            municipio: string;
+            estado: string;
         };
         EmpresaDeSesionDto: {
             /** Format: uuid */
@@ -3730,6 +3850,117 @@ export interface operations {
             };
         };
     };
+    ListarDireccionesDeCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DireccionDeClienteDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AgregarDireccionDeCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DireccionDeClienteCapturada"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DireccionDeClienteDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     EditarCliente: {
         parameters: {
             query?: never;
@@ -3807,6 +4038,165 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EditarDireccionDeCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                direccionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DireccionDeClienteCapturada"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DireccionDeClienteDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PredeterminarDireccionDeCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                direccionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DesactivarDireccionDeCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                direccionId: string;
             };
             cookie?: never;
         };

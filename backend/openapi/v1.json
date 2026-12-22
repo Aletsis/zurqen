@@ -3191,7 +3191,7 @@
           "Clientes"
         ],
         "summary": "Da de alta un cliente en la empresa activa.",
-        "description": "Solo el nombre es obligatorio. datosFiscales va completo o no va; sin él no se le puede facturar a su nombre. El régimen, el código postal y el uso de CFDI deben estar vigentes en los catálogos del SAT, y el régimen y el uso, aplicar al tipo de persona del RFC; CN01 y CP01 no se admiten (400). El RFC no se repite entre los clientes activos (409). Queda en la bitácora.",
+        "description": "Solo el nombre es obligatorio. datosFiscales va completo o no va; sin él no se le puede facturar a su nombre. Lleva el domicilio fiscal completo (del público en general basta el código postal), y el estado sale del código postal. El régimen, el código postal y el uso de CFDI deben estar vigentes en los catálogos del SAT, y el régimen y el uso, aplicar al tipo de persona del RFC; CN01 y CP01 no se admiten (400). El RFC no se repite entre los clientes activos (409). Queda en la bitácora.",
         "operationId": "CrearCliente",
         "requestBody": {
           "content": {
@@ -3246,6 +3246,152 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comercial/clientes/{id}/direcciones": {
+      "get": {
+        "tags": [
+          "Clientes"
+        ],
+        "summary": "Direcciones activas de entrega o servicio de un cliente, la predeterminada primero.",
+        "operationId": "ListarDireccionesDeCliente",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DireccionDeClienteDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Clientes"
+        ],
+        "summary": "Agrega una dirección de entrega o servicio a un cliente activo.",
+        "description": "La dirección va completa y el estado sale del código postal, que debe estar vigente en el catálogo del SAT; sus errores van en direccion.<campo>. Al menos un uso: entrega o servicio. La primera queda como predeterminada. Queda en la bitácora.",
+        "operationId": "AgregarDireccionDeCliente",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DireccionDeClienteCapturada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DireccionDeClienteDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3361,6 +3507,228 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comercial/clientes/{id}/direcciones/{direccionId}": {
+      "put": {
+        "tags": [
+          "Clientes"
+        ],
+        "summary": "Cambia una dirección activa de un cliente activo.",
+        "description": "Con las mismas reglas del alta. Los documentos que ya la usaron conservan su copia. Si cambia, queda en la bitácora con antes y después.",
+        "operationId": "EditarDireccionDeCliente",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "direccionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DireccionDeClienteCapturada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DireccionDeClienteDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comercial/clientes/{id}/direcciones/{direccionId}/predeterminar": {
+      "post": {
+        "tags": [
+          "Clientes"
+        ],
+        "summary": "Hace predeterminada una dirección activa: la que se propone al cotizar o pedir.",
+        "description": "Queda en la bitácora.",
+        "operationId": "PredeterminarDireccionDeCliente",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "direccionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comercial/clientes/{id}/direcciones/{direccionId}/desactivar": {
+      "post": {
+        "tags": [
+          "Clientes"
+        ],
+        "summary": "Da de baja una dirección; los documentos que la usaron la conservan.",
+        "description": "Si era la predeterminada, pasa a serlo la activa más antigua. Queda en la bitácora.",
+        "operationId": "DesactivarDireccionDeCliente",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "direccionId",
             "in": "path",
             "required": true,
             "schema": {
@@ -3999,8 +4367,8 @@
           "rfc",
           "nombreFiscal",
           "regimenFiscal",
-          "codigoPostal",
-          "usoCfdi"
+          "usoCfdi",
+          "domicilio"
         ],
         "type": "object",
         "properties": {
@@ -4022,16 +4390,20 @@
               "string"
             ]
           },
-          "codigoPostal": {
+          "usoCfdi": {
             "type": [
               "null",
               "string"
             ]
           },
-          "usoCfdi": {
-            "type": [
-              "null",
-              "string"
+          "domicilio": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DireccionCapturada"
+              }
             ]
           }
         }
@@ -4042,7 +4414,8 @@
           "nombreFiscal",
           "regimenFiscal",
           "codigoPostal",
-          "usoCfdi"
+          "usoCfdi",
+          "domicilio"
         ],
         "type": "object",
         "properties": {
@@ -4059,6 +4432,210 @@
             "type": "string"
           },
           "usoCfdi": {
+            "type": "string"
+          },
+          "domicilio": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DireccionDto"
+              }
+            ]
+          }
+        }
+      },
+      "DireccionCapturada": {
+        "required": [
+          "calle",
+          "numeroExterior",
+          "numeroInterior",
+          "colonia",
+          "codigoPostal",
+          "municipio"
+        ],
+        "type": "object",
+        "properties": {
+          "calle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numeroExterior": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numeroInterior": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "colonia": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "codigoPostal": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "municipio": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DireccionDeClienteCapturada": {
+        "required": [
+          "nombre",
+          "direccion",
+          "referencias",
+          "recibe",
+          "telefono",
+          "paraEntrega",
+          "paraServicio"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "direccion": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DireccionCapturada"
+              }
+            ]
+          },
+          "referencias": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recibe": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paraEntrega": {
+            "type": "boolean"
+          },
+          "paraServicio": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DireccionDeClienteDto": {
+        "required": [
+          "id",
+          "nombre",
+          "direccion",
+          "referencias",
+          "recibe",
+          "telefono",
+          "paraEntrega",
+          "paraServicio",
+          "predeterminada"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "direccion": {
+            "$ref": "#/components/schemas/DireccionDto"
+          },
+          "referencias": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recibe": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "telefono": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paraEntrega": {
+            "type": "boolean"
+          },
+          "paraServicio": {
+            "type": "boolean"
+          },
+          "predeterminada": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DireccionDto": {
+        "required": [
+          "calle",
+          "numeroExterior",
+          "numeroInterior",
+          "colonia",
+          "codigoPostal",
+          "municipio",
+          "estado"
+        ],
+        "type": "object",
+        "properties": {
+          "calle": {
+            "type": "string"
+          },
+          "numeroExterior": {
+            "type": "string"
+          },
+          "numeroInterior": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "colonia": {
+            "type": "string"
+          },
+          "codigoPostal": {
+            "type": "string"
+          },
+          "municipio": {
+            "type": "string"
+          },
+          "estado": {
             "type": "string"
           }
         }
