@@ -15,4 +15,10 @@ public static class AccionesComerciales
     public const string DireccionDeClienteEditada = "direccion_de_cliente.editada";
     public const string DireccionDeClienteDesactivada = "direccion_de_cliente.desactivada";
     public const string DireccionDeClientePredeterminada = "direccion_de_cliente.predeterminada";
+
+    public const string EntidadProducto = "producto";
+
+    public const string ProductoCreado = "producto.creado";
+    public const string ProductoEditado = "producto.editado";
+    public const string ProductoDesactivado = "producto.desactivado";
 }

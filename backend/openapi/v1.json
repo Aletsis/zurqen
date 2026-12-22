@@ -3845,6 +3845,285 @@
           }
         }
       }
+    },
+    "/api/v1/comercial/productos": {
+      "get": {
+        "tags": [
+          "Productos y servicios"
+        ],
+        "summary": "Productos y servicios activos de la empresa activa, en orden de alta.",
+        "description": "buscar: palabras del número de identificación, de la descripción o de la clave del SAT, sin importar acentos ni mayúsculas.",
+        "operationId": "ListarProductos",
+        "parameters": [
+          {
+            "name": "buscar",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaOfProductoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Productos y servicios"
+        ],
+        "summary": "Da de alta un producto o servicio en la empresa activa.",
+        "description": "El precio va en pesos, antes de impuestos, como texto y mayor que cero, con hasta seis decimales. La clave de producto o servicio, la de unidad, el objeto de impuesto y la tasa de IVA deben estar vigentes en los catálogos del SAT. Con el objeto de impuesto 02 el IVA es obligatorio, y con 01, 03 o 04 va null; los demás todavía no se admiten. Queda en la bitácora.",
+        "operationId": "CrearProducto",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductoCapturado"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comercial/productos/{id}": {
+      "put": {
+        "tags": [
+          "Productos y servicios"
+        ],
+        "summary": "Cambia los datos de un producto o servicio activo.",
+        "description": "Con las mismas reglas del alta. Los documentos que ya lo usaron no cambian. Si cambia, queda en la bitácora con antes y después.",
+        "operationId": "EditarProducto",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductoCapturado"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comercial/productos/{id}/desactivar": {
+      "post": {
+        "tags": [
+          "Productos y servicios"
+        ],
+        "summary": "Da de baja un producto o servicio; los documentos que lo usaron lo conservan.",
+        "description": "Deja de listarse. Queda en la bitácora.",
+        "operationId": "DesactivarProducto",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5016,6 +5295,15 @@
           }
         }
       },
+      "IvaPorDefecto": {
+        "enum": [
+          "Tasa16",
+          "Tasa8",
+          "Tasa0",
+          "Exento",
+          null
+        ]
+      },
       "JsonElement": { },
       "LogotipoDto": {
         "required": [
@@ -5148,6 +5436,27 @@
           }
         }
       },
+      "PaginaOfProductoDto": {
+        "required": [
+          "elementos",
+          "siguienteCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "elementos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductoDto"
+            }
+          },
+          "siguienteCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "PaginaOfRegistroDeBitacoraDto": {
         "required": [
           "elementos",
@@ -5247,7 +5556,9 @@
           "Cancelar",
           "VerCatalogosSat",
           "VerClientes",
-          "AdministrarClientes"
+          "AdministrarClientes",
+          "VerProductos",
+          "AdministrarProductos"
         ],
         "type": "string"
       },
@@ -5385,6 +5696,116 @@
             "type": [
               "null",
               "string"
+            ]
+          }
+        }
+      },
+      "ProductoCapturado": {
+        "required": [
+          "descripcion",
+          "numeroIdentificacion",
+          "claveProdServ",
+          "claveUnidad",
+          "precioUnitario",
+          "objetoImp",
+          "iva"
+        ],
+        "type": "object",
+        "properties": {
+          "descripcion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numeroIdentificacion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "claveProdServ": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "claveUnidad": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "precioUnitario": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "objetoImp": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iva": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IvaPorDefecto"
+              }
+            ]
+          }
+        }
+      },
+      "ProductoDto": {
+        "required": [
+          "id",
+          "descripcion",
+          "numeroIdentificacion",
+          "claveProdServ",
+          "claveUnidad",
+          "precioUnitario",
+          "objetoImp",
+          "iva"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "numeroIdentificacion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "claveProdServ": {
+            "type": "string"
+          },
+          "claveUnidad": {
+            "type": "string"
+          },
+          "precioUnitario": {
+            "type": "string"
+          },
+          "objetoImp": {
+            "type": "string"
+          },
+          "iva": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IvaPorDefecto"
+              }
             ]
           }
         }
@@ -5837,6 +6258,9 @@
     },
     {
       "name": "Clientes"
+    },
+    {
+      "name": "Productos y servicios"
     }
   ]
 }

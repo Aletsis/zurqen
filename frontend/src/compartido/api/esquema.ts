@@ -845,6 +845,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/comercial/productos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Productos y servicios activos de la empresa activa, en orden de alta.
+         * @description buscar: palabras del número de identificación, de la descripción o de la clave del SAT, sin importar acentos ni mayúsculas.
+         */
+        get: operations["ListarProductos"];
+        put?: never;
+        /**
+         * Da de alta un producto o servicio en la empresa activa.
+         * @description El precio va en pesos, antes de impuestos, como texto y mayor que cero, con hasta seis decimales. La clave de producto o servicio, la de unidad, el objeto de impuesto y la tasa de IVA deben estar vigentes en los catálogos del SAT. Con el objeto de impuesto 02 el IVA es obligatorio, y con 01, 03 o 04 va null; los demás todavía no se admiten. Queda en la bitácora.
+         */
+        post: operations["CrearProducto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comercial/productos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cambia los datos de un producto o servicio activo.
+         * @description Con las mismas reglas del alta. Los documentos que ya lo usaron no cambian. Si cambia, queda en la bitácora con antes y después.
+         */
+        put: operations["EditarProducto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comercial/productos/{id}/desactivar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Da de baja un producto o servicio; los documentos que lo usaron lo conservan.
+         * @description Deja de listarse. Queda en la bitácora.
+         */
+        post: operations["DesactivarProducto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1091,6 +1155,8 @@ export interface components {
         InstalacionDto: {
             aceptaNombreDeUsuario: boolean;
         };
+        /** @enum {unknown} */
+        IvaPorDefecto: "Tasa16" | "Tasa8" | "Tasa0" | "Exento" | null;
         JsonElement: unknown;
         LogotipoDto: {
             version: string;
@@ -1121,6 +1187,10 @@ export interface components {
             elementos: components["schemas"]["ClienteDto"][];
             siguienteCursor: null | string;
         };
+        PaginaOfProductoDto: {
+            elementos: components["schemas"]["ProductoDto"][];
+            siguienteCursor: null | string;
+        };
         PaginaOfRegistroDeBitacoraDto: {
             elementos: components["schemas"]["RegistroDeBitacoraDto"][];
             siguienteCursor: null | string;
@@ -1138,7 +1208,7 @@ export interface components {
             siguienteCursor: null | string;
         };
         /** @enum {string} */
-        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar" | "VerCatalogosSat" | "VerClientes" | "AdministrarClientes";
+        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar" | "VerCatalogosSat" | "VerClientes" | "AdministrarClientes" | "VerProductos" | "AdministrarProductos";
         PermisoDeFuncionDto: {
             permiso: components["schemas"]["Permiso"];
             concedido: boolean;
@@ -1172,6 +1242,26 @@ export interface components {
             status?: null | number | string;
             detail?: null | string;
             instance?: null | string;
+        };
+        ProductoCapturado: {
+            descripcion: null | string;
+            numeroIdentificacion: null | string;
+            claveProdServ: null | string;
+            claveUnidad: null | string;
+            precioUnitario: null | string;
+            objetoImp: null | string;
+            iva: null | components["schemas"]["IvaPorDefecto"];
+        };
+        ProductoDto: {
+            /** Format: uuid */
+            id: string;
+            descripcion: string;
+            numeroIdentificacion: null | string;
+            claveProdServ: string;
+            claveUnidad: string;
+            precioUnitario: string;
+            objetoImp: string;
+            iva: null | components["schemas"]["IvaPorDefecto"];
         };
         RegistroDeBitacoraDto: {
             /** Format: uuid */
@@ -4268,6 +4358,217 @@ export interface operations {
             path: {
                 id: string;
                 direccionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListarProductos: {
+        parameters: {
+            query?: {
+                buscar?: string;
+                cursor?: string;
+                limite?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaOfProductoDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CrearProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductoCapturado"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductoDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EditarProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductoCapturado"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductoDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DesactivarProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
             };
             cookie?: never;
         };
