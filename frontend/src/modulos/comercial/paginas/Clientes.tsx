@@ -25,6 +25,7 @@ import {
   editarCliente,
   listarClientes,
 } from '../api.ts'
+import DireccionesDeCliente from './DireccionesDeCliente.tsx'
 
 const CONSULTA = 'clientes'
 
@@ -296,7 +297,10 @@ const COLUMNAS: readonly Columna<Cliente>[] = [
   { titulo: 'Teléfono', celda: (c) => c.telefono },
 ]
 
-type Abierto = { tipo: 'formulario'; cliente?: Cliente } | { tipo: 'baja'; cliente: Cliente }
+type Abierto =
+  | { tipo: 'formulario'; cliente?: Cliente }
+  | { tipo: 'baja'; cliente: Cliente }
+  | { tipo: 'direcciones'; cliente: Cliente }
 
 /**
  * RF-COM-01 y RF-COM-02 (S2, PR 7): Comercial › Clientes. Todos los que entran los ven; solo AdministrarClientes permite
@@ -337,19 +341,31 @@ export default function Clientes() {
         <button
           type="button"
           className="boton-secundario"
-          aria-label={`Editar ${cliente.nombre}`}
-          onClick={() => abrir({ tipo: 'formulario', cliente })}
+          aria-label={`Direcciones de ${cliente.nombre}`}
+          onClick={() => abrir({ tipo: 'direcciones', cliente })}
         >
-          Editar
+          Direcciones
         </button>
-        <button
-          type="button"
-          className="boton-secundario"
-          aria-label={`Dar de baja a ${cliente.nombre}`}
-          onClick={() => abrir({ tipo: 'baja', cliente })}
-        >
-          Dar de baja
-        </button>
+        {administra && (
+          <>
+            <button
+              type="button"
+              className="boton-secundario"
+              aria-label={`Editar ${cliente.nombre}`}
+              onClick={() => abrir({ tipo: 'formulario', cliente })}
+            >
+              Editar
+            </button>
+            <button
+              type="button"
+              className="boton-secundario"
+              aria-label={`Dar de baja a ${cliente.nombre}`}
+              onClick={() => abrir({ tipo: 'baja', cliente })}
+            >
+              Dar de baja
+            </button>
+          </>
+        )}
       </div>
     ),
   }
@@ -394,6 +410,9 @@ export default function Clientes() {
           }
         />
       )}
+      {abierto?.tipo === 'direcciones' && (
+        <DireccionesDeCliente cliente={abierto.cliente} administra={administra} onCerrar={() => setAbierto(null)} />
+      )}
       {abierto?.tipo === 'baja' && (
         <ConfirmarBaja
           cliente={abierto.cliente}
@@ -410,7 +429,7 @@ export default function Clientes() {
       {data ? (
         <TablaConCursor
           etiqueta="Clientes de la empresa"
-          columnas={administra ? [...COLUMNAS, acciones] : COLUMNAS}
+          columnas={[...COLUMNAS, acciones]}
           filas={data.pages.flatMap((p) => p.elementos)}
           vacia={buscar === '' ? 'Todavía no hay clientes.' : `Ningún cliente coincide con «${buscar}».`}
           actualizando={isPlaceholderData}

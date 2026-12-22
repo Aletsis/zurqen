@@ -11,6 +11,7 @@ import {
   desactivarCliente,
   editarCliente,
   listarClientes,
+  listarDireccionesDeCliente,
 } from '../api.ts'
 import Clientes from './Clientes.tsx'
 
@@ -19,6 +20,7 @@ vi.mock('../api.ts', () => ({
   crearCliente: vi.fn(),
   editarCliente: vi.fn(),
   desactivarCliente: vi.fn(),
+  listarDireccionesDeCliente: vi.fn(),
 }))
 vi.mock('../../../compartido/catalogos/api.ts', () => ({ buscarClaveSat: vi.fn(), listarClavesSat: vi.fn() }))
 
@@ -218,13 +220,15 @@ describe('Clientes (RF-COM-01)', () => {
     expect(within(fila('Mostrador PUBLICO EN GENERAL')).getAllByRole('cell')[0]).toHaveTextContent(/^XAXX010101000$/)
   })
 
-  it('quien solo los ve no los puede cambiar', async () => {
+  it('quien solo los ve puede consultar sus direcciones, pero no cambiar nada', async () => {
     listar.mockResolvedValue(pagina([ACEROS]))
     montar(conSesion({ permisos: ['VerClientes'] }))
     await screen.findByRole('table')
 
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.queryByText('Acciones')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+      'Direcciones de Aceros Norte',
+    ])
+    expect(boton('Direcciones de Aceros Norte')).toHaveTextContent(/^Direcciones$/)
   })
 
   it('busca al dejar de escribir y mientras tanto conserva lo anterior', async () => {
@@ -421,6 +425,45 @@ describe('Clientes (RF-COM-01)', () => {
       codigoPostal: '64000',
       municipio: '',
     })
+  })
+
+  it('abre las direcciones del cliente', async () => {
+    vi.mocked(listarDireccionesDeCliente).mockReset().mockResolvedValue([])
+    await renderizar(ACEROS)
+
+    fireEvent.click(boton('Direcciones de Aceros Norte'))
+
+    expect(screen.getByRole('dialog', { name: 'Direcciones de Aceros Norte' })).toBeInTheDocument()
+    expect(await screen.findByText('Todavía no tiene direcciones de entrega o servicio.')).toBeInTheDocument()
+    expect(listarDireccionesDeCliente).toHaveBeenCalledWith('c1', expect.anything())
+    fireEvent.click(boton('Cerrar'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('las direcciones de cada cliente son suyas', async () => {
+    const bodega = {
+      id: 'd1',
+      nombre: 'Bodega de Aceros',
+      direccion: ACEROS.datosFiscales!.domicilio!,
+      referencias: null,
+      recibe: null,
+      telefono: null,
+      paraEntrega: true,
+      paraServicio: false,
+      predeterminada: true,
+    }
+    vi.mocked(listarDireccionesDeCliente)
+      .mockReset()
+      .mockImplementation(async (id) => (id === 'c1' ? [bodega] : []))
+    await renderizar(ACEROS, ANA)
+
+    fireEvent.click(boton('Direcciones de Aceros Norte'))
+    expect(await screen.findByRole('listitem', { name: 'Bodega de Aceros' })).toBeInTheDocument()
+    fireEvent.click(boton('Cerrar'))
+    fireEvent.click(boton('Direcciones de Ana López'))
+
+    expect(screen.queryByRole('listitem', { name: 'Bodega de Aceros' })).not.toBeInTheDocument()
+    expect(await screen.findByText('Todavía no tiene direcciones de entrega o servicio.')).toBeInTheDocument()
   })
 
   it('no repite el nombre fiscal si es el mismo', async () => {
