@@ -1,7 +1,6 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Aplicacion.CatalogosSat;
 using Zurqen.Compartido.Dominio;
-using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Nucleo.Contratos.Bitacora;
 using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Dominio.Sucursales;
@@ -9,9 +8,9 @@ using Zurqen.Nucleo.Dominio.Sucursales;
 namespace Zurqen.Nucleo.Aplicacion.Sucursales;
 
 /// <summary>El cuerpo de <c>PUT /sucursales/{id}</c>.</summary>
-public sealed record CambiosDeSucursal(string? Clave, string? Nombre, string? CodigoPostal);
+public sealed record CambiosDeSucursal(string? Clave, string? Nombre, DireccionCapturada? Direccion);
 
-/// <summary>Cambia la clave, el nombre o el código postal de expedición de una sucursal, activa o no (RF-NUC-14).</summary>
+/// <summary>Cambia la clave, el nombre o la dirección de una sucursal, activa o no (RF-NUC-14).</summary>
 public sealed record EditarSucursal(Guid Id, CambiosDeSucursal Datos);
 
 /// <summary>Lo ya emitido no cambia. Si nada cambia, no guarda ni registra.</summary>
@@ -25,7 +24,8 @@ public sealed class EditarSucursalManejador(
 {
     public async Task<Resultado<SucursalDto>> ManejarAsync(EditarSucursal comando, CancellationToken ct)
     {
-        var datos = DatosDeSucursal.Crear(comando.Datos.Clave, comando.Datos.Nombre, comando.Datos.CodigoPostal);
+        var codigoPostal = await catalogos.BuscarCodigoPostalAsync(comando.Datos.Direccion?.CodigoPostal, reloj, ct);
+        var datos = DatosDeSucursal.Crear(comando.Datos.Clave, comando.Datos.Nombre, comando.Datos.Direccion, codigoPostal);
         if (datos.Error is { } invalidos)
         {
             return invalidos;
@@ -36,16 +36,8 @@ public sealed class EditarSucursalManejador(
             return ErroresDeSucursales.NoExiste();
         }
 
-        var codigoPostal = await catalogos.ObtenerVigenteAsync(
-            CatalogoSat.CodigoPostal, datos.Valor.CodigoPostal, FechaDeMexico.Hoy(reloj), ct);
         var antes = SucursalEnBitacora.De(sucursal);
-        var cambio = sucursal.Editar(datos.Valor, codigoPostal);
-        if (cambio.Error is { } sinVigencia)
-        {
-            return sinVigencia;
-        }
-
-        if (!cambio.Valor)
+        if (!sucursal.Editar(datos.Valor))
         {
             return SucursalDto.De(sucursal);
         }

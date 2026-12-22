@@ -11,24 +11,30 @@ public sealed class SucursalTests
         "La clave es obligatoria y admite hasta 10 letras sin acento, números o guiones.";
 
     private static ErrorDeValidacion Invalidos(string? clave, string? nombre, string? cp) =>
-        Assert.IsType<ErrorDeValidacion>(DatosDeSucursal.Crear(clave, nombre, cp).Error);
+        Assert.IsType<ErrorDeValidacion>(DatosDeSucursal.Crear(clave, nombre, Crear.Capturada(cp), null).Error);
 
     [Fact]
     public void Los_datos_se_limpian_y_la_clave_queda_en_mayusculas()
     {
-        var datos = DatosDeSucursal.Crear(" norte-01 ", " Sucursal Norte ", " 64000 ").Valor;
+        var datos = DatosDeSucursal.Crear(
+            " norte-01 ", " Sucursal Norte ", Crear.Capturada(" 64000 "), Claves.CodigoPostal("64000")).Valor;
 
-        Assert.Equal(("NORTE-01", "Sucursal Norte", "64000"), (datos.Clave, datos.Nombre, datos.CodigoPostal));
+        Assert.Equal(("NORTE-01", "Sucursal Norte", Crear.Direccion()), (datos.Clave, datos.Nombre, datos.Direccion));
     }
 
     [Fact]
     public void Sin_datos_regresa_todos_los_errores_juntos()
     {
-        var error = Invalidos(null, null, null);
+        var error = Assert.IsType<ErrorDeValidacion>(DatosDeSucursal.Crear(null, null, null, null).Error);
 
         Assert.Equal([MensajeDeClave], error.Errores["clave"]);
         Assert.Equal(["El nombre es obligatorio y admite hasta 100 caracteres."], error.Errores["nombre"]);
-        Assert.Equal(["El código postal debe tener 5 dígitos."], error.Errores["codigoPostal"]);
+        Assert.Equal(["El código postal debe tener 5 dígitos."], error.Errores["direccion.codigoPostal"]);
+        Assert.Equal(["La calle es obligatoria y admite hasta 100 caracteres."], error.Errores["direccion.calle"]);
+        Assert.Equal(
+            ["clave", "nombre", "direccion.calle", "direccion.numeroExterior", "direccion.colonia", "direccion.codigoPostal",
+                "direccion.municipio"],
+            error.Errores.Keys);
     }
 
     [Theory]
@@ -38,7 +44,10 @@ public sealed class SucursalTests
     [InlineData("PEÑA")]
     [InlineData("A_1")]
     public void Una_clave_invalida_se_rechaza(string clave) =>
-        Assert.Equal(["clave"], Invalidos(clave, "Norte", "64000").Errores.Keys);
+        Assert.Equal(
+            ["clave"],
+            Assert.IsType<ErrorDeValidacion>(DatosDeSucursal.Crear(
+                clave, "Norte", Crear.Capturada(), Claves.CodigoPostal("64000")).Error).Errores.Keys);
 
     [Theory]
     [InlineData("")]
@@ -46,13 +55,16 @@ public sealed class SucursalTests
     [InlineData("640000")]
     [InlineData("6400A")]
     public void Un_codigo_postal_mal_formado_se_rechaza(string cp) =>
-        Assert.Equal(["codigoPostal"], Invalidos("NORTE", "Norte", cp).Errores.Keys);
+        Assert.Equal(["direccion.codigoPostal"], Invalidos("NORTE", "Norte", cp).Errores.Keys);
 
     [Fact]
     public void La_clave_y_el_nombre_admiten_hasta_su_maximo()
     {
-        Assert.True(DatosDeSucursal.Crear("ABCDEFGHIJ", new string('x', 100), "64000").EsExito);
-        Assert.Equal(["nombre"], Invalidos("A", new string('x', 101), "64000").Errores.Keys);
+        Resultado<DatosDeSucursal> Con(string clave, int largo) => DatosDeSucursal.Crear(
+            clave, new string('x', largo), Crear.Capturada(), Claves.CodigoPostal("64000"));
+
+        Assert.True(Con("ABCDEFGHIJ", 100).EsExito);
+        Assert.Equal(["nombre"], Assert.IsType<ErrorDeValidacion>(Con("A", 101).Error).Errores.Keys);
     }
 
     [Fact]
@@ -61,22 +73,22 @@ public sealed class SucursalTests
         var matriz = Sucursal.Matriz(Crear.Empresa());
 
         Assert.Equal(("MATRIZ", "Matriz", "64000", true), (matriz.Clave, matriz.Nombre, matriz.CodigoPostal, matriz.Activa));
+        Assert.Null(matriz.Direccion);
     }
 
     [Fact]
-    public void Un_codigo_postal_que_no_esta_vigente_no_crea_ni_cambia_la_sucursal()
+    public void Un_codigo_postal_que_no_esta_vigente_se_rechaza() =>
+        Assert.Equal(
+            ["El código postal 99999 no está vigente en el catálogo del SAT."],
+            Invalidos("SUR", "Sur", "99999").Errores["direccion.codigoPostal"]);
+
+    [Fact]
+    public void Una_sucursal_nueva_guarda_su_direccion_y_expide_desde_su_codigo_postal()
     {
-        var datos = DatosDeSucursal.Crear("SUR", "Sur", "99999").Valor;
-        var sucursal = Crear.Sucursal();
+        var sucursal = Crear.Sucursal(cp: "06600");
 
-        foreach (var error in new[] { Sucursal.Crear(datos, null).Error, sucursal.Editar(datos, null).Error })
-        {
-            Assert.Equal(
-                ["El código postal 99999 no está vigente en el catálogo del SAT."],
-                Assert.IsType<ErrorDeValidacion>(error).Errores["codigoPostal"]);
-        }
-
-        Assert.Equal(("NORTE", "Sucursal Norte", "64000"), (sucursal.Clave, sucursal.Nombre, sucursal.CodigoPostal));
+        Assert.Equal(Crear.Direccion("06600"), sucursal.Direccion);
+        Assert.Equal("06600", sucursal.CodigoPostal);
     }
 
     [Theory]
@@ -87,15 +99,31 @@ public sealed class SucursalTests
     {
         var sucursal = Crear.Sucursal();
 
-        Assert.True(sucursal.Editar(DatosDeSucursal.Crear(clave, nombre, cp).Valor, Claves.CodigoPostal(cp)).Valor);
+        Assert.True(sucursal.Editar(Crear.DatosDeSucursal(clave, nombre, cp)));
 
-        Assert.Equal((clave, nombre, cp), (sucursal.Clave, sucursal.Nombre, sucursal.CodigoPostal));
+        Assert.Equal(
+            (clave, nombre, cp, Crear.Direccion(cp)),
+            (sucursal.Clave, sucursal.Nombre, sucursal.CodigoPostal, sucursal.Direccion));
+    }
+
+    [Fact]
+    public void Editar_solo_la_calle_o_completar_la_direccion_de_la_Matriz_tambien_es_un_cambio()
+    {
+        var sucursal = Crear.Sucursal();
+        var matriz = Sucursal.Matriz(Crear.Empresa());
+        var otraCalle = DatosDeSucursal.Crear(
+            "NORTE", "Sucursal Norte", Crear.Capturada() with { Calle = "Hidalgo" }, Claves.CodigoPostal("64000")).Valor;
+
+        Assert.True(sucursal.Editar(otraCalle));
+        Assert.True(matriz.Editar(Crear.DatosDeSucursal("MATRIZ", "Matriz")));
+
+        Assert.Equal("Hidalgo", sucursal.Direccion!.Calle);
+        Assert.Equal(Crear.Direccion(), matriz.Direccion);
     }
 
     [Fact]
     public void Editar_con_lo_mismo_no_es_un_cambio() =>
-        Assert.False(Crear.Sucursal()
-            .Editar(DatosDeSucursal.Crear("norte", "Sucursal Norte", "64000").Valor, Claves.CodigoPostal("64000")).Valor);
+        Assert.False(Crear.Sucursal().Editar(Crear.DatosDeSucursal("norte")));
 
     [Fact]
     public void No_se_desactiva_la_unica_activa()

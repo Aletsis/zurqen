@@ -1,3 +1,4 @@
+using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Contratos.Folios;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Dominio.Sucursales;
@@ -43,5 +44,16 @@ internal static class Crear
     public static Empresa Empresa() => Nucleo.Dominio.Empresas.Empresa.Crear("ABC010101AB1", "ABC SA DE CV", "601", "64000").Valor;
 
     public static Sucursal Sucursal(string clave = "NORTE", string nombre = "Sucursal Norte", string cp = "64000") =>
-        Nucleo.Dominio.Sucursales.Sucursal.Crear(DatosDeSucursal.Crear(clave, nombre, cp).Valor, Claves.CodigoPostal(cp)).Valor;
+        Nucleo.Dominio.Sucursales.Sucursal.Crear(DatosDeSucursal(clave, nombre, cp));
+
+    public static DatosDeSucursal DatosDeSucursal(string clave = "NORTE", string nombre = "Sucursal Norte", string cp = "64000") =>
+        Nucleo.Dominio.Sucursales.DatosDeSucursal.Crear(clave, nombre, Capturada(cp), Claves.CodigoPostal(cp)).Valor;
+
+    /// <summary>Una dirección completa, como se captura.</summary>
+    public static DireccionCapturada Capturada(string? cp = "64000") =>
+        new("Av. Juárez", "12", "4B", "Centro", cp, "Monterrey");
+
+    /// <summary><see cref="Capturada"/> ya validada.</summary>
+    public static Direccion Direccion(string cp = "64000") =>
+        Compartido.Dominio.Direccion.Crear(Capturada(cp), Claves.CodigoPostal(cp)).Valor;
 }

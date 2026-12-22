@@ -10,13 +10,19 @@ namespace Zurqen.Nucleo.Aplicacion.Empresas;
 
 /// <summary>Cambia los datos fiscales de la empresa activa, como están en su constancia (RF-NUC-06).</summary>
 public sealed record CambiarDatosFiscales(
-    string? Rfc, string? RazonSocial, string? RegimenFiscal, string? CodigoPostal);
+    string? Rfc, string? RazonSocial, string? RegimenFiscal, DireccionCapturada? Domicilio);
 
 /// <summary>Los datos fiscales en la bitácora (RF-NUC-05).</summary>
-public sealed record DatosFiscalesEnBitacora(string Rfc, string RazonSocial, string RegimenFiscal, string CodigoPostal)
+public sealed record DatosFiscalesEnBitacora(
+    string Rfc, string RazonSocial, string RegimenFiscal, string CodigoPostal, DireccionDto? Domicilio)
 {
     internal static DatosFiscalesEnBitacora De(Empresa e) =>
-        new(e.Rfc.Valor, e.RazonSocial, e.RegimenFiscal, e.CodigoPostal);
+        new(
+            e.Rfc.Valor,
+            e.RazonSocial,
+            e.RegimenFiscal,
+            e.CodigoPostal,
+            e.Domicilio is { } d ? DireccionDto.De(d) : null);
 }
 
 /// <summary>
@@ -34,22 +40,20 @@ public sealed class CambiarDatosFiscalesManejador(
 {
     public async Task<Resultado<EmpresaDto>> ManejarAsync(CambiarDatosFiscales comando, CancellationToken ct)
     {
+        var codigoPostal = await catalogos.BuscarCodigoPostalAsync(comando.Domicilio?.CodigoPostal, reloj, ct);
         var datos = DatosFiscales.Crear(
-            comando.Rfc, comando.RazonSocial, comando.RegimenFiscal, comando.CodigoPostal);
+            comando.Rfc, comando.RazonSocial, comando.RegimenFiscal, comando.Domicilio, codigoPostal);
         if (datos.Error is { } invalidos)
         {
             return invalidos;
         }
 
-        var hoy = FechaDeMexico.Hoy(reloj);
         var regimen = await catalogos.ObtenerVigenteAsync(
-            CatalogoSat.RegimenFiscal, datos.Valor.RegimenFiscal, hoy, ct);
-        var codigoPostal = await catalogos.ObtenerVigenteAsync(
-            CatalogoSat.CodigoPostal, datos.Valor.CodigoPostal, hoy, ct);
+            CatalogoSat.RegimenFiscal, datos.Valor.RegimenFiscal, FechaDeMexico.Hoy(reloj), ct);
 
         var empresa = await empresas.ObtenerActivaParaCambiarAsync(empresaActual, ct);
         var antes = DatosFiscalesEnBitacora.De(empresa);
-        var cambio = empresa.ActualizarDatosFiscales(datos.Valor, regimen, codigoPostal);
+        var cambio = empresa.ActualizarDatosFiscales(datos.Valor, regimen);
         if (cambio.Error is { } noAplican)
         {
             return noAplican;

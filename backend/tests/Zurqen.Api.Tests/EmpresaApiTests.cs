@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Aplicacion.CatalogosSat;
+using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Aplicacion.Empresas;
@@ -60,7 +61,8 @@ public sealed class EmpresaApiTests(FabricaConCatalogos fabrica) : IClassFixture
 
     private static Task<HttpResponseMessage> Cambiar(
         HttpClient cliente, string rfc, string regimen = "601", string cp = "64000") =>
-        cliente.PutAsJsonAsync(Ruta, new CambiarDatosFiscales(rfc, "EMPRESA NUEVA", regimen, cp), Json);
+        cliente.PutAsJsonAsync(Ruta, new CambiarDatosFiscales(
+            rfc, "EMPRESA NUEVA", regimen, new DireccionCapturada("Av. Juárez", "12", null, "Centro", cp, "Monterrey")), Json);
 
     /// <summary>Con un nombre y un tipo que mienten: la API solo debe ver el contenido.</summary>
     private static Task<HttpResponseMessage> Subir(HttpClient cliente, byte[] contenido, string campo = "archivo")
@@ -83,7 +85,9 @@ public sealed class EmpresaApiTests(FabricaConCatalogos fabrica) : IClassFixture
 
         var cambiada = await Leer<EmpresaDto>(await Cambiar(direccion, rfc.ToLowerInvariant()));
 
-        Assert.Equal(new EmpresaDto(rfc, "EMPRESA NUEVA", "601", "64000", null), cambiada);
+        Assert.Equal(new EmpresaDto(
+            rfc, "EMPRESA NUEVA", "601", "64000",
+            new DireccionDto("Av. Juárez", "12", null, "Centro", "64000", "Monterrey", "De prueba"), null), cambiada);
         Assert.Equal(cambiada, await Leer<EmpresaDto>(await direccion.GetAsync(Ruta)));
         Assert.Equal(rfc, (await Leer<SesionDto>(await direccion.GetAsync(Sesion))).Empresa.Rfc);
         var registro = await UltimoRegistro(direccion, "empresa.datos-fiscales-cambiados");
@@ -101,13 +105,13 @@ public sealed class EmpresaApiTests(FabricaConCatalogos fabrica) : IClassFixture
         var malFormado = await Leer<ValidationProblemDetails>(
             await Cambiar(direccion, "ABC011301AB1"), HttpStatusCode.BadRequest);
         var sinVigencia = await Leer<ValidationProblemDetails>(
-            await Cambiar(direccion, RfcDePrueba.Moral(), "609", "99999"), HttpStatusCode.BadRequest);
+            await Cambiar(direccion, RfcDePrueba.Moral(), cp: "99999"), HttpStatusCode.BadRequest);
         var deFisica = await Leer<ValidationProblemDetails>(
             await Cambiar(direccion, RfcDePrueba.Fisica()), HttpStatusCode.BadRequest);
         var repetido = await Leer<ProblemDetails>(await Cambiar(direccion, ocupado), HttpStatusCode.Conflict);
 
         Assert.Equal(["rfc"], malFormado.Errors.Keys);
-        Assert.Equal(["codigoPostal", "regimenFiscal"], sinVigencia.Errors.Keys.Order());
+        Assert.Equal(["domicilio.codigoPostal"], sinVigencia.Errors.Keys);
         Assert.Equal(["regimenFiscal"], deFisica.Errors.Keys);
         Assert.Equal($"Ya hay otra empresa registrada con el RFC {ocupado}.", repetido.Detail);
     }

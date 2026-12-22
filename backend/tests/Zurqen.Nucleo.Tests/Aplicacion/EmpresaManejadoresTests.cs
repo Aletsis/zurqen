@@ -46,7 +46,7 @@ public sealed class EmpresaManejadoresTests
         empresa.CambiarLogotipo(logotipo);
         var conLogotipo = (await manejador.ManejarAsync(new ObtenerEmpresa(), default)).Valor;
 
-        Assert.Equal(new EmpresaDto("ABC010101AB1", "ABC SA DE CV", "601", "64000", null), sinLogotipo);
+        Assert.Equal(new EmpresaDto("ABC010101AB1", "ABC SA DE CV", "601", "64000", null, null), sinLogotipo);
         Assert.Equal(new LogotipoDto(logotipo.Version, "image/png", Imagenes.Png.Length), conLogotipo.Logotipo);
     }
 
@@ -65,9 +65,10 @@ public sealed class EmpresaManejadoresTests
     {
         var unidad = new UnidadDeTrabajoFalsa();
 
-        var dto = (await Cambiar(new("xyzw850630ab1", " ANA LÓPEZ ", "612", "06600"), unidad)).Valor;
+        var dto = (await Cambiar(new("xyzw850630ab1", " ANA LÓPEZ ", "612", Crear.Capturada("06600")), unidad)).Valor;
 
-        Assert.Equal(new EmpresaDto("XYZW850630AB1", "ANA LÓPEZ", "612", "06600", null), dto);
+        Assert.Equal(new EmpresaDto(
+            "XYZW850630AB1", "ANA LÓPEZ", "612", "06600", DireccionDto.De(Crear.Direccion("06600")), null), dto);
         Assert.Equal("XYZW850630AB1", empresa.Rfc.Valor);
         Assert.Equal(1, unidad.Guardados);
         var registro = Assert.Single(bitacora.Registros);
@@ -78,14 +79,14 @@ public sealed class EmpresaManejadoresTests
             """{"rfc":"ABC010101AB1","razonSocial":"ABC SA DE CV","regimenFiscal":"601","codigoPostal":"64000"}""",
             registro.Antes);
         Assert.Contains("\"rfc\":\"XYZW850630AB1\"", registro.Despues);
-        Assert.Contains("\"regimenFiscal\":\"612\",\"codigoPostal\":\"06600\"", registro.Despues);
+        Assert.Contains("\"regimenFiscal\":\"612\",\"codigoPostal\":\"06600\",\"domicilio\":{\"calle\":\"Av. Ju\\u00E1rez\"", registro.Despues);
     }
 
     [Fact]
     public async Task La_vigencia_se_revisa_con_la_fecha_del_centro_de_Mexico()
     {
         // A las 5:00 UTC del 1 de enero todavía es 31 de diciembre en el centro de México.
-        await Cambiar(new("ABC010101AB1", "ABC", "601", "64000"), new UnidadDeTrabajoFalsa());
+        await Cambiar(new("ABC010101AB1", "ABC", "601", Crear.Capturada("64000")), new UnidadDeTrabajoFalsa());
 
         Assert.Equal([new DateOnly(2026, 12, 31), new DateOnly(2026, 12, 31)], catalogos.Fechas);
     }
@@ -95,20 +96,23 @@ public sealed class EmpresaManejadoresTests
     {
         var unidad = new UnidadDeTrabajoFalsa();
 
-        var dto = (await Cambiar(new("ABC010101AB1", "ABC SA DE CV", "601", "64000"), unidad)).Valor;
+        CambiarDatosFiscales comando = new("ABC010101AB1", "ABC SA DE CV", "601", Crear.Capturada());
+        await Cambiar(comando, new UnidadDeTrabajoFalsa());
+
+        var dto = (await Cambiar(comando, unidad)).Valor;
 
         Assert.Equal("ABC010101AB1", dto.Rfc);
         Assert.Equal(0, unidad.Guardados);
-        Assert.Empty(bitacora.Registros);
+        Assert.Single(bitacora.Registros);
     }
 
     [Fact]
-    public async Task Datos_mal_formados_se_rechazan_sin_consultar_los_catalogos()
+    public async Task Datos_mal_formados_se_rechazan_juntos_sin_buscar_lo_que_no_tiene_forma()
     {
         var error = Assert.IsType<ErrorDeValidacion>(
-            (await Cambiar(new("ABC", null, "601", "64000"), new UnidadDeTrabajoFalsa())).Error);
+            (await Cambiar(new("ABC", null, "601", Crear.Capturada("640")), new UnidadDeTrabajoFalsa())).Error);
 
-        Assert.Equal(["rfc", "razonSocial"], error.Errores.Keys);
+        Assert.Equal(["rfc", "razonSocial", "domicilio.codigoPostal"], error.Errores.Keys);
         Assert.Empty(catalogos.Fechas);
     }
 
@@ -117,12 +121,18 @@ public sealed class EmpresaManejadoresTests
     {
         var unidad = new UnidadDeTrabajoFalsa();
 
-        var inexistentes = Assert.IsType<ErrorDeValidacion>(
-            (await Cambiar(new("ABC010101AB1", "ABC", "999", "99999"), unidad)).Error);
+        var sinVigencia = Assert.IsType<ErrorDeValidacion>(
+            (await Cambiar(new("ABC010101AB1", "ABC", "601", Crear.Capturada("99999")), unidad)).Error);
+        var sinDomicilio = Assert.IsType<ErrorDeValidacion>(
+            (await Cambiar(new("ABC010101AB1", "ABC", "601", null), unidad)).Error);
+        var inexistente = Assert.IsType<ErrorDeValidacion>(
+            (await Cambiar(new("ABC010101AB1", "ABC", "999", Crear.Capturada()), unidad)).Error);
         var deFisica = Assert.IsType<ErrorDeValidacion>(
-            (await Cambiar(new("ABC010101AB1", "ABC", "612", "64000"), unidad)).Error);
+            (await Cambiar(new("ABC010101AB1", "ABC", "612", Crear.Capturada("64000")), unidad)).Error);
 
-        Assert.Equal(["regimenFiscal", "codigoPostal"], inexistentes.Errores.Keys);
+        Assert.Equal(["domicilio.codigoPostal"], sinVigencia.Errores.Keys);
+        Assert.Contains("domicilio.calle", sinDomicilio.Errores.Keys);
+        Assert.Equal(["regimenFiscal"], inexistente.Errores.Keys);
         Assert.Equal(["regimenFiscal"], deFisica.Errores.Keys);
         Assert.Equal(0, unidad.Guardados);
         Assert.Empty(bitacora.Registros);
@@ -134,9 +144,9 @@ public sealed class EmpresaManejadoresTests
         var regla = new ErrorDeRegla("Otra cosa.");
 
         var repetido = await Cambiar(
-            new("XYZ010101AB1", "ABC", "601", "64000"),
+            new("XYZ010101AB1", "ABC", "601", Crear.Capturada("64000")),
             new UnidadDeTrabajoFalsa(new ErrorDeConflicto("El registro ya existe.")));
-        var otro = await Cambiar(new("XYZ010101AB2", "ABC", "601", "64000"), new UnidadDeTrabajoFalsa(regla));
+        var otro = await Cambiar(new("XYZ010101AB2", "ABC", "601", Crear.Capturada("64000")), new UnidadDeTrabajoFalsa(regla));
 
         Assert.Equal(new ErrorDeConflicto("Ya hay otra empresa registrada con el RFC XYZ010101AB1."), repetido.Error);
         Assert.Same(regla, otro.Error);

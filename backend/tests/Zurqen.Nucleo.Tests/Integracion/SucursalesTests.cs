@@ -85,7 +85,7 @@ public sealed class SucursalesTests
         await using (var db = BaseDePruebas.Contexto(a.EmpresaId))
         {
             var norte = (await new SucursalesRepositorioEf(db).ObtenerParaCambiarAsync(a.Norte.Id, default))!;
-            Assert.True(norte.Editar(DatosDeSucursal.Crear("CENTRO", "Centro", "06600").Valor, Soporte.Claves.CodigoPostal("06600")).Valor);
+            Assert.True(norte.Editar(Crear.DatosDeSucursal("CENTRO", "Centro", "06600")));
             Assert.True(norte.Desactivar(hayOtraActiva: true).EsExito);
             Assert.True((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default)).EsExito);
         }
@@ -95,6 +95,22 @@ public sealed class SucursalesTests
         Assert.Equal(
             ("CENTRO", "Centro", "06600", false),
             (guardada.Clave, guardada.Nombre, guardada.CodigoPostal, guardada.Activa));
+        Assert.Equal(Crear.Direccion("06600"), guardada.Direccion);
+    }
+
+    [Fact]
+    public async Task La_Matriz_nace_sin_direccion_y_la_base_no_admite_una_a_medias()
+    {
+        await using var db = BaseDePruebas.Contexto(await BaseDePruebas.CrearEmpresa());
+        var matriz = await BaseDePruebas.Matriz(db);
+
+        Assert.Null(matriz.Direccion);
+        foreach (var columna in new[] { "direccion_calle", "direccion_numero_interior" })
+        {
+            var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(
+                $"UPDATE nucleo.sucursales SET {columna} = 'x' WHERE id = {{0}}", matriz.Id));
+            Assert.Equal("ck_sucursales_direccion_completa", ex.ConstraintName);
+        }
     }
 
     [Fact]
