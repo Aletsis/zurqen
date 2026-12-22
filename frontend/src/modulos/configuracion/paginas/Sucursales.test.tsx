@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../compartido/api/errores.ts'
 import { buscarClaveSat } from '../../../compartido/catalogos/api.ts'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
+import { JUAREZ, JUAREZ_CAPTURADA } from '../../../pruebas/direcciones.ts'
 import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
 import {
+  type Empresa,
   type PaginaDeSucursales,
   type Sucursal,
   activarSucursal,
@@ -12,6 +14,7 @@ import {
   desactivarSucursal,
   editarSucursal,
   listarSucursales,
+  obtenerEmpresa,
 } from '../api.ts'
 import Sucursales from './Sucursales.tsx'
 
@@ -21,6 +24,7 @@ vi.mock('../api.ts', () => ({
   editarSucursal: vi.fn(),
   desactivarSucursal: vi.fn(),
   activarSucursal: vi.fn(),
+  obtenerEmpresa: vi.fn(),
 }))
 vi.mock('../../../compartido/catalogos/api.ts', () => ({ buscarClaveSat: vi.fn() }))
 
@@ -29,9 +33,33 @@ const crear = vi.mocked(crearSucursal)
 const editar = vi.mocked(editarSucursal)
 const desactivar = vi.mocked(desactivarSucursal)
 const activar = vi.mocked(activarSucursal)
+const empresa = vi.mocked(obtenerEmpresa)
 
-const MATRIZ: Sucursal = { id: 's1', clave: 'MATRIZ', nombre: 'Matriz', codigoPostal: '64000', activa: true }
-const NORTE: Sucursal = { id: 's2', clave: 'NORTE', nombre: 'Norte', codigoPostal: '06600', activa: true }
+const MATRIZ: Sucursal = {
+  id: 's1',
+  clave: 'MATRIZ',
+  nombre: 'Matriz',
+  codigoPostal: '64000',
+  direccion: null,
+  activa: true,
+}
+const NORTE: Sucursal = {
+  id: 's2',
+  clave: 'NORTE',
+  nombre: 'Norte',
+  codigoPostal: '06600',
+  direccion: { ...JUAREZ, codigoPostal: '06600' },
+  activa: true,
+}
+const CAPTURADA = { ...JUAREZ_CAPTURADA, codigoPostal: '06600' }
+const EMPRESA: Empresa = {
+  rfc: 'ABC010101AB1',
+  razonSocial: 'ABC',
+  regimenFiscal: '601',
+  codigoPostal: '64000',
+  domicilio: JUAREZ,
+  logotipo: null,
+}
 const SOLO_MATRIZ = 'Es la única activa; para desactivarla, primero activa o agrega otra.'
 
 const pagina = (elementos: Sucursal[], siguienteCursor: string | null = null): PaginaDeSucursales => ({
@@ -52,12 +80,20 @@ const boton = (nombre: string) => screen.getByRole('button', { name: nombre })
 const campo = (etiqueta: string) => screen.getByLabelText<HTMLInputElement>(etiqueta)
 const escribir = (etiqueta: string, value: string) => fireEvent.change(campo(etiqueta), { target: { value } })
 
+function llenarDireccion() {
+  escribir('Calle', 'Av. Juárez')
+  escribir('Número exterior', '12')
+  escribir('Colonia', 'Centro')
+  escribir('Código postal', '06600')
+  escribir('Municipio o alcaldía', 'Monterrey')
+}
+
 /** Abre el alta con los campos obligatorios llenos, para poder enviarla. */
 function llenarAlta() {
   fireEvent.click(boton('Agregar sucursal'))
   escribir('Clave', 'norte')
   escribir('Nombre', 'Norte')
-  escribir('Código postal de expedición', '06600')
+  llenarDireccion()
 }
 
 const montar = () =>
@@ -77,6 +113,7 @@ describe('Sucursales (RF-NUC-14)', () => {
   beforeEach(() => {
     for (const falsa of [listar, crear, editar, desactivar, activar]) falsa.mockReset()
     vi.mocked(buscarClaveSat).mockReset().mockResolvedValue(null)
+    empresa.mockReset().mockResolvedValue({ ...EMPRESA, domicilio: null })
   })
 
   it('mientras carga lo dice', () => {
@@ -100,6 +137,9 @@ describe('Sucursales (RF-NUC-14)', () => {
     expect(tarjeta('Matriz')).toHaveTextContent('Clave: MATRIZ')
     expect(tarjeta('Matriz')).toHaveTextContent('Código postal de expedición: 64000')
     expect(tarjeta('Matriz')).not.toHaveTextContent('Desactivada')
+    expect(tarjeta('Matriz')).toHaveTextContent('Falta la dirección completa')
+    expect(tarjeta('Norte')).toHaveTextContent('Av. Juárez 12, Centro, C.P. 06600, Monterrey, Nuevo León')
+    expect(tarjeta('Norte')).not.toHaveTextContent('Falta la dirección')
     expect(tarjeta('Norte')).toHaveTextContent('Desactivada')
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -138,16 +178,16 @@ describe('Sucursales (RF-NUC-14)', () => {
     crear.mockResolvedValue(NORTE)
     fireEvent.click(boton('Agregar sucursal'))
     expect(screen.getByRole('dialog', { name: 'Agregar sucursal' })).toBeInTheDocument()
-    expect([campo('Clave'), campo('Nombre'), campo('Código postal de expedición')].map((c) => c.value)).toEqual(['', '', ''])
+    expect([campo('Clave'), campo('Nombre'), campo('Código postal')].map((c) => c.value)).toEqual(['', '', ''])
 
     escribir('Clave', 'norte')
     escribir('Nombre', 'Norte')
-    escribir('Código postal de expedición', '06600')
+    llenarDireccion()
     listar.mockResolvedValue(pagina([MATRIZ, NORTE]))
     fireEvent.click(boton('Guardar'))
 
     expect(await screen.findByRole('listitem', { name: 'Norte' })).toBeInTheDocument()
-    expect(crear).toHaveBeenCalledWith({ clave: 'norte', nombre: 'Norte', codigoPostal: '06600' })
+    expect(crear).toHaveBeenCalledWith({ clave: 'norte', nombre: 'Norte', direccion: CAPTURADA })
     expect(editar).not.toHaveBeenCalled()
     expect(screen.getByRole('status')).toHaveTextContent('Norte quedó agregada.')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -158,7 +198,7 @@ describe('Sucursales (RF-NUC-14)', () => {
     editar.mockResolvedValue({ ...NORTE, nombre: 'Centro' })
     fireEvent.click(botonDe('Norte', 'Editar'))
     expect(screen.getByRole('dialog', { name: 'Editar Norte' })).toBeInTheDocument()
-    expect([campo('Clave'), campo('Nombre'), campo('Código postal de expedición')].map((c) => c.value)).toEqual([
+    expect([campo('Clave'), campo('Nombre'), campo('Código postal')].map((c) => c.value)).toEqual([
       'NORTE',
       'Norte',
       '06600',
@@ -168,8 +208,39 @@ describe('Sucursales (RF-NUC-14)', () => {
     fireEvent.click(boton('Guardar'))
 
     expect(await screen.findByRole('status')).toHaveTextContent('Datos de Centro guardados.')
-    expect(editar).toHaveBeenCalledWith('s2', { clave: 'NORTE', nombre: 'Centro', codigoPostal: '06600' })
+    expect(editar).toHaveBeenCalledWith('s2', { clave: 'NORTE', nombre: 'Centro', direccion: CAPTURADA })
     expect(crear).not.toHaveBeenCalled()
+  })
+
+  it('a una sucursal sin dirección le conserva el código postal y se puede copiar el domicilio fiscal', async () => {
+    empresa.mockResolvedValue({ ...EMPRESA, domicilio: { ...JUAREZ, codigoPostal: '64010' } })
+    editar.mockResolvedValue(MATRIZ)
+    await renderizar(MATRIZ)
+    fireEvent.click(botonDe('Matriz', 'Editar'))
+    expect(campo('Código postal')).toHaveValue('64000')
+    expect(campo('Calle')).toHaveValue('')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar el domicilio fiscal' }))
+    expect(campo('Calle')).toHaveValue('Av. Juárez')
+    fireEvent.click(boton('Guardar'))
+
+    await waitFor(() =>
+      expect(editar).toHaveBeenCalledWith('s1', {
+        clave: 'MATRIZ',
+        nombre: 'Matriz',
+        direccion: { ...JUAREZ_CAPTURADA, codigoPostal: '64010' },
+      }),
+    )
+  })
+
+  it('sin domicilio fiscal completo, o si no se puede leer, no ofrece copiarlo', async () => {
+    empresa.mockRejectedValue(new ApiError(500, 'Falló.'))
+    await renderizar(MATRIZ)
+    fireEvent.click(boton('Agregar sucursal'))
+    await waitFor(() => expect(empresa).toHaveBeenCalled())
+
+    expect(screen.queryByRole('button', { name: 'Usar el domicilio fiscal' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('dice de qué estado es el código postal', async () => {
@@ -180,14 +251,17 @@ describe('Sucursales (RF-NUC-14)', () => {
     )
     await renderizar(MATRIZ)
     fireEvent.click(boton('Agregar sucursal'))
-    const cp = campo('Código postal de expedición')
-    expect(cp).toHaveAccessibleDescription('Es el lugar de expedición de las facturas de esta sucursal.')
+    const cp = campo('Código postal')
+    expect(cp).not.toHaveAccessibleDescription()
+    expect(screen.getByRole('group', { name: 'Dirección' })).toHaveTextContent(
+      'Su código postal es el lugar de expedición de las facturas de esta sucursal.',
+    )
 
-    escribir('Código postal de expedición', ' 64000 ')
+    escribir('Código postal', ' 64000 ')
     await waitFor(() => expect(cp).toHaveAccessibleDescription('Nuevo León'))
     expect(buscarClaveSat).toHaveBeenCalledWith('CodigoPostal', '64000', expect.anything())
 
-    escribir('Código postal de expedición', '99999')
+    escribir('Código postal', '99999')
     await waitFor(() => expect(cp).toHaveAccessibleDescription('No está vigente en el catálogo del SAT.'))
   })
 
@@ -195,7 +269,7 @@ describe('Sucursales (RF-NUC-14)', () => {
     await renderizar(MATRIZ)
     crear.mockRejectedValueOnce(
       new ApiError(400, 'Revisa los datos.', {
-        errors: { clave: ['Clave mala.'], nombre: ['Nombre malo.'], codigoPostal: ['CP malo.'] },
+        errors: { clave: ['Clave mala.'], nombre: ['Nombre malo.'], 'direccion.codigoPostal': ['CP malo.'], 'direccion.calle': ['Calle mala.'] },
       }),
     )
     crear.mockRejectedValueOnce(new ApiError(409, 'Ya hay otra sucursal con la clave MATRIZ.'))
@@ -206,7 +280,8 @@ describe('Sucursales (RF-NUC-14)', () => {
     fireEvent.click(boton('Guardar'))
     await waitFor(() => expect(campo('Clave')).toHaveAccessibleDescription(/^Clave mala\./))
     expect(campo('Nombre')).toHaveAccessibleDescription('Nombre malo.')
-    expect(campo('Código postal de expedición')).toHaveAccessibleDescription(/^CP malo\./)
+    expect(campo('Código postal')).toHaveAccessibleDescription(/^CP malo\./)
+    expect(campo('Calle')).toHaveAccessibleDescription('Calle mala.')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
     fireEvent.click(boton('Guardar'))

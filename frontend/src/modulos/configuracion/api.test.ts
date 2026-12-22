@@ -1,6 +1,7 @@
 import { type MockInstance, beforeEach, describe, expect, it, vi } from 'vitest'
 import { modulosDePrueba } from '../../pruebas/modulos.ts'
 import { FUNCIONES, matrizDePrueba } from '../../pruebas/permisos.ts'
+import { JUAREZ, JUAREZ_CAPTURADA } from '../../pruebas/direcciones.ts'
 import {
   type PermisosDeFuncion,
   type Serie,
@@ -278,7 +279,7 @@ describe('API de módulos (RF-NUC-13)', () => {
 })
 
 describe('API de la empresa (RF-NUC-06, RF-NUC-10)', () => {
-  const empresa = { rfc: 'ABC010101AB1', razonSocial: 'ABC', regimenFiscal: '601', codigoPostal: '64000', logotipo: null }
+  const empresa = { rfc: 'ABC010101AB1', razonSocial: 'ABC', regimenFiscal: '601', codigoPostal: '64000', domicilio: JUAREZ, logotipo: null }
 
   beforeEach(() => {
     fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(empresa))
@@ -291,7 +292,7 @@ describe('API de la empresa (RF-NUC-06, RF-NUC-10)', () => {
   })
 
   it('cambia los datos fiscales', async () => {
-    const datos = { rfc: 'ABC010101AB1', razonSocial: 'ABC', regimenFiscal: '601', codigoPostal: '64000' }
+    const datos = { rfc: 'ABC010101AB1', razonSocial: 'ABC', regimenFiscal: '601', domicilio: JUAREZ_CAPTURADA }
 
     await expect(cambiarDatosFiscales(datos)).resolves.toEqual(empresa)
     expect(peticion().method).toBe('PUT')
@@ -307,8 +308,8 @@ describe('API de la empresa (RF-NUC-06, RF-NUC-10)', () => {
 })
 
 describe('API de sucursales (RF-NUC-14)', () => {
-  const sucursal: Sucursal = { id: 's1', clave: 'NORTE', nombre: 'Norte', codigoPostal: '64000', activa: true }
-  const datos = { clave: 'NORTE', nombre: 'Norte', codigoPostal: '64000' }
+  const sucursal: Sucursal = { id: 's1', clave: 'NORTE', nombre: 'Norte', codigoPostal: '64000', direccion: JUAREZ, activa: true }
+  const datos = { clave: 'NORTE', nombre: 'Norte', direccion: JUAREZ_CAPTURADA }
   const RUTA = '/api/v1/nucleo/sucursales'
 
   beforeEach(() => {
@@ -400,7 +401,7 @@ describe('API de series (RF-NUC-09)', () => {
   })
 
   it('junta todas las páginas de sucursales para elegir una', async () => {
-    const [a, b] = ['s1', 's2'].map((id) => ({ id, clave: id, nombre: id, codigoPostal: '64000', activa: true }))
+    const [a, b] = ['s1', 's2'].map((id) => ({ id, clave: id, nombre: id, codigoPostal: '64000', direccion: null, activa: true }))
     fetch
       .mockResolvedValueOnce(Response.json({ elementos: [a], siguienteCursor: 'c2' }))
       .mockResolvedValueOnce(Response.json({ elementos: [b], siguienteCursor: null }))

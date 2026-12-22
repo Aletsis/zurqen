@@ -1,22 +1,32 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { mensajeDeError } from '../../../compartido/api/errores.ts'
-import { useEstadoDelCodigoPostal } from '../../../compartido/catalogos/useEstadoDelCodigoPostal.ts'
 import Dialogo from '../../../compartido/componentes/Dialogo.tsx'
+import CamposDeDireccion from '../../../compartido/direcciones/CamposDeDireccion.tsx'
+import {
+  CAMPOS_DE_DIRECCION,
+  type ValoresDeDireccion,
+  lineaDeDireccion,
+  valoresDeDireccion,
+} from '../../../compartido/direcciones/direccion.ts'
 import Campo from '../../../compartido/formularios/Campo.tsx'
 import { mostrarErrores } from '../../../compartido/formularios/errores.ts'
 import {
-  type DatosDeSucursal,
   type Sucursal,
   activarSucursal,
   crearSucursal,
   desactivarSucursal,
   editarSucursal,
   listarSucursales,
+  obtenerEmpresa,
 } from '../api.ts'
 
 const CONSULTA = ['sucursales']
+
+const CAMPOS = ['clave', 'nombre', ...CAMPOS_DE_DIRECCION.map((c) => `direccion.${c}` as const)] as const
+
+type Valores = { clave: string; nombre: string; direccion: ValoresDeDireccion }
 
 /** Alta (sin `sucursal`) o edición de una sucursal; los errores del servidor van en su campo. */
 function FormularioDeSucursal(props: {
@@ -27,23 +37,25 @@ function FormularioDeSucursal(props: {
   const { sucursal, onGuardada, onCancelar } = props
   const titulo = sucursal ? `Editar ${sucursal.nombre}` : 'Agregar sucursal'
   const [error, setError] = useState<string | null>(null)
-  const form = useForm<DatosDeSucursal>({
+  // Solo para ofrecer copiar su domicilio: si no se puede leer, la dirección se captura a mano.
+  const { data: empresa } = useQuery({ queryKey: ['empresa'], queryFn: ({ signal }) => obtenerEmpresa(signal) })
+  const domicilioFiscal = empresa?.domicilio
+  const form = useForm<Valores>({
     defaultValues: {
       clave: sucursal?.clave ?? '',
       nombre: sucursal?.nombre ?? '',
-      codigoPostal: sucursal?.codigoPostal ?? '',
+      // Sin la dirección completa, la sucursal solo tiene su código postal.
+      direccion: { ...valoresDeDireccion(sucursal?.direccion), codigoPostal: sucursal?.codigoPostal ?? '' },
     },
   })
   const { errors, isSubmitting } = form.formState
-  const codigoPostal = useWatch({ control: form.control, name: 'codigoPostal' })
-  const estado = useEstadoDelCodigoPostal(codigoPostal.trim())
 
   const guardar = form.handleSubmit(async (datos) => {
     setError(null)
     try {
       onGuardada(await (sucursal ? editarSucursal(sucursal.id, datos) : crearSucursal(datos)))
     } catch (e) {
-      setError(mostrarErrores(e, ['clave', 'nombre', 'codigoPostal'], form.setError))
+      setError(mostrarErrores(e, CAMPOS, form.setError))
     }
   })
 
@@ -72,22 +84,23 @@ function FormularioDeSucursal(props: {
             <input {...control} {...form.register('nombre')} required maxLength={100} readOnly={isSubmitting} />
           )}
         </Campo>
-        <Campo
-          etiqueta="Código postal de expedición"
-          error={errors.codigoPostal?.message}
-          ayuda={estado ?? 'Es el lugar de expedición de las facturas de esta sucursal.'}
-        >
-          {(control) => (
-            <input
-              {...control}
-              {...form.register('codigoPostal')}
-              required
-              inputMode="numeric"
-              maxLength={5}
-              readOnly={isSubmitting}
-            />
-          )}
-        </Campo>
+        {domicilioFiscal && (
+          <button
+            type="button"
+            className="boton-secundario"
+            disabled={isSubmitting}
+            onClick={() => form.setValue('direccion', valoresDeDireccion(domicilioFiscal))}
+          >
+            Usar el domicilio fiscal
+          </button>
+        )}
+        <CamposDeDireccion
+          form={form}
+          prefijo="direccion"
+          titulo="Dirección"
+          deshabilitado={isSubmitting}
+          ayuda="Su código postal es el lugar de expedición de las facturas de esta sucursal."
+        />
         {error && (
           <p className="error" role="alert">
             {error}
@@ -210,6 +223,13 @@ export default function Sucursales() {
                 <strong>{s.nombre}</strong>
                 <span>Clave: {s.clave}</span>
                 <span>Código postal de expedición: {s.codigoPostal}</span>
+                {s.direccion ? (
+                  <span>{lineaDeDireccion(s.direccion)}</span>
+                ) : (
+                  <span>
+                    <span className="etiqueta suelta">Falta la dirección completa</span>
+                  </span>
+                )}
                 {!s.activa && (
                   <span>
                     <span className="marca">Desactivada</span>

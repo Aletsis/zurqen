@@ -35,9 +35,9 @@ const elegir = vi.mocked(elegirSeriePredeterminada)
 const desactivar = vi.mocked(desactivarSerie)
 const activar = vi.mocked(activarSerie)
 
-const MATRIZ: Sucursal = { id: 's1', clave: 'MATRIZ', nombre: 'Matriz', codigoPostal: '64000', activa: true }
-const NORTE: Sucursal = { id: 's2', clave: 'NORTE', nombre: 'Norte', codigoPostal: '06600', activa: true }
-const VIEJA: Sucursal = { id: 's3', clave: 'VIEJA', nombre: 'Vieja', codigoPostal: '06600', activa: false }
+const MATRIZ: Sucursal = { id: 's1', clave: 'MATRIZ', nombre: 'Matriz', codigoPostal: '64000', direccion: null, activa: true }
+const NORTE: Sucursal = { id: 's2', clave: 'NORTE', nombre: 'Norte', codigoPostal: '06600', direccion: null, activa: true }
+const VIEJA: Sucursal = { id: 's3', clave: 'VIEJA', nombre: 'Vieja', codigoPostal: '06600', direccion: null, activa: false }
 
 const A: Serie = {
   id: 'f1',

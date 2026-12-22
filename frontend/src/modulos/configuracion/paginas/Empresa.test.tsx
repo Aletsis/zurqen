@@ -4,6 +4,7 @@ import { ApiError } from '../../../compartido/api/errores.ts'
 import { type ClaveSat, buscarClaveSat, listarClavesSat } from '../../../compartido/catalogos/api.ts'
 import type { EstadoDeSesion } from '../../../compartido/sesion/contexto.ts'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
+import { JUAREZ, JUAREZ_CAPTURADA } from '../../../pruebas/direcciones.ts'
 import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
 import {
   type Empresa as DatosDeEmpresa,
@@ -48,6 +49,7 @@ const EMPRESA: DatosDeEmpresa = {
   razonSocial: 'ABC COMERCIAL',
   regimenFiscal: '601',
   codigoPostal: '64000',
+  domicilio: JUAREZ,
   logotipo: null,
 }
 const CON_LOGOTIPO: DatosDeEmpresa = {
@@ -105,7 +107,7 @@ describe('Empresa', () => {
     const rfc = () => screen.getByLabelText<HTMLInputElement>('RFC')
     const nombre = () => screen.getByLabelText<HTMLInputElement>('Nombre o razón social')
     const regimen = () => screen.getByLabelText<HTMLSelectElement>('Régimen fiscal')
-    const cp = () => screen.getByLabelText<HTMLInputElement>('Código postal del domicilio fiscal')
+    const cp = () => screen.getByLabelText<HTMLInputElement>('Código postal')
     const escribir = (campo: HTMLElement, value: string) => fireEvent.change(campo, { target: { value } })
     const regimenes = () => [...regimen().options].map((o) => o.textContent)
     const enviar = () => fireEvent.click(boton('Guardar datos fiscales'))
@@ -125,6 +127,32 @@ describe('Empresa', () => {
       ])
       expect(buscarClave).toHaveBeenCalledWith('CodigoPostal', '64000', expect.anything())
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('muestra el domicilio fiscal guardado', async () => {
+      await renderizar()
+
+      const campos = ['Calle', 'Número exterior', 'Número interior (opcional)', 'Colonia', 'Municipio o alcaldía']
+      expect(campos.map((c) => screen.getByLabelText<HTMLInputElement>(c).value)).toEqual([
+        'Av. Juárez',
+        '12',
+        '',
+        'Centro',
+        'Monterrey',
+      ])
+      expect(screen.queryByText(/Falta completarlo/)).not.toBeInTheDocument()
+    })
+
+    it('si la empresa solo tiene su código postal, lo conserva y pide completar el domicilio', async () => {
+      obtener.mockResolvedValue({ ...EMPRESA, domicilio: null })
+      await renderizar()
+
+      expect(cp()).toHaveValue('64000')
+      expect(screen.getByLabelText('Calle')).toHaveValue('')
+      expect(screen.getByLabelText('Calle')).toBeRequired()
+      expect(screen.getByRole('group', { name: 'Domicilio fiscal' })).toHaveTextContent(
+        'Falta completarlo: cópialo de tu constancia de situación fiscal.',
+      )
     })
 
     it('al cambiar el RFC ofrece los regímenes de ese tipo de persona y conserva el elegido', async () => {
@@ -177,6 +205,7 @@ describe('Empresa', () => {
       escribir(nombre(), ' XYZ ')
       escribir(regimen(), '626')
       escribir(cp(), '06600')
+      escribir(screen.getByLabelText('Calle'), 'Hidalgo')
 
       enviar()
 
@@ -185,7 +214,7 @@ describe('Empresa', () => {
         rfc: 'xyz010101ab1',
         razonSocial: ' XYZ ',
         regimenFiscal: '626',
-        codigoPostal: '06600',
+        domicilio: { ...JUAREZ_CAPTURADA, calle: 'Hidalgo', codigoPostal: '06600' },
       })
       expect(rfc()).toHaveValue('XYZ010101AB1')
       expect(nombre()).toHaveValue('XYZ')
@@ -214,7 +243,8 @@ describe('Empresa', () => {
             rfc: ['El RFC no es válido.'],
             razonSocial: ['El nombre es muy largo.'],
             regimenFiscal: ['El régimen no aplica.'],
-            codigoPostal: ['El código postal no está vigente.'],
+            'domicilio.calle': ['La calle es muy larga.'],
+            'domicilio.codigoPostal': ['El código postal no está vigente.'],
           },
         }),
       )
@@ -229,6 +259,7 @@ describe('Empresa', () => {
       expect(regimen()).toHaveAccessibleDescription('El régimen no aplica.')
       expect(nombre()).toHaveAccessibleDescription(/^El nombre es muy largo\./)
       expect(cp()).toHaveAccessibleDescription(/^El código postal no está vigente\./)
+      expect(screen.getByLabelText('Calle')).toHaveAccessibleDescription('La calle es muy larga.')
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(recargar).not.toHaveBeenCalled()
 

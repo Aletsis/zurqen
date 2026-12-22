@@ -3,13 +3,17 @@ import { useEffect, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { ApiError, mensajeDeError } from '../../../compartido/api/errores.ts'
 import SelectorDeCatalogo from '../../../compartido/catalogos/SelectorDeCatalogo.tsx'
-import { useEstadoDelCodigoPostal } from '../../../compartido/catalogos/useEstadoDelCodigoPostal.ts'
+import CamposDeDireccion from '../../../compartido/direcciones/CamposDeDireccion.tsx'
+import {
+  CAMPOS_DE_DIRECCION,
+  type ValoresDeDireccion,
+  valoresDeDireccion,
+} from '../../../compartido/direcciones/direccion.ts'
 import { tieneRegimenDeCapital, tipoDePersona } from '../../../compartido/fiscal/rfc.ts'
 import Campo from '../../../compartido/formularios/Campo.tsx'
 import { mostrarErrores } from '../../../compartido/formularios/errores.ts'
 import { useSesion } from '../../../compartido/sesion/contexto.ts'
 import {
-  type DatosFiscales,
   type Empresa as DatosDeEmpresa,
   cambiarDatosFiscales,
   cambiarLogotipo,
@@ -21,11 +25,17 @@ import { problemaDelLogotipo } from '../empresa.ts'
 
 const CONSULTA = ['empresa']
 
-const datosDe = ({ rfc, razonSocial, regimenFiscal, codigoPostal }: DatosDeEmpresa): DatosFiscales => ({
+const CAMPOS_PROPIOS = ['rfc', 'razonSocial', 'regimenFiscal'] as const
+const CAMPOS = [...CAMPOS_PROPIOS, ...CAMPOS_DE_DIRECCION.map((c) => `domicilio.${c}` as const)]
+
+type Valores = Record<(typeof CAMPOS_PROPIOS)[number], string> & { domicilio: ValoresDeDireccion }
+
+const datosDe = ({ rfc, razonSocial, regimenFiscal, codigoPostal, domicilio }: DatosDeEmpresa): Valores => ({
   rfc,
   razonSocial,
   regimenFiscal,
-  codigoPostal,
+  // Sin el domicilio completo, la empresa solo tiene su código postal.
+  domicilio: { ...valoresDeDireccion(domicilio), codigoPostal },
 })
 
 /** RF-NUC-06: los datos como están en la constancia de situación fiscal. */
@@ -34,14 +44,10 @@ function DatosFiscalesDeLaEmpresa({ empresa }: { empresa: DatosDeEmpresa }) {
   const consultas = useQueryClient()
   const [error, setError] = useState<string | null>(null)
   const [guardado, setGuardado] = useState(false)
-  const form = useForm<DatosFiscales>({ defaultValues: datosDe(empresa) })
+  const form = useForm<Valores>({ defaultValues: datosDe(empresa) })
   const { errors, isDirty, isSubmitting } = form.formState
-  const [rfc, razonSocial, codigoPostal] = useWatch({
-    control: form.control,
-    name: ['rfc', 'razonSocial', 'codigoPostal'],
-  })
+  const [rfc, razonSocial] = useWatch({ control: form.control, name: ['rfc', 'razonSocial'] })
   const persona = tipoDePersona(rfc)
-  const estado = useEstadoDelCodigoPostal(codigoPostal.trim())
 
   const guardar = form.handleSubmit(async (datos) => {
     setError(null)
@@ -52,7 +58,7 @@ function DatosFiscalesDeLaEmpresa({ empresa }: { empresa: DatosDeEmpresa }) {
       form.reset(datosDe(guardada))
       setGuardado(true)
     } catch (e) {
-      setError(mostrarErrores(e, ['rfc', 'razonSocial', 'regimenFiscal', 'codigoPostal'], form.setError))
+      setError(mostrarErrores(e, CAMPOS, form.setError))
       return
     }
     // La sesión lleva el nombre de la empresa. Si no se puede releer, los datos ya quedaron: se verá al cambiar de página.
@@ -108,18 +114,13 @@ function DatosFiscalesDeLaEmpresa({ empresa }: { empresa: DatosDeEmpresa }) {
             />
           )}
         />
-        <Campo etiqueta="Código postal del domicilio fiscal" error={errors.codigoPostal?.message} ayuda={estado}>
-          {(control) => (
-            <input
-              {...control}
-              {...form.register('codigoPostal')}
-              required
-              inputMode="numeric"
-              maxLength={5}
-              readOnly={isSubmitting}
-            />
-          )}
-        </Campo>
+        <CamposDeDireccion
+          form={form}
+          prefijo="domicilio"
+          titulo="Domicilio fiscal"
+          deshabilitado={isSubmitting}
+          ayuda={empresa.domicilio ? undefined : 'Falta completarlo: cópialo de tu constancia de situación fiscal.'}
+        />
         {error && (
           <p className="error" role="alert">
             {error}

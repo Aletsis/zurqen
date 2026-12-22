@@ -45,13 +45,13 @@ export const editarUsuario = (id: string, datos: DatosDeUsuario): Promise<Usuari
   exigir(api.PUT('/api/v1/nucleo/usuarios/{id}', { params: { path: { id } }, body: datos }))
 
 export type Empresa = components['schemas']['EmpresaDto']
-export type DatosFiscales = Omit<Empresa, 'logotipo'>
+export type DatosFiscales = components['schemas']['CambiarDatosFiscales']
 
 /** Datos fiscales y logotipo de la empresa activa (RF-NUC-06, RF-NUC-10); exige ConfigurarEmpresa. */
 export const obtenerEmpresa = (signal?: AbortSignal): Promise<Empresa> =>
   exigir(api.GET('/api/v1/nucleo/empresa', { signal }))
 
-/** El servidor revisa el RFC, y el régimen y el código postal en los catálogos del SAT (400 por campo). */
+/** El servidor revisa el RFC, el domicilio, y el régimen y el código postal en los catálogos del SAT (400 por campo). */
 export const cambiarDatosFiscales = (datos: DatosFiscales): Promise<Empresa> =>
   exigir(api.PUT('/api/v1/nucleo/empresa', { body: datos }))
 
@@ -152,7 +152,7 @@ export const cambiarModulo = (clave: string, activo: boolean): Promise<Modulo[]>
 export type Sucursal = components['schemas']['SucursalDto']
 export type PaginaDeSucursales = components['schemas']['PaginaOfSucursalDto']
 /** Lo que se captura de una sucursal; el servidor valida y pasa la clave a mayúsculas. */
-export type DatosDeSucursal = { clave: string; nombre: string; codigoPostal: string }
+export type DatosDeSucursal = components['schemas']['CrearSucursal']
 
 /** Sucursales de la empresa activa, activas o no, en orden de alta (RF-NUC-14); exige ConfigurarEmpresa. */
 export const listarSucursales = (cursor?: string, signal?: AbortSignal): Promise<PaginaDeSucursales> =>

@@ -471,7 +471,7 @@ export interface paths {
         get: operations["ObtenerEmpresa"];
         /**
          * Cambia los datos fiscales de la empresa activa.
-         * @description Como están en la constancia de situación fiscal. El régimen y el código postal deben estar vigentes en los catálogos del SAT y el régimen, aplicar al tipo de persona del RFC (400 por campo). 409 si otra empresa tiene ese RFC. Si cambia, queda en la bitácora con antes y después.
+         * @description Como están en la constancia de situación fiscal, con el domicilio completo. El régimen y el código postal deben estar vigentes en los catálogos del SAT y el régimen, aplicar al tipo de persona del RFC (400 por campo; los del domicilio, en domicilio.<campo>). 409 si otra empresa tiene ese RFC. Si cambia, queda en la bitácora con antes y después.
          */
         put: operations["CambiarDatosFiscales"];
         post?: never;
@@ -534,7 +534,7 @@ export interface paths {
         put?: never;
         /**
          * Da de alta una sucursal en la empresa activa.
-         * @description La clave se guarda en mayúsculas y es única en la empresa (409). El código postal de expedición debe estar vigente en el catálogo del SAT (400). Queda en la bitácora.
+         * @description La clave se guarda en mayúsculas y es única en la empresa (409). La dirección va completa y su código postal, el de expedición, debe estar vigente en el catálogo del SAT (400 en direccion.<campo>). Queda en la bitácora.
          */
         post: operations["CrearSucursal"];
         delete?: never;
@@ -552,7 +552,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Cambia la clave, el nombre o el código postal de expedición de una sucursal.
+         * Cambia la clave, el nombre o la dirección de una sucursal.
          * @description Con las mismas reglas del alta. Si cambia, queda en la bitácora con antes y después.
          */
         put: operations["EditarSucursal"];
@@ -931,7 +931,7 @@ export interface components {
             rfc: null | string;
             razonSocial: null | string;
             regimenFiscal: null | string;
-            codigoPostal: null | string;
+            domicilio: null | components["schemas"]["DireccionCapturada"];
         };
         CambiarNumeroDeEmpleadoObligatorio: {
             obligatorio: null | boolean;
@@ -951,7 +951,7 @@ export interface components {
         CambiosDeSucursal: {
             clave: null | string;
             nombre: null | string;
-            codigoPostal: null | string;
+            direccion: null | components["schemas"]["DireccionCapturada"];
         };
         /** @enum {unknown} */
         CatalogoSat: "RegimenFiscal" | "UsoCfdi" | "ClaveProdServ" | "ClaveUnidad" | "CodigoPostal" | "Estado" | "FormaPago" | "MetodoPago" | "Moneda" | "Impuesto" | "TipoFactor" | "TasaOCuota" | "ObjetoImp" | "TipoDeComprobante" | "Exportacion" | "TipoRelacion";
@@ -1010,7 +1010,7 @@ export interface components {
         CrearSucursal: {
             clave: null | string;
             nombre: null | string;
-            codigoPostal: null | string;
+            direccion: null | components["schemas"]["DireccionCapturada"];
         };
         CrearUsuario: {
             correo: null | string;
@@ -1092,6 +1092,7 @@ export interface components {
             razonSocial: string;
             regimenFiscal: string;
             codigoPostal: string;
+            domicilio: null | components["schemas"]["DireccionDto"];
             logotipo: null | components["schemas"]["LogotipoDto"];
         };
         /** @enum {unknown} */
@@ -1319,6 +1320,7 @@ export interface components {
             clave: string;
             nombre: string;
             codigoPostal: string;
+            direccion: null | components["schemas"]["DireccionDto"];
             activa: boolean;
         };
         /** @enum {unknown} */
