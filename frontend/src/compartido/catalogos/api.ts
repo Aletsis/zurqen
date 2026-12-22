@@ -11,8 +11,15 @@ export const listarClavesSat = (catalogo: CatalogoSat, signal?: AbortSignal): Pr
     api.GET('/api/v1/fiscal/catalogos/{catalogo}', { params: { path: { catalogo }, query: { limite: 100 } }, signal }),
   ).then((pagina) => pagina.elementos)
 
+/** Las que más se parecen a lo que se busca, hasta 20 y la más parecida primero: si es una clave, esa clave. */
+export const sugerirClavesSat = (catalogo: CatalogoSat, buscar: string, signal?: AbortSignal): Promise<ClaveSat[]> =>
+  exigir(
+    api.GET('/api/v1/fiscal/catalogos/{catalogo}/sugerencias', {
+      params: { path: { catalogo }, query: { buscar } },
+      signal,
+    }),
+  )
+
 /** La clave exacta, si está vigente hoy, o null. */
 export const buscarClaveSat = (catalogo: CatalogoSat, clave: string, signal?: AbortSignal): Promise<ClaveSat | null> =>
-  exigir(
-    api.GET('/api/v1/fiscal/catalogos/{catalogo}', { params: { path: { catalogo }, query: { buscar: clave } }, signal }),
-  ).then((pagina) => pagina.elementos.find((c) => c.clave === clave) ?? null)
+  sugerirClavesSat(catalogo, clave, signal).then((claves) => claves.find((c) => c.clave === clave) ?? null)

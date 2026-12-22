@@ -67,7 +67,7 @@ Dentro de un módulo: `Dominio/` (sin EF Core ni ASP.NET), `Aplicacion/` (sin `I
 Estado actual (S2): existen el Núcleo (`backend/src/Modulos/Nucleo/`, esquema `nucleo`, `NucleoDbContext`) con
 `Zurqen.Nucleo.Contratos`, y Fiscal (`backend/src/Modulos/Fiscal/`, esquema `fiscal`, `FiscalDbContext`, catálogos del
 SAT) con `Zurqen.Fiscal.Contratos`, y Comercial (`backend/src/Modulos/Comercial/`, esquema `comercial`,
-`ComercialDbContext`, clientes) con `Zurqen.Comercial.Contratos`. Los demás módulos consultan los catálogos por
+`ComercialDbContext`, clientes y productos) con `Zurqen.Comercial.Contratos`. Los demás módulos consultan los catálogos por
 `ICatalogosSat` (`Zurqen.Compartido`, D2 del S2), nunca por las tablas de Fiscal.
 
 Plataforma modular (decidida el 17 de diciembre de 2026; se construye en el S2, PRs 1 y 4, ver
@@ -118,6 +118,17 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   en general, que solo lleva el código postal), y sin él no se les factura a su nombre. Las direcciones de entrega o
   servicio (`direcciones_de_cliente`, una predeterminada, se dan de baja) se leen con `ListarDireccionesAsync`; un documento
   que use una guarda su id y una copia de cómo estaba. Las direcciones en México son `Direccion` (`Zurqen.Compartido`).
+- Productos y servicios: también se dan de baja, nunca se borran. Se leen por `IConsultaProductos` (`Zurqen.Comercial.Contratos`),
+  por lote de ids y con los dados de baja: revisa `Activo`. Solo objetos de impuesto 01 a 04, y el IVA solo con 02; las retenciones
+  están en el contrato, pero todavía no se capturan.
+- Crecimiento ya decidido (variantes, punto de venta, almacenes; `docs/arquitectura-y-sprints.md#crecimiento-del-catálogo-las-ventas-y-los-almacenes`):
+  - Las partidas guardan el id del producto y una copia de sus datos, y la factura guarda su documento de origen. No supongas que
+    una partida equivale a un solo producto: con variantes llevará un desglose.
+  - Solo Facturación crea CFDI; los módulos que venden le mandan sus ventas con un evento de `Zurqen.Facturacion.Contratos`.
+  - No agregues a `comercial.productos` existencias, costos, series, lotes ni suministros: serán de los artículos de Almacenes.
+- Montos que llegan como texto: `MontoEnTexto` (`Zurqen.Compartido`) los lee y los escribe. Búsquedas de un listado: la entidad
+  implementa `IConBusqueda` y el repositorio usa `ConPalabras`.
+- Una clave de `ICatalogosSat` puede tener varias filas vigentes (`c_TasaOCuota`): léelas con `ListarVigentesAsync`.
 - Listados con `SolicitudDePagina` / `Pagina<T>` (cursor opaco sobre el id).
 - Todo movimiento (RF-NUC-05): cada caso de uso que cambia datos llama `IBitacora.Registrar` (`Zurqen.Nucleo.Contratos`) antes de guardar el cambio, con
   `antes`/`despues`; las propiedades con secretos llevan `[Secreto]` y nunca van en tipos anónimos. La tabla
@@ -197,7 +208,7 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   Código por módulo en `frontend/src/modulos/<modulo>/`, lo compartido en `frontend/src/compartido/`.
   Consultas con TanStack Query (`ProveedorDeConsultas`); formularios con React Hook Form y `Campo`, con los errores del
   servidor puestos en su campo por `mostrarErrores`: no repitas las validaciones en el cliente. Catálogos cortos del SAT
-  con `SelectorDeCatalogo`. Listados por cursor con `TablaConCursor`, búsquedas con `useRetrasado` y el inicio de un módulo
+  con `SelectorDeCatalogo`; los largos (productos, unidades), con `BuscadorDeCatalogo`. Montos a la vista con `enPesos`. Listados por cursor con `TablaConCursor`, búsquedas con `useRetrasado` y el inicio de un módulo
   con `PaginaConSecciones`.
 - Pruebas: dominio con pruebas unitarias; persistencia y RLS contra PostgreSQL real (sin bases en memoria);
   CFDI validado contra el XSD del SAT y el sandbox del PAC. Frontend con Vitest y Testing Library, junto al

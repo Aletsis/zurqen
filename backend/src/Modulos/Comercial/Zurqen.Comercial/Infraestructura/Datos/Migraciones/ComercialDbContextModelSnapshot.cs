@@ -254,6 +254,85 @@ namespace Zurqen.Comercial.Infraestructura.Datos.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("Zurqen.Comercial.Dominio.Productos.Producto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<string>("Busqueda")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("busqueda");
+
+                    b.Property<string>("ClaveProdServ")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character(8)")
+                        .HasColumnName("clave_prod_serv")
+                        .IsFixedLength();
+
+                    b.Property<string>("ClaveUnidad")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("clave_unidad");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<string>("Iva")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("iva");
+
+                    b.Property<string>("NumeroIdentificacion")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("numero_identificacion");
+
+                    b.Property<string>("ObjetoImp")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character(2)")
+                        .HasColumnName("objeto_imp")
+                        .IsFixedLength();
+
+                    b.Property<decimal>("PrecioUnitario")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("precio_unitario");
+
+                    b.HasKey("Id")
+                        .HasName("pk_productos");
+
+                    b.HasIndex("EmpresaId", "Id")
+                        .HasDatabaseName("ix_productos_empresa_id_id");
+
+                    b.ToTable("productos", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_productos_iva_segun_objeto", "(objeto_imp = '02') = (iva IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_productos_precio_positivo", "precio_unitario > 0");
+                        });
+                });
+
             modelBuilder.Entity("Zurqen.Comercial.Dominio.Clientes.DireccionDeCliente", b =>
                 {
                     b.HasOne("Zurqen.Comercial.Dominio.Clientes.Cliente", null)

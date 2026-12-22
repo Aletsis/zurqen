@@ -3,24 +3,27 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Zurqen.Comercial.Aplicacion.Clientes;
+using Zurqen.Comercial.Aplicacion.Productos;
 using Zurqen.Comercial.Contratos.Clientes;
+using Zurqen.Comercial.Contratos.Productos;
 using Zurqen.Comercial.Dominio.Permisos;
 using Zurqen.Comercial.Endpoints;
 using Zurqen.Comercial.Infraestructura.Clientes;
 using Zurqen.Comercial.Infraestructura.Datos;
+using Zurqen.Comercial.Infraestructura.Productos;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Infraestructura;
 
 namespace Zurqen.Comercial;
 
-/// <summary>Comercial: a quién se le vende y qué. Clientes desde el S2; después productos y cotizaciones.</summary>
+/// <summary>Comercial: a quién se le vende y qué. Clientes y productos desde el S2; después, cotizaciones.</summary>
 public sealed class ModuloComercial : IModulo
 {
     public ManifiestoDeModulo Manifiesto { get; } = new(
         "comercial",
         "Comercial",
-        "Clientes con sus datos fiscales y sus direcciones de entrega o servicio, listos para cotizarles y facturarles.",
+        "Clientes con sus datos fiscales y direcciones, y productos y servicios con sus claves del SAT, listos para cotizar y facturar.",
         EsBase: false,
         Dependencias: [],
         Permisos: DeclaracionesComerciales.Todas);
@@ -50,7 +53,19 @@ public sealed class ModuloComercial : IModulo
             IManejador<PredeterminarDireccionDeCliente, SinContenido>, PredeterminarDireccionDeClienteManejador>();
         servicios.AddScoped<
             IManejador<DesactivarDireccionDeCliente, SinContenido>, DesactivarDireccionDeClienteManejador>();
+
+        // RF-COM-03.
+        servicios.AddScoped<IProductosRepositorio, ProductosRepositorioEf>();
+        servicios.AddScoped<IConsultaProductos, ConsultaProductos>();
+        servicios.AddScoped<IManejador<ListarProductos, Pagina<ProductoDto>>, ListarProductosManejador>();
+        servicios.AddScoped<IManejador<CrearProducto, ProductoDto>, CrearProductoManejador>();
+        servicios.AddScoped<IManejador<EditarProducto, ProductoDto>, EditarProductoManejador>();
+        servicios.AddScoped<IManejador<DesactivarProducto, SinContenido>, DesactivarProductoManejador>();
     }
 
-    public void MapearEndpoints(IEndpointRouteBuilder rutas) => rutas.MapearClientes();
+    public void MapearEndpoints(IEndpointRouteBuilder rutas)
+    {
+        rutas.MapearClientes();
+        rutas.MapearProductos();
+    }
 }

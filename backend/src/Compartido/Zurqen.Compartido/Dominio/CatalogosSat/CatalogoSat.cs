@@ -49,7 +49,7 @@ public enum CatalogoSat
     /// <summary>
     /// <c>c_TasaOCuota</c>. No tiene clave propia: la clave es el valor máximo con seis decimales y varias filas pueden
     /// compartirla (0.080000 de IVA y de IEPS). Atributos: <c>tipo</c> (Fijo o Rango), <c>minimo</c>, <c>maximo</c>,
-    /// <c>impuesto</c>, <c>factor</c>, <c>traslado</c>, <c>retencion</c>.
+    /// <c>impuesto</c> (el 8 % de IVA es "IVA Crédito aplicado del 50%"), <c>factor</c>, <c>traslado</c>, <c>retencion</c>.
     /// </summary>
     TasaOCuota,
 

@@ -114,8 +114,8 @@ La cotización es simple a petición del negocio: sin envío por correo, autoriz
 | --- | --- | --- | --- | --- |
 | RF-COM-01 | Registrar clientes con su nombre y, opcionales, correo y teléfono. Sus datos fiscales (RFC, nombre fiscal, régimen fiscal, uso de CFDI por defecto y domicilio fiscal completo: calle, número exterior e interior, colonia, código postal y municipio o alcaldía; el estado sale del código postal) se capturan completos o se dejan para después; del público en general basta el código postal; sin ellos se les puede cotizar, pero no facturar a su nombre. Se validan el formato del RFC y las claves contra los catálogos del SAT | Debe | HU-COM-01 | S2 |
 | RF-COM-02 | Impedir dos clientes activos con el mismo RFC en la empresa; puede haber varios sin RFC | Debe | HU-COM-01 | S2 |
-| RF-COM-03 | Registrar productos y servicios con descripción, clave SAT de producto o servicio, clave de unidad, precio en pesos e impuestos por defecto | Debe | HU-COM-02 | S2 |
-| RF-COM-04 | Armar una cotización para un cliente con partidas del catálogo (cantidad, precio, impuestos) y totales calculados con el mismo motor que la factura | Debe | HU-COM-03 | S4 |
+| RF-COM-03 | Registrar productos y servicios con descripción, número de identificación opcional, clave SAT de producto o servicio, clave de unidad, precio en pesos antes de IVA (mayor que cero, hasta seis decimales), objeto de impuesto (01 a 04) e IVA por defecto (16 %, 8 %, 0 % o exento); las retenciones, cuando el despacho confirme sus reglas | Debe | HU-COM-02 | S2 |
+| RF-COM-04 | Armar una cotización para un cliente con partidas del catálogo (cantidad, precio, impuestos) y totales calculados con el mismo motor que la factura; cada partida guarda una copia de los datos del producto | Debe | HU-COM-03 | S4 |
 | RF-COM-05 | Generar el PDF de la cotización con logotipo y datos de la empresa, listo para descargar | Debe | HU-COM-03 | S4 |
 | RF-COM-06 | Convertir una cotización en factura copiando cliente, partidas e impuestos, y guardar la referencia a la cotización; si al cliente le faltan sus datos fiscales, los pide antes | Debe | HU-FAC-01 | S4 |
 | RF-COM-07 | Registrar varias direcciones de entrega o de servicio por cliente, distintas de su domicilio fiscal: nombre para reconocerla, dirección, referencias y, opcionales, quién recibe y su teléfono; para entregas, servicios o ambos. Una es la predeterminada; se dan de baja, nunca se borran, y los documentos que las usen guardan su id y una copia de cómo estaban | Debe | HU-COM-04 | S2 |
@@ -126,7 +126,7 @@ Toda la facturación es en pesos mexicanos. Factura global, anticipos, facturas 
 
 | ID | Requisito | Prioridad | Origen | Sprint |
 | --- | --- | --- | --- | --- |
-| RF-FAC-01 | Crear CFDI de ingreso de contado (PUE) o a crédito (PPD), desde cero o desde una cotización | Debe | HU-FAC-02 | S3 |
+| RF-FAC-01 | Crear CFDI de ingreso de contado (PUE) o a crédito (PPD), desde cero o desde una cotización; la factura guarda el documento del que viene y cada partida, una copia de los datos del producto | Debe | HU-FAC-02 | S3 |
 | RF-FAC-02 | Generar el XML conforme al Anexo 20, validarlo contra el XSD del SAT y sellarlo con el CSD antes de enviarlo al PAC | Debe | HU-FAC-02 | S3 |
 | RF-FAC-03 | Timbrar con el PAC configurado y guardar UUID, sello del SAT, fecha de certificación y XML timbrado | Debe | HU-FAC-02 | S3 |
 | RF-FAC-04 | Reintentar el timbrado ante fallas de red sin generar dos CFDI para el mismo documento | Debe | HU-FAC-02 | S3 |

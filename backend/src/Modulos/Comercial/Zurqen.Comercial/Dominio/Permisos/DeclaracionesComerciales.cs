@@ -16,5 +16,11 @@ public static class DeclaracionesComerciales
         new(Permiso.De(PermisoComercial.AdministrarClientes), Grupo, "Administrar clientes",
             "Dar de alta, editar y dar de baja a los clientes. Incluye verlos.",
             PlantillasConPermiso.Ventas | PlantillasConPermiso.Administracion),
+        new(Permiso.De(PermisoComercial.VerProductos), Grupo, "Ver productos y servicios",
+            "Consultar y buscar los productos y servicios de la empresa con sus precios y sus claves del SAT.",
+            PlantillasConPermiso.Ventas | PlantillasConPermiso.Administracion),
+        new(Permiso.De(PermisoComercial.AdministrarProductos), Grupo, "Administrar productos y servicios",
+            "Dar de alta, editar y dar de baja los productos y servicios, incluidos sus precios. Incluye verlos.",
+            PlantillasConPermiso.Ventas | PlantillasConPermiso.Administracion),
     ];
 }

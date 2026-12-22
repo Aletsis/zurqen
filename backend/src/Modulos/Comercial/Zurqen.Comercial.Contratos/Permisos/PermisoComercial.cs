@@ -8,4 +8,6 @@ public enum PermisoComercial
 {
     VerClientes,
     AdministrarClientes,
+    VerProductos,
+    AdministrarProductos,
 }

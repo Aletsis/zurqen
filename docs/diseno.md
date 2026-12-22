@@ -29,7 +29,9 @@ desactiva, y sucursales con su propio código postal de expedición y sus series
 **Después de la V2**: factura global, anticipos, facturas recurrentes, notas de crédito, apps de escritorio y móviles,
 migración a la nube y venta como SaaS. **Módulos futuros** (sin versión ni orden decididos): punto de venta, pedidos,
 almacenes e inventarios, compras, recursos humanos y nómina, Carta Porte y CRM de oportunidades. Cada uno se diseña
-cuando entre al plan; lo que la V1 deja listo es la forma de agregarlos sin tocar los demás.
+cuando entre al plan; lo que la V1 deja listo es la forma de agregarlos sin tocar los demás. Ya está decidido cómo se
+resolverán las variantes, la facturación del punto de venta y los suministros: ver
+[Crecimiento del catálogo, las ventas y los almacenes](arquitectura-y-sprints.md#crecimiento-del-catálogo-las-ventas-y-los-almacenes).
 
 ## Plataformas y stack tecnológico
 

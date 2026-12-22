@@ -70,6 +70,33 @@ public sealed class ConsultaDeCatalogosEnPostgresTests
     }
 
     [Fact]
+    public async Task Sugiere_primero_la_clave_exacta_despues_lo_que_empieza_asi_y_lo_mas_corto()
+    {
+        var marca = Marca();
+        await Guardar(CatalogoSat.ClaveUnidad,
+            Leida($"{marca}1", $"Decímetro {marca}"),
+            Leida($"{marca}2", $"{marca} cúbico por hora"),
+            Leida($"{marca}3", $"{marca} cúbico"),
+            Leida($"{marca}4", $"Un {marca}"),
+            Leida($"{marca}5", $"{marca} vencido", hasta: new DateOnly(2023, 1, 1)),
+            Leida(marca.ToUpperInvariant(), "Una descripción mucho más larga que todas las demás"));
+        await Guardar(CatalogoSat.ClaveProdServ, Leida($"{marca}6", marca));
+
+        async Task<string[]> Sugerir(string texto, int maximo = 20)
+        {
+            await using var db = ContextoDeLaApp();
+            var claves = await new ConsultaDeCatalogosEf(db)
+                .SugerirAsync(CatalogoSat.ClaveUnidad, texto, new DateOnly(2026, 12, 22), maximo, default);
+            return [.. claves.Select(c => c.Clave)];
+        }
+
+        Assert.Equal(
+            [marca.ToUpperInvariant(), $"{marca}3", $"{marca}2", $"{marca}4", $"{marca}1"], await Sugerir(marca));
+        Assert.Equal([marca.ToUpperInvariant(), $"{marca}3"], await Sugerir(marca, 2));
+        Assert.Equal([$"{marca}2"], await Sugerir($"hora {marca}"));
+    }
+
+    [Fact]
     public async Task Los_demas_modulos_consultan_la_clave_vigente_por_ICatalogosSat()
     {
         var marca = Marca();

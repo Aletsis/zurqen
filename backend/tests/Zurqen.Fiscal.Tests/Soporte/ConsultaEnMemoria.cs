@@ -28,6 +28,15 @@ internal sealed class ConsultaEnMemoria(params ClaveDeCatalogo[] claves) : ICons
         return Task.FromResult<IReadOnlyList<ClaveDeCatalogo>>(claves.Take(pagina.CantidadALeer).ToList());
     }
 
+    public (CatalogoSat Catalogo, string Texto, DateOnly VigentesAl, int Maximo)? Sugerida { get; private set; }
+
+    public Task<IReadOnlyList<ClaveDeCatalogo>> SugerirAsync(
+        CatalogoSat catalogo, string texto, DateOnly vigentesAl, int maximo, CancellationToken ct)
+    {
+        Sugerida = (catalogo, texto, vigentesAl, maximo);
+        return Task.FromResult<IReadOnlyList<ClaveDeCatalogo>>(claves);
+    }
+
     public Task<IReadOnlyList<ClaveDeCatalogo>> ObtenerVigentesAsync(
         CatalogoSat catalogo, string clave, DateOnly fecha, CancellationToken ct)
     {

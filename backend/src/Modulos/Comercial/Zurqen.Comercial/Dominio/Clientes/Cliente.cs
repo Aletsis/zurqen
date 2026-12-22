@@ -8,7 +8,7 @@ namespace Zurqen.Comercial.Dominio.Clientes;
 /// documentos ya emitidos lo siguen mostrando, y su RFC puede volver a darse de alta. Tiene sus direcciones de entrega o
 /// servicio (RF-COM-07); si tiene alguna activa, una es la predeterminada.
 /// </summary>
-public sealed class Cliente : EntidadDeEmpresa
+public sealed class Cliente : EntidadDeEmpresa, IConBusqueda
 {
     /// <summary>Para EF Core.</summary>
     private Cliente()

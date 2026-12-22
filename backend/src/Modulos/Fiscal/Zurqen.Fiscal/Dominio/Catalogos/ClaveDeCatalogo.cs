@@ -7,7 +7,7 @@ namespace Zurqen.Fiscal.Dominio.Catalogos;
 /// Una fila de un catálogo del SAT (RF-FIS-01). Es global: no es de ninguna empresa (S2, D3). Solo la escribe la
 /// importación; si el SAT la cambia en una versión nueva, se actualiza, y si deja de publicarla se conserva.
 /// </summary>
-public sealed class ClaveDeCatalogo : Entidad
+public sealed class ClaveDeCatalogo : Entidad, IConBusqueda
 {
     private ClaveDeCatalogo(
         CatalogoSat catalogo,

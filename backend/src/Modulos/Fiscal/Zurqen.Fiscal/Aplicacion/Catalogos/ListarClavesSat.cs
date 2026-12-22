@@ -19,6 +19,14 @@ public interface IConsultaDeCatalogos
         SolicitudDePagina pagina,
         CancellationToken ct);
 
+    /// <summary>
+    /// Hasta <paramref name="maximo"/> filas vigentes en <paramref name="vigentesAl"/> que contienen cada palabra de
+    /// <paramref name="texto"/> (ya normalizado), de la más a la menos parecida: primero la que tiene esa clave, después
+    /// aquellas cuya descripción empieza así y, entre iguales, la descripción más corta.
+    /// </summary>
+    Task<IReadOnlyList<ClaveDeCatalogo>> SugerirAsync(
+        CatalogoSat catalogo, string texto, DateOnly vigentesAl, int maximo, CancellationToken ct);
+
     /// <summary>Las filas con esa clave, vigentes en esa fecha.</summary>
     Task<IReadOnlyList<ClaveDeCatalogo>> ObtenerVigentesAsync(
         CatalogoSat catalogo, string clave, DateOnly fecha, CancellationToken ct);

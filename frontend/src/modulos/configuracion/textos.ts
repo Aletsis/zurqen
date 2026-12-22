@@ -48,6 +48,13 @@ export const ACCIONES_DE_BITACORA: Readonly<Record<string, string>> = {
   'cliente.creado': 'Cliente dado de alta',
   'cliente.editado': 'Datos del cliente cambiados',
   'cliente.desactivado': 'Cliente dado de baja',
+  'direccion_de_cliente.creada': 'Dirección de cliente agregada',
+  'direccion_de_cliente.editada': 'Dirección de cliente cambiada',
+  'direccion_de_cliente.predeterminada': 'Dirección predeterminada de cliente cambiada',
+  'direccion_de_cliente.desactivada': 'Dirección de cliente dada de baja',
+  'producto.creado': 'Producto o servicio dado de alta',
+  'producto.editado': 'Datos del producto o servicio cambiados',
+  'producto.desactivado': 'Producto o servicio dado de baja',
   'modulo.activado': 'Módulo activado',
   'modulo.desactivado': 'Módulo desactivado',
 }

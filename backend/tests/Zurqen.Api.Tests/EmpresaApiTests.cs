@@ -38,6 +38,10 @@ public sealed class FabricaConCatalogos : ZurqenApiFactory
                 ? new ClaveSat(clave, "De prueba", new DateOnly(2022, 1, 1), null,
                     new Dictionary<string, string> { ["moral"] = "true", ["fisica"] = "false" })
                 : null);
+
+        public async Task<IReadOnlyList<ClaveSat>> ListarVigentesAsync(
+            CatalogoSat catalogo, string clave, DateOnly fecha, CancellationToken ct) =>
+            await ObtenerVigenteAsync(catalogo, clave, fecha, ct) is { } vigente ? [vigente] : [];
     }
 }
 
