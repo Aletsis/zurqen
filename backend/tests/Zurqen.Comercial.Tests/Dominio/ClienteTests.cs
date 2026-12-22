@@ -13,8 +13,16 @@ public sealed class ClienteTests
         string? nombre = "ACEROS DEL NORTE",
         string? regimen = "601",
         string? cp = "64000",
-        string? uso = "G03") =>
-        DatosFiscales.Crear(rfc, nombre, regimen, cp, uso);
+        string? uso = "G03",
+        DireccionCapturada? domicilio = null,
+        bool conDomicilio = true) =>
+        DatosFiscales.Crear(
+            rfc,
+            nombre,
+            regimen,
+            uso,
+            domicilio ?? (conDomicilio ? Crear.Domicilio(cp!) : null),
+            cp is null ? null : Claves.CodigoPostal(cp.Trim()));
 
     private static Resultado<DatosDeCliente> Datos(
         string? nombre = "Aceros", Resultado<DatosFiscales>? fiscales = null, string? correo = null, string? telefono = null) =>
@@ -32,7 +40,13 @@ public sealed class ClienteTests
     {
         var datos = Datos(
             "  Aceros ",
-            Fiscales(" abc010101ab1 ", "  Aceros del Norte ", " 601 ", " 64000 ", " g03 "),
+            Fiscales(
+                " abc010101ab1 ",
+                "  Aceros del Norte ",
+                " 601 ",
+                "64000",
+                " g03 ",
+                new DireccionCapturada(" Av. Juárez ", " 12 ", " ", " Centro ", " 64000 ", " Monterrey ")),
             " Pagos@Aceros.MX ",
             "+52 (81) 1234-56.78").Valor;
 
@@ -42,6 +56,9 @@ public sealed class ClienteTests
         Assert.Equal(
             ("ABC010101AB1", "Aceros del Norte", "601", "64000", "G03"),
             (fiscales.Rfc.Valor, fiscales.NombreFiscal, fiscales.RegimenFiscal, fiscales.CodigoPostal, fiscales.UsoCfdi));
+        Assert.Equal(
+            Direccion.Reconstituir("Av. Juárez", "12", null, "Centro", "64000", "Monterrey", "Nuevo León"),
+            fiscales.Domicilio);
     }
 
     [Theory]
@@ -62,10 +79,13 @@ public sealed class ClienteTests
     public void Los_errores_de_forma_salen_juntos_por_campo()
     {
         var error = Assert.IsType<ErrorDeValidacion>(
-            Datos(null, Fiscales(null, null, null, null, null), "x", "1").Error);
+            Datos(null, Fiscales(null, null, null, null, null, conDomicilio: false), "x", "1").Error);
 
         Assert.Equal(
-            ["nombre", "correo", "telefono", "rfc", "nombreFiscal", "regimenFiscal", "codigoPostal", "usoCfdi"],
+            [
+                "nombre", "correo", "telefono", "rfc", "nombreFiscal", "regimenFiscal", "usoCfdi", "domicilio.calle",
+                "domicilio.numeroExterior", "domicilio.colonia", "domicilio.codigoPostal", "domicilio.municipio",
+            ],
             error.Errores.Keys);
     }
 
@@ -130,21 +150,19 @@ public sealed class ClienteTests
     [Fact]
     public void El_regimen_y_el_uso_aplican_al_tipo_de_persona_del_rfc()
     {
-        var cp = Claves.CodigoPostal("64000");
         var moral = Fiscales().Valor;
         var fisica = Fiscales("ABCD010101AB1", regimen: "612", uso: "D01").Valor;
 
-        Assert.Null(moral.RevisarEnCatalogos(Claves.Regimen601, cp, Claves.UsoG03));
-        Assert.Null(fisica.RevisarEnCatalogos(Claves.Regimen612, cp, Claves.UsoD01));
+        Assert.Null(moral.RevisarEnCatalogos(Claves.Regimen601, Claves.UsoG03));
+        Assert.Null(fisica.RevisarEnCatalogos(Claves.Regimen612, Claves.UsoD01));
         Assert.Equal(
             "El uso D01 (Honorarios médicos) no aplica a una persona moral, que es lo que indica el RFC.",
-            ErrorUnico(Fiscales(uso: "D01").Valor.RevisarEnCatalogos(Claves.Regimen601, cp, Claves.UsoD01), "usoCfdi"));
+            ErrorUnico(Fiscales(uso: "D01").Valor.RevisarEnCatalogos(Claves.Regimen601, Claves.UsoD01), "usoCfdi"));
         Assert.Equal(
             "El uso X01 (Solo morales) no aplica a una persona física, que es lo que indica el RFC.",
             ErrorUnico(
                 fisica.RevisarEnCatalogos(
                     Claves.Regimen612,
-                    cp,
                     Claves.UsoG03 with
                     {
                         Clave = "X01",
@@ -154,30 +172,91 @@ public sealed class ClienteTests
                 "usoCfdi"));
         Assert.Equal(
             "El régimen 612 (Actividades Empresariales) no aplica a una persona moral, que es lo que indica el RFC.",
-            ErrorUnico(moral.RevisarEnCatalogos(Claves.Regimen612, cp, Claves.UsoG03), "regimenFiscal"));
+            ErrorUnico(moral.RevisarEnCatalogos(Claves.Regimen612, Claves.UsoG03), "regimenFiscal"));
     }
 
     [Fact]
     public void Las_claves_que_no_estan_vigentes_salen_juntas()
     {
-        var error = Fiscales().Valor.RevisarEnCatalogos(null, null, null)!;
+        var error = Fiscales().Valor.RevisarEnCatalogos(null, null)!;
 
-        Assert.Equal(["regimenFiscal", "codigoPostal", "usoCfdi"], error.Errores.Keys);
+        Assert.Equal(["regimenFiscal", "usoCfdi"], error.Errores.Keys);
         Assert.Equal(["El uso de CFDI G03 no está vigente en el catálogo del SAT."], error.Errores["usoCfdi"]);
     }
 
     [Fact]
     public void El_publico_en_general_lleva_el_regimen_616_y_el_uso_S01()
     {
-        ClaveSat cp = Claves.CodigoPostal("64000");
-
         Assert.Null(Fiscales(Rfc.PublicoEnGeneral, "PUBLICO EN GENERAL", "616", uso: "S01").Valor
-            .RevisarEnCatalogos(Claves.Regimen616, cp, Claves.UsoS01));
+            .RevisarEnCatalogos(Claves.Regimen616, Claves.UsoS01));
         var error = Fiscales(Rfc.PublicoEnGeneral, "PUBLICO EN GENERAL", "612", uso: "G03").Valor
-            .RevisarEnCatalogos(Claves.Regimen612, null, Claves.UsoG03)!;
-        Assert.Equal(["regimenFiscal", "codigoPostal", "usoCfdi"], error.Errores.Keys);
+            .RevisarEnCatalogos(Claves.Regimen612, Claves.UsoG03)!;
+        Assert.Equal(["regimenFiscal", "usoCfdi"], error.Errores.Keys);
         Assert.Equal(["El público en general lleva el régimen 616."], error.Errores["regimenFiscal"]);
         Assert.Equal(["El público en general lleva el uso de CFDI S01."], error.Errores["usoCfdi"]);
+    }
+
+    [Fact]
+    public void RF_COM_01_los_datos_fiscales_piden_el_domicilio_completo_y_el_estado_sale_del_codigo_postal()
+    {
+        var fiscales = Fiscales(cp: "06600").Valor;
+
+        Assert.Equal("06600", fiscales.CodigoPostal);
+        Assert.Equal(Crear.Direccion("06600"), fiscales.Domicilio);
+        Assert.Equal("Ciudad de México", fiscales.Domicilio!.Estado);
+        Assert.Equal(
+            "La calle es obligatoria y admite hasta 100 caracteres.",
+            ErrorUnico(Fiscales(domicilio: Crear.Domicilio() with { Calle = " " }).Error, "domicilio.calle"));
+        Assert.Equal(
+            "El código postal 64000 no está vigente en el catálogo del SAT.",
+            ErrorUnico(
+                DatosFiscales.Crear("ABC010101AB1", "ACEROS", "601", "G03", Crear.Domicilio(), null).Error,
+                "domicilio.codigoPostal"));
+    }
+
+    [Fact]
+    public void RF_COM_01_del_publico_en_general_basta_el_codigo_postal()
+    {
+        var soloCp = new DireccionCapturada(null, " ", null, "", " 64000 ", null);
+        var publico = DatosFiscales.Crear(
+            Rfc.PublicoEnGeneral, "PUBLICO EN GENERAL", "616", "S01", soloCp, Claves.CodigoPostal("64000")).Valor;
+
+        Assert.Equal(("64000", null), (publico.CodigoPostal, publico.Domicilio));
+        Assert.Equal(
+            Crear.Direccion(),
+            Fiscales(Rfc.PublicoEnGeneral, "PUBLICO EN GENERAL", "616", uso: "S01").Valor.Domicilio);
+        Assert.Equal(
+            "El código postal debe tener 5 dígitos.",
+            ErrorUnico(
+                DatosFiscales.Crear(Rfc.PublicoEnGeneral, "PUBLICO", "616", "S01", soloCp with { CodigoPostal = "6400" }, null)
+                    .Error,
+                "domicilio.codigoPostal"));
+        Assert.Equal(
+            "El código postal 64000 no está vigente en el catálogo del SAT.",
+            ErrorUnico(
+                DatosFiscales.Crear(Rfc.PublicoEnGeneral, "PUBLICO", "616", "S01", soloCp, null).Error,
+                "domicilio.codigoPostal"));
+        Assert.Equal(
+            ["domicilio.calle", "domicilio.numeroExterior", "domicilio.colonia", "domicilio.municipio"],
+            Assert.IsType<ErrorDeValidacion>(Fiscales(domicilio: soloCp).Error).Errores.Keys);
+    }
+
+    [Fact]
+    public void RF_COM_01_el_domicilio_se_guarda_y_se_reconstruye_con_el_cliente()
+    {
+        var conInterior = Fiscales(domicilio: Crear.Domicilio() with { NumeroInterior = "4B" }).Valor;
+        var cliente = Cliente.Crear(Datos(fiscales: conInterior).Valor);
+
+        Assert.Equal(conInterior, cliente.Fiscales);
+        Assert.Equal(
+            ("Av. Constitución", "100", "4B", "Centro", "Monterrey", "Nuevo León"),
+            (cliente.DomicilioCalle, cliente.DomicilioNumeroExterior, cliente.DomicilioNumeroInterior,
+                cliente.DomicilioColonia, cliente.DomicilioMunicipio, cliente.DomicilioEstado));
+        Assert.True(cliente.Editar(Datos().Valor));
+        Assert.Equal(
+            (null, null, null, null, null, null),
+            (cliente.DomicilioCalle, cliente.DomicilioNumeroExterior, cliente.DomicilioNumeroInterior,
+                cliente.DomicilioColonia, cliente.DomicilioMunicipio, cliente.DomicilioEstado));
     }
 
     [Fact]

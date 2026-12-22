@@ -7,10 +7,14 @@ namespace Zurqen.Comercial.Aplicacion.Clientes;
 /// <summary>Clientes de la empresa activa. El filtro por empresa lo aplica RLS, no el repositorio.</summary>
 public interface IClientesRepositorio
 {
-    /// <summary>Activo o dado de baja. Solo para leer: los cambios al cliente que regresa no se guardan.</summary>
+    /// <summary>
+    /// Activo o dado de baja, con sus direcciones. Solo para leer: los cambios al cliente que regresa no se guardan.
+    /// </summary>
     Task<Cliente?> ObtenerAsync(Guid id, CancellationToken ct);
 
-    /// <summary>Solo si está activo, y en seguimiento: sus cambios se guardan con la unidad de trabajo.</summary>
+    /// <summary>
+    /// Solo si está activo, con sus direcciones, y en seguimiento: sus cambios se guardan con la unidad de trabajo.
+    /// </summary>
     Task<Cliente?> ObtenerActivoParaCambiarAsync(Guid id, CancellationToken ct);
 
     /// <summary>
@@ -24,4 +28,7 @@ public interface IClientesRepositorio
     Task<bool> ExisteRfcActivoAsync(Rfc rfc, Guid? exceptoId, CancellationToken ct);
 
     void Agregar(Cliente cliente);
+
+    /// <summary>Una dirección que se le acaba de agregar a un cliente en seguimiento.</summary>
+    void AgregarDireccion(DireccionDeCliente direccion);
 }

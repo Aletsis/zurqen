@@ -145,6 +145,107 @@ public sealed class AislamientoDeClientesTests
             ("Pepe", "ABCD010101AB1", "José Ñandú", "612", "64000", "G03", "jose@correo.mx", "8112345678", true),
             (leido.Nombre, leido.Rfc!.Valor, leido.NombreFiscal, leido.RegimenFiscal, leido.CodigoPostal, leido.UsoCfdi,
                 leido.Correo!.Valor, leido.Telefono, leido.Activo));
+        Assert.Equal(cliente.Fiscales, leido.Fiscales);
+        Assert.Equal(Crear.Direccion(), leido.Fiscales!.Domicilio);
+    }
+
+    [Fact]
+    public async Task RF_COM_01_la_base_no_admite_el_domicilio_fiscal_a_medias_ni_sin_datos_fiscales()
+    {
+        var (cliente, prospecto) = (Crear.Cliente(), Crear.SinDatosFiscales());
+        await Guardar(empresaA, cliente, prospecto);
+
+        await using var db = Contexto(empresaA);
+        var aMedias = await Assert.ThrowsAsync<PostgresException>(() => db.Clientes.Where(c => c.Id == cliente.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.DomicilioColonia, (string?)null)));
+        var sinFiscales = await Assert.ThrowsAsync<PostgresException>(() => db.Clientes.Where(c => c.Id == prospecto.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.DomicilioNumeroInterior, "4B")));
+
+        Assert.Equal("ck_clientes_domicilio_fiscal_completo", aMedias.ConstraintName);
+        Assert.Equal("ck_clientes_domicilio_fiscal_completo", sinFiscales.ConstraintName);
+    }
+
+    /// <summary>Agrega las direcciones al cliente guardado, como lo hace el caso de uso.</summary>
+    private static async Task<IReadOnlyList<DireccionDeCliente>> AgregarDirecciones(
+        Guid empresaId, Guid clienteId, params string[] nombres)
+    {
+        await using var db = Contexto(empresaId);
+        var repositorio = new ClientesRepositorioEf(db);
+        var cliente = (await repositorio.ObtenerActivoParaCambiarAsync(clienteId, default))!;
+        var nuevas = nombres.Select(n => cliente.AgregarDireccion(Crear.DatosDeDireccion(n))).ToList();
+        nuevas.ForEach(repositorio.AgregarDireccion);
+        Assert.True((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default)).EsExito);
+        return nuevas;
+    }
+
+    [Fact]
+    public async Task RF_COM_07_las_direcciones_se_guardan_con_el_cliente_y_la_predeterminada()
+    {
+        var cliente = Crear.Cliente();
+        await Guardar(empresaA, cliente);
+        var nuevas = await AgregarDirecciones(empresaA, cliente.Id, "Bodega", "Obra");
+
+        await using (var db = Contexto(empresaA))
+        {
+            var repositorio = new ClientesRepositorioEf(db);
+            var leido = (await repositorio.ObtenerActivoParaCambiarAsync(cliente.Id, default))!;
+            Assert.Equal(nuevas[0].Id, leido.DireccionPredeterminadaId);
+            Assert.Equal(["Bodega", "Obra"], leido.DireccionesActivas.Select(d => d.Nombre));
+            Assert.Equal(Crear.Direccion(), leido.Direcciones[0].Direccion);
+            leido.DesactivarDireccion(leido.DireccionActiva(nuevas[0].Id)!);
+            Assert.True((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default)).EsExito);
+        }
+
+        await using (var db = Contexto(empresaA))
+        {
+            var leido = (await new ClientesRepositorioEf(db).ObtenerAsync(cliente.Id, default))!;
+            Assert.Equal(nuevas[1].Id, leido.DireccionPredeterminadaId);
+            Assert.Equal([nuevas[1].Id], leido.DireccionesActivas.Select(d => d.Id));
+            Assert.Equal(2, leido.Direcciones.Count);
+        }
+    }
+
+    [Fact]
+    public async Task RF_COM_07_las_direcciones_de_una_empresa_no_se_ven_ni_se_cambian_desde_otra()
+    {
+        var (deA, deB) = (Crear.Cliente(), Crear.Cliente());
+        await Guardar(empresaA, deA);
+        await Guardar(empresaB, deB);
+        var deEmpresaA = (await AgregarDirecciones(empresaA, deA.Id, "Bodega"))[0];
+        await AgregarDirecciones(empresaB, deB.Id, "Obra");
+
+        await using var db = Contexto(empresaB);
+        var direcciones = db.Set<DireccionDeCliente>();
+
+        Assert.Equal(["Obra"], await direcciones.Select(d => d.Nombre).ToListAsync());
+        Assert.Equal(0, await direcciones.Where(d => d.Id == deEmpresaA.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.Activa, false)));
+        var borrar = await Assert.ThrowsAsync<PostgresException>(() => direcciones.ExecuteDeleteAsync());
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, borrar.SqlState);
+
+        var ajena = deB.AgregarDireccion(Crear.DatosDeDireccion("Ajena"));
+        ajena.AsignarEmpresa(empresaA);
+        direcciones.Add(ajena);
+        var insertar = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Equal(
+            PostgresErrorCodes.InsufficientPrivilege, Assert.IsType<PostgresException>(insertar.InnerException).SqlState);
+        await using var sinEmpresa = Contexto(null);
+        Assert.Empty(await sinEmpresa.Set<DireccionDeCliente>().ToListAsync());
+    }
+
+    [Fact]
+    public async Task RF_COM_07_la_base_exige_al_menos_un_uso()
+    {
+        var cliente = Crear.Cliente();
+        await Guardar(empresaA, cliente);
+        var bodega = (await AgregarDirecciones(empresaA, cliente.Id, "Bodega"))[0];
+
+        await using var db = Contexto(empresaA);
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Set<DireccionDeCliente>()
+            .Where(d => d.Id == bodega.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.ParaEntrega, false)));
+
+        Assert.Equal("ck_direcciones_de_cliente_con_uso", ex.ConstraintName);
     }
 
     [Fact]

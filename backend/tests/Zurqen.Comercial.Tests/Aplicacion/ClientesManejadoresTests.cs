@@ -25,7 +25,7 @@ public sealed class ClientesManejadoresTests
         new CrearClienteManejador(clientes, catalogos, bitacora, otra ?? unidad, reloj).ManejarAsync(
             new CrearCliente(
                 "Aceros",
-                new DatosFiscalesCapturados(rfc, "ACEROS DEL NORTE", regimen, cp, "G03"),
+                new DatosFiscalesCapturados(rfc, "ACEROS DEL NORTE", regimen, "G03", Crear.Domicilio(cp)),
                 "pagos@aceros.mx",
                 "81 1234 5678"),
             default);
@@ -42,7 +42,7 @@ public sealed class ClientesManejadoresTests
         IUnidadDeTrabajo? otra = null) =>
         new EditarClienteManejador(clientes, catalogos, bitacora, otra ?? unidad, reloj).ManejarAsync(
             new EditarCliente(id, new CambiosDeCliente(
-                "Aceros", new DatosFiscalesCapturados(rfc, nombre, "601", cp, "G03"), null, null)),
+                "Aceros", new DatosFiscalesCapturados(rfc, nombre, "601", "G03", Crear.Domicilio(cp)), null, null)),
             default);
 
     private Task<Resultado<ClienteDto>> EditarSinDatosFiscales(Guid id, IUnidadDeTrabajo? otra = null) =>
@@ -50,7 +50,9 @@ public sealed class ClientesManejadoresTests
             new EditarCliente(id, new CambiosDeCliente("Aceros", null, null, null)), default);
 
     private static DatosFiscalesDeClienteDto Fiscales(string nombre = "ACEROS DEL NORTE") =>
-        new("ABC010101AB1", nombre, "601", "64000", "G03");
+        new("ABC010101AB1", nombre, "601", "64000", "G03", Domicilio);
+
+    private static DireccionDto Domicilio => new("Av. Constitución", "100", null, "Centro", "64000", "Monterrey", "Nuevo León");
 
     private Task<Resultado<SinContenido>> Baja(Guid id, IUnidadDeTrabajo? otra = null) =>
         new DesactivarClienteManejador(clientes, bitacora, otra ?? unidad).ManejarAsync(new DesactivarCliente(id), default);
@@ -135,23 +137,48 @@ public sealed class ClientesManejadoresTests
     }
 
     [Fact]
-    public async Task El_alta_mal_formada_no_consulta_los_catalogos()
+    public async Task El_alta_mal_formada_solo_consulta_el_codigo_postal()
     {
         var error = Assert.IsType<ErrorDeValidacion>((await Alta("X")).Error);
 
         Assert.Equal(["rfc"], error.Errores.Keys);
-        Assert.Empty(catalogos.Fechas);
+        Assert.Single(catalogos.Fechas);
+        Assert.IsType<ErrorDeValidacion>((await Alta("X", cp: "640")).Error);
+        Assert.Single(catalogos.Fechas);
         NadaSeGuardo();
     }
 
     [Fact]
     public async Task El_alta_con_claves_sin_vigencia_se_rechaza()
     {
-        var error = Assert.IsType<ErrorDeValidacion>((await Alta(regimen: "609", cp: "99999")).Error);
+        var sinCp = Assert.IsType<ErrorDeValidacion>((await Alta(regimen: "609", cp: "99999")).Error);
+        var sinRegimen = Assert.IsType<ErrorDeValidacion>((await Alta(regimen: "609")).Error);
 
-        Assert.Equal(["regimenFiscal", "codigoPostal"], error.Errores.Keys);
+        Assert.Equal(["domicilio.codigoPostal"], sinCp.Errores.Keys);
+        Assert.Equal(["regimenFiscal"], sinRegimen.Errores.Keys);
         Assert.Empty(clientes.Guardados);
         NadaSeGuardo();
+    }
+
+    [Fact]
+    public async Task RF_COM_01_al_publico_en_general_le_basta_el_codigo_postal()
+    {
+        var dto = (await new CrearClienteManejador(clientes, catalogos, bitacora, unidad, reloj).ManejarAsync(
+            new CrearCliente(
+                "Mostrador",
+                new DatosFiscalesCapturados(
+                    Rfc.PublicoEnGeneral,
+                    "PUBLICO EN GENERAL",
+                    "616",
+                    "S01",
+                    new DireccionCapturada(null, null, null, null, "06600", null)),
+                null,
+                null),
+            default)).Valor;
+
+        Assert.Equal(
+            new DatosFiscalesDeClienteDto(Rfc.PublicoEnGeneral, "PUBLICO EN GENERAL", "616", "06600", "S01", null),
+            dto.DatosFiscales);
     }
 
     [Fact]
@@ -222,7 +249,7 @@ public sealed class ClientesManejadoresTests
 
         Assert.Equal(["rfc"], Assert.IsType<ErrorDeValidacion>((await Editar(cliente.Id, "X")).Error).Errores.Keys);
         Assert.Equal(
-            ["codigoPostal"],
+            ["domicilio.codigoPostal"],
             Assert.IsType<ErrorDeValidacion>((await Editar(cliente.Id, cp: "99999")).Error).Errores.Keys);
         Assert.Equal(
             new ErrorDeConflicto("Ya hay un cliente con el RFC XYZ010101AB1."),
@@ -296,7 +323,13 @@ public sealed class ClientesManejadoresTests
             new ClienteDeEmpresa(
                 cliente.Id,
                 "Aceros",
-                new DatosFiscalesDeCliente("ABC010101AB1", "ACEROS DEL NORTE", "601", "64000", "G03"),
+                new DatosFiscalesDeCliente(
+                    "ABC010101AB1",
+                    "ACEROS DEL NORTE",
+                    "601",
+                    "64000",
+                    "G03",
+                    new DireccionPostal("Av. Constitución", "100", null, "Centro", "64000", "Monterrey", "Nuevo León")),
                 "pagos@aceros.mx",
                 false),
             await consulta.ObtenerAsync(cliente.Id, default));
@@ -304,5 +337,44 @@ public sealed class ClientesManejadoresTests
             new ClienteDeEmpresa(prospecto.Id, "Prospecto", null, null, true),
             await consulta.ObtenerAsync(prospecto.Id, default));
         Assert.Null(await consulta.ObtenerAsync(Guid.NewGuid(), default));
+    }
+
+    [Fact]
+    public async Task RF_COM_07_los_demas_modulos_ven_las_direcciones_activas_la_predeterminada_primero()
+    {
+        var consulta = new ConsultaClientes(clientes);
+        var cliente = Crear.Cliente();
+        clientes.Agregar(cliente);
+        var bodega = cliente.AgregarDireccion(Crear.DatosDeDireccion("Bodega"));
+        var obra = cliente.AgregarDireccion(Crear.DatosDeDireccion("Obra", "Av. Juárez", paraServicio: true));
+        var vieja = cliente.AgregarDireccion(Crear.DatosDeDireccion("Vieja"));
+        cliente.Predeterminar(obra);
+        cliente.DesactivarDireccion(vieja);
+
+        Assert.Equal(
+            [
+                new DireccionDeClienteDeEmpresa(
+                    obra.Id,
+                    "Obra",
+                    new DireccionPostal("Av. Juárez", "100", null, "Centro", "64000", "Monterrey", "Nuevo León"),
+                    null,
+                    null,
+                    null,
+                    true,
+                    true,
+                    true),
+                new DireccionDeClienteDeEmpresa(
+                    bodega.Id,
+                    "Bodega",
+                    new DireccionPostal("Av. Constitución", "100", null, "Centro", "64000", "Monterrey", "Nuevo León"),
+                    null,
+                    null,
+                    null,
+                    true,
+                    false,
+                    false),
+            ],
+            await consulta.ListarDireccionesAsync(cliente.Id, default));
+        Assert.Empty(await consulta.ListarDireccionesAsync(Guid.NewGuid(), default));
     }
 }

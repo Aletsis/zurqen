@@ -23,7 +23,8 @@ internal static class Claves
     public static ClaveSat UsoS01 => Clave("S01", "Sin efectos fiscales", fisica: true, moral: true);
 
     public static ClaveSat CodigoPostal(string clave) =>
-        new(clave, "Nuevo León", new DateOnly(2022, 1, 1), null, new Dictionary<string, string>());
+        new(clave, clave.StartsWith('0') ? "Ciudad de México" : "Nuevo León", new DateOnly(2022, 1, 1), null,
+            new Dictionary<string, string>());
 
     private static ClaveSat Clave(string clave, string descripcion, bool fisica, bool moral) =>
         new(clave, descripcion, new DateOnly(2022, 1, 1), null, new Dictionary<string, string>
@@ -54,6 +55,18 @@ internal sealed class CatalogosFalsos : ICatalogosSat
 
 internal static class Crear
 {
+    /// <summary>Un domicilio en Monterrey, como se captura.</summary>
+    public static DireccionCapturada Domicilio(string cp = "64000", string calle = "Av. Constitución") =>
+        new(calle, "100", null, "Centro", cp, "Monterrey");
+
+    /// <summary>Una dirección ya revisada, con el estado de su código postal.</summary>
+    public static Direccion Direccion(string cp = "64000", string calle = "Av. Constitución") =>
+        Compartido.Dominio.Direccion.Crear(Domicilio(cp, calle), Claves.CodigoPostal(cp)).Valor;
+
+    public static DatosDeDireccionDeCliente DatosDeDireccion(
+        string nombre = "Bodega", string calle = "Av. Constitución", bool paraServicio = false) =>
+        DatosDeDireccionDeCliente.Crear(nombre, Direccion(calle: calle), null, null, null, true, paraServicio).Valor;
+
     public static Cliente Cliente(
         string rfc = "ABC010101AB1",
         string nombreFiscal = "ACEROS DEL NORTE",
@@ -64,7 +77,11 @@ internal static class Crear
         var moral = rfc.Length == 12;
         return Comercial.Dominio.Clientes.Cliente.Crear(
             DatosDeCliente.Crear(
-                nombre, DatosFiscales.Crear(rfc, nombreFiscal, moral ? "601" : "612", "64000", "G03"), correo, telefono).Valor);
+                nombre,
+                DatosFiscales.Crear(
+                    rfc, nombreFiscal, moral ? "601" : "612", "G03", Domicilio(), Claves.CodigoPostal("64000")),
+                correo,
+                telefono).Valor);
     }
 
     /// <summary>Un prospecto: todavía no se le puede facturar.</summary>
@@ -96,6 +113,10 @@ internal sealed class ClientesEnMemoria : IClientesRepositorio
         Task.FromResult(Guardados.Any(c => c.Activo && c.Rfc == rfc && c.Id != exceptoId));
 
     public void Agregar(Cliente cliente) => Guardados.Add(cliente);
+
+    public List<DireccionDeCliente> DireccionesAgregadas { get; } = [];
+
+    public void AgregarDireccion(DireccionDeCliente direccion) => DireccionesAgregadas.Add(direccion);
 }
 
 internal sealed record RegistroPedido(string Accion, string Entidad, Guid? EntidadId, object? Antes, object? Despues);

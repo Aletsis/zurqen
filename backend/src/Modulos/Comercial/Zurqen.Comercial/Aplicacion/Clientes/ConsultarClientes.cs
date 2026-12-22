@@ -38,9 +38,34 @@ public sealed class ConsultaClientes(IClientesRepositorio clientes) : IConsultaC
                 c.Id,
                 c.Nombre,
                 c.Fiscales is { } f
-                    ? new DatosFiscalesDeCliente(f.Rfc.Valor, f.NombreFiscal, f.RegimenFiscal, f.CodigoPostal, f.UsoCfdi)
+                    ? new DatosFiscalesDeCliente(
+                        f.Rfc.Valor,
+                        f.NombreFiscal,
+                        f.RegimenFiscal,
+                        f.CodigoPostal,
+                        f.UsoCfdi,
+                        f.Domicilio is { } d ? Postal(d) : null)
                     : null,
                 c.Correo?.Valor,
                 c.Activo)
             : null;
+
+    public async Task<IReadOnlyList<DireccionDeClienteDeEmpresa>> ListarDireccionesAsync(
+        Guid clienteId, CancellationToken ct) =>
+        await clientes.ObtenerAsync(clienteId, ct) is { } c
+            ? c.DireccionesActivas.Select(d => new DireccionDeClienteDeEmpresa(
+                    d.Id,
+                    d.Nombre,
+                    Postal(d.Direccion),
+                    d.Referencias,
+                    d.Recibe,
+                    d.Telefono,
+                    d.ParaEntrega,
+                    d.ParaServicio,
+                    d.Id == c.DireccionPredeterminadaId))
+                .ToList()
+            : [];
+
+    private static DireccionPostal Postal(Direccion d) =>
+        new(d.Calle, d.NumeroExterior, d.NumeroInterior, d.Colonia, d.CodigoPostal, d.Municipio, d.Estado);
 }

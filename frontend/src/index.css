@@ -103,6 +103,55 @@ h1 {
   font-weight: 400;
 }
 
+/* Una dirección dentro de un formulario (RF-COM-01, RF-COM-07). */
+.direccion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  border: 0;
+  padding: 0;
+  margin: 0.5rem 0 0;
+  min-width: 0;
+}
+
+.direccion legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 0.5rem;
+}
+
+.direccion .renglon {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+/* Las direcciones de entrega o servicio de un cliente (RF-COM-07). */
+.direcciones {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.5rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.direcciones li {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.direcciones li .etiqueta {
+  justify-self: start;
+  margin-left: 0;
+}
+
+.direcciones li .acciones {
+  margin-top: 0.25rem;
+}
+
 .etiqueta.suelta {
   margin-left: 0;
 }
@@ -750,6 +799,12 @@ main > .error {
 
 .tabla .acciones {
   flex-wrap: nowrap;
+}
+
+/* Una marca junto a un dato («Falta el domicilio fiscal») va debajo, para no ensanchar la columna. */
+.tabla td .etiqueta {
+  display: table;
+  margin: 0.2rem 0 0;
 }
 
 /* Los botones de la fila siguen a la vista al desplazar la tabla; en el teléfono taparían los datos. */

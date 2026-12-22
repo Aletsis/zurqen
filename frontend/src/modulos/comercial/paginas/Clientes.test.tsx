@@ -36,12 +36,22 @@ const ACEROS: Cliente = {
     regimenFiscal: '601',
     codigoPostal: '64000',
     usoCfdi: 'G03',
+    domicilio: {
+      calle: 'Av. Juárez',
+      numeroExterior: '12',
+      numeroInterior: null,
+      colonia: 'Centro',
+      codigoPostal: '64000',
+      municipio: 'Monterrey',
+      estado: 'Nuevo León',
+    },
   },
   correo: 'pagos@aceros.mx',
   telefono: '8112345678',
 }
 const ANA: Cliente = { id: 'c2', nombre: 'Ana López', datosFiscales: null, correo: null, telefono: null }
-const SIN_FISCALES = ['', '', '', '', '']
+const SIN_FISCALES = ['', '', '', '']
+const SIN_DOMICILIO = ['', '', '', '', '', '']
 const CON_DATOS = 'Tiene datos fiscales'
 /** El encabezado de su fila: el nombre y, debajo, el fiscal. */
 const NOMBRE_DE_ACEROS = 'Aceros Norte ACEROS DEL NORTE'
@@ -81,13 +91,18 @@ const campo = (etiqueta: string) => screen.getByLabelText<HTMLInputElement>(etiq
 const escribir = (etiqueta: string, value: string) => fireEvent.change(campo(etiqueta), { target: { value } })
 const opciones = (etiqueta: string) => within(campo(etiqueta)).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)
 const CONTACTO = ['Nombre', 'Correo (opcional)', 'Teléfono (opcional)']
-const FISCALES = [
-  'RFC',
-  'Nombre fiscal',
-  'Régimen fiscal',
-  'Código postal del domicilio fiscal',
-  'Uso de CFDI por defecto',
-]
+const FISCALES = ['RFC', 'Nombre fiscal', 'Régimen fiscal', 'Uso de CFDI por defecto']
+const DOMICILIO = ['Calle', 'Número exterior', 'Número interior (opcional)', 'Colonia', 'Código postal', 'Municipio o alcaldía']
+const DOMICILIO_DE_ACEROS = ['Av. Juárez', '12', '', 'Centro', '64000', 'Monterrey']
+/** Lo que se manda del domicilio de Aceros. */
+const DOMICILIO_CAPTURADO = {
+  calle: 'Av. Juárez',
+  numeroExterior: '12',
+  numeroInterior: '',
+  colonia: 'Centro',
+  codigoPostal: '64000',
+  municipio: 'Monterrey',
+}
 const valores = (etiquetas: string[]) => etiquetas.map((e) => campo(e).value)
 
 const montar = (estado = conSesion({ permisos: ['VerClientes', 'AdministrarClientes'] })) =>
@@ -117,7 +132,7 @@ async function llenarAlta() {
   fireEvent.click(campo(CON_DATOS))
   escribir('RFC', 'abc010101ab1')
   escribir('Nombre fiscal', 'ACEROS DEL NORTE')
-  escribir('Código postal del domicilio fiscal', '64000')
+  DOMICILIO.forEach((etiqueta, i) => escribir(etiqueta, DOMICILIO_DE_ACEROS[i]))
   await waitFor(() => expect(opciones('Régimen fiscal')).toContain('601'))
   await waitFor(() => expect(opciones('Uso de CFDI por defecto')).toContain('G03'))
   escribir('Régimen fiscal', '601')
@@ -171,6 +186,7 @@ describe('Clientes (RF-COM-01)', () => {
       '8112345678',
     ])
     expect(within(fila(NOMBRE_DE_ACEROS)).getByText('ACEROS DEL NORTE')).toHaveClass('ayuda')
+    expect(within(fila(NOMBRE_DE_ACEROS)).queryByText('Falta el domicilio fiscal')).not.toBeInTheDocument()
     expect(within(fila('Ana López')).getAllByRole('cell').slice(0, 6).map((c) => c.textContent)).toEqual([
       'Faltan datos fiscales',
       '',
@@ -184,6 +200,22 @@ describe('Clientes (RF-COM-01)', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument()
+  })
+
+  it('marca a quien le falta el domicilio fiscal, salvo al público en general', async () => {
+    const antiguo = { ...ACEROS, datosFiscales: { ...ACEROS.datosFiscales!, domicilio: null } }
+    const mostrador: Cliente = {
+      ...ANA,
+      id: 'c3',
+      nombre: 'Mostrador',
+      datosFiscales: { ...antiguo.datosFiscales, rfc: 'XAXX010101000', nombreFiscal: 'PUBLICO EN GENERAL' },
+    }
+    await renderizar(antiguo, mostrador)
+
+    const rfc = within(fila(NOMBRE_DE_ACEROS)).getAllByRole('cell')[0]
+    expect(rfc).toHaveTextContent('ABC010101AB1 Falta el domicilio fiscal')
+    expect(within(rfc).getByText('Falta el domicilio fiscal')).toHaveClass('etiqueta', 'suelta')
+    expect(within(fila('Mostrador PUBLICO EN GENERAL')).getAllByRole('cell')[0]).toHaveTextContent(/^XAXX010101000$/)
   })
 
   it('quien solo los ve no los puede cambiar', async () => {
@@ -262,8 +294,8 @@ describe('Clientes (RF-COM-01)', () => {
         rfc: 'abc010101ab1',
         nombreFiscal: 'ACEROS DEL NORTE',
         regimenFiscal: '601',
-        codigoPostal: '64000',
         usoCfdi: 'G03',
+        domicilio: DOMICILIO_CAPTURADO,
       },
       correo: '',
       telefono: '',
@@ -301,19 +333,32 @@ describe('Clientes (RF-COM-01)', () => {
     fireEvent.click(campo(CON_DATOS))
     expect(campo(CON_DATOS)).toHaveAccessibleDescription('Cópialos de su constancia de situación fiscal.')
     expect(valores(FISCALES)).toEqual(SIN_FISCALES)
+    expect(valores(DOMICILIO)).toEqual(SIN_DOMICILIO)
+    expect(screen.getByRole('group', { name: 'Domicilio fiscal' })).not.toHaveTextContent('Falta su domicilio')
     fireEvent.click(boton('Cancelar'))
 
     fireEvent.click(boton('Editar Aceros Norte'))
     expect(screen.getByRole('dialog', { name: 'Editar Aceros Norte' })).toBeInTheDocument()
     expect(valores(CONTACTO)).toEqual(['Aceros Norte', 'pagos@aceros.mx', '8112345678'])
-    expect(valores(FISCALES)).toEqual(['ABC010101AB1', 'ACEROS DEL NORTE', '601', '64000', 'G03'])
+    expect(valores(FISCALES)).toEqual(['ABC010101AB1', 'ACEROS DEL NORTE', '601', 'G03'])
+    expect(valores(DOMICILIO)).toEqual(DOMICILIO_DE_ACEROS)
     editar.mockResolvedValue({ ...ACEROS, nombre: 'Aceros Sur' })
     escribir('Nombre', 'Aceros Sur')
     fireEvent.click(boton('Guardar'))
 
     expect(await screen.findByRole('status')).toHaveTextContent('Datos de Aceros Sur guardados.')
-    const { id: _, ...datos } = ACEROS
-    expect(editar).toHaveBeenCalledWith('c1', { ...datos, nombre: 'Aceros Sur' })
+    expect(editar).toHaveBeenCalledWith('c1', {
+      nombre: 'Aceros Sur',
+      datosFiscales: {
+        rfc: 'ABC010101AB1',
+        nombreFiscal: 'ACEROS DEL NORTE',
+        regimenFiscal: '601',
+        usoCfdi: 'G03',
+        domicilio: DOMICILIO_CAPTURADO,
+      },
+      correo: 'pagos@aceros.mx',
+      telefono: '8112345678',
+    })
     expect(crear).not.toHaveBeenCalled()
   })
 
@@ -326,14 +371,56 @@ describe('Clientes (RF-COM-01)', () => {
     )
     expect(screen.queryByLabelText('RFC')).not.toBeInTheDocument()
     fireEvent.click(campo(CON_DATOS))
-    expect(valores(FISCALES)).toEqual(['ABC010101AB1', 'ACEROS DEL NORTE', '601', '64000', 'G03'])
+    expect(valores(FISCALES)).toEqual(['ABC010101AB1', 'ACEROS DEL NORTE', '601', 'G03'])
+    expect(valores(DOMICILIO)).toEqual(DOMICILIO_DE_ACEROS)
 
     fireEvent.click(campo(CON_DATOS))
     editar.mockResolvedValue({ ...ACEROS, datosFiscales: null })
     fireEvent.click(boton('Guardar'))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    const { id: _, ...datos } = ACEROS
-    expect(editar).toHaveBeenCalledWith('c1', { ...datos, datosFiscales: null })
+    expect(editar).toHaveBeenCalledWith('c1', {
+      nombre: 'Aceros Norte',
+      datosFiscales: null,
+      correo: 'pagos@aceros.mx',
+      telefono: '8112345678',
+    })
+  })
+
+  it('a quien solo tiene el código postal le pide el resto del domicilio fiscal', async () => {
+    const antiguo = { ...ACEROS, datosFiscales: { ...ACEROS.datosFiscales!, domicilio: null } }
+    await renderizar(antiguo)
+    fireEvent.click(boton('Editar Aceros Norte'))
+
+    const domicilio = screen.getByRole('group', { name: 'Domicilio fiscal' })
+    expect(within(domicilio).getByText('Falta su domicilio fiscal: cópialo de su constancia.')).toHaveClass('ayuda')
+    expect(valores(DOMICILIO)).toEqual(['', '', '', '', '64000', ''])
+    expect(['Calle', 'Número exterior', 'Colonia', 'Código postal', 'Municipio o alcaldía'].map((e) => campo(e).required))
+      .toEqual([true, true, true, true, true])
+    expect(campo('Número interior (opcional)')).not.toBeRequired()
+    expect(campo('Número exterior')).toHaveAccessibleDescription('Si no tiene, escribe S/N.')
+  })
+
+  it('del público en general solo manda el código postal, aunque antes se haya escrito más', async () => {
+    await renderizar()
+    crear.mockResolvedValue(ANA)
+    abrirAltaFiscal()
+    escribir('Nombre', 'Mostrador')
+    escribir('Calle', 'Av. Juárez')
+    escribir('RFC', 'XAXX010101000')
+    escribir('Código postal', '64000')
+    await waitFor(() => expect(campo('Régimen fiscal')).toHaveValue('616'))
+    await waitFor(() => expect(campo('Uso de CFDI por defecto')).toHaveValue('S01'))
+    fireEvent.click(boton('Guardar'))
+
+    await waitFor(() => expect(crear).toHaveBeenCalled())
+    expect(crear.mock.calls[0][0].datosFiscales?.domicilio).toEqual({
+      calle: '',
+      numeroExterior: '',
+      numeroInterior: '',
+      colonia: '',
+      codigoPostal: '64000',
+      municipio: '',
+    })
   })
 
   it('no repite el nombre fiscal si es el mismo', async () => {
@@ -353,7 +440,7 @@ describe('Clientes (RF-COM-01)', () => {
     expect(campo('RFC')).toHaveAccessibleDescription('Persona moral')
     expect(opciones('Régimen fiscal')).toEqual(['', '601'])
     expect(opciones('Uso de CFDI por defecto')).toEqual(['', 'G03', 'S01'])
-    expect(valores(FISCALES).slice(1)).toEqual(['', '', '', ''])
+    expect(valores(FISCALES).slice(1)).toEqual(['', '', ''])
 
     escribir('RFC', 'ABCD010101AB1')
     expect(campo('RFC')).toHaveAccessibleDescription('Persona física')
@@ -367,7 +454,12 @@ describe('Clientes (RF-COM-01)', () => {
     escribir('RFC', ' xaxx010101000')
 
     expect(campo('RFC')).toHaveAccessibleDescription('Público en general')
-    await waitFor(() => expect(valores(FISCALES).slice(1)).toEqual(['PUBLICO EN GENERAL', '616', '', 'S01']))
+    await waitFor(() => expect(valores(FISCALES).slice(1)).toEqual(['PUBLICO EN GENERAL', '616', 'S01']))
+    expect(screen.getByRole('group', { name: 'Domicilio fiscal' })).toHaveTextContent(
+      'Del público en general basta el código postal.',
+    )
+    expect(screen.queryByLabelText('Calle')).not.toBeInTheDocument()
+    expect(campo('Código postal')).toBeRequired()
 
     escribir('Nombre fiscal', 'MOSTRADOR')
     escribir('RFC', 'XAXX01010100')
@@ -383,13 +475,13 @@ describe('Clientes (RF-COM-01)', () => {
     expect(campo('Teléfono (opcional)')).toHaveAccessibleDescription('10 dígitos.')
 
     escribir('Nombre fiscal', 'ACEROS SA DE CV')
-    escribir('Código postal del domicilio fiscal', ' 64000 ')
+    escribir('Código postal', ' 64000 ')
 
     expect(campo('Nombre fiscal')).toHaveAccessibleDescription(
       'Revisa su constancia: en el CFDI 4.0 el nombre va sin el tipo de sociedad, como "S.A. de C.V."',
     )
     await waitFor(() =>
-      expect(campo('Código postal del domicilio fiscal')).toHaveAccessibleDescription('Nuevo León'),
+      expect(campo('Código postal')).toHaveAccessibleDescription('Nuevo León'),
     )
     expect(buscarClaveSat).toHaveBeenCalledWith('CodigoPostal', '64000', expect.anything())
   })
@@ -401,8 +493,13 @@ describe('Clientes (RF-COM-01)', () => {
       rfc: ['RFC malo.'],
       nombreFiscal: ['Nombre malo.'],
       regimenFiscal: ['Régimen malo.'],
-      codigoPostal: ['CP malo.'],
       usoCfdi: ['Uso malo.'],
+      'domicilio.calle': ['Calle mala.'],
+      'domicilio.numeroExterior': ['Número malo.'],
+      'domicilio.numeroInterior': ['Interior malo.'],
+      'domicilio.colonia': ['Colonia mala.'],
+      'domicilio.codigoPostal': ['CP malo.'],
+      'domicilio.municipio': ['Municipio malo.'],
       correo: ['Correo malo.'],
       telefono: ['Teléfono malo.'],
     }
@@ -414,7 +511,7 @@ describe('Clientes (RF-COM-01)', () => {
 
     fireEvent.click(boton('Guardar'))
     expect(await screen.findByText('RFC malo.')).toBeInTheDocument()
-    const etiquetas = ['Nombre', ...FISCALES, 'Correo (opcional)', 'Teléfono (opcional)']
+    const etiquetas = ['Nombre', ...FISCALES, ...DOMICILIO, 'Correo (opcional)', 'Teléfono (opcional)']
     Object.values(errors).forEach(([mensaje], i) => {
       expect(campo(etiquetas[i])).toHaveAccessibleDescription(new RegExp(mensaje))
       expect(campo(etiquetas[i])).toBeInvalid()

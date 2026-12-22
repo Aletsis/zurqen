@@ -4,8 +4,13 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { mensajeDeError } from '../../../compartido/api/errores.ts'
 import type { ClaveSat } from '../../../compartido/catalogos/api.ts'
 import SelectorDeCatalogo from '../../../compartido/catalogos/SelectorDeCatalogo.tsx'
-import { useEstadoDelCodigoPostal } from '../../../compartido/catalogos/useEstadoDelCodigoPostal.ts'
 import Dialogo from '../../../compartido/componentes/Dialogo.tsx'
+import CamposDeDireccion from '../../../compartido/direcciones/CamposDeDireccion.tsx'
+import {
+  CAMPOS_DE_DIRECCION,
+  type ValoresDeDireccion,
+  valoresDeDireccion,
+} from '../../../compartido/direcciones/direccion.ts'
 import TablaConCursor, { type Columna } from '../../../compartido/componentes/TablaConCursor.tsx'
 import { PUBLICO_EN_GENERAL, tieneRegimenDeCapital, tipoDePersona } from '../../../compartido/fiscal/rfc.ts'
 import Campo from '../../../compartido/formularios/Campo.tsx'
@@ -23,18 +28,13 @@ import {
 
 const CONSULTA = 'clientes'
 
-const CAMPOS = [
-  'nombre',
-  'correo',
-  'telefono',
-  'rfc',
-  'nombreFiscal',
-  'regimenFiscal',
-  'codigoPostal',
-  'usoCfdi',
-] as const
+const CAMPOS_PROPIOS = ['nombre', 'correo', 'telefono', 'rfc', 'nombreFiscal', 'regimenFiscal', 'usoCfdi'] as const
+const CAMPOS = [...CAMPOS_PROPIOS, ...CAMPOS_DE_DIRECCION.map((c) => `domicilio.${c}` as const)]
 
-type Valores = Record<(typeof CAMPOS)[number], string> & { conDatosFiscales: boolean }
+type Valores = Record<(typeof CAMPOS_PROPIOS)[number], string> & {
+  conDatosFiscales: boolean
+  domicilio: ValoresDeDireccion
+}
 
 /** Usos solo para recibos de nómina y de pago: el servidor no los admite para un cliente. */
 const USOS_QUE_NO_SON_DE_CLIENTES = ['CN01', 'CP01']
@@ -58,19 +58,19 @@ function FormularioDeCliente(props: {
       rfc: fiscales?.rfc ?? '',
       nombreFiscal: fiscales?.nombreFiscal ?? '',
       regimenFiscal: fiscales?.regimenFiscal ?? '',
-      codigoPostal: fiscales?.codigoPostal ?? '',
       usoCfdi: fiscales?.usoCfdi ?? '',
+      // Los clientes de antes del domicilio completo solo tienen el código postal.
+      domicilio: { ...valoresDeDireccion(fiscales?.domicilio), codigoPostal: fiscales?.codigoPostal ?? '' },
     },
   })
   const { errors, isSubmitting } = form.formState
-  const [conDatosFiscales, rfc, nombreFiscal, codigoPostal] = useWatch({
+  const [conDatosFiscales, rfc, nombreFiscal] = useWatch({
     control: form.control,
-    name: ['conDatosFiscales', 'rfc', 'nombreFiscal', 'codigoPostal'],
+    name: ['conDatosFiscales', 'rfc', 'nombreFiscal'],
   })
   const esPublico = rfc.trim().toUpperCase() === PUBLICO_EN_GENERAL
   const persona = tipoDePersona(rfc)
   const aplica = (c: ClaveSat) => persona === null || c.atributos[persona] === 'true'
-  const estado = useEstadoDelCodigoPostal(codigoPostal.trim())
 
   /** El régimen y el uso del público en general los fija el SAT: se llenan solos. */
   function alCambiarRfc(valor: string) {
@@ -80,8 +80,11 @@ function FormularioDeCliente(props: {
     if (form.getValues('nombreFiscal').trim() === '') form.setValue('nombreFiscal', 'PUBLICO EN GENERAL')
   }
 
-  const guardar = form.handleSubmit(async ({ nombre, correo, telefono, conDatosFiscales: con, ...datosFiscales }) => {
-    const datos = { nombre, datosFiscales: con ? datosFiscales : null, correo, telefono }
+  const guardar = form.handleSubmit(async (valores) => {
+    const { nombre, correo, telefono, conDatosFiscales: con, domicilio, ...capturados } = valores
+    // Del público en general basta el código postal: lo demás, aunque se haya escrito antes, no se manda.
+    const capturado = esPublico ? { ...valoresDeDireccion(), codigoPostal: domicilio.codigoPostal } : domicilio
+    const datos = { nombre, datosFiscales: con ? { ...capturados, domicilio: capturado } : null, correo, telefono }
     setError(null)
     try {
       onGuardado(await (cliente ? editarCliente(cliente.id, datos) : crearCliente(datos)))
@@ -186,18 +189,6 @@ function FormularioDeCliente(props: {
                 />
               )}
             />
-            <Campo etiqueta="Código postal del domicilio fiscal" error={errors.codigoPostal?.message} ayuda={estado}>
-              {(control) => (
-                <input
-                  {...control}
-                  {...form.register('codigoPostal')}
-                  required
-                  inputMode="numeric"
-                  maxLength={5}
-                  readOnly={isSubmitting}
-                />
-              )}
-            </Campo>
             <Controller
               control={form.control}
               name="usoCfdi"
@@ -212,6 +203,20 @@ function FormularioDeCliente(props: {
                   onCambio={field.onChange}
                 />
               )}
+            />
+            <CamposDeDireccion
+              form={form}
+              prefijo="domicilio"
+              titulo="Domicilio fiscal"
+              deshabilitado={isSubmitting}
+              soloCodigoPostal={esPublico}
+              ayuda={
+                esPublico
+                  ? 'Del público en general basta el código postal.'
+                  : fiscales && !fiscales.domicilio
+                    ? 'Falta su domicilio fiscal: cópialo de su constancia.'
+                    : undefined
+              }
             />
           </>
         )}
@@ -274,7 +279,15 @@ const COLUMNAS: readonly Columna<Cliente>[] = [
   },
   {
     titulo: 'RFC',
-    celda: (c) => c.datosFiscales?.rfc ?? <span className="etiqueta suelta">Faltan datos fiscales</span>,
+    celda: ({ datosFiscales: f }) => {
+      if (!f) return <span className="etiqueta suelta">Faltan datos fiscales</span>
+      if (f.domicilio || f.rfc === PUBLICO_EN_GENERAL) return f.rfc
+      return (
+        <>
+          {f.rfc} <span className="etiqueta suelta">Falta el domicilio fiscal</span>
+        </>
+      )
+    },
   },
   { titulo: 'Régimen', celda: (c) => c.datosFiscales?.regimenFiscal },
   { titulo: 'C.P.', celda: (c) => c.datosFiscales?.codigoPostal },
@@ -345,8 +358,8 @@ export default function Clientes() {
     <>
       <h1>Clientes</h1>
       <p className="subtitle">
-        A quién le cotizas, vendes y facturas. Para facturarle a su nombre hacen falta sus datos fiscales. Cada cambio queda
-        en la bitácora.
+        A quién le cotizas, vendes y facturas, y dónde le entregas o le das servicio. Para facturarle a su nombre hacen
+        falta sus datos fiscales. Cada cambio queda en la bitácora.
       </p>
       {aviso && (
         <p className="aviso" role="status">

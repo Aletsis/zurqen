@@ -54,6 +54,40 @@ namespace Zurqen.Comercial.Infraestructura.Datos.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("creado_en");
 
+                    b.Property<Guid?>("DireccionPredeterminadaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("direccion_predeterminada_id");
+
+                    b.Property<string>("DomicilioCalle")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("domicilio_calle");
+
+                    b.Property<string>("DomicilioColonia")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("domicilio_colonia");
+
+                    b.Property<string>("DomicilioEstado")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("domicilio_estado");
+
+                    b.Property<string>("DomicilioMunicipio")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("domicilio_municipio");
+
+                    b.Property<string>("DomicilioNumeroExterior")
+                        .HasMaxLength(55)
+                        .HasColumnType("character varying(55)")
+                        .HasColumnName("domicilio_numero_exterior");
+
+                    b.Property<string>("DomicilioNumeroInterior")
+                        .HasMaxLength(55)
+                        .HasColumnType("character varying(55)")
+                        .HasColumnName("domicilio_numero_interior");
+
                     b.Property<Guid>("EmpresaId")
                         .HasColumnType("uuid")
                         .HasColumnName("empresa_id");
@@ -105,7 +139,134 @@ namespace Zurqen.Comercial.Infraestructura.Datos.Migraciones
                     b.ToTable("clientes", "comercial", t =>
                         {
                             t.HasCheckConstraint("ck_clientes_datos_fiscales_completos", "num_nulls(rfc, nombre_fiscal, regimen_fiscal, codigo_postal, uso_cfdi) IN (0, 5)");
+
+                            t.HasCheckConstraint("ck_clientes_domicilio_fiscal_completo", "num_nulls(domicilio_calle, domicilio_numero_exterior, domicilio_colonia, domicilio_municipio, domicilio_estado) IN (0, 5) AND (domicilio_calle IS NULL OR rfc IS NOT NULL) AND (domicilio_calle IS NOT NULL OR domicilio_numero_interior IS NULL)");
                         });
+                });
+
+            modelBuilder.Entity("Zurqen.Comercial.Dominio.Clientes.DireccionDeCliente", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activa");
+
+                    b.Property<string>("Calle")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("calle");
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<string>("CodigoPostal")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character(5)")
+                        .HasColumnName("codigo_postal")
+                        .IsFixedLength();
+
+                    b.Property<string>("Colonia")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("colonia");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("estado");
+
+                    b.Property<string>("Municipio")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("municipio");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("NumeroExterior")
+                        .IsRequired()
+                        .HasMaxLength(55)
+                        .HasColumnType("character varying(55)")
+                        .HasColumnName("numero_exterior");
+
+                    b.Property<string>("NumeroInterior")
+                        .HasMaxLength(55)
+                        .HasColumnType("character varying(55)")
+                        .HasColumnName("numero_interior");
+
+                    b.Property<bool>("ParaEntrega")
+                        .HasColumnType("boolean")
+                        .HasColumnName("para_entrega");
+
+                    b.Property<bool>("ParaServicio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("para_servicio");
+
+                    b.Property<string>("Recibe")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("recibe");
+
+                    b.Property<string>("Referencias")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("referencias");
+
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(10)
+                        .HasColumnType("character(10)")
+                        .HasColumnName("telefono")
+                        .IsFixedLength();
+
+                    b.HasKey("Id")
+                        .HasName("pk_direcciones_de_cliente");
+
+                    b.HasIndex("ClienteId")
+                        .HasDatabaseName("ix_direcciones_de_cliente_cliente_id");
+
+                    b.HasIndex("EmpresaId", "ClienteId", "Id")
+                        .HasDatabaseName("ix_direcciones_de_cliente_empresa_id_cliente_id_id");
+
+                    b.ToTable("direcciones_de_cliente", "comercial", t =>
+                        {
+                            t.HasCheckConstraint("ck_direcciones_de_cliente_con_uso", "para_entrega OR para_servicio");
+                        });
+                });
+
+            modelBuilder.Entity("Zurqen.Comercial.Dominio.Clientes.DireccionDeCliente", b =>
+                {
+                    b.HasOne("Zurqen.Comercial.Dominio.Clientes.Cliente", null)
+                        .WithMany("Direcciones")
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_direcciones_de_cliente_clientes_cliente_id");
+                });
+
+            modelBuilder.Entity("Zurqen.Comercial.Dominio.Clientes.Cliente", b =>
+                {
+                    b.Navigation("Direcciones");
                 });
 #pragma warning restore 612, 618
         }
