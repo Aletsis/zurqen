@@ -426,6 +426,30 @@ antes de que las cotizaciones (S4) y Pedidos (después de la V2) usaran direccio
 - Prueba de aislamiento de `productos`.
 - Frontend: Comercial › Productos y servicios, con selector de clave SAT con búsqueda y montos en formato es-MX.
 
+Decisiones al implementarlo:
+
+- **Permisos**: `VerProductos` y `AdministrarProductos`; Ventas y Administración tienen los dos por omisión. Para leer basta
+  cualquiera.
+- **Baja**: igual que en clientes (`POST /productos/{id}/desactivar`, sin reactivación ni `DELETE` para `zurqen_app`).
+  `IConsultaProductos.ObtenerAsync` recibe varios ids, para leer de una vez las partidas de un documento, y regresa también a los
+  dados de baja, con su estado.
+- **Precio**: mayor que cero, porque el SAT no admite conceptos en cero, con hasta seis decimales. Se aceptan comas de miles
+  bien puestas; `1,5` se rechaza en lugar de leerse como quince. La regla es `MontoEnTexto` (`Zurqen.Compartido`).
+- **Objeto de impuesto**: solo 01 a 04. Del 05 al 08 son casos especiales (PODEBI, IEPS) que ZURQEN no calcula, y se rechazan con
+  un mensaje que lo dice. El IVA es obligatorio con 02 y no se admite con los demás.
+- **IVA**: la tasa debe estar vigente en `c_TasaOCuota` como traslado; exento no está en ese catálogo y no se busca ahí. El SAT
+  publica el 8 % como «IVA Crédito aplicado del 50%». Que el 8 % solo se use con claves del estímulo de la región fronteriza
+  (RF-FIS-04) se valida en el S3.
+- **Retenciones**: `ImpuestoDeProducto` ya distingue traslado y retención, pero todavía no se capturan ni tienen columnas.
+- **El número de identificación puede repetirse**: es un dato del CFDI, no la llave del producto.
+- **La búsqueda** ignora mayúsculas y acentos, e incluye la descripción, el número de identificación y la clave del SAT.
+- **Sugerencias de claves** (`GET /fiscal/catalogos/{catalogo}/sugerencias?buscar=`): las 20 más parecidas. Primero la clave exacta,
+  luego las descripciones que empiezan con lo escrito y luego las más cortas. El listado por clave dejaba «Kilogramo» en el
+  lugar 118 y «Metro» en el 268.
+- **Bitácora**: `producto.creado`, `producto.editado` y `producto.desactivado`. Guardar sin cambios no deja movimiento.
+- **Pantalla**: `BuscadorDeCatalogo` (catálogos largos del SAT, también con teclado) y `enPesos` son compartidos.
+- RLS con `FORCE`, permisos a `zurqen_app` y prueba de aislamiento de la tabla nueva.
+
 ## Lista de verificación de cada PR
 
 - [ ] Requisitos citados en el PR y en los nombres o comentarios de las pruebas.
