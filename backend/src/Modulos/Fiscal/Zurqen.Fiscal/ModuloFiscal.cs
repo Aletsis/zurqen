@@ -9,6 +9,8 @@ using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Fiscal.Aplicacion.Catalogos;
+using Zurqen.Fiscal.Contratos.Impuestos;
+using Zurqen.Fiscal.Dominio.Impuestos;
 using Zurqen.Fiscal.Dominio.Permisos;
 using Zurqen.Fiscal.Endpoints.Consola;
 using Zurqen.Fiscal.Endpoints;
@@ -38,6 +40,7 @@ public sealed class ModuloFiscal : IModulo
         servicios.AddScoped<ICatalogosSat, CatalogosSat>();
         servicios.AddScoped<IManejador<ListarClavesSat, Pagina<ClaveSat>>, ListarClavesSatManejador>();
         servicios.AddScoped<IManejador<SugerirClavesSat, IReadOnlyList<ClaveSat>>, SugerirClavesSatManejador>();
+        servicios.AddSingleton<ICalculadoraDeImpuestos, CalculadoraDeImpuestos>();
         servicios.AddSingleton(new ConexionDeCatalogos(configuracion.GetConnectionString(ConexionDeCatalogos.Nombre)));
         servicios.AddScoped<IAlmacenDeCatalogos, AlmacenDeCatalogosEf>();
         servicios.AddSingleton<ILibroDeCatalogos, LibroDeExcel>();
