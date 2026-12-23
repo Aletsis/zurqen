@@ -103,8 +103,14 @@ function renderCon(estado: EstadoDeSesion = conSesion()): ContextoDeSesion {
 const tarjeta = (nombre: string) => screen.getByRole('listitem', { name: nombre })
 const boton = (nombre: string, dentro?: HTMLElement) =>
   (dentro ? within(dentro) : screen).getByRole('button', { name: nombre })
-const casilla = (nombre: string, dentro: HTMLElement) =>
-  within(dentro).getByRole<HTMLInputElement>('checkbox', { name: nombre })
+const funciones = (dentro: HTMLElement) => within(dentro).getByRole('combobox', { name: 'Funciones' })
+/** Abre la lista de funciones y regresa la opción que empieza con ese nombre: si no se puede elegir, sigue el motivo. */
+const funcion = (nombre: string, dentro: HTMLElement) => {
+  fireEvent.click(funciones(dentro))
+  return within(dentro).getByRole('option', { name: new RegExp(`^${nombre}`) })
+}
+const elegida = (nombre: string, dentro: HTMLElement) =>
+  funcion(nombre, dentro).getAttribute('aria-selected') === 'true'
 const cargada = () => screen.findByRole('list', { name: 'Personas de la empresa' })
 
 describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
@@ -213,9 +219,9 @@ describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
       escribir('Apellido paterno', 'Mora')
       escribir('Número de empleado (opcional)', 'e-9')
       escribir('Correo', 'eva@empresa.mx')
-      fireEvent.click(casilla('Administración', formulario()))
-      fireEvent.click(casilla('Ventas', formulario()))
-      fireEvent.click(casilla('Administración', formulario()))
+      fireEvent.click(funcion('Administración', formulario()))
+      fireEvent.click(funcion('Ventas', formulario()))
+      fireEvent.click(funcion('Administración', formulario()))
 
       fireEvent.click(boton('Dar de alta'))
 
@@ -256,7 +262,7 @@ describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
       expect(within(formulario()).getByLabelText('Correo')).toHaveAttribute('aria-invalid', 'true')
       expect(within(formulario()).getByLabelText('Correo')).toHaveAccessibleDescription('El correo no es válido.')
       expect(within(formulario()).getByLabelText('Nombre')).not.toHaveAttribute('aria-invalid')
-      expect(within(formulario()).getByRole('group', { name: 'Funciones' })).toHaveAccessibleDescription(
+      expect(within(formulario()).getByRole('combobox', { name: 'Funciones' })).toHaveAccessibleDescription(
         'Elige al menos una función.',
       )
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -273,7 +279,7 @@ describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
       fireEvent.click(boton('Dar de alta'))
 
       expect(await within(formulario()).findByRole('alert')).toHaveTextContent('Ya existe una persona con ese correo.')
-      expect(within(formulario()).getByRole('group', { name: 'Funciones' })).not.toHaveAccessibleDescription()
+      expect(within(formulario()).getByRole('combobox', { name: 'Funciones' })).not.toHaveAccessibleDescription()
     })
 
     it('abre con los campos vacíos, el correo como correo y solo el apellido materno y el número opcionales', async () => {
@@ -290,7 +296,9 @@ describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
       expect(within(formulario()).getByLabelText('Correo')).toBeRequired()
       expect(within(formulario()).getByLabelText('Correo')).toHaveValue('')
       expect(within(formulario()).getByLabelText('Correo')).toHaveAttribute('type', 'email')
-      expect(within(formulario()).getAllByRole('checkbox').every((c) => !(c as HTMLInputElement).checked)).toBe(true)
+      fireEvent.click(funciones(formulario()))
+      expect(within(formulario()).queryAllByRole('option', { selected: true })).toEqual([])
+      expect(within(formulario()).getAllByRole('option')).toHaveLength(3)
     })
 
     it('al reintentar borra los errores anteriores', async () => {
@@ -359,17 +367,17 @@ describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
     it('sin Dirección no se puede dar Dirección', async () => {
       await abrir(SIN_DIRECCION)
 
-      const direccion = casilla('Dirección', formulario())
-      expect(direccion).toBeDisabled()
-      expect(direccion).toHaveAccessibleDescription('Solo alguien de Dirección puede dar o quitar Dirección.')
-      expect(casilla('Ventas', formulario())).not.toHaveAccessibleDescription()
-      expect(casilla('Ventas', formulario())).toBeEnabled()
+      const direccion = funcion('Dirección', formulario())
+      expect(direccion).toHaveAttribute('aria-disabled', 'true')
+      expect(direccion).toHaveTextContent('Solo alguien de Dirección puede dar o quitar Dirección.')
+      expect(funcion('Ventas', formulario()).textContent).toBe('Ventas')
+      expect(funcion('Ventas', formulario())).not.toHaveAttribute('aria-disabled')
     })
 
     it('Dirección puede dar Dirección', async () => {
       await abrir()
 
-      expect(casilla('Dirección', formulario())).toBeEnabled()
+      expect(funcion('Dirección', formulario())).not.toHaveAttribute('aria-disabled')
     })
 
     it('si la empresa exige el número de empleado, el campo es obligatorio (RF-NUC-11)', async () => {
@@ -419,8 +427,8 @@ describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
       expect(campo(/Apellido materno/)).toHaveValue('Paz')
       expect(campo(/Número de empleado/)).toHaveValue('E-2')
       expect(within(formulario()).queryByLabelText('Correo')).not.toBeInTheDocument()
-      expect(casilla('Ventas', formulario()).checked).toBe(true)
-      expect(casilla('Administración', formulario()).checked).toBe(false)
+      expect(elegida('Ventas', formulario())).toBe(true)
+      expect(elegida('Administración', formulario())).toBe(false)
     })
 
     it('guarda nombre, número y funciones y actualiza la tarjeta', async () => {
@@ -430,15 +438,15 @@ describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
       const { recargar } = await abrir('Beto Ruiz')
       escribir('Nombre', 'Alberto')
       escribir(/Número de empleado/, 'e-9')
-      fireEvent.click(casilla('Ventas', formulario()))
-      fireEvent.click(casilla('Administración', formulario()))
+      fireEvent.click(funcion('Ventas', formulario()))
+      fireEvent.click(funcion('Administración', formulario()))
 
       fireEvent.click(boton('Guardar', formulario()))
 
       expect(boton('Guardando…', formulario())).toBeDisabled()
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'Datos de Alberto Ruiz guardados. Sus funciones aplican en su siguiente clic.',
-      )
+      expect(
+        await screen.findByText('Datos de Alberto Ruiz guardados. Sus funciones aplican en su siguiente clic.'),
+      ).toHaveAttribute('role', 'status')
       expect(editar).toHaveBeenCalledWith('u2', {
         nombre: 'Alberto',
         apellidoPaterno: 'Ruiz',
@@ -457,7 +465,7 @@ describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
       editar.mockResolvedValue({ ...ANA, funciones: [FUNCIONES.Ventas, FUNCIONES.Direccion] })
       const { recargar } = await abrir('Ana López')
 
-      fireEvent.click(casilla('Ventas', formulario('Ana López')))
+      fireEvent.click(funcion('Ventas', formulario('Ana López')))
       fireEvent.click(boton('Guardar', formulario('Ana López')))
 
       await waitFor(() => expect(recargar).toHaveBeenCalled())
@@ -513,16 +521,17 @@ describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
     it('nadie puede quitarse Dirección desde la pantalla', async () => {
       await abrir('Ana López')
 
-      const direccion = casilla('Dirección', formulario('Ana López'))
-      expect(direccion).toBeDisabled()
-      expect(direccion.checked).toBe(true)
-      expect(direccion).toHaveAccessibleDescription('No puedes quitarte Dirección.')
+      const direccion = funcion('Dirección', formulario('Ana López'))
+      expect(direccion).toHaveAttribute('aria-disabled', 'true')
+      expect(direccion).toHaveAttribute('aria-selected', 'true')
+      expect(direccion).toHaveTextContent('No puedes quitarte Dirección.')
+      expect(within(formulario('Ana López')).queryByRole('button', { name: 'Quitar Dirección' })).not.toBeInTheDocument()
     })
 
     it('Dirección puede dar o quitar Dirección a otra persona', async () => {
       await abrir('Beto Ruiz')
 
-      expect(casilla('Dirección', formulario())).toBeEnabled()
+      expect(funcion('Dirección', formulario())).not.toHaveAttribute('aria-disabled')
     })
 
     it('Dirección puede quitarle Dirección a otra persona de Dirección', async () => {
@@ -532,10 +541,11 @@ describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
       })
       await abrir('Fer', conSesion({ funciones: [FUNCIONES.Ventas, FUNCIONES.Direccion] }))
 
-      const direccion = casilla('Dirección', formulario('Fer'))
-      expect(direccion.checked).toBe(true)
-      expect(direccion).toBeEnabled()
-      expect(direccion).not.toHaveAccessibleDescription()
+      const direccion = funcion('Dirección', formulario('Fer'))
+      expect(direccion).toHaveAttribute('aria-selected', 'true')
+      expect(direccion.textContent).toBe('Dirección')
+      fireEvent.click(boton('Quitar Dirección', formulario('Fer')))
+      expect(elegida('Dirección', formulario('Fer'))).toBe(false)
     })
 
     it('quien no es de Dirección se puede dar otras funciones, pero no Dirección', async () => {
@@ -545,8 +555,8 @@ describe('Usuarios (RF-NUC-03, RF-NUC-11)', () => {
       })
       await abrir('Diana', SIN_DIRECCION)
 
-      expect(casilla('Dirección', formulario('Diana'))).toBeDisabled()
-      expect(casilla('Ventas', formulario('Diana'))).toBeEnabled()
+      expect(funcion('Dirección', formulario('Diana'))).toHaveAttribute('aria-disabled', 'true')
+      expect(funcion('Ventas', formulario('Diana'))).not.toHaveAttribute('aria-disabled')
     })
 
     it('si la empresa exige el número de empleado, el campo es obligatorio', async () => {
