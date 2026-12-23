@@ -13,6 +13,7 @@ una decisión o una convención. Está en Markdown para leerla y revisarla junto
 | [Arquitectura y sprints](arquitectura-y-sprints.md) | Escribir código que respete las reglas del proyecto | Monolito modular, reglas de dependencia, eventos, estructura de la solución, convenciones, proceso de trabajo y plan de sprints |
 | [S1 · Acceso seguro](sprints/s1-acceso-seguro.md) | Plan del sprint 1 (15 al 23 de diciembre de 2026) | Decisiones, plan por día, PRs y demo |
 | [S2 · Datos para facturar](sprints/s2-datos-para-facturar.md) | Plan del sprint 2 (28 de diciembre de 2026 al 20 de enero de 2027) | Decisiones, plan por día, PRs y demo |
+| [S3 · Primera factura timbrada](sprints/s3-primera-factura.md) | Plan del sprint 3 (22 de diciembre de 2026 al 8 de enero de 2027) | Decisiones, plan por día, PRs y demo |
 
 Para instalar, configurar y correr el proyecto: [README](../README.md). Para las reglas que se aplican al escribir
 código (multiempresa, sesión, permisos, bitácora, pruebas): [CLAUDE.md](../CLAUDE.md).

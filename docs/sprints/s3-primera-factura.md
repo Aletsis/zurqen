@@ -1,0 +1,225 @@
+# S3 · Primera factura timbrada — plan de trabajo
+
+> **Aprobado el 22 de diciembre de 2026.** Del martes 22 de diciembre de 2026 al viernes 8 de enero de 2027 (12 días hábiles; el
+> 25 de diciembre y el 1 de enero son feriados). El calendario general lo tenía del 25 de enero al 5 de febrero. Donde falta
+> una respuesta de Dirección o del despacho se trabaja con la propuesta de este documento.
+> Índice: [docs/](../README.md) · Sprint anterior: [S2](s2-datos-para-facturar.md) ·
+> Plan general: [Arquitectura y sprints](../arquitectura-y-sprints.md#calendario).
+
+## Objetivo
+
+Al cerrar el S3, Administración emite desde el navegador una factura de contado o a crédito, la timbra en el ambiente de pruebas
+del PAC y descarga su XML y su PDF. Nada tiene validez fiscal todavía: pasar a producción es parte de la salida (S6).
+
+| Historia | Requisitos | Prioridad |
+| --- | --- | --- |
+| HU-FAC-02 Facturas PUE y PPD | RF-FAC-01 a RF-FAC-06, RF-FIS-02, RF-FIS-03 | Debe |
+| HU-COM-01 Datos fiscales sin errores | RF-FIS-04 | Debe |
+
+No funcionales: RNF-SEG-02 (aislamiento), RNF-SEG-03 (la llave del CSD no sale del Núcleo), RNF-CUM-01 (XML y PDF no se borran),
+RNF-EXA-01 (un solo motor de cálculo) y RNF-MAN-03 (Facturación nace activable).
+
+**Fuera del S3:** cobros y complemento de pagos, y convertir una cotización (S4); cancelación (S5); factura global, notas de
+crédito, descuentos, anticipos, otras monedas y envío por correo.
+
+## Qué se necesita de fuera
+
+Los PRs 1 a 3 no dependen de nadie más. Lo demás tiene fecha límite:
+
+| Qué | Quién | Antes de | Si no llega |
+| --- | --- | --- | --- |
+| Cuenta de pruebas del PAC (D1) | Dirección | lun 4 ene | El PR 4 se prueba con un PAC simulado, y el sprint no cierra hasta timbrar en el real |
+| Reglas de retención, con un ejemplo numérico (D7) | Despacho | lun 4 ene | Se construye el motor sin activar ninguna regla. No se factura de verdad a personas morales hasta confirmarla |
+| Público en general (D8) | Despacho | mié 30 dic | Se rechaza con un mensaje claro |
+| Guía de llenado del SAT, de su sitio | Desarrollo | mié 30 dic | Se trabaja con la matriz de validaciones que publican terceros (ver [Por comprobar](#por-comprobar)) |
+
+Del S2: fusionar los PRs 38 y 39, y subir en pantalla un CSD de prueba (pasos 4 y 5 de su demo, sin confirmar todavía).
+
+## Decisiones
+
+| # | Decisión | Con qué se trabaja |
+| --- | --- | --- |
+| D1 | Qué PAC | **SW Sapien**, si su cotización conviene. Recibe el XML ya sellado, así que el CSD nunca sale de ZURQEN; tiene ambiente de pruebas y CSD de prueba; y documenta qué responde a un XML repetido. Facturama recibe los datos en JSON y regresa el sello, lo que implicaría entregarle el CSD. Finkok pide al menos 500 facturas al mes en su plan por consumo |
+| D2 | Cómo no timbrar dos veces | El XML sellado se guarda **antes** de llamar al PAC, y cada reintento manda exactamente los mismos bytes. El PAC reconoce el sello repetido y regresa el timbre original. Mientras no se sepa si timbró, la factura no se puede editar |
+| D3 | Quién llama al PAC | Solo el **Worker**. La API valida, toma el folio, sella, guarda y responde; la pantalla muestra «Timbrando…» y consulta el estado. Un solo camino para el primer intento y los reintentos. A cambio, el Worker debe estar siempre corriendo |
+| D4 | Cómo recorre el Worker las empresas, si RLS no le deja ver ninguna sin empresa activa | Función `SECURITY DEFINER` que solo regresa los ids de las empresas con un módulo activo. Con cada id fija la empresa y trabaja bajo RLS, como la API. Se documenta como excepción en `CLAUDE.md` |
+| D5 | Quién sella | El Núcleo, con `ISelladorConCsd` en sus Contratos: recibe la cadena original y regresa sello, certificado y su número. Revisa vigencia y RFC. La llave privada no sale del módulo |
+| D6 | Redondeo | Importes e impuestos de cada partida a 2 decimales, y los totales como suma de lo ya redondeado: lo que se imprime siempre suma. Cumple los límites de la matriz del SAT con cualquier cantidad y precio |
+| D7 | Retenciones | El motor las calcula desde el inicio. Propuesta para confirmar con el despacho: ISR de 1.25 % cuando emite una persona física en RESICO (626) y recibe una persona moral; IVA solo en los productos que lo indiquen. Quien factura las ve antes de timbrar |
+| D8 | Facturas a público en general (`XAXX010101000`) | No en el S3: van en la factura global, que está fuera de la V1 |
+| D9 | Outbox de eventos | **No se construye en el S3.** Todavía no existe, y el primer consumidor de `CfdiTimbrado` es Impuestos, en el S6. Se construye con él, y lo ya timbrado se le entrega por consulta al activarse |
+| D10 | Credenciales del PAC | De la instalación, en la configuración del servidor (`Zurqen:Pac`), con ambiente `Pruebas` o `Produccion`. Por empresa, cifradas, al vender como SaaS |
+| D11 | PDF | **QuestPDF**: se escribe en C#, sin navegador en el servidor. Es gratis con ingresos anuales menores a 1 millón de dólares; arriba de eso, desde 999 dólares. El logotipo y los datos salen de una copia guardada al emitir |
+| D12 | Archivos del SAT para sellar y validar | Copia fija en el repositorio (XSD y XSLT), sin leerlos del SAT al facturar. En noviembre uno dejó de estar disponible y rompió el sellado de quienes lo leían en línea |
+
+## Preguntas para Dirección
+
+- [x] ¿Se adelanta el sprint? Sí, empieza el 22 de diciembre.
+- [ ] ¿Quién cambia el precio de una partida al facturar? Propuesta: el del catálogo se propone, y cambiarlo exige «Cambiar precios».
+- [ ] ¿Se dan descuentos? Propuesta: no en el S3; se cambia el precio de la partida.
+- [ ] ¿Se factura algo que no esté en el catálogo? Propuesta: no; primero se da de alta.
+- [ ] ¿Qué textos propios debe llevar el PDF (datos bancarios, condiciones de pago)? Propuesta: solo un campo de observaciones.
+
+## Estados de la factura
+
+```mermaid
+stateDiagram-v2
+    [*] --> Borrador
+    Borrador --> PorTimbrar: Timbrar (toma folio, sella y guarda el XML)
+    PorTimbrar --> PorTimbrar: falla de red (mismo XML)
+    PorTimbrar --> Timbrada: el PAC regresa el UUID
+    PorTimbrar --> Rechazada: el PAC dice qué está mal
+    Rechazada --> PorTimbrar: se corrige y se vuelve a sellar, con el mismo folio
+    Rechazada --> Descartada: conserva su folio
+    Timbrada --> [*]
+```
+
+*Solo un rechazo explícito del PAC permite corregir. Una falla de red nunca: el CFDI podría existir ya.*
+
+- Un borrador no tiene folio y se puede eliminar.
+- **Más de 72 horas sin timbrar:** el SAT ya no acepta esa fecha. El Worker deja de reintentar y avisa. Antes de volver a sellar se
+  comprueba con el PAC que ese XML no se timbró.
+
+## Plan día por día
+
+| Día | Fecha | Trabajo | PR |
+| --- | --- | --- | --- |
+| 1 | mar 22 dic | Plan aprobado. Matriz de validaciones. Motor de impuestos: partida, resumen por tasa, totales, redondeo | 1 |
+| 2 | mié 23 dic | Combinaciones de catálogos. Prueba corta: sellar un XML con un CSD de prueba | 1 |
+| 3 | jue 24 dic | Módulo Facturación, permisos y tablas | 2 |
+| 4 | lun 28 dic | Borradores | 2 |
+| 5 | mar 29 dic | API de facturas y listado | 2 |
+| 6 | mié 30 dic | Pantalla para capturar la factura | 2 |
+| 7 | jue 31 dic | XML 4.0 y validación con el XSD | 3 |
+| 8 | lun 4 ene | Cadena original, sello y emisión con folio | 3 |
+| 9 | mar 5 ene | Tareas del Worker, `IProveedorTimbrado` y cliente del PAC | 4 |
+| 10 | mié 6 ene | Reintentos, rechazos, estados en pantalla; pruebas con el PAC real | 4 |
+| 11 | jue 7 ene | PDF y descargas | 5 |
+| 12 | vie 8 ene | Recorrido completo, demo y retrospectiva | — |
+
+No hay colchón dentro del sprint, pero quedan libres del 11 de enero al 5 de febrero antes del S4.
+
+## Detalle por PR
+
+### PR 1 · `feat/fiscal-motor-de-impuestos` — RF-FIS-02, RF-FIS-03, RF-FIS-04, RNF-EXA-01
+
+- `ICalculadoraDeImpuestos` en `Zurqen.Fiscal.Contratos`: recibe partidas y regresa importes, impuestos por partida, resumen por
+  impuesto, factor y tasa, y totales. Dominio puro, con `decimal`. La usarán igual las cotizaciones del S4.
+- Traslados de IVA a 16 %, 8 %, 0 % y exento; retenciones de ISR e IVA (D7).
+- `IReglasDelCfdi`: régimen y uso de CFDI compatibles, forma de pago según el método (PPD lleva 99), tasa vigente en
+  `c_TasaOCuota` y claves vigentes en la fecha del CFDI.
+- Pruebas con facturas reales sin datos personales y con el ejemplo del despacho; casos que suelen descuadrar centavos.
+
+### PR 2 · `feat/facturacion-borradores` — RF-FAC-01
+
+- Módulo Facturación, activable, que depende de Comercial. Esquema `facturacion`; alta en los dos hosts y en `migraciones.sh`.
+- `VerFacturas`, `Timbrar` y `Cancelar` pasan del Núcleo a `PermisoDeFacturacion` con el mismo nombre, sin migrar datos.
+  `Timbrar` incluye crear y editar borradores.
+- Tablas `facturas`, `partidas_de_factura` e `impuestos_de_partida`, con RLS, `FORCE`, permisos y prueba de aislamiento.
+- Copia al guardar: datos fiscales del cliente y de cada producto, con sus ids. Origen: módulo y documento, o desde cero.
+- Avisos antes de timbrar: cliente sin datos fiscales o dado de baja, producto dado de baja, sucursal desactivada, sin CSD vigente.
+  El domicilio completo no se exige, porque el CFDI solo lleva el código postal.
+- Pantalla: Facturación › Facturas, con búsqueda y estado; captura de cliente, sucursal, serie, método y forma de pago, uso y
+  partidas. Los totales los calcula el servidor.
+
+### PR 3 · `feat/facturacion-xml-sellado` — RF-FAC-02
+
+- Generador del XML 4.0 desde la copia guardada, no desde los catálogos vivos. `TasaOCuota` siempre con 6 decimales.
+- Validación contra el XSD antes de sellar. Un error aquí es una falla nuestra: se registra y la factura sigue en borrador.
+- Cadena original con el XSLT local (D12) y sello SHA-256 con `ISelladorConCsd` (D5).
+- `Fecha` en la hora local del código postal de expedición, con el huso horario de `c_CodigoPostal`.
+- `POST /facturas/{id}/timbrar`, con `Idempotency-Key`: valida todo, toma el folio al final, sella y guarda en una transacción.
+- Pruebas: el sello se verifica con la llave pública del certificado; facturas en Tijuana y Cancún para la hora local; dos
+  peticiones a la vez producen un solo folio.
+
+### PR 4 · `feat/facturacion-timbrado` — RF-FAC-03, RF-FAC-04, RF-FAC-05
+
+- Primera tarea del Worker: recorre las empresas con Facturación activa (D4) y timbra lo pendiente, con espera creciente.
+- `IProveedorTimbrado` distingue tres respuestas: timbrado (también si ya lo estaba), rechazado con su motivo, y sin respuesta.
+- Al timbrar guarda UUID, sello del SAT, certificado del SAT, fecha de certificación y XML timbrado. Comprueba que el XML que
+  regresa sea el que se mandó.
+- Una factura timbrada no se modifica ni se borra: lo impiden el dominio y un trigger de la base. Las columnas de cancelación
+  del S5 irán aparte.
+- Los rechazos se muestran en español con su código y, si se conoce, el dato por corregir.
+- Bitácora: `factura.creada`, `.editada`, `.eliminada`, `.emitida`, `.timbrada`, `.rechazada` y `.descartada`. Las credenciales y
+  el token del PAC no llegan a registros.
+- Pruebas: se corta la conexión después de que el PAC timbró y queda un solo UUID; dos Workers a la vez; más de 72 horas. Las del
+  PAC real corren aparte y no bloquean los PRs.
+
+### PR 5 · `feat/facturacion-pdf` — RF-FAC-06
+
+- PDF desde el XML timbrado, con logotipo, partidas, impuestos, total con letra, sellos, cadena del timbre y código QR.
+- En el ambiente de pruebas, la leyenda «SIN VALIDEZ FISCAL» cruza cada página y la pantalla también lo avisa.
+- XML y PDF por `IAlmacenArchivos`; se descargan con `VerFacturas`. El XML también se guarda en la base, para que perder un
+  archivo no sea perder el documento legal.
+- Pruebas: el QR se lee y lleva los datos de la factura; una con muchas partidas ocupa varias páginas.
+
+## Por comprobar
+
+El sitio del SAT no respondió el 22 de diciembre. Con la matriz de validaciones que publican terceros
+([CONTPAQi](https://conocimiento.blob.core.windows.net/conocimiento/2022/Comerciales/FacturaElectronica/CartasTecnicas/CT_FacturaElectronica_930/validaciones_para_el_cfdi_version_4_0_print.html),
+[Gasmanager](https://www.gasmanager.com/docs/cfdi_4_0/matriz-de-errores-cfdi-4_0.html)) quedó resuelto, a falta de verlo en el sandbox:
+
+- [x] Redondeo (D6): cada resumen por impuesto y tasa es el redondeo de la suma de las partidas, y cada importe debe caer entre un
+  límite inferior y uno superior. La matriz no trae la fórmula de los límites: la que usan las pruebas es la conocida de la guía
+  de llenado, y falta verla en la guía misma.
+- [x] PPD exige la forma de pago 99. La matriz no prohíbe 99 con PUE; ZURQEN sí, porque de contado ya se sabe cómo se paga.
+- [x] `XAXX010101000` lleva el régimen 616 y el código postal de expedición. `InformacionGlobal` va cuando el nombre es
+  `PUBLICO EN GENERAL` (D8).
+
+Sigue **sin confirmar en una fuente oficial**:
+
+- [ ] Contenido obligatorio de la representación impresa y parámetros del QR.
+- [ ] Que .NET ejecute el XSLT del SAT sin cambios.
+- [ ] Objetos de impuesto que admite el catálogo; hoy ZURQEN acepta 01 a 04.
+- [ ] De SW: precio por timbre, duración del ambiente de pruebas y qué versión del servicio regresa el XML original al repetir.
+
+Confirmado en fuentes de terceros: no se anunció otra versión del CFDI para 2027 y las tasas de IVA e ISR no cambian
+([SW, 18 de noviembre](https://developers.sw.com.mx/knowledge-base/18-noviembre-2026-puntos-importantes-para-cfdi-del-paquete-fiscal-2027/));
+`TasaOCuota` lleva 6 decimales en las retenciones, salvo una excepción para RESICO
+([SW, 19 de noviembre](https://developers.sw.com.mx/knowledge-base/19-noviembre-2026-precision-en-la-validacion-del-atributo-tasaocuota/));
+el plazo es de 72 horas ([códigos de error](https://developers.sw.com.mx/knowledge-base/listado-de-codigos-de-errores/));
+qué pasa al repetir un XML ([SW](https://developers.sw.com.mx/knowledge-base/stamp-v4-customid/));
+la falla del archivo del SAT ([SW, 25 de noviembre](https://developers.sw.com.mx/knowledge-base/25-noviembre-2026-importante-error-en-xslt-de-la-cadena-original-servicio-sat/));
+cómo trabajan [Facturama](https://facturama.mx/docs/es/guias/primera-factura) y [Finkok](https://www.finkok.com/ondemand.html);
+y la [licencia de QuestPDF](https://questpdf.com/pricing.html). La retención de 1.25 % viene de
+[blogs contables](https://siemprealdia.co/mexico/fiscal/retencion-del-isr-en-el-resico/): decide el despacho.
+
+## Lista de verificación de cada PR
+
+La misma del [S2](s2-datos-para-facturar.md#lista-de-verificación-de-cada-pr), y además:
+
+- [ ] Ningún CSD, contraseña ni credencial del PAC en el repositorio, en registros o en la bitácora.
+- [ ] Los totales coinciden entre la pantalla, el XML y el PDF.
+
+## Demo del viernes 8 de enero
+
+1. Dirección activa Facturación. Una persona de Ventas no la ve en el menú.
+2. Administración factura de contado a una persona física y la timbra; aparece el UUID.
+3. Factura a crédito a una persona moral, con las retenciones que confirmó el despacho.
+4. Intenta facturar a un cliente sin datos fiscales y con un uso que su régimen no admite; se le explica qué corregir.
+5. Con un código postal equivocado, el PAC rechaza; se corrige y se timbra con el mismo folio.
+6. Se corta la red al timbrar; al volver, la factura tiene un solo UUID.
+7. Descarga el XML y el PDF y lee el QR con el teléfono.
+8. Cambia el precio del producto y la factura no cambia.
+
+## Riesgos y qué se recorta
+
+| Riesgo | Mitigación |
+| --- | --- |
+| La cuenta de pruebas del PAC no llega a tiempo | PRs 1 a 3 primero; PAC simulado con las tres respuestas; el sprint no se da por cerrado sin timbrar en el real |
+| Retenciones sin confirmar | El motor las admite apagadas; sin regla confirmada no se pasa a producción |
+| El XSLT del SAT no corre en .NET | Se prueba el día 1. Si falla, se escribe la cadena en C# y se compara con ejemplos oficiales |
+| El PAC timbra, pero la respuesta se pierde | D2: mismo XML, mismo timbre. Es la prueba más importante del sprint |
+| Doce días sin holgura | Se recorta en el orden de abajo |
+
+Si falta tiempo se recorta, en este orden: (1) diseño del PDF: queda sencillo, con lo obligatorio; (2) búsqueda en el listado de
+facturas; (3) traducir los rechazos poco comunes del PAC: se muestra su texto original. No se recortan el timbrado sin
+duplicados, la inmutabilidad ni las pruebas de cálculo.
+
+## Lo que el S3 deja listo
+
+- S4: el motor de cálculo para cotizaciones, el saldo inicial de cada factura PPD, y el sellado y timbrado para el complemento
+  de pagos.
+- S5: el PAC detrás de una interfaz, a la que se agrega la cancelación, y tareas del Worker por empresa.
+- S6: las facturas timbradas, que Impuestos lee para el estimado.
