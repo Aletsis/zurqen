@@ -1,6 +1,10 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Aplicacion.Certificados;
+using Zurqen.Nucleo.Contratos.Certificados;
 using Zurqen.Nucleo.Dominio.Certificados;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Tests.Soporte;
@@ -207,7 +211,9 @@ public sealed class CertificadosManejadoresTests
     }
 
     private Task<ErrorDeRegla?> RevisarCsd() =>
-        new ConsultaCertificados(_actual, _empresas, _certificados, _reloj).RevisarCsdAsync(default);
+        new ConsultaCertificados(ParaSellar()).RevisarCsdAsync(default);
+
+    private CsdParaSellar ParaSellar() => new(_actual, _empresas, _certificados, _reloj);
 
     [Fact]
     public async Task Los_demas_modulos_saben_por_que_no_se_puede_sellar()
@@ -231,5 +237,50 @@ public sealed class CertificadosManejadoresTests
             "El CSD es del RFC ABC010101AB1 y la empresa tiene el RFC XYZ010101AB1. Sube el que corresponde en "
             + "Configuración › CSD y e.firma.",
             (await RevisarCsd())!.Mensaje);
+        Assert.Equal((await RevisarCsd())!.Mensaje, (await Sellar(_ => throw new InvalidOperationException())).Error!.Mensaje);
+    }
+
+    private Task<Resultado<SelloDeCsd>> Sellar(Func<string, string> cadena) =>
+        new SelladorConCsd(ParaSellar(), _cifrador).SellarAsync(cadena, default);
+
+    /// <summary>Como lo guarda la base: al cifrar ya se sabía de qué empresa es, y al guardar queda en la fila.</summary>
+    private void Guardados() => _certificados.Guardados.ForEach(c => c.AsignarEmpresa(_empresa.Id));
+
+    [Fact]
+    public async Task RF_FAC_02_el_sello_se_verifica_con_el_certificado_que_va_en_el_CFDI()
+    {
+        await Subir(CertificadosDePrueba.EFirma(Rfc), TipoDeCertificado.EFirma);
+        await Subir(Csd());
+        Guardados();
+
+        var sello = (await Sellar(numero => $"||4.0|{numero}|Peñón||")).Valor;
+
+        Assert.Equal(CertificadosDePrueba.Numero, sello.NumeroDeCertificado);
+        using var certificado = X509CertificateLoader.LoadCertificate(Convert.FromBase64String(sello.Certificado));
+        using var publica = certificado.GetRSAPublicKey()!;
+        Assert.True(publica.VerifyData(
+            Encoding.UTF8.GetBytes($"||4.0|{CertificadosDePrueba.Numero}|Peñón||"),
+            Convert.FromBase64String(sello.Sello),
+            HashAlgorithmName.SHA256,
+            RSASignaturePadding.Pkcs1));
+        // RNF-SEG-03: ni la llave ni su contraseña se quedan en la memoria.
+        Assert.Equal(2, _cifrador.Entregados.Count);
+        Assert.All(_cifrador.Entregados, claro => Assert.All(claro, b => Assert.Equal(0, b)));
+    }
+
+    [Fact]
+    public async Task Si_la_contrasena_guardada_no_abre_la_llave_no_sella()
+    {
+        var csd = Csd();
+        await Subir(csd);
+        var contexto = Certificado.ContextoDeLaContrasena(_empresa.Id, CertificadosDePrueba.Numero);
+        typeof(Certificado).GetProperty(nameof(Certificado.Contrasena))!
+            .SetValue(_certificados.Guardados[0], _cifrador.Cifrar("otra"u8, contexto));
+        Guardados();
+
+        var falla = await Assert.ThrowsAsync<CryptographicException>(() => Sellar(_ => "||"));
+
+        Assert.Equal("La contraseña guardada no abre la llave del CSD.", falla.Message);
+        Assert.All(_cifrador.Entregados, claro => Assert.All(claro, b => Assert.Equal(0, b)));
     }
 }
