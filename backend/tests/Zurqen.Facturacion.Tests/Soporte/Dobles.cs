@@ -1,0 +1,195 @@
+using Zurqen.Comercial.Contratos.Clientes;
+using Zurqen.Comercial.Contratos.Permisos;
+using Zurqen.Comercial.Contratos.Productos;
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Dominio;
+using Zurqen.Facturacion.Aplicacion.Facturas;
+using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Fiscal.Contratos.Cfdi;
+using Zurqen.Fiscal.Dominio.Impuestos;
+using Zurqen.Nucleo.Contratos.Bitacora;
+using Zurqen.Nucleo.Contratos.Certificados;
+using Zurqen.Nucleo.Contratos.Empresas;
+using Zurqen.Nucleo.Contratos.Folios;
+using Zurqen.Nucleo.Contratos.Permisos;
+using Zurqen.Nucleo.Contratos.Sucursales;
+
+namespace Zurqen.Facturacion.Tests.Soporte;
+
+/// <summary>
+/// Lo que Facturación lee de los demás módulos, en memoria: una sucursal con su serie, un cliente y una laptop, todo listo para
+/// facturar. Cada prueba cambia lo que necesita.
+/// </summary>
+internal sealed class Escenario
+    : IConsultaEmpresa, IConsultaSucursales, IConsultaSeries, IConsultaCertificados, IConsultaClientes, IConsultaProductos,
+        IPermisosDeLaSesion, IReglasDelCfdi
+{
+    /// <summary>Todavía 21 de diciembre en México.</summary>
+    private static readonly DateTimeOffset Ahora = new(2026, 12, 22, 3, 0, 0, TimeSpan.Zero);
+
+    public Escenario()
+    {
+        Matriz = new SucursalDeEmpresa(Guid.CreateVersion7(), "MATRIZ", "Matriz", "64000", true);
+        Serie = new SerieDeEmpresa(Guid.CreateVersion7(), Matriz.Id, TipoDocumento.Factura, "F", true, true);
+        Cliente = Crear.Cliente();
+        Laptop = Crear.Producto();
+        Sucursales = [Matriz];
+        Series = [Serie];
+        Clientes = [Cliente];
+        Productos = [Laptop];
+        Partidas = new PreparacionDePartidas(this, new CalculadoraDeImpuestos(), this);
+        Preparacion = new PreparacionDeFactura(this, this, this, Partidas);
+        Presentacion = new PresentacionDeFactura(this, this, this, this, this, this, this, new RelojFijo(Ahora));
+    }
+
+    public SucursalDeEmpresa Matriz { get; }
+
+    public SerieDeEmpresa Serie { get; }
+
+    public ClienteDeEmpresa Cliente { get; }
+
+    public ProductoDeEmpresa Laptop { get; }
+
+    public List<SucursalDeEmpresa> Sucursales { get; }
+
+    public List<SerieDeEmpresa> Series { get; }
+
+    public List<ClienteDeEmpresa> Clientes { get; }
+
+    public List<ProductoDeEmpresa> Productos { get; }
+
+    public bool CambiaPrecios { get; set; }
+
+    public ErrorDeRegla? ErrorDelCsd { get; set; }
+
+    public ErrorDeValidacion? ErrorDeLasReglas { get; set; }
+
+    public DatosDelCfdi? Revisado { get; private set; }
+
+    public PreparacionDePartidas Partidas { get; }
+
+    public PreparacionDeFactura Preparacion { get; }
+
+    public PresentacionDeFactura Presentacion { get; }
+
+    public FacturasEnMemoria Facturas { get; } = new();
+
+    public BitacoraEnMemoria Bitacora { get; } = new();
+
+    public UnidadDeTrabajoFalsa Unidad { get; set; } = new();
+
+    /// <summary>Una laptop de contado para el cliente, como se captura.</summary>
+    public FacturaCapturada Captura(params PartidaCapturada[] partidas) =>
+        new(
+            Matriz.Id,
+            Serie.Id,
+            Cliente.Id,
+            "G03",
+            "PUE",
+            "03",
+            null,
+            partidas.Length == 0 ? [new PartidaCapturada(Laptop.Id, "1", null)] : partidas);
+
+    public Task<Resultado<FacturaDto>> CrearAsync(FacturaCapturada datos) =>
+        new CrearFacturaManejador(Facturas, Preparacion, Presentacion, Bitacora, Unidad)
+            .ManejarAsync(new CrearFactura(datos), default);
+
+    public Task<Resultado<FacturaDto>> EditarAsync(Guid id, FacturaCapturada datos) =>
+        new EditarFacturaManejador(Facturas, Preparacion, Presentacion, Bitacora, Unidad)
+            .ManejarAsync(new EditarFactura(id, datos), default);
+
+    public Task<Resultado<FacturaDto>> ObtenerAsync(Guid id) =>
+        new ObtenerFacturaManejador(Facturas, Presentacion).ManejarAsync(new ObtenerFactura(id), default);
+
+    public Task<Resultado<FacturaCalculadaDto>> CalcularAsync(Guid? facturaId, params PartidaCapturada?[]? partidas) =>
+        new CalcularFacturaManejador(Facturas, Partidas).ManejarAsync(new CalcularFactura(facturaId, partidas), default);
+
+    /// <summary>Cambia una fila por otra con el mismo id.</summary>
+    public void Cambiar(ProductoDeEmpresa nuevo) => Productos[Productos.FindIndex(p => p.Id == nuevo.Id)] = nuevo;
+
+    Task<EmisorDeEmpresa> IConsultaEmpresa.ObtenerEmisorAsync(CancellationToken ct) =>
+        Task.FromResult(new EmisorDeEmpresa(Rfc.Crear("ABC010101AB1").Valor, "ABC", "601"));
+
+    Task<SucursalDeEmpresa?> IConsultaSucursales.ObtenerAsync(Guid id, CancellationToken ct) =>
+        Task.FromResult(Sucursales.SingleOrDefault(s => s.Id == id));
+
+    Task<IReadOnlyList<SucursalDeEmpresa>> IConsultaSucursales.ListarActivasAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<SucursalDeEmpresa>>([.. Sucursales.Where(s => s.Activa)]);
+
+    Task<SerieDeEmpresa?> IConsultaSeries.ObtenerAsync(Guid id, CancellationToken ct) =>
+        Task.FromResult(Series.SingleOrDefault(s => s.Id == id));
+
+    Task<IReadOnlyList<SerieDeEmpresa>> IConsultaSeries.ListarActivasAsync(TipoDocumento tipo, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<SerieDeEmpresa>>([.. Series.Where(s => s.Activa && s.TipoDocumento == tipo)]);
+
+    Task<ErrorDeRegla?> IConsultaCertificados.RevisarCsdAsync(CancellationToken ct) => Task.FromResult(ErrorDelCsd);
+
+    Task<ClienteDeEmpresa?> IConsultaClientes.ObtenerAsync(Guid id, CancellationToken ct) =>
+        Task.FromResult(Clientes.SingleOrDefault(c => c.Id == id));
+
+    Task<IReadOnlyList<DireccionDeClienteDeEmpresa>> IConsultaClientes.ListarDireccionesAsync(
+        Guid clienteId, CancellationToken ct) => throw new NotSupportedException();
+
+    Task<IReadOnlyList<ProductoDeEmpresa>> IConsultaProductos.ObtenerAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ProductoDeEmpresa>>([.. Productos.Where(p => ids.Contains(p.Id))]);
+
+    Task<bool> IPermisosDeLaSesion.PuedeAsync(Permiso permiso, CancellationToken ct) =>
+        Task.FromResult(CambiaPrecios && permiso == Permiso.De(PermisoComercial.CambiarPrecios));
+
+    Task<ErrorDeValidacion?> IReglasDelCfdi.RevisarAsync(DatosDelCfdi datos, CancellationToken ct)
+    {
+        Revisado = datos;
+        return Task.FromResult(ErrorDeLasReglas);
+    }
+}
+
+internal sealed class FacturasEnMemoria : IFacturasRepositorio
+{
+    public List<Factura> Guardadas { get; } = [];
+
+    public IReadOnlyList<string>? PalabrasBuscadas { get; private set; }
+
+    public Task<Factura?> ObtenerAsync(Guid id, CancellationToken ct) =>
+        Task.FromResult(Guardadas.SingleOrDefault(f => f.Id == id));
+
+    public Task<Factura?> ObtenerParaCambiarAsync(Guid id, CancellationToken ct) => ObtenerAsync(id, ct);
+
+    public Task<IReadOnlyList<Factura>> ListarAsync(
+        IReadOnlyList<string> palabras, SolicitudDePagina pagina, CancellationToken ct)
+    {
+        PalabrasBuscadas = palabras;
+        return Task.FromResult<IReadOnlyList<Factura>>([.. Guardadas.Take(pagina.CantidadALeer)]);
+    }
+
+    public void Agregar(Factura factura) => Guardadas.Add(factura);
+
+    public void Eliminar(Factura factura) => Guardadas.Remove(factura);
+}
+
+internal sealed record RegistroPedido(string Accion, string Entidad, Guid? EntidadId, object? Antes, object? Despues);
+
+internal sealed class BitacoraEnMemoria : IBitacora
+{
+    public List<RegistroPedido> Registros { get; } = [];
+
+    public void Registrar(string accion, string entidad, Guid? entidadId, object? antes = null, object? despues = null) =>
+        Registros.Add(new RegistroPedido(accion, entidad, entidadId, antes, despues));
+}
+
+/// <summary>Unidad de trabajo que regresa el resultado que se le indique.</summary>
+internal sealed class UnidadDeTrabajoFalsa(Resultado? resultado = null) : IUnidadDeTrabajo
+{
+    public int Guardados { get; private set; }
+
+    public Task<Resultado> GuardarCambiosAsync(CancellationToken ct)
+    {
+        Guardados++;
+        return Task.FromResult(resultado ?? Resultado.Exito());
+    }
+}
+
+internal sealed class RelojFijo(DateTimeOffset ahora) : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => ahora;
+}

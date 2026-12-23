@@ -1,0 +1,191 @@
+using System.Globalization;
+using Zurqen.Compartido.Dominio;
+using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Fiscal.Contratos.Impuestos;
+
+namespace Zurqen.Facturacion.Aplicacion.Facturas;
+
+/// <summary>Una factura en el listado.</summary>
+/// <param name="Cliente">Como lo conoce la empresa.</param>
+/// <param name="Rfc">null si el cliente no tenía datos fiscales al guardarla.</param>
+/// <param name="Total">En pesos, como texto: "1234.50".</param>
+public sealed record FacturaDeListaDto(
+    Guid Id, EstadoDeFactura Estado, DateTimeOffset CreadaEn, string Cliente, string? Rfc, string MetodoPago, string Total)
+{
+    internal static FacturaDeListaDto De(Factura f) =>
+        new(f.Id, f.Estado, f.CreadoEn, f.NombreDelCliente, f.Rfc?.Valor, f.MetodoPago, MontoEnTexto.Escribir(f.Total));
+}
+
+/// <summary>La sucursal o la serie elegida, aunque ya esté desactivada.</summary>
+public sealed record ElegidaDto(Guid Id, string Nombre);
+
+public sealed record ClienteDeFacturaDto(Guid Id, string Nombre, string? Rfc, string? NombreFiscal);
+
+/// <param name="Descripcion">La copia guardada; puede diferir de la del catálogo.</param>
+/// <param name="Cantidad">Como texto, con hasta seis decimales.</param>
+/// <param name="ValorUnitario">En pesos, antes de impuestos, como texto.</param>
+public sealed record PartidaDto(
+    Guid ProductoId,
+    string Descripcion,
+    string? NumeroIdentificacion,
+    string Cantidad,
+    string ValorUnitario,
+    string Importe)
+{
+    internal static PartidaDto De(PartidaDeFactura p) =>
+        new(
+            p.ProductoId,
+            p.Descripcion,
+            p.NumeroIdentificacion,
+            p.Cantidad.ToString("0.######", CultureInfo.InvariantCulture),
+            MontoEnTexto.Escribir(p.ValorUnitario),
+            MontoEnTexto.Escribir(p.Importe));
+}
+
+/// <summary>Lo trasladado de un impuesto a una tasa en toda la factura.</summary>
+/// <param name="Impuesto">Su clave en <c>c_Impuesto</c>; el IVA es 002.</param>
+/// <param name="Factor">Tasa o Exento.</param>
+/// <param name="Tasa">"0.160000" es 16 %; null si es exento.</param>
+/// <param name="Importe">null si es exento.</param>
+public sealed record TrasladoDto(string Impuesto, string Factor, string? Tasa, string Base, string? Importe);
+
+/// <summary>Lo retenido de un impuesto en toda la factura.</summary>
+public sealed record RetencionDto(string Impuesto, string Importe);
+
+/// <summary>Los totales, que solo calcula el servidor (RF-FIS-02). En pesos, como texto.</summary>
+public sealed record TotalesDto(
+    string Subtotal, IReadOnlyList<TrasladoDto> Traslados, IReadOnlyList<RetencionDto> Retenciones, string Total)
+{
+    internal static TotalesDto De(DocumentoCalculado d) =>
+        new(
+            MontoEnTexto.Escribir(d.Subtotal),
+            [
+                .. d.Traslados.Select(t => new TrasladoDto(
+                    t.Impuesto,
+                    t.Factor,
+                    t.Tasa?.ToString("0.000000", CultureInfo.InvariantCulture),
+                    MontoEnTexto.Escribir(t.Base),
+                    t.Importe is { } importe ? MontoEnTexto.Escribir(importe) : null)),
+            ],
+            [.. d.Retenciones.Select(r => new RetencionDto(r.Impuesto, MontoEnTexto.Escribir(r.Importe)))],
+            MontoEnTexto.Escribir(d.Total));
+}
+
+/// <param name="Avisos">Lo que hoy impediría timbrarla, en palabras de quien factura; vacía si está lista.</param>
+public sealed record FacturaDto(
+    Guid Id,
+    EstadoDeFactura Estado,
+    DateTimeOffset CreadaEn,
+    ElegidaDto Sucursal,
+    ElegidaDto Serie,
+    ClienteDeFacturaDto Cliente,
+    string UsoCfdi,
+    string MetodoPago,
+    string FormaPago,
+    string? Observaciones,
+    IReadOnlyList<PartidaDto> Partidas,
+    TotalesDto Totales,
+    IReadOnlyList<string> Avisos);
+
+/// <summary>Una partida como se captura.</summary>
+/// <param name="Cantidad">Como texto, con hasta seis decimales: "2.5".</param>
+/// <param name="ValorUnitario">
+/// En pesos, antes de impuestos, como texto: "1,234.50". Sin él se usa el del catálogo; otro distinto exige CambiarPrecios.
+/// </param>
+public sealed record PartidaCapturada(Guid? ProductoId, string? Cantidad, string? ValorUnitario);
+
+/// <summary>Una factura como se captura.</summary>
+/// <param name="UsoCfdi">Su clave en <c>c_UsoCFDI</c>; se propone el del cliente.</param>
+/// <param name="MetodoPago">PUE o PPD.</param>
+/// <param name="FormaPago">Su clave en <c>c_FormaPago</c>; 99 si es PPD.</param>
+public sealed record FacturaCapturada(
+    Guid? SucursalId,
+    Guid? SerieId,
+    Guid? ClienteId,
+    string? UsoCfdi,
+    string? MetodoPago,
+    string? FormaPago,
+    string? Observaciones,
+    IReadOnlyList<PartidaCapturada?>? Partidas);
+
+/// <summary>Una partida en la bitácora.</summary>
+public sealed record PartidaEnBitacora(
+    Guid ProductoId,
+    string Descripcion,
+    string? NumeroIdentificacion,
+    string ClaveProdServ,
+    string ClaveUnidad,
+    string ObjetoImp,
+    string Cantidad,
+    string ValorUnitario,
+    string Importe,
+    string Impuestos);
+
+/// <summary>La factura en la bitácora (RF-NUC-05), con todo lo que se guarda de ella.</summary>
+public sealed record FacturaEnBitacora(
+    EstadoDeFactura Estado,
+    Guid SucursalId,
+    Guid SerieId,
+    Guid ClienteId,
+    string Cliente,
+    string? Rfc,
+    string? NombreFiscal,
+    string? RegimenFiscal,
+    string? CodigoPostal,
+    string UsoCfdi,
+    string MetodoPago,
+    string FormaPago,
+    string? Observaciones,
+    string Subtotal,
+    string Total,
+    IReadOnlyList<PartidaEnBitacora> Partidas)
+{
+    internal static FacturaEnBitacora De(Factura f) =>
+        new(
+            f.Estado,
+            f.SucursalId,
+            f.SerieId,
+            f.ClienteId,
+            f.NombreDelCliente,
+            f.Rfc?.Valor,
+            f.NombreFiscal,
+            f.RegimenFiscal,
+            f.CodigoPostal,
+            f.UsoCfdi,
+            f.MetodoPago,
+            f.FormaPago,
+            f.Observaciones,
+            MontoEnTexto.Escribir(f.Subtotal),
+            MontoEnTexto.Escribir(f.Total),
+            [.. f.Partidas.Select(De)]);
+
+    /// <summary>Compara también las partidas, una por una: así se sabe si una edición cambió algo.</summary>
+    public bool Equals(FacturaEnBitacora? otra) =>
+        otra is not null
+        && (Estado, SucursalId, SerieId, ClienteId, Cliente, Rfc) == (otra.Estado, otra.SucursalId, otra.SerieId, otra.ClienteId, otra.Cliente, otra.Rfc)
+        && (NombreFiscal, RegimenFiscal, CodigoPostal) == (otra.NombreFiscal, otra.RegimenFiscal, otra.CodigoPostal)
+        && (UsoCfdi, MetodoPago, FormaPago, Observaciones) == (otra.UsoCfdi, otra.MetodoPago, otra.FormaPago, otra.Observaciones)
+        && (Subtotal, Total) == (otra.Subtotal, otra.Total)
+        && Partidas.SequenceEqual(otra.Partidas);
+
+    public override int GetHashCode() => (ClienteId, Total).GetHashCode();
+
+    private static PartidaEnBitacora De(PartidaDeFactura p) =>
+        new(
+            p.ProductoId,
+            p.Descripcion,
+            p.NumeroIdentificacion,
+            p.ClaveProdServ,
+            p.ClaveUnidad,
+            p.ObjetoImp,
+            MontoEnTexto.Escribir(p.Cantidad),
+            MontoEnTexto.Escribir(p.ValorUnitario),
+            MontoEnTexto.Escribir(p.Importe),
+            string.Join(", ", p.Impuestos.Select(i =>
+                $"{i.Tipo} {i.Impuesto} {i.Factor} {i.Tasa?.ToString("0.000000", CultureInfo.InvariantCulture)}".TrimEnd())));
+}
+
+internal static class ErroresDeFacturas
+{
+    public static ErrorNoEncontrado NoExiste() => new("La factura no existe.");
+}

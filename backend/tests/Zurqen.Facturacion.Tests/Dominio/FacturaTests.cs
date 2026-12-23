@@ -73,16 +73,17 @@ public sealed class FacturaTests
             Crear.Producto("A", 100m),
             Crear.Producto("B", 200m),
             Crear.Producto("Libro", 50m, Crear.IvaExento),
-            Crear.Producto("Honorarios", 500m, Crear.Iva16, Crear.RetencionDeIsr));
+            Crear.Producto("Honorarios", 500m, Crear.Iva16, Crear.RetencionDeIsr),
+            Crear.Producto("Asesoría", 1000m, Crear.Iva16, Crear.RetencionDeIsr));
 
         Assert.Equal(
             [
-                new ImpuestoCalculado("002", "Tasa", 0.16m, 800m, 128m),
+                new ImpuestoCalculado("002", "Tasa", 0.16m, 1800m, 288m),
                 new ImpuestoCalculado("002", "Exento", null, 50m, null),
             ],
             factura.Documento.Traslados);
-        Assert.Equal([new RetencionDelDocumento("001", 6.25m)], factura.Documento.Retenciones);
-        Assert.Equal((850m, 128m, 6.25m, 971.75m), (factura.Subtotal, factura.TotalTrasladado, factura.TotalRetenido, factura.Total));
+        Assert.Equal([new RetencionDelDocumento("001", 18.75m)], factura.Documento.Retenciones);
+        Assert.Equal((1850m, 288m, 18.75m, 2119.25m), (factura.Subtotal, factura.TotalTrasladado, factura.TotalRetenido, factura.Total));
     }
 
     [Fact]
