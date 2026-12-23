@@ -211,7 +211,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   Código por módulo en `frontend/src/modulos/<modulo>/`, lo compartido en `frontend/src/compartido/`.
   Consultas con TanStack Query (`ProveedorDeConsultas`); formularios con React Hook Form y `Campo`, con los errores del
   servidor puestos en su campo por `mostrarErrores`: no repitas las validaciones en el cliente. Catálogos cortos del SAT
-  con `SelectorDeCatalogo`; los largos (productos, unidades), con `BuscadorDeCatalogo`. Montos a la vista con `enPesos`. Listados por cursor con `TablaConCursor`, búsquedas con `useRetrasado` y un módulo con
+  con `SelectorDeCatalogo`; los largos (productos, unidades), con `BuscadorDeCatalogo`. Para elegir varias
+  opciones ya cargadas, `SelectorMultiple`. Montos a la vista con `enPesos`. Listados por cursor con `TablaConCursor`, búsquedas con `useRetrasado` y un módulo con
   varias pantallas con `PaginaConSecciones`: declara sus secciones por grupo, con sus permisos, y el submenú sale de ahí.
 - Pruebas: dominio con pruebas unitarias; persistencia y RLS contra PostgreSQL real (sin bases en memoria);
   CFDI validado contra el XSD del SAT y el sandbox del PAC. Frontend con Vitest y Testing Library, junto al

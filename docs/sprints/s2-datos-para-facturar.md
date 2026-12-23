@@ -499,6 +499,14 @@ sucursales; funciones propias de cada empresa y un permiso aparte para cambiar p
 - **Teléfono**: la barra inferior muestra todas sus opciones, con la misma letra, y no tapa el contenido.
 - **Logotipo**: un archivo que no es de verdad una imagen se rechaza al elegirlo, sin una vista previa rota.
 
+### PR 12 · `feat/frontend-selector-de-funciones` — RF-NUC-03
+
+- **Funciones de una persona**, al darla de alta y al editarla: una lista desplegable en la que también se escribe para buscar,
+  en lugar de una casilla por función. Así cabe una empresa con 30 funciones o más.
+- Se puede elegir más de una; las elegidas quedan a la vista y se quitan con un clic.
+- La función que no se puede dar ni quitar (Dirección) sigue apareciendo, con el motivo.
+- El control es `SelectorMultiple`, en `compartido/formularios`, para usarlo en otros módulos.
+
 ## Lista de verificación de cada PR
 
 - [ ] Requisitos citados en el PR y en los nombres o comentarios de las pruebas.

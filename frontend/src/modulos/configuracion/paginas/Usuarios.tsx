@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useId, useState } from 'react'
 import { ApiError } from '../../../compartido/api/errores.ts'
 import Dialogo from '../../../compartido/componentes/Dialogo.tsx'
+import SelectorMultiple from '../../../compartido/formularios/SelectorMultiple.tsx'
 import { useSesion } from '../../../compartido/sesion/contexto.ts'
 import { tieneAlguno } from '../../../compartido/sesion/permisos.ts'
 import {
@@ -28,49 +29,6 @@ type Accion = { id: string; tipo: 'desactivar' } | { id: string; tipo: 'segundo-
 const SOLO_DIRECCION = 'Solo alguien de Dirección puede dar o quitar Dirección.'
 
 const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo completar la operación.')
-
-const alternar = (lista: string[], id: string) => (lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id])
-
-/** Casillas de las funciones de la empresa; Dirección se deshabilita a quien no puede darla ni quitarla. */
-function SelectorDeFunciones(props: {
-  funciones: FuncionAsignable[]
-  elegidas: string[]
-  bloqueadas: (f: FuncionAsignable) => string | null
-  deshabilitado: boolean
-  error?: string
-  onCambio: (elegidas: string[]) => void
-}) {
-  const { funciones, elegidas, bloqueadas, deshabilitado, error, onCambio } = props
-  // Puede haber dos selectores a la vez (el alta y la edición de una persona): los ids no deben repetirse.
-  const id = useId()
-  return (
-    <fieldset className="grupo-de-permisos" aria-describedby={error ? `${id}-error` : undefined}>
-      <legend>Funciones</legend>
-      {funciones.map((f) => {
-        const motivo = bloqueadas(f)
-        return (
-          <label key={f.id} className="permiso" title={motivo ?? undefined}>
-            <input
-              type="checkbox"
-              checked={elegidas.includes(f.id)}
-              disabled={deshabilitado || motivo !== null}
-              aria-labelledby={`${id}-${f.id}`}
-              aria-describedby={motivo ? `${id}-${f.id}-motivo` : undefined}
-              onChange={() => onCambio(alternar(elegidas, f.id))}
-            />
-            <span id={`${id}-${f.id}`}>{f.nombre}</span>
-            {motivo && <small id={`${id}-${f.id}-motivo`}>{motivo}</small>}
-          </label>
-        )
-      })}
-      {error && (
-        <small id={`${id}-error`} className="error">
-          {error}
-        </small>
-      )}
-    </fieldset>
-  )
-}
 
 /** Los campos del formulario de una persona, como se escriben. */
 type Campos = {
@@ -180,10 +138,11 @@ function FormularioDePersona(props: {
           ayuda: 'Hasta 20 letras, números o guiones; no se repite en la empresa.',
         })}
         {!iniciales && campo('correo', 'Correo', { requerido: true })}
-        <SelectorDeFunciones
-          funciones={funciones}
-          elegidas={elegidas}
-          bloqueadas={bloqueadas}
+        <SelectorMultiple
+          etiqueta="Funciones"
+          indicacion="Elige o escribe para buscar"
+          opciones={funciones.map((f) => ({ id: f.id, nombre: f.nombre, motivo: bloqueadas(f) }))}
+          valor={elegidas}
           deshabilitado={enviando}
           error={errores.funciones?.join(' ')}
           onCambio={setElegidas}
