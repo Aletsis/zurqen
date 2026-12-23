@@ -22,6 +22,7 @@ public sealed class PresentacionDeFactura(
     IConsultaClientes clientes,
     IConsultaProductos productos,
     IReglasDelCfdi reglas,
+    IHoraDeExpedicion hora,
     TimeProvider reloj)
 {
     private const string GuardaOtraVez = "Guarda otra vez el borrador para usar los datos nuevos.";
@@ -31,19 +32,10 @@ public sealed class PresentacionDeFactura(
         // Sucursales, series, clientes y productos se desactivan, nunca se borran: siempre están.
         var sucursal = (await sucursales.ObtenerAsync(factura.SucursalId, ct))!;
         var serie = (await series.ObtenerAsync(factura.SerieId, ct))!;
-        string?[] avisos =
-        [
-            .. await DelClienteAsync(factura, ct),
-            sucursal.Activa ? null : $"La sucursal {sucursal.Nombre} está desactivada. Elige otra.",
-            serie.Activa ? null : $"La serie {serie.Prefijo} está desactivada. Elige otra.",
-            (await certificados.RevisarCsdAsync(ct))?.Mensaje,
-            .. await DeLosProductosAsync(factura, ct),
-            .. await DeLasReglasAsync(factura, sucursal, ct),
-        ];
-
         return new FacturaDto(
             factura.Id,
             factura.Estado,
+            factura.Emision is { } e ? new EmisionDto(e.FolioCompleto, e.Fecha) : null,
             factura.CreadoEn,
             new ElegidaDto(sucursal.Id, sucursal.Nombre),
             new ElegidaDto(serie.Id, serie.Prefijo),
@@ -54,7 +46,30 @@ public sealed class PresentacionDeFactura(
             factura.Observaciones,
             [.. factura.Partidas.Select(PartidaDto.De)],
             TotalesDto.De(factura.Documento),
-            [.. avisos.OfType<string>()]);
+            factura.Estado == EstadoDeFactura.Borrador ? await AvisosAsync(factura, sucursal, serie, ct) : []);
+    }
+
+    /// <summary>Lo que hoy impide timbrar un borrador; vacía si está listo.</summary>
+    public async Task<IReadOnlyList<string>> AvisosAsync(Factura factura, CancellationToken ct) =>
+        await AvisosAsync(
+            factura,
+            (await sucursales.ObtenerAsync(factura.SucursalId, ct))!,
+            (await series.ObtenerAsync(factura.SerieId, ct))!,
+            ct);
+
+    private async Task<IReadOnlyList<string>> AvisosAsync(
+        Factura factura, SucursalDeEmpresa sucursal, SerieDeEmpresa serie, CancellationToken ct)
+    {
+        string?[] avisos =
+        [
+            .. await DelClienteAsync(factura, ct),
+            sucursal.Activa ? null : $"La sucursal {sucursal.Nombre} está desactivada. Elige otra.",
+            serie.Activa ? null : $"La serie {serie.Prefijo} está desactivada. Elige otra.",
+            (await certificados.RevisarCsdAsync(ct))?.Mensaje,
+            .. await DeLosProductosAsync(factura, ct),
+            .. await DeLasReglasAsync(factura, sucursal, ct),
+        ];
+        return [.. avisos.OfType<string>()];
     }
 
     private async Task<IEnumerable<string?>> DelClienteAsync(Factura factura, CancellationToken ct)
@@ -86,7 +101,7 @@ public sealed class PresentacionDeFactura(
         });
     }
 
-    /// <summary>RF-FIS-04, con la copia guardada y en la fecha de hoy. Sin datos fiscales no hay qué revisar todavía.</summary>
+    /// <summary>RF-FIS-04, con la copia guardada y en la fecha que llevaría el CFDI. Sin datos fiscales no hay qué revisar todavía.</summary>
     private async Task<IEnumerable<string>> DeLasReglasAsync(Factura factura, SucursalDeEmpresa sucursal, CancellationToken ct)
     {
         if (factura.Cliente.Receptor is not { } receptor)
@@ -94,11 +109,15 @@ public sealed class PresentacionDeFactura(
             return [];
         }
 
+        // Si el código postal no está en el catálogo, las reglas lo dicen: aquí solo hace falta una fecha.
+        var fecha = await hora.AhoraAsync(sucursal.CodigoPostal, ct) is { } local
+            ? DateOnly.FromDateTime(local)
+            : FechaDeMexico.Hoy(reloj);
         var emisor = await empresa.ObtenerEmisorAsync(ct);
         var partidas = factura.Partidas;
         var error = await reglas.RevisarAsync(
             new DatosDelCfdi(
-                FechaDeMexico.Hoy(reloj),
+                fecha,
                 new EmisorDelCfdi(emisor.Rfc, emisor.RegimenFiscal, sucursal.CodigoPostal),
                 new ReceptorDelCfdi(receptor.Rfc, receptor.RegimenFiscal, receptor.CodigoPostal, factura.UsoCfdi),
                 factura.MetodoPago,

@@ -1,4 +1,5 @@
 using Zurqen.Compartido.Aplicacion;
+using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
 
 namespace Zurqen.Facturacion.Aplicacion.Facturas;
@@ -16,12 +17,14 @@ public interface IFacturasRepositorio
     Task<Factura?> ObtenerParaCambiarAsync(Guid id, CancellationToken ct);
 
     /// <summary>
-    /// Lee hasta <see cref="SolicitudDePagina.CantidadALeer"/> facturas, sin sus partidas, cuyo cliente contiene cada una de
-    /// las <paramref name="palabras"/> en sus nombres o su RFC, de la más reciente a la más antigua.
+    /// Lee hasta <see cref="SolicitudDePagina.CantidadALeer"/> facturas, sin sus partidas, que contienen cada una de las
+    /// <paramref name="palabras"/> en su folio o en los nombres o el RFC de su cliente, de la más reciente a la más antigua.
     /// </summary>
     Task<IReadOnlyList<Factura>> ListarAsync(IReadOnlyList<string> palabras, SolicitudDePagina pagina, CancellationToken ct);
 
     void Agregar(Factura factura);
+
+    void Agregar(Comprobante comprobante);
 
     /// <summary>Con sus partidas. Solo un borrador: lo ya timbrado nunca se borra.</summary>
     void Eliminar(Factura factura);

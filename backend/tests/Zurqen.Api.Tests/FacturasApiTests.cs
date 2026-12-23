@@ -1,9 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Zurqen.Comercial.Aplicacion.Clientes;
 using Zurqen.Comercial.Aplicacion.Productos;
@@ -12,14 +17,19 @@ using Zurqen.Comercial.Dominio.Productos;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Dominio.CatalogosSat;
+using Zurqen.Compartido.Infraestructura;
+using Zurqen.Facturacion.Aplicacion.Cfdi;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Contratos.Permisos;
 using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Facturacion.Infraestructura.Datos;
 using Zurqen.Fiscal.Aplicacion.Catalogos;
 using Zurqen.Fiscal.Dominio.Catalogos;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
+using Zurqen.Nucleo.Aplicacion.Empresas;
 using Zurqen.Nucleo.Aplicacion.Modulos;
 using Zurqen.Nucleo.Aplicacion.Series;
+using Zurqen.Nucleo.Aplicacion.Sucursales;
 using Zurqen.Nucleo.Contratos.Folios;
 using Zurqen.Nucleo.Dominio.Funciones;
 using Zurqen.Nucleo.Dominio.Permisos;
@@ -48,6 +58,7 @@ public sealed class FabricaDeFacturas : ZurqenApiFactory
             (CatalogoSat.ClaveProdServ, "43211503"), (CatalogoSat.ClaveUnidad, "H87"), (CatalogoSat.ObjetoImp, "02"),
             (CatalogoSat.TasaOCuota, "0.160000"), (CatalogoSat.MetodoPago, "PUE"), (CatalogoSat.MetodoPago, "PPD"),
             (CatalogoSat.FormaPago, "03"), (CatalogoSat.FormaPago, "99"),
+            (CatalogoSat.CodigoPostal, "22000"), (CatalogoSat.CodigoPostal, "77500"),
         ];
 
         public Task<IReadOnlyList<ClaveDeCatalogo>> ObtenerVigentesAsync(
@@ -71,7 +82,7 @@ public sealed class FabricaDeFacturas : ZurqenApiFactory
             [
                 .. Claves.Where(filtro).Select(c => ClaveDeCatalogo.Crear(
                     c.Catalogo,
-                    new ClaveLeida(c.Clave, c.Clave, "De prueba", c.Clave, new DateOnly(2022, 1, 1), null, new Dictionary<string, string>
+                    new ClaveLeida(c.Clave, c.Clave, "De prueba", c.Clave, new DateOnly(2022, 1, 1), null, new Dictionary<string, string>(Horario(c.Clave))
                     {
                         ["moral"] = "true",
                         ["fisica"] = "false",
@@ -83,6 +94,24 @@ public sealed class FabricaDeFacturas : ZurqenApiFactory
                     }),
                     DateTimeOffset.UnixEpoch)),
             ]);
+
+        /// <summary>Los de Tijuana, Cancún y, para lo demás, el centro.</summary>
+        private static Dictionary<string, string> Horario(string clave) => clave switch
+        {
+            "22000" => new()
+            {
+                ["veranoMes"] = "Marzo",
+                ["veranoDia"] = "Segundo domingo",
+                ["veranoHora"] = "02:00",
+                ["veranoDiferencia"] = "-7",
+                ["inviernoMes"] = "Noviembre",
+                ["inviernoDia"] = "Primer domingo",
+                ["inviernoHora"] = "02:00",
+                ["inviernoDiferencia"] = "-8",
+            },
+            "77500" => new() { ["veranoDiferencia"] = "-5", ["inviernoDiferencia"] = "-5" },
+            _ => new() { ["veranoDiferencia"] = "-6", ["inviernoDiferencia"] = "-6" },
+        };
     }
 }
 
@@ -234,9 +263,137 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
         Exigir(await otra.GetAsync($"{Ruta}/{creada.Id}"), HttpStatusCode.NotFound);
         Exigir(await otra.PutAsJsonAsync($"{Ruta}/{creada.Id}", suya, Json), HttpStatusCode.NotFound);
         Exigir(await otra.DeleteAsync($"{Ruta}/{creada.Id}"), HttpStatusCode.NotFound);
+        Exigir(await Timbrar(otra, creada.Id), HttpStatusCode.NotFound);
         // Ni facturar con el cliente, el producto, la sucursal o la serie de otra.
         var ajena = await Leer<ValidationProblemDetails>(await Alta(otra, captura), HttpStatusCode.BadRequest);
         Assert.Equal(["clienteId", "partidas.0.productoId", "serieId", "sucursalId"], ajena.Errors.Keys.Order());
+    }
+
+    private static Task<HttpResponseMessage> Timbrar(HttpClient cliente, Guid id, string? clave = "clave-1")
+    {
+        var peticion = new HttpRequestMessage(HttpMethod.Post, $"{Ruta}/{id}/timbrar");
+        if (clave is not null)
+        {
+            peticion.Headers.Add("Idempotency-Key", clave);
+        }
+
+        return cliente.SendAsync(peticion);
+    }
+
+    private static async Task SubirCsd(HttpClient direccion)
+    {
+        var rfc = (await Leer<EmpresaDto>(await direccion.GetAsync("/api/v1/nucleo/empresa"))).Rfc;
+        var csd = CertificadosDePrueba.Csd(rfc);
+        Exigir(
+            await direccion.PostAsync("/api/v1/nucleo/certificados/csd", new MultipartFormDataContent
+            {
+                { new ByteArrayContent(csd.Certificado), "certificado", "csd.cer" },
+                { new ByteArrayContent(csd.Llave), "llave", "csd.key" },
+                { new StringContent(csd.Contrasena), "contrasena" },
+            }),
+            HttpStatusCode.OK);
+    }
+
+    /// <summary>El XML que se le mandará al PAC.</summary>
+    private static async Task<XDocument> Xml(Guid empresaId, Guid facturaId)
+    {
+        var empresa = new EmpresaActual();
+        empresa.Establecer(empresaId);
+        await using var db = new FacturacionDbContext(
+            FacturacionDbContext.Opciones(ZurqenApiFactory.ConnectionString, empresa));
+        return XDocument.Parse(Encoding.UTF8.GetString((await db.Comprobantes.SingleAsync(c => c.FacturaId == facturaId)).Xml));
+    }
+
+    private static string Atributo(XDocument xml, string nombre) => xml.Root!.Attribute(nombre)!.Value;
+
+    [Fact]
+    public async Task RF_FAC_02_se_emite_con_folio_y_sellada_y_ya_no_se_cambia()
+    {
+        var (direccion, empresaId, captura) = await ConFacturacion();
+        var creada = await Leer<FacturaDto>(await Alta(direccion, captura), HttpStatusCode.Created);
+
+        var sinCsd = await Leer<ProblemDetails>(await Timbrar(direccion, creada.Id), HttpStatusCode.UnprocessableEntity);
+        Assert.Equal("La empresa no tiene CSD. Súbelo en Configuración › CSD y e.firma.", sinCsd.Detail);
+        await SubirCsd(direccion);
+        var sinClave = await Leer<ValidationProblemDetails>(
+            await Timbrar(direccion, creada.Id, null), HttpStatusCode.BadRequest);
+        Assert.Equal(["Idempotency-Key"], sinClave.Errors.Keys);
+
+        var emitida = await Leer<FacturaDto>(await Timbrar(direccion, creada.Id));
+
+        // Los intentos anteriores no consumieron folio.
+        Assert.Equal((EstadoDeFactura.PorTimbrar, "F1"), (emitida.Estado, emitida.Emision!.Folio));
+        Assert.Empty(emitida.Avisos);
+        Assert.Equal(["F1"], (await Listar(direccion, "?buscar=f1")).Select(f => f.Folio));
+        var xml = await Xml(empresaId, creada.Id);
+        Assert.Equal(
+            ("F", "1", "2320.00", "64000"),
+            (Atributo(xml, "Serie"), Atributo(xml, "Folio"), Atributo(xml, "Total"), Atributo(xml, "LugarExpedicion")));
+        var cadena = fabrica.Services.GetRequiredService<IReglasDelXml>().CadenaOriginal(xml);
+        using var certificado = X509CertificateLoader.LoadCertificate(Convert.FromBase64String(Atributo(xml, "Certificado")));
+        using var publica = certificado.GetRSAPublicKey()!;
+        Assert.True(publica.VerifyData(
+            Encoding.UTF8.GetBytes(cadena),
+            Convert.FromBase64String(Atributo(xml, "Sello")),
+            HashAlgorithmName.SHA256,
+            RSASignaturePadding.Pkcs1));
+
+        Exigir(await direccion.PutAsJsonAsync($"{Ruta}/{creada.Id}", captura, Json), HttpStatusCode.Conflict);
+        Exigir(await direccion.DeleteAsync($"{Ruta}/{creada.Id}"), HttpStatusCode.Conflict);
+        var otraClave = await Leer<ProblemDetails>(await Timbrar(direccion, creada.Id, "otra"), HttpStatusCode.Conflict);
+        Assert.Equal("La factura ya se emitió con el folio F1 y no se puede cambiar.", otraClave.Detail);
+        var registros = await Leer<Pagina<RegistroDeBitacoraDto>>(
+            await direccion.GetAsync("/api/v1/nucleo/bitacora?accion=factura.emitida"));
+        Assert.Equal("F1", Assert.Single(registros.Elementos).Despues!.Value.GetProperty("folio").GetString());
+    }
+
+    [Fact]
+    public async Task RF_FAC_02_peticiones_a_la_vez_no_duplican_ni_saltan_folios()
+    {
+        var (direccion, _, captura) = await ConFacturacion();
+        await SubirCsd(direccion);
+        var facturas = new List<Guid>();
+        for (var i = 0; i < 3; i++)
+        {
+            facturas.Add((await Leer<FacturaDto>(await Alta(direccion, captura), HttpStatusCode.Created)).Id);
+        }
+
+        // Cada una se pide dos veces con la misma clave, todas a la vez.
+        var emitidas = await Task.WhenAll(facturas.Concat(facturas).Select(async id =>
+            await Leer<FacturaDto>(await Timbrar(direccion, id, $"clave-{id}"))));
+
+        Assert.Equal(["F1", "F2", "F3"], emitidas.Select(f => f.Emision!.Folio).Distinct().Order());
+        Assert.All(emitidas.GroupBy(f => f.Id), g => Assert.Single(g.Select(f => f.Emision).Distinct()));
+    }
+
+    [Theory]
+    [InlineData("22000", "America/Tijuana")]
+    [InlineData("77500", "America/Cancun")]
+    public async Task RF_FAC_02_la_fecha_es_la_hora_de_la_sucursal(string codigoPostal, string zona)
+    {
+        var (direccion, empresaId, captura) = await ConFacturacion();
+        await SubirCsd(direccion);
+        var sucursal = await Leer<SucursalDto>(
+            await direccion.PostAsJsonAsync(
+                "/api/v1/nucleo/sucursales",
+                new CrearSucursal(
+                    "LEJOS", "Lejos", new DireccionCapturada("Av. Principal", "1", null, "Centro", codigoPostal, "Ciudad")),
+                Json),
+            HttpStatusCode.Created);
+        var serie = await Leer<SerieDto>(
+            await direccion.PostAsJsonAsync(
+                "/api/v1/nucleo/series", new CrearSerie(sucursal.Id, TipoDocumento.Factura, "L"), Json),
+            HttpStatusCode.Created);
+        var creada = await Leer<FacturaDto>(
+            await Alta(direccion, captura with { SucursalId = sucursal.Id, SerieId = serie.Id }), HttpStatusCode.Created);
+
+        var emitida = await Leer<FacturaDto>(await Timbrar(direccion, creada.Id));
+
+        var esperada = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById(zona)).DateTime;
+        Assert.Equal(esperada, emitida.Emision!.Fecha, TimeSpan.FromMinutes(1));
+        var xml = await Xml(empresaId, creada.Id);
+        Assert.Equal(codigoPostal, Atributo(xml, "LugarExpedicion"));
+        Assert.Equal(emitida.Emision.Fecha.ToString("yyyy-MM-ddTHH:mm:ss"), Atributo(xml, "Fecha"));
     }
 
     [Fact]
@@ -265,6 +422,7 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
             HttpStatusCode.Forbidden);
         Exigir(await lector.PutAsJsonAsync($"{Ruta}/{creada.Id}", captura, Json), HttpStatusCode.Forbidden);
         Exigir(await lector.DeleteAsync($"{Ruta}/{creada.Id}"), HttpStatusCode.Forbidden);
+        Exigir(await Timbrar(lector, creada.Id), HttpStatusCode.Forbidden);
     }
 
     [Fact]

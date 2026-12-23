@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Facturacion.Aplicacion.Facturas;
+using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Facturacion.Infraestructura.Datos;
 
@@ -26,6 +27,8 @@ public sealed class FacturasRepositorioEf(FacturacionDbContext db) : IFacturasRe
         await db.Facturas.AsNoTracking().ConPalabras(palabras).PaginarDesdeLaMasReciente(pagina).ToListAsync(ct);
 
     public void Agregar(Factura factura) => db.Facturas.Add(factura);
+
+    public void Agregar(Comprobante comprobante) => db.Comprobantes.Add(comprobante);
 
     public void Eliminar(Factura factura) => db.Facturas.Remove(factura);
 }
