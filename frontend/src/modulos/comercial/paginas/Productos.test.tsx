@@ -7,6 +7,7 @@ import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
 import {
   type PaginaDeProductos,
   type Producto,
+  cambiarPrecio,
   crearProducto,
   desactivarProducto,
   editarProducto,
@@ -18,6 +19,7 @@ vi.mock('../api.ts', () => ({
   listarProductos: vi.fn(),
   crearProducto: vi.fn(),
   editarProducto: vi.fn(),
+  cambiarPrecio: vi.fn(),
   desactivarProducto: vi.fn(),
 }))
 vi.mock('../../../compartido/catalogos/api.ts', () => ({
@@ -29,6 +31,7 @@ vi.mock('../../../compartido/catalogos/api.ts', () => ({
 const listar = vi.mocked(listarProductos)
 const crear = vi.mocked(crearProducto)
 const editar = vi.mocked(editarProducto)
+const precio = vi.mocked(cambiarPrecio)
 const desactivar = vi.mocked(desactivarProducto)
 
 const LAPTOP: Producto = {
@@ -94,7 +97,7 @@ const CAMPOS = [
 ]
 const valores = () => CAMPOS.map((e) => campo(e).value)
 
-const montar = (estado = conSesion({ permisos: ['VerProductos', 'AdministrarProductos'] })) =>
+const montar = (estado = conSesion({ permisos: ['VerProductos', 'AdministrarProductos', 'CambiarPrecios'] })) =>
   render(
     <ConContexto valor={contextoFalso(estado)}>
       <Productos />
@@ -124,7 +127,7 @@ async function llenarAlta() {
 
 describe('Productos y servicios (RF-COM-03)', () => {
   beforeEach(() => {
-    for (const falsa of [listar, crear, editar, desactivar]) falsa.mockReset()
+    for (const falsa of [listar, crear, editar, precio, desactivar]) falsa.mockReset()
     vi.mocked(buscarClaveSat).mockReset().mockImplementation(async (_, c) => clave(c))
     vi.mocked(sugerirClavesSat).mockReset().mockImplementation(async (_, c) => [clave(c)])
     vi.mocked(listarClavesSat)
@@ -266,13 +269,14 @@ describe('Productos y servicios (RF-COM-03)', () => {
     await renderizar(LAPTOP, DONATIVO)
     fireEvent.click(boton('Editar Laptop'))
     expect(screen.getByRole('dialog', { name: 'Editar Laptop' })).toBeInTheDocument()
+    // El precio no se cambia aquí.
+    expect(screen.queryByLabelText('Precio unitario')).not.toBeInTheDocument()
     await waitFor(() =>
-      expect(valores()).toEqual([
+      expect(CAMPOS.filter((e) => e !== 'Precio unitario').map((e) => campo(e).value)).toEqual([
         'Laptop',
         'LAP-01',
         '43211503 · Computadores notebook',
         'H87 · Pieza',
-        '15,999.90',
         '02',
         'Tasa16',
       ]),
@@ -288,11 +292,60 @@ describe('Productos y servicios (RF-COM-03)', () => {
       numeroIdentificacion: 'LAP-01',
       claveProdServ: '43211503',
       claveUnidad: 'H87',
-      precioUnitario: '15,999.90',
       objetoImp: '02',
       iva: 'Tasa8',
     })
     expect(crear).not.toHaveBeenCalled()
+  })
+
+  it('cambia solo el precio, con el actual a la vista', async () => {
+    await renderizar(LAPTOP, DONATIVO)
+    const titulo = 'Cambiar el precio de Laptop'
+    fireEvent.click(boton(titulo))
+    expect(screen.getByRole('dialog', { name: titulo })).toBeInTheDocument()
+    expect(campo('Precio unitario')).toHaveValue('15,999.90')
+    expect(campo('Precio unitario')).toBeRequired()
+    expect(screen.queryByLabelText('Descripción')).not.toBeInTheDocument()
+    fireEvent.click(boton('Cancelar'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    precio.mockRejectedValueOnce(new ApiError(400, 'Revisa.', { errors: { precioUnitario: ['Precio malo.'] } }))
+    precio.mockRejectedValueOnce(new ApiError(500, 'Algo falló.'))
+    const guardado = pendiente<Producto>()
+    precio.mockReturnValueOnce(guardado.promesa)
+    fireEvent.click(boton(titulo))
+    escribir('Precio unitario', '0')
+    fireEvent.click(boton('Guardar'))
+    expect(await screen.findByText('Precio malo.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    escribir('Precio unitario', '14,500')
+    fireEvent.click(boton('Guardar'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Algo falló.')
+    fireEvent.click(boton('Guardar'))
+    expect(await screen.findByRole('button', { name: 'Guardando…' })).toBeDisabled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(boton('Cancelar')).toBeDisabled()
+    expect(campo('Precio unitario')).toHaveAttribute('readonly')
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    guardado.terminar({ ...LAPTOP, precioUnitario: '14500.00' })
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Precio de Laptop guardado: $14,500.00.')
+    expect(precio).toHaveBeenLastCalledWith('p1', '14,500')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(editar).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['CambiarPrecios', ['Cambiar el precio de Laptop']],
+    ['AdministrarProductos', ['Editar Laptop', 'Dar de baja Laptop']],
+  ] as const)('quien solo tiene %s ve solo lo que puede hacer, sin agregar', async (permiso, botones) => {
+    listar.mockResolvedValue(pagina([LAPTOP]))
+    montar(conSesion({ permisos: [permiso] }))
+    await screen.findByRole('table')
+
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(botones)
   })
 
   it('uno sin IVA se edita sin él y, si pasa a llevarlo, propone el 16 %', async () => {

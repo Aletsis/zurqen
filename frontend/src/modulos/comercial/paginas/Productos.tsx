@@ -11,10 +11,11 @@ import { mostrarErrores } from '../../../compartido/formularios/errores.ts'
 import { useRetrasado } from '../../../compartido/formularios/useRetrasado.ts'
 import { conComas, enPesos } from '../../../compartido/montos/monto.ts'
 import { useSesion } from '../../../compartido/sesion/contexto.ts'
-import { tieneAlguno } from '../../../compartido/sesion/permisos.ts'
+import { type Permiso, tieneAlguno } from '../../../compartido/sesion/permisos.ts'
 import {
   type IvaPorDefecto,
   type Producto,
+  cambiarPrecio,
   crearProducto,
   desactivarProducto,
   editarProducto,
@@ -47,7 +48,10 @@ const IVAS: Readonly<Record<IvaPorDefecto, string>> = {
   Exento: 'Exento',
 }
 
-/** Alta (sin `producto`) o edición de un producto o servicio; los errores del servidor van en su campo. */
+/**
+ * Alta (sin `producto`) o edición de un producto o servicio; los errores del servidor van en su campo. Al editar no se
+ * cambia el precio: tiene su propio permiso y su propio diálogo.
+ */
 function FormularioDeProducto(props: {
   producto?: Producto
   onGuardado: (guardado: Producto) => void
@@ -62,7 +66,7 @@ function FormularioDeProducto(props: {
       numeroIdentificacion: producto?.numeroIdentificacion ?? '',
       claveProdServ: producto?.claveProdServ ?? '',
       claveUnidad: producto?.claveUnidad ?? '',
-      precioUnitario: producto ? conComas(producto.precioUnitario) : '',
+      precioUnitario: '',
       objetoImp: producto?.objetoImp ?? CON_IMPUESTOS,
       iva: producto?.iva ?? 'Tasa16',
     },
@@ -71,10 +75,11 @@ function FormularioDeProducto(props: {
   const conIva = useWatch({ control: form.control, name: 'objetoImp' }) === CON_IMPUESTOS
 
   const guardar = form.handleSubmit(async (valores) => {
-    const datos = { ...valores, iva: conIva ? valores.iva : null }
+    const { precioUnitario, ...resto } = valores
+    const datos = { ...resto, iva: conIva ? valores.iva : null }
     setError(null)
     try {
-      onGuardado(await (producto ? editarProducto(producto.id, datos) : crearProducto(datos)))
+      onGuardado(await (producto ? editarProducto(producto.id, datos) : crearProducto({ ...datos, precioUnitario })))
     } catch (e) {
       setError(mostrarErrores(e, CAMPOS, form.setError))
     }
@@ -139,23 +144,25 @@ function FormularioDeProducto(props: {
             />
           )}
         />
-        <Campo
-          etiqueta="Precio unitario"
-          error={errors.precioUnitario?.message}
-          ayuda="En pesos, antes de impuestos. Puedes cambiarlo en cada cotización."
-        >
-          {(control) => (
-            <input
-              {...control}
-              {...form.register('precioUnitario')}
-              required
-              inputMode="decimal"
-              maxLength={25}
-              autoComplete="off"
-              readOnly={isSubmitting}
-            />
-          )}
-        </Campo>
+        {!producto && (
+          <Campo
+            etiqueta="Precio unitario"
+            error={errors.precioUnitario?.message}
+            ayuda="En pesos, antes de impuestos. Puedes cambiarlo en cada cotización."
+          >
+            {(control) => (
+              <input
+                {...control}
+                {...form.register('precioUnitario')}
+                required
+                inputMode="decimal"
+                maxLength={25}
+                autoComplete="off"
+                readOnly={isSubmitting}
+              />
+            )}
+          </Campo>
+        )}
         <Controller
           control={form.control}
           name="objetoImp"
@@ -184,6 +191,64 @@ function FormularioDeProducto(props: {
             )}
           </Campo>
         )}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="acciones">
+          <button type="submit" className="boton" disabled={isSubmitting}>
+            {isSubmitting ? 'Guardando…' : 'Guardar'}
+          </button>
+          <button type="button" className="boton-secundario" disabled={isSubmitting} onClick={onCancelar}>
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </Dialogo>
+  )
+}
+
+function FormularioDePrecio(props: {
+  producto: Producto
+  onGuardado: (guardado: Producto) => void
+  onCancelar: () => void
+}) {
+  const { producto, onGuardado, onCancelar } = props
+  const titulo = `Cambiar el precio de ${producto.descripcion}`
+  const [error, setError] = useState<string | null>(null)
+  const form = useForm({ defaultValues: { precioUnitario: conComas(producto.precioUnitario) } })
+  const { errors, isSubmitting } = form.formState
+
+  const guardar = form.handleSubmit(async ({ precioUnitario }) => {
+    setError(null)
+    try {
+      onGuardado(await cambiarPrecio(producto.id, precioUnitario))
+    } catch (e) {
+      setError(mostrarErrores(e, ['precioUnitario'], form.setError))
+    }
+  })
+
+  return (
+    <Dialogo titulo={titulo} cerrable={!isSubmitting} onCerrar={onCancelar}>
+      <form aria-label={titulo} onSubmit={(e) => void guardar(e)}>
+        <Campo
+          etiqueta="Precio unitario"
+          error={errors.precioUnitario?.message}
+          ayuda="En pesos, antes de impuestos. Los documentos en que ya lo usaste no cambian."
+        >
+          {(control) => (
+            <input
+              {...control}
+              {...form.register('precioUnitario')}
+              required
+              inputMode="decimal"
+              maxLength={25}
+              autoComplete="off"
+              readOnly={isSubmitting}
+            />
+          )}
+        </Campo>
         {error && (
           <p className="error" role="alert">
             {error}
@@ -246,16 +311,18 @@ const COLUMNAS: readonly Columna<Producto>[] = [
   { titulo: 'Unidad', celda: (p) => p.claveUnidad },
 ]
 
-type Abierto = { tipo: 'formulario'; producto?: Producto } | { tipo: 'baja'; producto: Producto }
+type Abierto = { tipo: 'formulario'; producto?: Producto } | { tipo: 'precio' | 'baja'; producto: Producto }
 
 /**
- * RF-COM-03 (S2, PR 8): Comercial › Productos y servicios. Todos los que entran los ven; solo AdministrarProductos permite
- * agregarlos, editarlos y darlos de baja.
+ * RF-COM-03 (S2, PR 8): Comercial › Productos y servicios. Todos los que entran los ven. AdministrarProductos permite
+ * editarlos y darlos de baja; CambiarPrecios, cambiar su precio; y agregarlos exige los dos.
  */
 export default function Productos() {
   const consultas = useQueryClient()
   const { estado } = useSesion()
-  const administra = estado.tipo === 'con-sesion' && tieneAlguno(estado.sesion, ['AdministrarProductos'])
+  const puede = (permiso: Permiso) => estado.tipo === 'con-sesion' && tieneAlguno(estado.sesion, [permiso])
+  const administra = puede('AdministrarProductos')
+  const cambiaPrecios = puede('CambiarPrecios')
   const [texto, setTexto] = useState('')
   const buscar = useRetrasado(texto.trim())
   const [abierto, setAbierto] = useState<Abierto | null>(null)
@@ -284,22 +351,36 @@ export default function Productos() {
     tituloOculto: true,
     celda: (producto) => (
       <div className="acciones">
-        <button
-          type="button"
-          className="boton-secundario"
-          aria-label={`Editar ${producto.descripcion}`}
-          onClick={() => abrir({ tipo: 'formulario', producto })}
-        >
-          Editar
-        </button>
-        <button
-          type="button"
-          className="boton-secundario"
-          aria-label={`Dar de baja ${producto.descripcion}`}
-          onClick={() => abrir({ tipo: 'baja', producto })}
-        >
-          Dar de baja
-        </button>
+        {cambiaPrecios && (
+          <button
+            type="button"
+            className="boton-secundario"
+            aria-label={`Cambiar el precio de ${producto.descripcion}`}
+            onClick={() => abrir({ tipo: 'precio', producto })}
+          >
+            Cambiar precio
+          </button>
+        )}
+        {administra && (
+          <>
+            <button
+              type="button"
+              className="boton-secundario"
+              aria-label={`Editar ${producto.descripcion}`}
+              onClick={() => abrir({ tipo: 'formulario', producto })}
+            >
+              Editar
+            </button>
+            <button
+              type="button"
+              className="boton-secundario"
+              aria-label={`Dar de baja ${producto.descripcion}`}
+              onClick={() => abrir({ tipo: 'baja', producto })}
+            >
+              Dar de baja
+            </button>
+          </>
+        )}
       </div>
     ),
   }
@@ -328,7 +409,7 @@ export default function Productos() {
             />
           )}
         </Campo>
-        {administra && (
+        {administra && cambiaPrecios && (
           <button type="button" className="boton" onClick={() => abrir({ tipo: 'formulario' })}>
             Agregar producto o servicio
           </button>
@@ -342,6 +423,13 @@ export default function Productos() {
           onGuardado={(p) =>
             cerrarCon(abierto.producto ? `Datos de ${p.descripcion} guardados.` : `${p.descripcion} quedó en el catálogo.`)
           }
+        />
+      )}
+      {abierto?.tipo === 'precio' && (
+        <FormularioDePrecio
+          producto={abierto.producto}
+          onCancelar={() => setAbierto(null)}
+          onGuardado={(p) => cerrarCon(`Precio de ${p.descripcion} guardado: ${enPesos(p.precioUnitario)}.`)}
         />
       )}
       {abierto?.tipo === 'baja' && (
@@ -360,7 +448,7 @@ export default function Productos() {
       {data ? (
         <TablaConCursor
           etiqueta="Productos y servicios de la empresa"
-          columnas={administra ? [...COLUMNAS, acciones] : COLUMNAS}
+          columnas={administra || cambiaPrecios ? [...COLUMNAS, acciones] : COLUMNAS}
           filas={data.pages.flatMap((p) => p.elementos)}
           vacia={buscar === '' ? 'Todavía no hay productos ni servicios.' : `Nada coincide con «${buscar}».`}
           actualizando={isPlaceholderData}

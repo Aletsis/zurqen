@@ -35,7 +35,7 @@ describe('Comercial', () => {
     expect(await screen.findByRole('heading', { name: 'Clientes' })).toBeInTheDocument()
   })
 
-  it.each(['VerProductos', 'AdministrarProductos'] as const)('con %s solo lleva a Productos', async (permiso) => {
+  it.each(['VerProductos', 'AdministrarProductos', 'CambiarPrecios'] as const)('con %s solo lleva a Productos', async (permiso) => {
     renderEn('/comercial', conSesion({ permisos: [permiso] }))
     expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Productos y servicios'])
 

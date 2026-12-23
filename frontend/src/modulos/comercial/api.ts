@@ -25,6 +25,8 @@ export type Producto = components['schemas']['ProductoDto']
 export type PaginaDeProductos = components['schemas']['PaginaOfProductoDto']
 /** Lo que se captura de un producto o servicio; el servidor valida. */
 export type DatosDeProducto = components['schemas']['ProductoCapturado']
+/** Al editarlo: todo menos el precio, que cambia quien tiene CambiarPrecios. */
+export type CambiosDeProducto = components['schemas']['CambiosDeProducto']
 export type IvaPorDefecto = NonNullable<Producto['iva']>
 
 /**
@@ -86,16 +88,21 @@ export const desactivarDireccionDeCliente = (clienteId: string, direccionId: str
 
 /**
  * Productos y servicios activos de la empresa activa, en orden de alta (RF-COM-03), cuyo número de identificación,
- * descripción o clave del SAT tiene las palabras de `buscar`; exige VerProductos o AdministrarProductos.
+ * descripción o clave del SAT tiene las palabras de `buscar`; exige VerProductos, AdministrarProductos o CambiarPrecios.
  */
 export const listarProductos = (buscar: string, cursor?: string, signal?: AbortSignal): Promise<PaginaDeProductos> =>
   exigir(api.GET('/api/v1/comercial/productos', { params: { query: { buscar: buscar || undefined, cursor } }, signal }))
 
+/** Exige AdministrarProductos y CambiarPrecios: el alta pone el precio. */
 export const crearProducto = (datos: DatosDeProducto): Promise<Producto> =>
   exigir(api.POST('/api/v1/comercial/productos', { body: datos }))
 
-export const editarProducto = (id: string, datos: DatosDeProducto): Promise<Producto> =>
+export const editarProducto = (id: string, datos: CambiosDeProducto): Promise<Producto> =>
   exigir(api.PUT('/api/v1/comercial/productos/{id}', { params: { path: { id } }, body: datos }))
+
+/** Solo el precio; exige CambiarPrecios. */
+export const cambiarPrecio = (id: string, precioUnitario: string): Promise<Producto> =>
+  exigir(api.PUT('/api/v1/comercial/productos/{id}/precio', { params: { path: { id } }, body: { precioUnitario } }))
 
 /** Baja lógica: deja de listarse y los documentos que lo usaron lo conservan. */
 export const desactivarProducto = (id: string): Promise<void> =>

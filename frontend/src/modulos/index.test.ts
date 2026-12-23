@@ -27,7 +27,7 @@ describe('módulos registrados', () => {
     const conPermisos = Object.fromEntries(modulos.filter((m) => m.permisos).map((m) => [m.ruta, m.permisos]))
 
     expect(conPermisos).toEqual({
-      '/comercial': ['VerClientes', 'AdministrarClientes', 'VerProductos', 'AdministrarProductos'],
+      '/comercial': ['VerClientes', 'AdministrarClientes', 'VerProductos', 'AdministrarProductos', 'CambiarPrecios'],
       '/facturacion': ['VerFacturas'],
       '/configuracion': [
         'ConfigurarEmpresa',
