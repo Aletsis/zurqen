@@ -103,12 +103,17 @@ No hay colchón dentro del sprint, pero quedan libres del 11 de enero al 5 de fe
 
 ### PR 1 · `feat/fiscal-motor-de-impuestos` — RF-FIS-02, RF-FIS-03, RF-FIS-04, RNF-EXA-01
 
-- `ICalculadoraDeImpuestos` en `Zurqen.Fiscal.Contratos`: recibe partidas y regresa importes, impuestos por partida, resumen por
+- **`ICalculadoraDeImpuestos`** en `Zurqen.Fiscal.Contratos`: recibe partidas y regresa importes, impuestos por partida, resumen por
   impuesto, factor y tasa, y totales. Dominio puro, con `decimal`. La usarán igual las cotizaciones del S4.
-- Traslados de IVA a 16 %, 8 %, 0 % y exento; retenciones de ISR e IVA (D7).
-- `IReglasDelCfdi`: régimen y uso de CFDI compatibles, forma de pago según el método (PPD lleva 99), tasa vigente en
-  `c_TasaOCuota` y claves vigentes en la fecha del CFDI.
-- Pruebas con facturas reales sin datos personales y con el ejemplo del despacho; casos que suelen descuadrar centavos.
+- **Traslados** de IVA a 16 %, 8 %, 0 % y exento. **Retenciones** de ISR e IVA: el motor aplica las que se le piden, y nada las propone
+  todavía (D7).
+- **Una partida de menos de un centavo** se rechaza, porque el SAT exige una base mayor que cero.
+- **`IReglasDelCfdi`**: claves vigentes en la fecha del CFDI; régimen y uso compatibles; PPD lleva la forma de pago 99 y PUE no; tasa
+  del traslado en `c_TasaOCuota` y la de la retención dentro de su rango. Regresa todos los errores a la vez, cada uno en su campo.
+- **Alta y edición de clientes**: el uso de CFDI que no se admite con el régimen se rechaza desde ahí. Un cliente que ya lo tenía
+  mal no cambia; se pide corregirlo al editarlo o al facturarle.
+- **Pruebas**: 3,000 documentos al azar dentro de los límites de redondeo del SAT. Falta el ejemplo numérico del despacho.
+- **No se revisa todavía** que el IVA de 8 % solo se use en la frontera: hay que confirmar la regla en la guía de llenado.
 
 ### PR 2 · `feat/facturacion-borradores` — RF-FAC-01
 

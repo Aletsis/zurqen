@@ -112,7 +112,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - El CSD y la e.firma viven en `nucleo.certificados`: uno activo por tipo, y solo cambia la columna `activo`. La e.firma es solo para
   servicios del SAT, nunca para sellar. Quien los use revisa antes su vigencia y que sean del RFC de la empresa.
 - Reglas que usan varios módulos van en `Zurqen.Compartido`: `CorreoElectronico`, `TextoDeBusqueda` (sin mayúsculas ni
-  acentos), `ReglasDeCodigoPostal` y `ReglasDeRegimenFiscal`.
+  acentos), `ReglasDeCodigoPostal`, `ReglasDeRegimenFiscal` y
+  `ReglasDeUsoDeCfdi` (el uso debe admitirse con el régimen, RF-FIS-04).
 - Un módulo no tiene llaves foráneas a las tablas de otro, ni siquiera a `nucleo.empresas`.
 - Clientes: se dan de baja, nunca se borran, y su RFC queda libre. Los demás módulos los leen por `IConsultaClientes`
   (`Zurqen.Comercial.Contratos`), que también regresa a los dados de baja: revisa `Activo` antes de usarlos en algo nuevo.
@@ -198,7 +199,11 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 
 - Dinero: `decimal` en C#; `numeric(18,6)` para precios unitarios y `numeric(18,2)` para importes; nunca `double`/`float`.
   En JSON los montos viajan como texto (`"1234.50"`). Solo el servidor calcula totales.
-- Impuestos: un único motor de cálculo en el módulo Fiscal (reglas de redondeo del Anexo 20), usado por cotización y CFDI.
+- Impuestos: un único motor, `ICalculadoraDeImpuestos` (`Zurqen.Fiscal.Contratos`), usado por cotización y CFDI. Redondea a centavos
+  cada partida y los totales suman lo redondeado: no recalcules ni redondees importes en otro lado. Aplica las retenciones que se le
+  piden; ninguna se propone hasta que las confirme el despacho (RF-FIS-03).
+- Antes de sellar, `IReglasDelCfdi` (`Zurqen.Fiscal.Contratos`) revisa vigencias y combinaciones de catálogos en la fecha del CFDI. Sus
+  errores y los del motor van en el campo de su partida, "partidas.0.cantidad".
 - IDs: `Guid.CreateVersion7()`. Folios: con `IFoliador`, sin huecos ni duplicados.
 - Fechas: `timestamptz`/`DateTimeOffset` en UTC; la fecha del CFDI es la hora local del lugar de expedición.
 - Base de datos: nombres en snake_case (EFCore.NamingConventions), un esquema, un DbContext y un historial de
