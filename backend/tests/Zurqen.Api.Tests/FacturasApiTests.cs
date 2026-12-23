@@ -21,6 +21,7 @@ using Zurqen.Compartido.Infraestructura;
 using Zurqen.Facturacion.Aplicacion.Cfdi;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Aplicacion.Pac;
+using Zurqen.Facturacion.Aplicacion.Timbrado;
 using Zurqen.Facturacion.Contratos.Permisos;
 using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Facturacion.Dominio.Pac;
@@ -212,8 +213,13 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
         var creada = await Leer<FacturaDto>(respuesta, HttpStatusCode.Created);
         Assert.Equal($"{Ruta}/{creada.Id}", respuesta.Headers.Location?.ToString());
         Assert.Equal((EstadoDeFactura.Borrador, "2320.00"), (creada.Estado, creada.Totales.Total));
-        // Todo lo demás está en orden con las reglas reales de Fiscal: solo falta el CSD.
-        Assert.Equal(["La empresa no tiene CSD. Súbelo en Configuración › CSD y e.firma."], creada.Avisos);
+        // Todo lo demás está en orden con las reglas reales de Fiscal: solo faltan el CSD y el PAC.
+        Assert.Equal(
+            [
+                "La empresa no tiene CSD. Súbelo en Configuración › CSD y e.firma.",
+                "Falta configurar el PAC con el que se timbra. Hazlo en Facturación › PAC.",
+            ],
+            creada.Avisos);
         var leida = await Leer<FacturaDto>(await direccion.GetAsync($"{Ruta}/{creada.Id}"));
         // PostgreSQL guarda microsegundos y el reloj de Linux da décimas de microsegundo.
         Assert.Equal(creada.CreadaEn, leida.CreadaEn, TimeSpan.FromMicroseconds(1));
@@ -314,6 +320,7 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
         var (direccion, empresaId, captura) = await ConFacturacion();
         var creada = await Leer<FacturaDto>(await Alta(direccion, captura), HttpStatusCode.Created);
 
+        await ConfigurarPac(direccion);
         var sinCsd = await Leer<ProblemDetails>(await Timbrar(direccion, creada.Id), HttpStatusCode.UnprocessableEntity);
         Assert.Equal("La empresa no tiene CSD. Súbelo en Configuración › CSD y e.firma.", sinCsd.Detail);
         await SubirCsd(direccion);
@@ -354,6 +361,7 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
     {
         var (direccion, _, captura) = await ConFacturacion();
         await SubirCsd(direccion);
+        await ConfigurarPac(direccion);
         var facturas = new List<Guid>();
         for (var i = 0; i < 3; i++)
         {
@@ -375,6 +383,7 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
     {
         var (direccion, empresaId, captura) = await ConFacturacion();
         await SubirCsd(direccion);
+        await ConfigurarPac(direccion);
         var sucursal = await Leer<SucursalDto>(
             await direccion.PostAsJsonAsync(
                 "/api/v1/nucleo/sucursales",
@@ -409,6 +418,40 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
             Usuario = "ana",
             Secreto = contrasena,
         };
+
+    private static async Task ConfigurarPac(HttpClient direccion, string contrasena = "secreta-123") =>
+        Exigir(await direccion.PutAsJsonAsync(RutaDelPac, Simulado(contrasena), Json), HttpStatusCode.OK);
+
+    /// <summary>Una vuelta del Worker en la empresa, con los servicios reales.</summary>
+    private async Task Timbrado(Guid empresaId)
+    {
+        await using var alcance = fabrica.Services.CreateAsyncScope();
+        alcance.ServiceProvider.GetRequiredService<EmpresaActual>().Establecer(empresaId);
+        await alcance.ServiceProvider.GetRequiredService<TimbrarPendientes>().EjecutarAsync(default);
+    }
+
+    [Fact]
+    public async Task RF_FAC_03_lo_emitido_lo_timbra_el_Worker_y_queda_con_su_folio_fiscal()
+    {
+        var (direccion, empresaId, captura) = await ConFacturacion();
+        await SubirCsd(direccion);
+        await ConfigurarPac(direccion);
+        var creada = await Leer<FacturaDto>(await Alta(direccion, captura), HttpStatusCode.Created);
+        var emitida = await Leer<FacturaDto>(await Timbrar(direccion, creada.Id));
+        Assert.Equal((null, "PAC simulado"), (emitida.Timbre, emitida.Pac!.Nombre));
+        Assert.NotNull(emitida.Seguimiento!.ProximoIntentoEn);
+
+        await Timbrado(empresaId);
+
+        var timbrada = await Leer<FacturaDto>(await direccion.GetAsync($"{Ruta}/{creada.Id}"));
+        Assert.Equal(EstadoDeFactura.Timbrada, timbrada.Estado);
+        Assert.NotEqual(Guid.Empty, timbrada.Timbre!.Uuid);
+        Assert.Null(timbrada.Seguimiento);
+        var registros = await Leer<Pagina<RegistroDeBitacoraDto>>(
+            await direccion.GetAsync("/api/v1/nucleo/bitacora?accion=factura.timbrada"));
+        Assert.Equal(
+            timbrada.Timbre.Uuid, Assert.Single(registros.Elementos).Despues!.Value.GetProperty("uuid").GetGuid());
+    }
 
     [Fact]
     public async Task RF_FAC_10_se_configura_el_PAC_y_sus_credenciales_no_vuelven_a_salir()

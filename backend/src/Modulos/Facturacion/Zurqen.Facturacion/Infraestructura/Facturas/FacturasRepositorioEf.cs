@@ -26,6 +26,9 @@ public sealed class FacturasRepositorioEf(FacturacionDbContext db) : IFacturasRe
         IReadOnlyList<string> palabras, SolicitudDePagina pagina, CancellationToken ct) =>
         await db.Facturas.AsNoTracking().ConPalabras(palabras).PaginarDesdeLaMasReciente(pagina).ToListAsync(ct);
 
+    public Task<TimbreDto?> ObtenerTimbreAsync(Guid facturaId, CancellationToken ct) =>
+        db.Timbres.Where(t => t.FacturaId == facturaId).Select(t => new TimbreDto(t.Uuid, t.Fecha)).SingleOrDefaultAsync(ct);
+
     public void Agregar(Factura factura) => db.Facturas.Add(factura);
 
     public void Agregar(Comprobante comprobante) => db.Comprobantes.Add(comprobante);

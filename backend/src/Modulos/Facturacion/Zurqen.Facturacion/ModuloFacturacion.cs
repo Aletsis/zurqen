@@ -8,20 +8,25 @@ using Zurqen.Compartido.Infraestructura;
 using Zurqen.Facturacion.Aplicacion.Cfdi;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Aplicacion.Pac;
+using Zurqen.Facturacion.Aplicacion.Timbrado;
 using Zurqen.Facturacion.Dominio.Permisos;
 using Zurqen.Facturacion.Endpoints;
 using Zurqen.Facturacion.Infraestructura.Cfdi;
 using Zurqen.Facturacion.Infraestructura.Datos;
 using Zurqen.Facturacion.Infraestructura.Facturas;
 using Zurqen.Facturacion.Infraestructura.Pac;
+using Zurqen.Facturacion.Infraestructura.Timbrado;
+using Zurqen.Nucleo.Contratos.Tareas;
 
 namespace Zurqen.Facturacion;
 
 /// <summary>Facturación: los CFDI de la empresa. Es el único módulo que los crea; los que venden le mandan sus ventas.</summary>
 public sealed class ModuloFacturacion : IModulo
 {
+    private const string Clave = "facturacion";
+
     public ManifiestoDeModulo Manifiesto { get; } = new(
-        "facturacion",
+        Clave,
         "Facturación",
         "Facturas CFDI 4.0 a los clientes y con los productos de Comercial, con los impuestos ya calculados.",
         EsBase: false,
@@ -59,6 +64,10 @@ public sealed class ModuloFacturacion : IModulo
         servicios.AddScoped<IManejador<ObtenerPac, PacDto>, ObtenerPacManejador>();
         servicios.AddScoped<IManejador<GuardarPac, CuentaDePacDto>, GuardarPacManejador>();
         servicios.AddScoped<IManejador<ProbarPac, PruebaDePacDto>, ProbarPacManejador>();
+
+        // RF-FAC-03 y RF-FAC-04: solo el Worker la ejecuta.
+        servicios.AddScoped<ITimbradoRepositorio, TimbradoRepositorioEf>();
+        servicios.AgregarTareaPorEmpresa<TimbrarPendientes>(Clave, TimeSpan.FromSeconds(5));
     }
 
     public void MapearEndpoints(IEndpointRouteBuilder rutas)

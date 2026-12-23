@@ -1,6 +1,7 @@
 using System.Globalization;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Facturacion.Dominio.Pac;
 using Zurqen.Fiscal.Contratos.Impuestos;
 
 namespace Zurqen.Facturacion.Aplicacion.Facturas;
@@ -91,9 +92,32 @@ public sealed record TotalesDto(
 /// <param name="Fecha">La hora local del lugar de expedición, sin zona horaria, como va en el CFDI.</param>
 public sealed record EmisionDto(string Folio, DateTime Fecha);
 
+/// <summary>El PAC con el que se timbra.</summary>
+public sealed record PacDeFacturaDto(string Nombre, AmbienteDelPac Ambiente);
+
+/// <param name="Uuid">El folio fiscal.</param>
+/// <param name="Fecha">La hora del centro de México, sin zona horaria, como va en el timbre.</param>
+public sealed record TimbreDto(Guid Uuid, DateTime Fecha);
+
+/// <summary>Cómo va el timbrado de una factura emitida que todavía no tiene timbre (RF-FAC-04).</summary>
+/// <param name="Codigo">El del rechazo; null si no la rechazó.</param>
+/// <param name="Mensaje">Por qué la rechazó el PAC, o por qué falló el último intento; null si no ha fallado.</param>
+/// <param name="ProximoIntentoEn">Cuándo se le vuelve a preguntar al PAC; null si ya se sabe que no la timbró.</param>
+/// <param name="VenceEn">Hasta cuándo acepta el SAT su fecha.</param>
+/// <param name="Pausa">Por qué no se le manda nada al PAC, como que la cuenta no tiene timbres; null si trabaja normal.</param>
+public sealed record SeguimientoDto(
+    string? Codigo, string? Mensaje, int Intentos, DateTimeOffset? ProximoIntentoEn, DateTimeOffset? VenceEn, string? Pausa);
+
 /// <param name="Emision">null si es borrador.</param>
+/// <param name="Pac">Con el que se timbra o se timbraría; null si la empresa no ha configurado el suyo.</param>
+/// <param name="Timbre">Solo en una Timbrada.</param>
+/// <param name="Seguimiento">Solo en una PorTimbrar, Rechazada o Vencida.</param>
+/// <param name="MotivoDeDescarte">Solo en una Descartada.</param>
+/// <param name="PuedeCorregirse">
+/// Ya tiene folio y se sabe que no está timbrada: se puede editar, timbrar otra vez con el mismo folio o descartar.
+/// </param>
 /// <param name="Avisos">
-/// Lo que hoy impediría timbrar el borrador, en palabras de quien factura; vacía si está listo o ya se emitió.
+/// Lo que hoy impediría timbrar un borrador o una que se puede corregir, en palabras de quien factura; vacía si está lista.
 /// </param>
 public sealed record FacturaDto(
     Guid Id,
@@ -109,6 +133,11 @@ public sealed record FacturaDto(
     string? Observaciones,
     IReadOnlyList<PartidaDto> Partidas,
     TotalesDto Totales,
+    PacDeFacturaDto? Pac,
+    TimbreDto? Timbre,
+    SeguimientoDto? Seguimiento,
+    string? MotivoDeDescarte,
+    bool PuedeCorregirse,
     IReadOnlyList<string> Avisos);
 
 /// <summary>Una partida como se captura.</summary>
@@ -218,6 +247,9 @@ internal static class ErroresDeFacturas
 {
     public static ErrorNoEncontrado NoExiste() => new("La factura no existe.");
 
-    public static ErrorDeConflicto YaSeEmitio(EmisionDeFactura emision) =>
-        new($"La factura ya se emitió con el folio {emision.FolioCompleto} y no se puede cambiar.");
+    /// <summary>De una factura que ya tiene folio.</summary>
+    public static ErrorDeConflicto NoSePuedeCambiar(Factura factura) =>
+        new(factura.Estado == EstadoDeFactura.Descartada
+            ? $"La factura {factura.Emision!.FolioCompleto} se descartó y no se puede cambiar."
+            : $"La factura ya se emitió con el folio {factura.Emision!.FolioCompleto} y no se puede cambiar.");
 }

@@ -2,6 +2,7 @@ using Zurqen.Comercial.Contratos.Clientes;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Facturacion.Dominio.Pac;
 using Zurqen.Facturacion.Tests.Soporte;
 using Zurqen.Nucleo.Contratos.Folios;
 
@@ -119,6 +120,81 @@ public sealed class ConsultarFacturasTests
         e.ErrorDelCsd = new ErrorDeRegla("La empresa no tiene CSD.");
 
         Assert.Equal(["La empresa no tiene CSD."], await Avisos());
+    }
+
+    [Fact]
+    public async Task RF_FAC_10_avisa_que_falta_el_PAC_o_que_ya_no_esta_disponible()
+    {
+        e.Cuentas.Guardadas.Clear();
+        var id = (await e.CrearAsync(e.Captura())).Valor.Id;
+        var sinPac = (await e.ObtenerAsync(id)).Valor;
+        Assert.Equal(["Falta configurar el PAC con el que se timbra. Hazlo en Facturación › PAC."], sinPac.Avisos);
+        Assert.Null(sinPac.Pac);
+
+        e.Cuentas.Agregar(Crear.Cuenta(proveedor: "Retirado"));
+        var retirado = (await e.ObtenerAsync(id)).Valor;
+        Assert.Equal(["Retirado ya no está disponible en este servidor. Elige otro en Facturación › PAC."], retirado.Avisos);
+        Assert.Equal(new PacDeFacturaDto("Retirado", AmbienteDelPac.Pruebas), retirado.Pac);
+    }
+
+    [Fact]
+    public async Task Un_borrador_dice_con_que_PAC_se_timbraria_aunque_la_cuenta_este_detenida()
+    {
+        e.Cuentas.Guardadas[0].Pausar("Sin timbres.", Escenario.Ahora);
+
+        var dto = (await e.CrearAsync(e.Captura())).Valor;
+
+        Assert.Empty(dto.Avisos);
+        Assert.Equal(new PacDeFacturaDto("PAC simulado", AmbienteDelPac.Pruebas), dto.Pac);
+        Assert.Equal((null, null, null, false), (dto.Timbre, dto.Seguimiento, dto.MotivoDeDescarte, dto.PuedeCorregirse));
+    }
+
+    [Fact]
+    public async Task RF_FAC_04_dice_como_va_el_timbrado_con_la_cuenta_que_tenia()
+    {
+        var id = (await e.CrearAsync(e.Captura())).Valor.Id;
+        var ahora = Escenario.Ahora;
+        var emitida = (await e.EmitirAsync(id)).Valor;
+        Assert.Equal(new SeguimientoDto(null, null, 0, ahora, ahora.AddHours(72), null), emitida.Seguimiento);
+
+        // Cambiar de PAC no toca lo que ya estaba por timbrar.
+        e.Cuentas.Guardadas[0].Pausar("Sin timbres.", ahora);
+        e.Cuentas.Guardadas[0].Desactivar();
+        e.Cuentas.Agregar(Crear.Cuenta(proveedor: "Falso"));
+        var factura = e.Facturas.Guardadas[0];
+        factura.IniciarIntento(ahora);
+        factura.AplazarIntento("No contestó.", ahora);
+        var dto = (await e.ObtenerAsync(id)).Valor;
+        Assert.Equal(
+            new SeguimientoDto(null, "No contestó.", 1, ahora.AddSeconds(30), ahora.AddHours(72), "Sin timbres."), dto.Seguimiento);
+        Assert.Equal("PAC simulado", dto.Pac!.Nombre);
+
+        // Rechazada, se timbraría con el PAC de hoy.
+        factura.Rechazar("CFDI40148", "Código postal.");
+        e.Clientes[0] = e.Cliente with { DatosFiscales = e.Cliente.DatosFiscales! with { CodigoPostal = "06600" } };
+        e.Series[0] = e.Serie with { Activa = false };
+        e.Sucursales[0] = e.Matriz with { Activa = false };
+        dto = (await e.ObtenerAsync(id)).Valor;
+        Assert.Equal(
+            new SeguimientoDto("CFDI40148", "Código postal.", 1, null, ahora.AddHours(72), null), dto.Seguimiento);
+        Assert.Equal(("PAC Falso", true), (dto.Pac!.Nombre, dto.PuedeCorregirse));
+        // Su serie y su sucursal ya no se pueden elegir, así que no estorban.
+        Assert.Equal(
+            ["Los datos fiscales de Aceros cambiaron. Guárdala otra vez para usar los datos nuevos."], dto.Avisos);
+    }
+
+    [Fact]
+    public async Task Timbrada_lleva_su_folio_fiscal()
+    {
+        var id = (await e.CrearAsync(e.Captura())).Valor.Id;
+        await e.EmitirAsync(id);
+        e.Facturas.Guardadas[0].Timbrar();
+        e.Facturas.Timbre = new TimbreDto(Guid.CreateVersion7(), new DateTime(2027, 1, 5, 10, 0, 0));
+
+        var dto = (await e.ObtenerAsync(id)).Valor;
+
+        Assert.Equal((EstadoDeFactura.Timbrada, e.Facturas.Timbre, null), (dto.Estado, dto.Timbre, dto.Seguimiento));
+        Assert.Empty(dto.Avisos);
     }
 
     [Fact]

@@ -1355,7 +1355,7 @@ export interface components {
         /** @enum {unknown} */
         EstadoDeCertificado: "Vigente" | "PorVencer" | "Vencido" | "DeOtroRfc";
         /** @enum {unknown} */
-        EstadoDeFactura: "Borrador" | "PorTimbrar";
+        EstadoDeFactura: "Borrador" | "PorTimbrar" | "Timbrada" | "Rechazada" | "Vencida" | "Descartada";
         EstadoDeModulo: {
             activo: null | boolean;
         };
@@ -1409,6 +1409,11 @@ export interface components {
             observaciones: null | string;
             partidas: components["schemas"]["PartidaDto"][];
             totales: components["schemas"]["TotalesDto"];
+            pac: null | components["schemas"]["PacDeFacturaDto"];
+            timbre: null | components["schemas"]["TimbreDto"];
+            seguimiento: null | components["schemas"]["SeguimientoDto"];
+            motivoDeDescarte: null | string;
+            puedeCorregirse: boolean;
             avisos: string[];
         };
         FiltrosDeBitacoraDto: {
@@ -1497,6 +1502,10 @@ export interface components {
             acceso?: null | components["schemas"]["FormaDeAcceso"];
             usuario?: null | string;
             secreto?: null | string;
+        };
+        PacDeFacturaDto: {
+            nombre: string;
+            ambiente: components["schemas"]["AmbienteDelPac"];
         };
         PacDto: {
             proveedores: components["schemas"]["ProveedorDePacDto"][];
@@ -1642,6 +1651,17 @@ export interface components {
             impuesto: string;
             importe: string;
         };
+        SeguimientoDto: {
+            codigo: null | string;
+            mensaje: null | string;
+            /** Format: int32 */
+            intentos: number | string;
+            /** Format: date-time */
+            proximoIntentoEn: null | string;
+            /** Format: date-time */
+            venceEn: null | string;
+            pausa: null | string;
+        };
         SegundoFactorDeFuncionDto: {
             obligatorio: boolean;
             conCandado: boolean;
@@ -1696,6 +1716,12 @@ export interface components {
             id: string;
             nombre: string;
             series: components["schemas"]["SerieParaFacturarDto"][];
+        };
+        TimbreDto: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: date-time */
+            fecha: string;
         };
         /** @enum {unknown} */
         TipoDocumento: "Cotizacion" | "Factura" | "NotaCredito" | "Pago";

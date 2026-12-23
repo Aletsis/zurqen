@@ -84,6 +84,11 @@ const FACTURA: Factura = {
     },
   ],
   totales: TOTALES,
+  pac: { nombre: 'PAC simulado', ambiente: 'Pruebas' },
+  timbre: null,
+  seguimiento: null,
+  motivoDeDescarte: null,
+  puedeCorregirse: false,
   avisos: [],
 }
 

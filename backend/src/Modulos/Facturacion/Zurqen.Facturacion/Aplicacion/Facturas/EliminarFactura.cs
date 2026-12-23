@@ -21,9 +21,9 @@ public sealed class EliminarFacturaManejador(
             return ErroresDeFacturas.NoExiste();
         }
 
-        if (factura.Emision is { } emision)
+        if (factura.Emision is not null)
         {
-            return ErroresDeFacturas.YaSeEmitio(emision);
+            return ErroresDeFacturas.NoSePuedeCambiar(factura);
         }
 
         facturas.Eliminar(factura);

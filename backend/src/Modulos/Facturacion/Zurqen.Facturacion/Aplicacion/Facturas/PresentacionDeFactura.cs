@@ -1,7 +1,9 @@
 using Zurqen.Comercial.Contratos.Clientes;
 using Zurqen.Comercial.Contratos.Productos;
 using Zurqen.Compartido.Aplicacion;
+using Zurqen.Facturacion.Aplicacion.Pac;
 using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Facturacion.Dominio.Pac;
 using Zurqen.Fiscal.Contratos.Cfdi;
 using Zurqen.Nucleo.Contratos.Certificados;
 using Zurqen.Nucleo.Contratos.Empresas;
@@ -23,15 +25,20 @@ public sealed class PresentacionDeFactura(
     IConsultaProductos productos,
     IReglasDelCfdi reglas,
     IHoraDeExpedicion hora,
+    IFacturasRepositorio facturas,
+    ICuentasDePacRepositorio cuentas,
+    IProveedoresDePac proveedores,
     TimeProvider reloj)
 {
-    private const string GuardaOtraVez = "Guarda otra vez el borrador para usar los datos nuevos.";
-
     public async Task<FacturaDto> DtoAsync(Factura factura, CancellationToken ct)
     {
         // Sucursales, series, clientes y productos se desactivan, nunca se borran: siempre están.
         var sucursal = (await sucursales.ObtenerAsync(factura.SucursalId, ct))!;
         var serie = (await series.ObtenerAsync(factura.SerieId, ct))!;
+        // Lo que todavía se puede cambiar se timbraría con el PAC de hoy; lo demás conserva el suyo.
+        var cuenta = factura.SePuedeCambiar || factura.CuentaDePacId is null
+            ? await cuentas.ObtenerActivaAsync(ct)
+            : await cuentas.ObtenerAsync(factura.CuentaDePacId.Value, ct);
         return new FacturaDto(
             factura.Id,
             factura.Estado,
@@ -46,10 +53,24 @@ public sealed class PresentacionDeFactura(
             factura.Observaciones,
             [.. factura.Partidas.Select(PartidaDto.De)],
             TotalesDto.De(factura.Documento),
-            factura.Estado == EstadoDeFactura.Borrador ? await AvisosAsync(factura, sucursal, serie, ct) : []);
+            cuenta is null ? null : new PacDeFacturaDto(NombreDelPac(cuenta), cuenta.Ambiente),
+            factura.Estado == EstadoDeFactura.Timbrada ? await facturas.ObtenerTimbreAsync(factura.Id, ct) : null,
+            Seguimiento(factura, cuenta),
+            factura.MotivoDeDescarte,
+            factura.SePuedeCorregir,
+            factura.SePuedeCambiar ? await AvisosAsync(factura, sucursal, serie, ct) : []);
     }
 
-    /// <summary>Lo que hoy impide timbrar un borrador; vacía si está listo.</summary>
+    private string NombreDelPac(CuentaDePac cuenta) =>
+        proveedores.Todos.SingleOrDefault(p => p.Clave == cuenta.Proveedor)?.Nombre ?? cuenta.Proveedor;
+
+    private static SeguimientoDto? Seguimiento(Factura f, CuentaDePac? cuenta) =>
+        f.Estado is EstadoDeFactura.PorTimbrar or EstadoDeFactura.Rechazada or EstadoDeFactura.Vencida
+            ? new SeguimientoDto(
+                f.CodigoDelPac, f.MensajeDelPac, f.Intentos, f.ProximoIntentoEn, f.VenceEn, f.EsperaAlPac ? cuenta?.MotivoDePausa : null)
+            : null;
+
+    /// <summary>Lo que hoy impide timbrar una factura que se puede cambiar; vacía si está lista.</summary>
     public async Task<IReadOnlyList<string>> AvisosAsync(Factura factura, CancellationToken ct) =>
         await AvisosAsync(
             factura,
@@ -60,17 +81,34 @@ public sealed class PresentacionDeFactura(
     private async Task<IReadOnlyList<string>> AvisosAsync(
         Factura factura, SucursalDeEmpresa sucursal, SerieDeEmpresa serie, CancellationToken ct)
     {
+        var conFolio = factura.Emision is not null;
         string?[] avisos =
         [
             .. await DelClienteAsync(factura, ct),
-            sucursal.Activa ? null : $"La sucursal {sucursal.Nombre} está desactivada. Elige otra.",
-            serie.Activa ? null : $"La serie {serie.Prefijo} está desactivada. Elige otra.",
+            // La que ya tiene folio no puede cambiar de sucursal ni de serie: se termina con las suyas.
+            sucursal.Activa || conFolio ? null : $"La sucursal {sucursal.Nombre} está desactivada. Elige otra.",
+            serie.Activa || conFolio ? null : $"La serie {serie.Prefijo} está desactivada. Elige otra.",
             (await certificados.RevisarCsdAsync(ct))?.Mensaje,
+            await DelPacAsync(ct),
             .. await DeLosProductosAsync(factura, ct),
             .. await DeLasReglasAsync(factura, sucursal, ct),
         ];
         return [.. avisos.OfType<string>()];
     }
+
+    /// <summary>Una cuenta en pausa no impide emitir: la factura espera a que se arregle.</summary>
+    private async Task<string?> DelPacAsync(CancellationToken ct) =>
+        await cuentas.ObtenerActivaAsync(ct) switch
+        {
+            null => "Falta configurar el PAC con el que se timbra. Hazlo en Facturación › PAC.",
+            var cuenta when proveedores.Buscar(cuenta.Proveedor, cuenta.Ambiente) is null =>
+                $"{NombreDelPac(cuenta)} ya no está disponible en este servidor. Elige otro en Facturación › PAC.",
+            _ => null,
+        };
+
+    private static string GuardaOtraVez(Factura factura) => factura.Emision is null
+        ? "Guarda otra vez el borrador para usar los datos nuevos."
+        : "Guárdala otra vez para usar los datos nuevos.";
 
     private async Task<IEnumerable<string?>> DelClienteAsync(Factura factura, CancellationToken ct)
     {
@@ -82,7 +120,7 @@ public sealed class PresentacionDeFactura(
             {
                 (null, null) => $"{actual.Nombre} no tiene datos fiscales. Captúralos en Comercial › Clientes.",
                 var (guardado, vigente) when guardado != vigente =>
-                    $"Los datos fiscales de {actual.Nombre} cambiaron. {GuardaOtraVez}",
+                    $"Los datos fiscales de {actual.Nombre} cambiaron. {GuardaOtraVez(factura)}",
                 _ => null,
             },
         ];
@@ -96,7 +134,7 @@ public sealed class PresentacionDeFactura(
         {
             { Activo: false } => $"{copia.Descripcion} está dado de baja. Quita esa partida o elige otro producto.",
             var actual when !ProductoDeFactura.De(actual).Equals(copia) =>
-                $"Los datos de {copia.Descripcion} cambiaron en el catálogo. {GuardaOtraVez}",
+                $"Los datos de {copia.Descripcion} cambiaron en el catálogo. {GuardaOtraVez(factura)}",
             _ => null,
         });
     }

@@ -26,7 +26,7 @@ public sealed class AislamientoDeFacturasTests
 
     public static TheoryData<string> Tablas => ["facturas", "partidas_de_factura", "impuestos_de_partida"];
 
-    public static TheoryData<string> TodasLasTablas => ["facturas", "partidas_de_factura", "impuestos_de_partida", "comprobantes"];
+    public static TheoryData<string> TodasLasTablas => ["facturas", "partidas_de_factura", "impuestos_de_partida", "comprobantes", "timbres"];
 
     private static FacturacionDbContext Contexto(Guid? empresaId)
     {
@@ -234,7 +234,7 @@ public sealed class AislamientoDeFacturasTests
         Assert.Equal(0, await Ejecutar(empresaB, "SELECT count(*) FROM facturacion.comprobantes"));
         Assert.Equal(0, await Ejecutar(null, "SELECT count(*) FROM facturacion.comprobantes"));
         await using var ajeno = Contexto(empresaB);
-        var comprobanteAjeno = Comprobante.Crear(factura.Id, "30001000000500003416", xml);
+        var comprobanteAjeno = Comprobante.Crear(factura.Id, 2, "30001000000500003416", xml);
         comprobanteAjeno.AsignarEmpresa(empresaA);
         ajeno.Comprobantes.Add(comprobanteAjeno);
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => ajeno.SaveChangesAsync());
@@ -278,8 +278,10 @@ public sealed class AislamientoDeFacturasTests
         await using var db = Contexto(empresaId);
         var repositorio = new FacturasRepositorioEf(db);
         var guardada = (await repositorio.ObtenerParaCambiarAsync(factura.Id, default))!;
-        guardada.Emitir(Crear.Emision());
-        repositorio.Agregar(Comprobante.Crear(factura.Id, "30001000000500003416", xml));
+        var cuenta = Crear.Cuenta(empresaId: empresaId);
+        db.CuentasDePac.Add(cuenta);
+        guardada.Emitir(Crear.Emision(), cuenta.Id, Crear.Ahora);
+        repositorio.Agregar(Comprobante.Crear(factura.Id, 1, "30001000000500003416", xml));
         await Guardar(db);
         return (guardada, xml);
     }

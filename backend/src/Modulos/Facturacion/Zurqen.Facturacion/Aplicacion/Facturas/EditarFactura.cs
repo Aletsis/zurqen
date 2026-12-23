@@ -26,9 +26,9 @@ public sealed class EditarFacturaManejador(
             return ErroresDeFacturas.NoExiste();
         }
 
-        if (factura.Emision is { } emision)
+        if (factura.Emision is not null)
         {
-            return ErroresDeFacturas.YaSeEmitio(emision);
+            return ErroresDeFacturas.NoSePuedeCambiar(factura);
         }
 
         var datos = await preparacion.PrepararAsync(comando.Datos, factura, ct);

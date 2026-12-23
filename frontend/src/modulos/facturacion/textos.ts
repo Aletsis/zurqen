@@ -11,7 +11,14 @@ export const RUTA_FACTURAS = `${FACTURACION.ruta}/facturas`
 
 export const METODOS_DE_PAGO: Readonly<Record<string, string>> = { PUE: 'De contado (PUE)', PPD: 'A crédito (PPD)' }
 
-export const ESTADOS: Readonly<Record<Factura['estado'], string>> = { Borrador: 'Borrador', PorTimbrar: 'Por timbrar' }
+export const ESTADOS: Readonly<Record<Factura['estado'], string>> = {
+  Borrador: 'Borrador',
+  PorTimbrar: 'Por timbrar',
+  Timbrada: 'Timbrada',
+  Rechazada: 'Rechazada',
+  Vencida: 'Vencida',
+  Descartada: 'Descartada',
+}
 
 const IMPUESTOS: Readonly<Record<string, string>> = { '001': 'ISR', '002': 'IVA', '003': 'IEPS' }
 

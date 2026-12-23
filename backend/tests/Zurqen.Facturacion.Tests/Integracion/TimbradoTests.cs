@@ -1,0 +1,301 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+using Zurqen.Compartido.Infraestructura;
+using Zurqen.Facturacion.Aplicacion.Pac;
+using Zurqen.Facturacion.Aplicacion.Timbrado;
+using Zurqen.Facturacion.Dominio.Cfdi;
+using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Facturacion.Dominio.Pac;
+using Zurqen.Facturacion.Infraestructura.Datos;
+using Zurqen.Facturacion.Infraestructura.Facturas;
+using Zurqen.Facturacion.Infraestructura.Pac;
+using Zurqen.Facturacion.Infraestructura.Timbrado;
+using Zurqen.Facturacion.Tests.Soporte;
+
+namespace Zurqen.Facturacion.Tests.Integracion;
+
+/// <summary>RF-FAC-03 a RF-FAC-05: el timbrado contra PostgreSQL real, con dos Workers y con el rol de la app.</summary>
+public sealed class TimbradoTests
+{
+    private static readonly string Cadena =
+        Environment.GetEnvironmentVariable("ZURQEN_TEST_CS")
+        ?? "Host=localhost;Database=zurqen_test;Username=zurqen_app;Password=zurqen_app_dev";
+
+    private readonly Guid empresa = Guid.CreateVersion7();
+    private readonly PacSimulado pac = new(TimeProvider.System);
+    private readonly DateTimeOffset ahora = Crear.Ahora;
+
+    private static EmpresaActual Activa(Guid id)
+    {
+        var activa = new EmpresaActual();
+        activa.Establecer(id);
+        return activa;
+    }
+
+    private FacturacionDbContext Contexto(Guid? id = null) =>
+        new(FacturacionDbContext.Opciones(Cadena, Activa(id ?? empresa)));
+
+    private static async Task Guardar(FacturacionDbContext db) =>
+        Assert.True((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default)).EsExito);
+
+    private async Task<CuentaDePac> Cuenta(string secreto = "x")
+    {
+        var cuenta = Crear.Cuenta(secreto, empresaId: empresa);
+        await using var db = Contexto();
+        db.CuentasDePac.Add(cuenta);
+        await Guardar(db);
+        return cuenta;
+    }
+
+    private async Task<Guid> Emitida(CuentaDePac cuenta, long folio, DateTimeOffset? emitidaEn = null)
+    {
+        var factura = Crear.Factura();
+        factura.Emitir(Crear.Emision(folio), cuenta.Id, emitidaEn ?? ahora);
+        await using var db = Contexto();
+        db.Facturas.Add(factura);
+        db.Comprobantes.Add(Comprobante.Crear(factura.Id, 1, "30001000000500003416", Crear.Xml($"{folio:0000}")));
+        await Guardar(db);
+        return factura.Id;
+    }
+
+    private async Task Cambiar(Guid id, Action<Factura> cambio)
+    {
+        await using var db = Contexto();
+        cambio((await new FacturasRepositorioEf(db).ObtenerParaCambiarAsync(id, default))!);
+        await Guardar(db);
+    }
+
+    private async Task<Factura> Leer(Guid id)
+    {
+        await using var db = Contexto();
+        return (await new FacturasRepositorioEf(db).ObtenerAsync(id, default))!;
+    }
+
+    private async Task Correr(DateTimeOffset? en = null)
+    {
+        await using var db = Contexto();
+        await new TimbrarPendientes(
+            new TimbradoRepositorioEf(db),
+            Proveedores.De("Development", false, pac),
+            new CredencialesDelPac(new CifradorFalso(), Activa(empresa)),
+            new BitacoraEnMemoria(),
+            new UnidadDeTrabajoEf(db.Transaccion),
+            new RelojFijo(en ?? ahora),
+            NullLogger<TimbrarPendientes>.Instance).EjecutarAsync(default);
+    }
+
+    private async Task<Guid?> Tomar(DateTimeOffset en, Guid? de = null)
+    {
+        await using var db = Contexto(de);
+        return (await new TimbradoRepositorioEf(db).TomarSiguienteAsync(en, default))?.Factura.Id;
+    }
+
+    [Fact]
+    public async Task Con_dos_Workers_a_la_vez_cada_factura_recibe_un_solo_timbre()
+    {
+        var cuenta = await Cuenta();
+        var ids = new List<Guid>();
+        for (var folio = 1; folio <= 8; folio++)
+        {
+            ids.Add(await Emitida(cuenta, folio));
+        }
+
+        await Task.WhenAll(Correr(), Correr());
+
+        await using var db = Contexto();
+        var timbres = await db.Timbres.ToListAsync();
+        Assert.Equal(ids.Order(), timbres.Select(t => t.FacturaId).Order());
+        Assert.Equal(8, timbres.Select(t => t.Uuid).Distinct().Count());
+        Assert.All(await db.Facturas.ToListAsync(), f => Assert.Equal((EstadoDeFactura.Timbrada, 1), (f.Estado, f.Intentos)));
+        var timbre = (await new FacturasRepositorioEf(db).ObtenerTimbreAsync(ids[0], default))!;
+        Assert.Equal(timbres.Single(t => t.FacturaId == ids[0]).Uuid, timbre.Uuid);
+        Assert.Null(await new FacturasRepositorioEf(db).ObtenerTimbreAsync(Guid.CreateVersion7(), default));
+    }
+
+    [Fact]
+    public async Task Si_se_pierde_la_respuesta_el_reintento_recupera_el_timbre()
+    {
+        var id = await Emitida(await Cuenta(PacSimulado.PierdeLaRespuesta), 1);
+
+        await Correr();
+        Assert.Equal((EstadoDeFactura.PorTimbrar, 1), ((await Leer(id)).Estado, (await Leer(id)).Intentos));
+        await Correr(ahora.AddSeconds(29));
+        Assert.Equal(1, (await Leer(id)).Intentos);
+        await Correr(ahora.AddSeconds(30));
+
+        Assert.Equal((EstadoDeFactura.Timbrada, 2), ((await Leer(id)).Estado, (await Leer(id)).Intentos));
+    }
+
+    [Fact]
+    public async Task Solo_se_toma_lo_que_esta_en_turno()
+    {
+        var cuenta = await Cuenta();
+        var id = await Emitida(cuenta, 1);
+        var despues = await Emitida(cuenta, 2, ahora.AddMinutes(1));
+
+        Assert.Null(await Tomar(ahora.AddSeconds(-1)));
+        Assert.Equal(id, await Tomar(ahora.AddMinutes(5)));
+        Assert.Null(await Tomar(ahora.AddMinutes(5), Guid.CreateVersion7()));
+
+        // Otro Worker la está mandando; si se cae, se toma al terminar su reserva.
+        await Cambiar(id, f => f.IniciarIntento(ahora));
+        Assert.Equal(despues, await Tomar(ahora.AddMinutes(1)));
+        Assert.Equal(id, await Tomar(ahora.AddMinutes(2)));
+
+        // Bloqueada por otra transacción: se salta.
+        await using var db = Contexto();
+        await new FacturasRepositorioEf(db).ObtenerParaCambiarAsync(id, default);
+        Assert.Equal(despues, await Tomar(ahora.AddMinutes(2)));
+    }
+
+    [Fact]
+    public async Task Las_de_una_cuenta_detenida_esperan_hasta_que_vencen()
+    {
+        var id = await Emitida(await Cuenta(PacSimulado.SinTimbres), 1);
+        await Correr();
+
+        await using (var db = Contexto())
+        {
+            Assert.Equal("La cuenta del PAC se quedó sin timbres.", (await db.CuentasDePac.SingleAsync()).MotivoDePausa);
+        }
+
+        Assert.Null(await Tomar(ahora.AddHours(71)));
+        await Correr(ahora.AddHours(72));
+        Assert.Equal((EstadoDeFactura.Vencida, true), ((await Leer(id)).Estado, (await Leer(id)).EsperaAlPac));
+        Assert.Null(await Tomar(ahora.AddHours(100)));
+    }
+
+    [Fact]
+    public async Task Una_corregida_se_manda_con_su_XML_nuevo()
+    {
+        var cuenta = await Cuenta();
+        var id = await Emitida(cuenta, 1);
+        await Cambiar(id, f => f.Rechazar("1", "x"));
+        await using (var db = Contexto())
+        {
+            var factura = (await new FacturasRepositorioEf(db).ObtenerParaCambiarAsync(id, default))!;
+            factura.Emitir(Crear.Emision(1, "clave-2"), cuenta.Id, ahora);
+            db.Comprobantes.Add(Comprobante.Crear(id, 2, "30001000000500003416", Crear.Xml("CORREGIDA")));
+            await Guardar(db);
+        }
+
+        await Correr();
+
+        await using var lectura = Contexto();
+        var timbre = await lectura.Timbres.SingleAsync();
+        Assert.Contains("CORREGIDA", System.Text.Encoding.UTF8.GetString(timbre.Xml));
+        Assert.Equal(2, (await lectura.Comprobantes.SingleAsync(c => c.Id == timbre.ComprobanteId)).Numero);
+    }
+
+    [Fact]
+    public async Task Una_cuenta_anterior_olvida_sus_credenciales_hasta_que_no_le_queda_nada()
+    {
+        var anterior = await Cuenta();
+        var id = await Emitida(anterior, 1, ahora.AddHours(1));
+        await using (var db = Contexto())
+        {
+            (await db.CuentasDePac.SingleAsync()).Desactivar();
+            db.CuentasDePac.Add(Crear.Cuenta(empresaId: empresa));
+            await Guardar(db);
+        }
+
+        async Task<int> ConCredenciales()
+        {
+            await using var db = Contexto();
+            return await db.CuentasDePac.CountAsync(c => c.Secreto != null);
+        }
+
+        await Correr();
+        Assert.Equal(2, await ConCredenciales());
+        await Correr(ahora.AddHours(1));
+        Assert.Equal(EstadoDeFactura.Timbrada, (await Leer(id)).Estado);
+        await Correr(ahora.AddHours(1));
+        Assert.Equal(1, await ConCredenciales());
+        // La activa las conserva.
+        await using var lectura = Contexto();
+        Assert.NotNull((await new CuentasDePacRepositorioEf(lectura).ObtenerActivaAsync(default))!.Secreto);
+    }
+
+    [Fact]
+    public async Task Quien_cambia_el_PAC_espera_a_que_termine_la_factura_que_se_esta_emitiendo()
+    {
+        var cuenta = await Cuenta();
+        await using var emite = Contexto();
+        Assert.Equal(cuenta.Id, (await new CuentasDePacRepositorioEf(emite).ObtenerActivaParaEmitirAsync(default))!.Id);
+
+        await using var cambia = Contexto();
+        var espera = new CuentasDePacRepositorioEf(cambia).ListarParaCambiarAsync(default);
+        await Task.Delay(200);
+        Assert.False(espera.IsCompleted);
+        await Guardar(emite);
+
+        Assert.Single(await espera);
+    }
+
+    [Fact]
+    public async Task RF_FAC_05_nada_de_una_factura_timbrada_se_cambia_ni_se_borra()
+    {
+        var id = await Emitida(await Cuenta(), 1);
+        await Correr();
+        await using var db = Contexto();
+        string[] intentos =
+        [
+            "UPDATE facturacion.facturas SET observaciones = 'x'",
+            "DELETE FROM facturacion.facturas",
+            "UPDATE facturacion.partidas_de_factura SET descripcion = 'x'",
+            "DELETE FROM facturacion.partidas_de_factura",
+            "UPDATE facturacion.impuestos_de_partida SET orden = 5",
+            "DELETE FROM facturacion.impuestos_de_partida",
+            "UPDATE facturacion.timbres SET xml = ''",
+            "DELETE FROM facturacion.timbres",
+            $"""
+            INSERT INTO facturacion.partidas_de_factura
+            SELECT (jsonb_populate_record(p, jsonb_build_object('id', gen_random_uuid()))).* FROM facturacion.partidas_de_factura p
+            """,
+        ];
+
+        foreach (var sql in intentos)
+        {
+            var error = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(sql));
+            Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+        }
+
+        Assert.Equal(EstadoDeFactura.Timbrada, (await Leer(id)).Estado);
+    }
+
+    [Fact]
+    public async Task Los_timbres_no_se_ven_ni_se_crean_desde_otra_empresa()
+    {
+        await Emitida(await Cuenta(), 1);
+        await Correr();
+        await using var ajena = Contexto(Guid.CreateVersion7());
+        Assert.Equal(0, await ajena.Timbres.CountAsync());
+
+        await using var propia = Contexto();
+        var timbre = await propia.Timbres.AsNoTracking().SingleAsync();
+        var copia = Timbre.Crear(timbre.FacturaId, timbre.ComprobanteId, new TimbreFiscal(
+            Guid.CreateVersion7(), timbre.Fecha, timbre.RfcDelPac, timbre.SelloDelSat, timbre.NumeroDeCertificadoDelSat, timbre.Xml));
+        copia.AsignarEmpresa(empresa);
+        ajena.Timbres.Add(copia);
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => ajena.SaveChangesAsync());
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, Assert.IsType<PostgresException>(error.InnerException).SqlState);
+    }
+
+    [Theory]
+    [InlineData("estado = 'Rechazada'", "ck_facturas_en_turno")]
+    [InlineData("cuenta_de_pac_id = NULL", "ck_facturas_en_turno")]
+    [InlineData("proximo_intento_en = NULL, intento_en_curso_hasta = now()", "ck_facturas_en_turno")]
+    [InlineData("motivo_de_descarte = 'x'", "ck_facturas_descarte")]
+    [InlineData("estado = 'Descartada', proximo_intento_en = NULL", "ck_facturas_descarte")]
+    public async Task La_base_rechaza_un_estado_que_no_cuadra(string cambio, string restriccion)
+    {
+        await Emitida(await Cuenta(), 1);
+        await using var db = Contexto();
+
+        var error = await Assert.ThrowsAsync<PostgresException>(() =>
+            db.Database.ExecuteSqlRawAsync($"UPDATE facturacion.facturas SET {cambio}"));
+
+        Assert.Equal(restriccion, error.ConstraintName);
+    }
+}

@@ -71,6 +71,10 @@ internal sealed class CuentasDePacEnMemoria : ICuentasDePacRepositorio
     public Task<CuentaDePac?> ObtenerActivaAsync(CancellationToken ct) =>
         Task.FromResult(Guardadas.SingleOrDefault(c => c.Activa));
 
+    public Task<CuentaDePac?> ObtenerActivaParaEmitirAsync(CancellationToken ct) => ObtenerActivaAsync(ct);
+
+    public Task<CuentaDePac> ObtenerAsync(Guid id, CancellationToken ct) => Task.FromResult(Guardadas.Single(c => c.Id == id));
+
     public Task<IReadOnlyList<CuentaDePac>> ListarParaCambiarAsync(CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<CuentaDePac>>([.. Guardadas]);
 

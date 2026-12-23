@@ -6,6 +6,7 @@ using Zurqen.Compartido.Dominio;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Facturacion.Infraestructura.Pac;
 using Zurqen.Fiscal.Contratos.Cfdi;
 using Zurqen.Fiscal.Dominio.Impuestos;
 using Zurqen.Nucleo.Contratos.Bitacora;
@@ -26,7 +27,7 @@ internal sealed class Escenario
         IPermisosDeLaSesion, IReglasDelCfdi, IHoraDeExpedicion, IFoliador, ISelladorConCsd
 {
     /// <summary>Todavía 21 de diciembre en México.</summary>
-    private static readonly DateTimeOffset Ahora = new(2026, 12, 22, 3, 0, 0, TimeSpan.Zero);
+    public static readonly DateTimeOffset Ahora = new(2026, 12, 22, 3, 0, 0, TimeSpan.Zero);
 
     public Escenario()
     {
@@ -40,7 +41,9 @@ internal sealed class Escenario
         Productos = [Laptop];
         Partidas = new PreparacionDePartidas(this, new CalculadoraDeImpuestos(), this);
         Preparacion = new PreparacionDeFactura(this, this, this, Partidas);
-        Presentacion = new PresentacionDeFactura(this, this, this, this, this, this, this, this, new RelojFijo(Ahora));
+        Cuentas.Agregar(Crear.Cuenta());
+        Presentacion = new PresentacionDeFactura(
+            this, this, this, this, this, this, this, this, Facturas, Cuentas, Pacs, new RelojFijo(Ahora));
     }
 
     public SucursalDeEmpresa Matriz { get; }
@@ -91,6 +94,12 @@ internal sealed class Escenario
 
     public FacturasEnMemoria Facturas { get; } = new();
 
+    /// <summary>Con una en el PAC simulado.</summary>
+    public CuentasDePacEnMemoria Cuentas { get; } = new();
+
+    public ProveedoresDePac Pacs { get; } =
+        Proveedores.De("Development", false, new PacSimulado(TimeProvider.System), new PacFalso());
+
     public BitacoraEnMemoria Bitacora { get; } = new();
 
     public UnidadDeTrabajoFalsa Unidad { get; set; } = new();
@@ -117,7 +126,7 @@ internal sealed class Escenario
 
     public Task<Resultado<FacturaDto>> EmitirAsync(Guid id, string? clave = "clave-1") =>
         new EmitirFacturaManejador(
-            Facturas, Presentacion, this, this, this, this, this, ReglasDelXml, Bitacora, Unidad)
+            Facturas, Cuentas, Presentacion, this, this, this, this, this, ReglasDelXml, Bitacora, Unidad, new RelojFijo(Ahora))
             .ManejarAsync(new EmitirFactura(id, clave), default);
 
     public Task<Resultado<SinContenido>> EliminarAsync(Guid id) =>
@@ -212,6 +221,10 @@ internal sealed class FacturasEnMemoria : IFacturasRepositorio
     }
 
     public List<Comprobante> Comprobantes { get; } = [];
+
+    public TimbreDto? Timbre { get; set; }
+
+    public Task<TimbreDto?> ObtenerTimbreAsync(Guid facturaId, CancellationToken ct) => Task.FromResult(Timbre);
 
     public void Agregar(Factura factura) => Guardadas.Add(factura);
 

@@ -11,8 +11,24 @@ internal sealed class ComprobanteConfiguracion : IEntityTypeConfiguration<Compro
     {
         e.ToTable("comprobantes");
         e.Property(x => x.NumeroDeCertificado).HasMaxLength(20).IsFixedLength();
-        // Uno por factura, que con él ya no se puede borrar.
-        e.HasOne<Factura>().WithOne().HasForeignKey<Comprobante>(x => x.FacturaId).OnDelete(DeleteBehavior.Restrict);
-        e.HasIndex(x => new { x.EmpresaId, x.FacturaId });
+        // Con uno, la factura ya no se puede borrar. Lleva varios si se corrigió.
+        e.HasOne<Factura>().WithMany().HasForeignKey(x => x.FacturaId).OnDelete(DeleteBehavior.Restrict);
+        e.HasIndex(x => new { x.FacturaId, x.Numero }).IsUnique();
+    }
+}
+
+internal sealed class TimbreConfiguracion : IEntityTypeConfiguration<Timbre>
+{
+    public void Configure(EntityTypeBuilder<Timbre> e)
+    {
+        e.ToTable("timbres");
+        e.Property(x => x.Fecha).HasColumnType("timestamp without time zone");
+        e.Property(x => x.RfcDelPac).HasMaxLength(13);
+        e.Property(x => x.SelloDelSat).HasMaxLength(2000);
+        e.Property(x => x.NumeroDeCertificadoDelSat).HasMaxLength(20).IsFixedLength();
+        // Uno por factura, pase lo que pase (RF-FAC-04), y un folio fiscal no se repite.
+        e.HasOne<Factura>().WithOne().HasForeignKey<Timbre>(x => x.FacturaId).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne<Comprobante>().WithOne().HasForeignKey<Timbre>(x => x.ComprobanteId).OnDelete(DeleteBehavior.Restrict);
+        e.HasIndex(x => new { x.EmpresaId, x.Uuid }).IsUnique();
     }
 }

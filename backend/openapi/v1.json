@@ -6357,7 +6357,11 @@
       "EstadoDeFactura": {
         "enum": [
           "Borrador",
-          "PorTimbrar"
+          "PorTimbrar",
+          "Timbrada",
+          "Rechazada",
+          "Vencida",
+          "Descartada"
         ]
       },
       "EstadoDeModulo": {
@@ -6542,6 +6546,11 @@
           "observaciones",
           "partidas",
           "totales",
+          "pac",
+          "timbre",
+          "seguimiento",
+          "motivoDeDescarte",
+          "puedeCorregirse",
           "avisos"
         ],
         "type": "object",
@@ -6599,6 +6608,45 @@
           },
           "totales": {
             "$ref": "#/components/schemas/TotalesDto"
+          },
+          "pac": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PacDeFacturaDto"
+              }
+            ]
+          },
+          "timbre": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimbreDto"
+              }
+            ]
+          },
+          "seguimiento": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeguimientoDto"
+              }
+            ]
+          },
+          "motivoDeDescarte": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "puedeCorregirse": {
+            "type": "boolean"
           },
           "avisos": {
             "type": "array",
@@ -6973,6 +7021,21 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "PacDeFacturaDto": {
+        "required": [
+          "nombre",
+          "ambiente"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "ambiente": {
+            "$ref": "#/components/schemas/AmbienteDelPac"
           }
         }
       },
@@ -7680,6 +7743,59 @@
           }
         }
       },
+      "SeguimientoDto": {
+        "required": [
+          "codigo",
+          "mensaje",
+          "intentos",
+          "proximoIntentoEn",
+          "venceEn",
+          "pausa"
+        ],
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mensaje": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "intentos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "proximoIntentoEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "venceEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "pausa": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SegundoFactorDeFuncionDto": {
         "required": [
           "obligatorio",
@@ -7892,6 +8008,23 @@
             "items": {
               "$ref": "#/components/schemas/SerieParaFacturarDto"
             }
+          }
+        }
+      },
+      "TimbreDto": {
+        "required": [
+          "uuid",
+          "fecha"
+        ],
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

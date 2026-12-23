@@ -21,6 +21,8 @@ public sealed class FacturacionDbContext(
 
     public DbSet<Comprobante> Comprobantes => Set<Comprobante>();
 
+    public DbSet<Timbre> Timbres => Set<Timbre>();
+
     public DbSet<CuentaDePac> CuentasDePac => Set<CuentaDePac>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

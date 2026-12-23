@@ -39,12 +39,12 @@ public sealed class FacturaTests
         var factura = Crear.Factura();
         Assert.Null(factura.Emision);
 
-        factura.Emitir(Crear.Emision());
+        factura.Emitir(Crear.Emision(), Guid.CreateVersion7(), Crear.Ahora);
 
         Assert.Equal((EstadoDeFactura.PorTimbrar, Crear.Emision()), (factura.Estado, factura.Emision));
         Assert.Equal("F12", factura.Emision!.FolioCompleto);
         Assert.Equal("aceros aceros del norte xyz010101ab1 f12", factura.Busqueda);
-        Assert.Throws<InvalidOperationException>(() => factura.Emitir(Crear.Emision(13)));
+        Assert.Throws<InvalidOperationException>(() => factura.Emitir(Crear.Emision(13), Guid.CreateVersion7(), Crear.Ahora));
         Assert.Throws<InvalidOperationException>(() => factura.Editar(Crear.Datos()));
         Assert.Equal(12, factura.Folio);
     }

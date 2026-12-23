@@ -22,6 +22,9 @@ public interface IFacturasRepositorio
     /// </summary>
     Task<IReadOnlyList<Factura>> ListarAsync(IReadOnlyList<string> palabras, SolicitudDePagina pagina, CancellationToken ct);
 
+    /// <summary>El timbre de una factura Timbrada, sin su XML.</summary>
+    Task<TimbreDto?> ObtenerTimbreAsync(Guid facturaId, CancellationToken ct);
+
     void Agregar(Factura factura);
 
     void Agregar(Comprobante comprobante);
