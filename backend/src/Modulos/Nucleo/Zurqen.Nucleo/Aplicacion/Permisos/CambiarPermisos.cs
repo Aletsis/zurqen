@@ -21,7 +21,12 @@ public sealed record FuncionEnBitacora(
     Guid Id,
     string Nombre,
     IReadOnlyList<Permiso> Permisos,
-    bool SegundoFactorObligatorio);
+    bool SegundoFactorObligatorio)
+{
+    /// <param name="permisos">En el orden del catálogo.</param>
+    internal static FuncionEnBitacora De(Funcion funcion, IReadOnlyList<Permiso> permisos) =>
+        new(funcion.Id, funcion.Nombre, permisos, funcion.SegundoFactorObligatorio);
+}
 
 /// <summary>
 /// Guarda los ajustes de la empresa y registra en la bitácora (RF-NUC-05) las funciones que cambiaron, con antes y
@@ -90,7 +95,7 @@ public sealed class CambiarPermisosManejador(
             return MatrizDePermisosDto.Desde(disponibles, actual);
         }
 
-        var antes = cambios.Select(c => EnBitacora(c.Funcion, actual.PermisosDe(c.Funcion))).ToList();
+        var antes = cambios.Select(c => FuncionEnBitacora.De(c.Funcion, actual.PermisosDe(c.Funcion))).ToList();
         // Los ajustes de permisos que no están disponibles (módulos inactivos) se conservan.
         var cambiadas = cambios.Select(c => c.Funcion.Id).ToHashSet();
         var nuevos = cambios.SelectMany(c => c.Ajustes).ToList();
@@ -104,7 +109,7 @@ public sealed class CambiarPermisosManejador(
             .ToList();
         Reemplazar(reemplazados, nuevos);
         var despues = cambios
-            .Select(c => EnBitacora(c.Funcion, actual.Permisos.Where(c.Permisos.Contains).ToList()))
+            .Select(c => FuncionEnBitacora.De(c.Funcion, actual.Permisos.Where(c.Permisos.Contains).ToList()))
             .ToList();
         bitacora.Registrar(AccionesDelNucleo.PermisosCambiados, AccionesDelNucleo.EntidadPermisos, null, antes, despues);
 
@@ -117,10 +122,6 @@ public sealed class CambiarPermisosManejador(
             var otro => otro,
         };
     }
-
-    /// <summary><paramref name="permisos"/> en el orden del catálogo.</summary>
-    private static FuncionEnBitacora EnBitacora(Funcion funcion, IReadOnlyList<Permiso> permisos) =>
-        new(funcion.Id, funcion.Nombre, permisos, funcion.SegundoFactorObligatorio);
 
     private static ErrorDeValidacion? Validar(CambiarPermisos comando)
     {

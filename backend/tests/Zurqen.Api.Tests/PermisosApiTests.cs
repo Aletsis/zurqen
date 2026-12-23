@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
+using Zurqen.Nucleo.Aplicacion.Funciones;
 using Zurqen.Nucleo.Aplicacion.Permisos;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Contratos.Permisos;
@@ -217,6 +218,55 @@ public sealed class PermisosApiTests(FabricaConReloj fabrica) : IClassFixture<Fa
         Assert.Equal(
             ["Una de las funciones no existe en esta empresa."],
             (await Leer<ValidationProblemDetails>(ajena, HttpStatusCode.BadRequest)).Errors["funciones"]);
+    }
+
+    [Fact]
+    public async Task Direccion_agrega_renombra_asigna_y_elimina_una_funcion_propia()
+    {
+        const string ruta = Permisos + "/funciones";
+        var (direccion, persona) = await Direccion();
+
+        var matriz = await Leer<MatrizDePermisosDto>(
+            await direccion.PostAsJsonAsync(ruta, new CrearFuncion("Cobranza", Plantilla.Administracion), Json));
+        var id = matriz.Funciones.Single(f => f.Nombre == "Cobranza").Id;
+        Exigir(
+            await direccion.PostAsJsonAsync(ruta, new CrearFuncion("cobranza", null), Json), HttpStatusCode.Conflict);
+
+        matriz = await Leer<MatrizDePermisosDto>(
+            await direccion.PutAsJsonAsync($"{ruta}/{id}", new NombreDeFuncion("Crédito y cobranza"), Json));
+        Assert.Equal("Crédito y cobranza", matriz.Funciones.Single(f => f.Id == id).Nombre);
+        Exigir(
+            await direccion.PutAsJsonAsync($"{ruta}/{De(matriz, Plantilla.Direccion).Id}", new NombreDeFuncion("Jefes"), Json),
+            HttpStatusCode.UnprocessableEntity);
+
+        var ventas = De(matriz, Plantilla.Ventas).Id;
+        await AgregarPersona(persona.EmpresaId, Contrasena, Plantilla.Ventas);
+        var ocupada = await Leer<ProblemDetails>(
+            await direccion.DeleteAsync($"{ruta}/{ventas}"), HttpStatusCode.UnprocessableEntity);
+        Assert.Equal(MensajesDeFunciones.LaTienen(1), ocupada.Detail);
+
+        matriz = await Leer<MatrizDePermisosDto>(await direccion.DeleteAsync($"{ruta}/{id}"));
+        Assert.DoesNotContain(matriz.Funciones, f => f.Id == id);
+        Exigir(await direccion.DeleteAsync($"{ruta}/{id}"), HttpStatusCode.NotFound);
+
+        var registros = await Leer<Pagina<RegistroDeBitacoraDto>>(await direccion.GetAsync(Bitacora));
+        Assert.Equal(
+            ["funcion.eliminada", "funcion.renombrada", "funcion.creada"],
+            registros.Elementos.Where(r => r.Entidad == "funcion").Select(r => r.Accion));
+    }
+
+    [Fact]
+    public async Task RNF_SEG_02_otra_empresa_no_cambia_ni_elimina_la_funcion_y_Ventas_tampoco()
+    {
+        var (_, una) = await Direccion();
+        var (otra, _) = await Direccion();
+        var ruta = $"{Permisos}/funciones/{await FuncionId(una.EmpresaId, Plantilla.Ventas)}";
+        var ventas = await Entrar(una.EmpresaId, Plantilla.Ventas);
+
+        Exigir(await otra.PutAsJsonAsync(ruta, new NombreDeFuncion("Otra"), Json), HttpStatusCode.NotFound);
+        Exigir(await otra.DeleteAsync(ruta), HttpStatusCode.NotFound);
+        Exigir(await ventas.PutAsJsonAsync(ruta, new NombreDeFuncion("Otra"), Json), HttpStatusCode.Forbidden);
+        Exigir(await ventas.DeleteAsync(ruta), HttpStatusCode.Forbidden);
     }
 
     [Fact]

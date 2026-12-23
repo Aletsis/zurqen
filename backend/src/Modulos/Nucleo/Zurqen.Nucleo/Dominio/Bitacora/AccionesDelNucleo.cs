@@ -25,6 +25,16 @@ public static class AccionesDelNucleo
     /// <summary>Dirección cambió los permisos o el segundo factor obligatorio de una o varias funciones (RF-NUC-03).</summary>
     public const string PermisosCambiados = "permisos.cambiados";
 
+    /// <summary>
+    /// Dirección agregó una función propia (RF-NUC-03). Las tres acciones de funciones llevan su nombre, sus permisos y si
+    /// exige segundo factor.
+    /// </summary>
+    public const string FuncionCreada = "funcion.creada";
+
+    public const string FuncionRenombrada = "funcion.renombrada";
+
+    public const string FuncionEliminada = "funcion.eliminada";
+
     /// <summary>Alta de una persona en la empresa desde Configuración › Usuarios (RF-NUC-03).</summary>
     public const string UsuarioCreado = "usuario.creado";
 
@@ -122,6 +132,8 @@ public static class AccionesDelNucleo
 
     /// <summary>Entidad de las acciones de módulos; el id es el de su fila en <c>nucleo.modulos_de_empresa</c>.</summary>
     public const string EntidadModulo = "modulo";
+
+    public const string EntidadFuncion = "funcion";
 
     /// <summary>Entidad de <see cref="PermisosCambiados"/>: los permisos de la empresa, que no tienen id propio.</summary>
     public const string EntidadPermisos = "permisos-de-funcion";

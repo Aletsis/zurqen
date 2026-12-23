@@ -124,6 +124,9 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IAccesoActual, AccesoActual>();
         servicios.AddScoped<IManejador<ObtenerPermisos, MatrizDePermisosDto>, ObtenerPermisosManejador>();
         servicios.AddScoped<IManejador<CambiarPermisos, MatrizDePermisosDto>, CambiarPermisosManejador>();
+        servicios.AddScoped<IManejador<CrearFuncion, MatrizDePermisosDto>, CrearFuncionManejador>();
+        servicios.AddScoped<IManejador<RenombrarFuncion, MatrizDePermisosDto>, RenombrarFuncionManejador>();
+        servicios.AddScoped<IManejador<EliminarFuncion, MatrizDePermisosDto>, EliminarFuncionManejador>();
         servicios.AddScoped<IAutenticador, AutenticadorDeIdentity>();
         servicios.AddScoped<IContrasenas, ContrasenasDeIdentity>();
         servicios.AddSingleton<IGeneradorDeContrasenas, GeneradorDeContrasenas>();
