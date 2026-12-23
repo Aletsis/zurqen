@@ -58,10 +58,14 @@ public sealed class DatosDeEmpresaTests
         var guardada = await db.Empresas.AsNoTracking().SingleAsync();
 
         Assert.Equal(("06600", null), (guardada.CodigoPostal, guardada.Domicilio));
-        foreach (var columna in new[] { "domicilio_calle", "domicilio_numero_interior" })
+        FormattableString[] aMedias =
+        [
+            $"UPDATE nucleo.empresas SET domicilio_calle = 'x' WHERE id = {empresaId}",
+            $"UPDATE nucleo.empresas SET domicilio_numero_interior = 'x' WHERE id = {empresaId}",
+        ];
+        foreach (var sql in aMedias)
         {
-            var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(
-                $"UPDATE nucleo.empresas SET {columna} = 'x' WHERE id = {{0}}", empresaId));
+            var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(sql));
             Assert.Equal("ck_empresas_domicilio_completo", ex.ConstraintName);
         }
     }

@@ -105,10 +105,14 @@ public sealed class SucursalesTests
         var matriz = await BaseDePruebas.Matriz(db);
 
         Assert.Null(matriz.Direccion);
-        foreach (var columna in new[] { "direccion_calle", "direccion_numero_interior" })
+        FormattableString[] aMedias =
+        [
+            $"UPDATE nucleo.sucursales SET direccion_calle = 'x' WHERE id = {matriz.Id}",
+            $"UPDATE nucleo.sucursales SET direccion_numero_interior = 'x' WHERE id = {matriz.Id}",
+        ];
+        foreach (var sql in aMedias)
         {
-            var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync(
-                $"UPDATE nucleo.sucursales SET {columna} = 'x' WHERE id = {{0}}", matriz.Id));
+            var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(sql));
             Assert.Equal("ck_sucursales_direccion_completa", ex.ConstraintName);
         }
     }
