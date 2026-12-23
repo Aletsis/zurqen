@@ -134,10 +134,16 @@ No hay colchón dentro del sprint, pero quedan libres del 11 de enero al 5 de fe
 ### PR 3 · `feat/facturacion-xml-sellado` — RF-FAC-02
 
 - Generador del XML 4.0 desde la copia guardada, no desde los catálogos vivos. `TasaOCuota` siempre con 6 decimales.
-- Validación contra el XSD antes de sellar. Un error aquí es una falla nuestra: se registra y la factura sigue en borrador.
+- Validación contra el XSD ya con el sello, que el XSD exige, y antes de guardar. Un error aquí es una falla nuestra: se registra,
+  la factura sigue en borrador y su folio no se consume.
 - Cadena original con el XSLT local (D12) y sello SHA-256 con `ISelladorConCsd` (D5).
 - `Fecha` en la hora local del código postal de expedición, con el huso horario de `c_CodigoPostal`.
 - `POST /facturas/{id}/timbrar`, con `Idempotency-Key`: valida todo, toma el folio al final, sella y guarda en una transacción.
+  Con la misma clave regresa la factura ya emitida; con otra, 409. Si algo impide timbrarla, 422 con todos los motivos.
+- Estado «Por timbrar», con folio: ya no se edita ni se elimina, y se busca por su folio. El XML sellado queda en
+  `facturacion.comprobantes`, que la aplicación solo puede insertar y leer.
+- El nombre fiscal de la empresa y el de los clientes ya no admiten `|` ni caracteres de control, igual que los productos.
+- El botón «Timbrar» llega con el PR 4: sin el Worker, la factura se quedaría «Por timbrar» para siempre.
 - Pruebas: el sello se verifica con la llave pública del certificado; facturas en Tijuana y Cancún para la hora local; dos
   peticiones a la vez producen un solo folio.
 
@@ -149,6 +155,8 @@ No hay colchón dentro del sprint, pero quedan libres del 11 de enero al 5 de fe
   regresa sea el que se mandó.
 - Una factura timbrada no se modifica ni se borra: lo impiden el dominio y un trigger de la base. Las columnas de cancelación
   del S5 irán aparte.
+- Botón «Timbrar», con su `Idempotency-Key`. Al corregir un rechazo se vuelve a sellar con el mismo folio: habrá que admitir otro
+  comprobante para esa factura, porque hoy es uno por factura.
 - Los rechazos se muestran en español con su código y, si se conoce, el dato por corregir.
 - Bitácora: `factura.creada`, `.editada`, `.eliminada`, `.emitida`, `.timbrada`, `.rechazada` y `.descartada`. Las credenciales y
   el token del PAC no llegan a registros.
@@ -179,7 +187,11 @@ El sitio del SAT no respondió el 22 de diciembre. Con la matriz de validaciones
 Sigue **sin confirmar en una fuente oficial**:
 
 - [ ] Contenido obligatorio de la representación impresa y parámetros del QR.
-- [ ] Que .NET ejecute el XSLT del SAT sin cambios.
+- [x] Que .NET ejecute el XSLT del SAT sin cambios: sí. El sitio del SAT respondió el 23 de diciembre y la copia quedó en el repositorio.
+- [ ] El huso de la frontera de Chihuahua. `c_CodigoPostal` trae -7 en verano y -6 en invierno, al revés de la hora de Ciudad Juárez;
+  ZURQEN los intercambia. Falta ver en el sandbox si el PAC valida con el dato del catálogo, y qué pasa con Ojinaga, que usa la
+  hora del centro. Hasta marzo la hora de ZURQEN sería anterior a la del catálogo, nunca futura.
+- [ ] La unidad `Dx` del catálogo en Excel es `DX` en el XSD: una partida con ella no se podría timbrar.
 - [ ] Objetos de impuesto que admite el catálogo; hoy ZURQEN acepta 01 a 04.
 - [ ] De SW: precio por timbre, duración del ambiente de pruebas y qué versión del servicio regresa el XML original al repetir.
 

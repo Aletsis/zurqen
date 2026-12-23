@@ -982,7 +982,7 @@ export interface paths {
         };
         /**
          * Facturas de la empresa activa, de la más reciente a la más antigua.
-         * @description buscar: palabras de los nombres o del RFC del cliente, sin importar acentos ni mayúsculas.
+         * @description buscar: palabras de los nombres o del RFC del cliente, o el folio, sin importar acentos ni mayúsculas.
          */
         get: operations["ListarFacturas"];
         put?: never;
@@ -1053,6 +1053,26 @@ export interface paths {
          * @description Con las mismas reglas que al guardar; los errores van en su partida (partidas.0.cantidad).
          */
         post: operations["CalcularFactura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facturacion/facturas/{id}/timbrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Le da folio a un borrador, lo sella con el CSD de la empresa y lo deja por timbrar.
+         * @description Exige Idempotency-Key, de 1 a 100 caracteres: repetir la petición con la misma regresa la factura ya emitida, sin tomar otro folio. Si algo impide timbrarla, responde 422 con todos los motivos, que son los avisos del borrador. Desde aquí ya no se edita ni se elimina. Queda en la bitácora.
+         */
+        post: operations["TimbrarFactura"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1259,6 +1279,11 @@ export interface components {
             id: string;
             nombre: string;
         };
+        EmisionDto: {
+            folio: string;
+            /** Format: date-time */
+            fecha: string;
+        };
         EmpresaDeSesionDto: {
             /** Format: uuid */
             id: string;
@@ -1277,7 +1302,7 @@ export interface components {
         /** @enum {unknown} */
         EstadoDeCertificado: "Vigente" | "PorVencer" | "Vencido" | "DeOtroRfc";
         /** @enum {unknown} */
-        EstadoDeFactura: "Borrador";
+        EstadoDeFactura: "Borrador" | "PorTimbrar";
         EstadoDeModulo: {
             activo: null | boolean;
         };
@@ -1307,6 +1332,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             estado: components["schemas"]["EstadoDeFactura"];
+            folio: null | string;
             /** Format: date-time */
             creadaEn: string;
             cliente: string;
@@ -1318,6 +1344,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             estado: components["schemas"]["EstadoDeFactura"];
+            emision: null | components["schemas"]["EmisionDto"];
             /** Format: date-time */
             creadaEn: string;
             sucursal: components["schemas"]["ElegidaDto"];
@@ -5363,6 +5390,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
     EliminarFactura: {
@@ -5403,6 +5439,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5492,6 +5537,84 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    TimbrarFactura: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacturaDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

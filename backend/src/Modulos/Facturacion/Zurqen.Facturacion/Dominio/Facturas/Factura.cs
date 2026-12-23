@@ -19,7 +19,7 @@ public sealed record DatosDeFactura(
 
 /// <summary>
 /// Una factura de ingreso en pesos (RF-FAC-01). Guarda su propia copia de los datos del cliente y de los productos, y los
-/// importes que calculó el motor: de ella salen el XML y el PDF, nunca de los catálogos vivos. El folio se toma al timbrar.
+/// importes que calculó el motor: de ella salen el XML y el PDF, nunca de los catálogos vivos. El folio se toma al emitirla.
 /// </summary>
 public sealed class Factura : EntidadDeEmpresa, IConBusqueda
 {
@@ -71,7 +71,24 @@ public sealed class Factura : EntidadDeEmpresa, IConBusqueda
 
     public decimal Total { get; private set; }
 
-    /// <summary>Los nombres y el RFC del cliente.</summary>
+    /// <summary>El prefijo de la serie al emitirla; null mientras es borrador, como todo lo de la emisión.</summary>
+    public string? PrefijoDeSerie { get; private set; }
+
+    public long? Folio { get; private set; }
+
+    public DateTime? FechaDeExpedicion { get; private set; }
+
+    public string? LugarDeExpedicion { get; private set; }
+
+    public string? ClaveDeEmision { get; private set; }
+
+    /// <summary>null mientras es borrador.</summary>
+    public EmisionDeFactura? Emision =>
+        Folio is { } folio
+            ? new EmisionDeFactura(PrefijoDeSerie!, folio, FechaDeExpedicion!.Value, LugarDeExpedicion!, ClaveDeEmision!)
+            : null;
+
+    /// <summary>Los nombres y el RFC del cliente y, ya emitida, el folio.</summary>
     public string Busqueda { get; private set; }
 
     /// <summary>En el orden en que se capturaron.</summary>
@@ -121,9 +138,22 @@ public sealed class Factura : EntidadDeEmpresa, IConBusqueda
         return factura;
     }
 
+    /// <summary>
+    /// Deja de ser borrador (RF-FAC-02): toma su folio y su fecha, y desde aquí ya no se edita ni se elimina.
+    /// </summary>
+    public void Emitir(EmisionDeFactura emision)
+    {
+        ExigirBorrador();
+        (PrefijoDeSerie, Folio, FechaDeExpedicion) = (emision.Serie, emision.Folio, emision.Fecha);
+        (LugarDeExpedicion, ClaveDeEmision) = (emision.LugarDeExpedicion, emision.Clave);
+        Estado = EstadoDeFactura.PorTimbrar;
+        Busqueda = $"{Busqueda} {TextoDeBusqueda.Normalizar(emision.FolioCompleto)}";
+    }
+
     /// <summary>Reemplaza todo, también las partidas, con lo que se capturó y los datos de hoy del cliente y los productos.</summary>
     public void Editar(DatosDeFactura datos)
     {
+        ExigirBorrador();
         SucursalId = datos.SucursalId;
         SerieId = datos.SerieId;
         var receptor = datos.Cliente.Receptor;
@@ -139,5 +169,14 @@ public sealed class Factura : EntidadDeEmpresa, IConBusqueda
         partidas.Clear();
         partidas.AddRange(datos.Partidas.Select((p, orden) => new PartidaDeFactura(orden, p)));
         Busqueda = TextoDeBusqueda.Normalizar($"{NombreDelCliente} {NombreFiscal} {Rfc}");
+    }
+
+    /// <summary>Los casos de uso lo revisan antes, para explicarlo; esto evita que uno lo olvide.</summary>
+    private void ExigirBorrador()
+    {
+        if (Estado != EstadoDeFactura.Borrador)
+        {
+            throw new InvalidOperationException("Una factura emitida no se cambia.");
+        }
     }
 }

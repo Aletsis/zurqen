@@ -68,7 +68,7 @@ Estado actual (S3): existen el Núcleo (`backend/src/Modulos/Nucleo/`, esquema `
 `Zurqen.Nucleo.Contratos`, y Fiscal (`backend/src/Modulos/Fiscal/`, esquema `fiscal`, `FiscalDbContext`, catálogos del
 SAT) con `Zurqen.Fiscal.Contratos`, Comercial (`backend/src/Modulos/Comercial/`, esquema `comercial`,
 `ComercialDbContext`, clientes y productos) con `Zurqen.Comercial.Contratos`, y Facturación (`backend/src/Modulos/Facturacion/`,
-esquema `facturacion`, `FacturacionDbContext`, facturas en borrador) con `Zurqen.Facturacion.Contratos`. Los demás módulos consultan los catálogos por
+esquema `facturacion`, `FacturacionDbContext`, facturas y su XML sellado) con `Zurqen.Facturacion.Contratos`. Los demás módulos consultan los catálogos por
 `ICatalogosSat` (`Zurqen.Compartido`, D2 del S2), nunca por las tablas de Fiscal.
 
 Plataforma modular (decidida el 17 de diciembre de 2026; se construye en el S2, PRs 1 y 4, ver
@@ -119,6 +119,15 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   no la toca, y guardar el borrador vuelve a copiarlos. Un borrador no tiene folio y es lo único que se elimina. Lo desactivado o dado
   de baja no se elige, pero el borrador que ya lo tenía se sigue editando. Lo que solo impide timbrar va en `avisos`, no como
   error. Otro precio que el del catálogo exige `CambiarPrecios`. El público en general se rechaza (D8 del S3).
+- Emisión (RF-FAC-02, `EmitirFactura`): en una transacción bloquea la factura, revisa los avisos, toma el folio, genera el XML desde la
+  copia guardada (`XmlDelCfdi`), lo sella con `ISelladorConCsd` (`Zurqen.Nucleo.Contratos`; la llave no sale del Núcleo), lo valida con el
+  XSD y lo guarda en `facturacion.comprobantes`, donde `zurqen_app` solo inserta y lee. Emitida ya no se edita ni se elimina. Al PAC se le mandan
+  esos bytes, nunca un XML generado otra vez.
+- La fecha del CFDI sale de `IHoraDeExpedicion` (`Zurqen.Fiscal.Contratos`), con el huso de `c_CodigoPostal`; se guarda como
+  `timestamp without time zone`.
+- Los XSD y XSLT del SAT son copias exactas en `Zurqen.Facturacion/Infraestructura/Cfdi/Sat` (ver su `LEEME.md`): nada se lee del SAT al
+  facturar. Un complemento nuevo agrega ahí su plantilla.
+- Un texto que va en el CFDI se revisa con `ReglasDeTextoDelCfdi` (sin `|` ni caracteres de control).
 - Reglas que usan varios módulos van en `Zurqen.Compartido`: `CorreoElectronico`, `TextoDeBusqueda` (sin mayúsculas ni
   acentos), `ReglasDeCodigoPostal`, `ReglasDeRegimenFiscal` y
   `ReglasDeUsoDeCfdi` (el uso debe admitirse con el régimen, RF-FIS-04).

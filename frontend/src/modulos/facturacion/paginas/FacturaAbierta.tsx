@@ -85,14 +85,20 @@ function Abierta({ id, captura }: { id: string; captura: boolean }) {
     refetchOnMount: 'always',
   })
   const { data: opciones, error: sinOpciones } = useOpciones(captura)
-  const falla = error ?? sinOpciones
-  const lista = isFetchedAfterMount && data && (!captura || opciones)
+  // Una factura emitida ya no se edita (RF-FAC-02).
+  const editable = captura && !data?.emision
+  const falla = error ?? (editable ? sinOpciones : null)
+  const lista = isFetchedAfterMount && data && (!editable || opciones)
 
   return (
     <>
       <Volver />
-      <h1>{data ? `Factura de ${data.cliente.nombre}` : 'Factura'}</h1>
-      <p className="subtitle">Borrador: sin folio ni validez fiscal.</p>
+      <h1>{['Factura', data?.emision?.folio, data && `de ${data.cliente.nombre}`].filter(Boolean).join(' ')}</h1>
+      <p className="subtitle">
+        {data?.emision
+          ? 'Por timbrar: ya tiene folio y sello, así que no se edita ni se elimina. Todavía no tiene validez fiscal.'
+          : 'Borrador: sin folio ni validez fiscal.'}
+      </p>
       {aviso && (
         <p className="aviso" role="status">
           {aviso}
@@ -102,7 +108,7 @@ function Abierta({ id, captura }: { id: string; captura: boolean }) {
       {lista && !falla ? (
         <>
           <Avisos factura={data} />
-          {opciones ? (
+          {editable && opciones ? (
             <FormularioDeFactura
               factura={data}
               opciones={opciones}
@@ -123,7 +129,7 @@ function Abierta({ id, captura }: { id: string; captura: boolean }) {
   )
 }
 
-/** Una factura guardada: quien la captura la edita; quien solo ve facturas la consulta. */
+/** Una factura guardada: quien captura edita el borrador; lo demás solo se consulta. */
 export default function FacturaAbierta({ captura }: { captura: boolean }) {
   const { id = '' } = useParams()
   return <Abierta key={id} id={id} captura={captura} />

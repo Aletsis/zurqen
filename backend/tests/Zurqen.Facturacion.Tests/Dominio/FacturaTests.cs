@@ -34,6 +34,22 @@ public sealed class FacturaTests
     }
 
     [Fact]
+    public void RF_FAC_02_al_emitirse_toma_su_folio_y_ya_no_se_cambia()
+    {
+        var factura = Crear.Factura();
+        Assert.Null(factura.Emision);
+
+        factura.Emitir(Crear.Emision());
+
+        Assert.Equal((EstadoDeFactura.PorTimbrar, Crear.Emision()), (factura.Estado, factura.Emision));
+        Assert.Equal("F12", factura.Emision!.FolioCompleto);
+        Assert.Equal("aceros aceros del norte xyz010101ab1 f12", factura.Busqueda);
+        Assert.Throws<InvalidOperationException>(() => factura.Emitir(Crear.Emision(13)));
+        Assert.Throws<InvalidOperationException>(() => factura.Editar(Crear.Datos()));
+        Assert.Equal(12, factura.Folio);
+    }
+
+    [Fact]
     public void Recuerda_el_documento_del_que_salio()
     {
         var origen = new OrigenDeFactura("comercial", Guid.CreateVersion7());

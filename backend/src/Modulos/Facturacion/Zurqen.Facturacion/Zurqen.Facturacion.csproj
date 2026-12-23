@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- S3, D12: los XSD y XSLT del SAT van en el programa. Ver Infraestructura/Cfdi/Sat/LEEME.md. -->
+    <EmbeddedResource Include="Infraestructura\Cfdi\Sat\*.xsd;Infraestructura\Cfdi\Sat\*.xslt" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Zurqen.Facturacion.Tests" />
   </ItemGroup>
 

@@ -39,6 +39,13 @@ internal sealed class CifradorFalso : ICifradorDeSecretos
     public SecretoCifrado Cifrar(ReadOnlySpan<byte> claro, string contexto) =>
         new(1, [.. Encoding.UTF8.GetBytes(contexto + "="), .. claro]);
 
-    public byte[] Descifrar(SecretoCifrado secreto, string contexto) =>
-        secreto.Sobre[(Encoding.UTF8.GetByteCount(contexto) + 1)..];
+    /// <summary>Los mismos arreglos que entregó, para ver si quien los pidió los borró.</summary>
+    public List<byte[]> Entregados { get; } = [];
+
+    public byte[] Descifrar(SecretoCifrado secreto, string contexto)
+    {
+        var claro = secreto.Sobre[(Encoding.UTF8.GetByteCount(contexto) + 1)..];
+        Entregados.Add(claro);
+        return claro;
+    }
 }

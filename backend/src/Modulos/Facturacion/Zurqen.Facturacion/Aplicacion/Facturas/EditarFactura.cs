@@ -26,6 +26,11 @@ public sealed class EditarFacturaManejador(
             return ErroresDeFacturas.NoExiste();
         }
 
+        if (factura.Emision is { } emision)
+        {
+            return ErroresDeFacturas.YaSeEmitio(emision);
+        }
+
         var datos = await preparacion.PrepararAsync(comando.Datos, factura, ct);
         if (datos.Error is { } invalidos)
         {

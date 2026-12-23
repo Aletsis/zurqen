@@ -8,4 +8,5 @@ public static class AccionesDeFacturacion
     public const string FacturaCreada = "factura.creada";
     public const string FacturaEditada = "factura.editada";
     public const string FacturaEliminada = "factura.eliminada";
+    public const string FacturaEmitida = "factura.emitida";
 }

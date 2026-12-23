@@ -23,6 +23,50 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Zurqen.Facturacion.Dominio.Cfdi.Comprobante", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<Guid>("FacturaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("factura_id");
+
+                    b.Property<string>("NumeroDeCertificado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character(20)")
+                        .HasColumnName("numero_de_certificado")
+                        .IsFixedLength();
+
+                    b.Property<byte[]>("Xml")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("xml");
+
+                    b.HasKey("Id")
+                        .HasName("pk_comprobantes");
+
+                    b.HasIndex("FacturaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_comprobantes_factura_id");
+
+                    b.HasIndex("EmpresaId", "FacturaId")
+                        .HasDatabaseName("ix_comprobantes_empresa_id_factura_id");
+
+                    b.ToTable("comprobantes", "facturacion");
+                });
+
             modelBuilder.Entity("Zurqen.Facturacion.Dominio.Facturas.Factura", b =>
                 {
                     b.Property<Guid>("Id")
@@ -34,6 +78,11 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("busqueda");
+
+                    b.Property<string>("ClaveDeEmision")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("clave_de_emision");
 
                     b.Property<Guid>("ClienteId")
                         .HasColumnType("uuid")
@@ -59,11 +108,25 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasColumnType("character varying(20)")
                         .HasColumnName("estado");
 
+                    b.Property<DateTime?>("FechaDeExpedicion")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("fecha_de_expedicion");
+
+                    b.Property<long?>("Folio")
+                        .HasColumnType("bigint")
+                        .HasColumnName("folio");
+
                     b.Property<string>("FormaPago")
                         .IsRequired()
                         .HasMaxLength(2)
                         .HasColumnType("character(2)")
                         .HasColumnName("forma_pago")
+                        .IsFixedLength();
+
+                    b.Property<string>("LugarDeExpedicion")
+                        .HasMaxLength(5)
+                        .HasColumnType("character(5)")
+                        .HasColumnName("lugar_de_expedicion")
                         .IsFixedLength();
 
                     b.Property<string>("MetodoPago")
@@ -97,6 +160,11 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("origen_modulo");
+
+                    b.Property<string>("PrefijoDeSerie")
+                        .HasMaxLength(25)
+                        .HasColumnType("character varying(25)")
+                        .HasColumnName("prefijo_de_serie");
 
                     b.Property<string>("RegimenFiscal")
                         .HasMaxLength(3)
@@ -149,8 +217,14 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                     b.HasIndex("EmpresaId", "Id")
                         .HasDatabaseName("ix_facturas_empresa_id_id");
 
+                    b.HasIndex("EmpresaId", "SerieId", "Folio")
+                        .IsUnique()
+                        .HasDatabaseName("ix_facturas_empresa_id_serie_id_folio");
+
                     b.ToTable("facturas", "facturacion", t =>
                         {
+                            t.HasCheckConstraint("ck_facturas_emision_completa", "num_nulls(prefijo_de_serie, folio, fecha_de_expedicion, lugar_de_expedicion, clave_de_emision) = CASE WHEN estado = 'Borrador' THEN 5 ELSE 0 END");
+
                             t.HasCheckConstraint("ck_facturas_origen_completo", "num_nulls(origen_modulo, origen_documento_id) IN (0, 2)");
 
                             t.HasCheckConstraint("ck_facturas_receptor_completo", "num_nulls(rfc, nombre_fiscal, regimen_fiscal, codigo_postal) IN (0, 4)");
@@ -315,6 +389,16 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         {
                             t.HasCheckConstraint("ck_partidas_de_factura_positivas", "cantidad > 0 AND valor_unitario > 0 AND importe > 0");
                         });
+                });
+
+            modelBuilder.Entity("Zurqen.Facturacion.Dominio.Cfdi.Comprobante", b =>
+                {
+                    b.HasOne("Zurqen.Facturacion.Dominio.Facturas.Factura", null)
+                        .WithOne()
+                        .HasForeignKey("Zurqen.Facturacion.Dominio.Cfdi.Comprobante", "FacturaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_comprobantes_facturas_factura_id");
                 });
 
             modelBuilder.Entity("Zurqen.Facturacion.Dominio.Facturas.ImpuestoDePartida", b =>

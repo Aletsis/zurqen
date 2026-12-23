@@ -5,9 +5,11 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Facturacion.Aplicacion.Cfdi;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Dominio.Permisos;
 using Zurqen.Facturacion.Endpoints;
+using Zurqen.Facturacion.Infraestructura.Cfdi;
 using Zurqen.Facturacion.Infraestructura.Datos;
 using Zurqen.Facturacion.Infraestructura.Facturas;
 
@@ -42,6 +44,10 @@ public sealed class ModuloFacturacion : IModulo
         servicios.AddScoped<IManejador<CrearFactura, FacturaDto>, CrearFacturaManejador>();
         servicios.AddScoped<IManejador<EditarFactura, FacturaDto>, EditarFacturaManejador>();
         servicios.AddScoped<IManejador<EliminarFactura, SinContenido>, EliminarFacturaManejador>();
+
+        // RF-FAC-02: los archivos del SAT se leen una sola vez.
+        servicios.AddSingleton<IReglasDelXml, ReglasDelXmlDelSat>();
+        servicios.AddScoped<IManejador<EmitirFactura, FacturaDto>, EmitirFacturaManejador>();
     }
 
     public void MapearEndpoints(IEndpointRouteBuilder rutas) => rutas.MapearFacturas();

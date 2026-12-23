@@ -21,6 +21,11 @@ public sealed class EliminarFacturaManejador(
             return ErroresDeFacturas.NoExiste();
         }
 
+        if (factura.Emision is { } emision)
+        {
+            return ErroresDeFacturas.YaSeEmitio(emision);
+        }
+
         facturas.Eliminar(factura);
         bitacora.Registrar(
             AccionesDeFacturacion.FacturaEliminada,

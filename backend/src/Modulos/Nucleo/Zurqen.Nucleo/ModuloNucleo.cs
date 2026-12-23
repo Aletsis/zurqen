@@ -108,7 +108,9 @@ public sealed class ModuloNucleo : IModulo
 
         // RF-NUC-07 y RF-NUC-08: CSD y e.firma. ICifradorDeSecretos lo registra el host, con la llave maestra (S2, D5).
         servicios.AddScoped<ICertificadosRepositorio, CertificadosRepositorioEf>();
+        servicios.AddScoped<CsdParaSellar>();
         servicios.AddScoped<IConsultaCertificados, ConsultaCertificados>();
+        servicios.AddScoped<ISelladorConCsd, SelladorConCsd>();
         servicios.AddScoped<IManejador<ObtenerCertificados, CertificadosDto>, ObtenerCertificadosManejador>();
         servicios.AddScoped<IManejador<SubirCertificado, CertificadoDto>, SubirCertificadoManejador>();
 
