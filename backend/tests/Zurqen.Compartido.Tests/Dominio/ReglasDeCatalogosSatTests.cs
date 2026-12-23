@@ -75,4 +75,38 @@ public sealed class ReglasDeCatalogosSatTests
             ["El código postal 99999 no está vigente en el catálogo del SAT."],
             ReglasDeCodigoPostal.RevisarVigencia("99999", null)!.Errores["codigoPostal"]);
     }
+
+    [Theory]
+    [InlineData("G03", null)]
+    [InlineData("CN01", "El uso CN01 es solo para recibos de nómina. Elige el que pide el cliente.")]
+    [InlineData("CP01", "El uso CP01 es solo para recibos de pago. Elige el que pide el cliente.")]
+    [InlineData("G0", "El uso de CFDI es la clave del catálogo del SAT, por ejemplo G03.")]
+    [InlineData("G0301", "El uso de CFDI es la clave del catálogo del SAT, por ejemplo G03.")]
+    [InlineData("G-3", "El uso de CFDI es la clave del catálogo del SAT, por ejemplo G03.")]
+    public void El_uso_es_una_clave_de_factura(string uso, string? mensaje) =>
+        Assert.Equal(mensaje, ReglasDeUsoDeCfdi.RevisarForma(uso)?.Errores["usoCfdi"].Single());
+
+    [Fact]
+    public void RF_FIS_04_el_uso_aplica_a_la_persona_y_a_su_regimen()
+    {
+        var uso = Clave("D01", "Honorarios médicos", ("fisica", "true"), ("moral", "false"), ("regimenesReceptor", "605,612"));
+        string? Revisar(Rfc rfc, string? regimen, ClaveSat? enCatalogo) =>
+            ReglasDeUsoDeCfdi
+                .RevisarEnCatalogo("D01", rfc, regimen is null ? null : Clave(regimen, "Régimen"), enCatalogo)?.Errores["usoCfdi"].Single();
+
+        Assert.Null(Revisar(Fisica, "605", uso));
+        Assert.Null(Revisar(Fisica, "612", uso));
+        Assert.Null(Revisar(Fisica, null, uso));
+        Assert.Equal("El uso de CFDI D01 no está vigente en el catálogo del SAT.", Revisar(Fisica, "612", null));
+        Assert.Equal(
+            "El uso D01 (Honorarios médicos) no aplica a una persona moral, que es lo que indica el RFC.",
+            Revisar(Moral, "612", uso));
+        Assert.Equal(
+            "El uso D01 (Honorarios médicos) no aplica a una persona física, que es lo que indica el RFC.",
+            Revisar(Fisica, "612", Clave("D01", "Honorarios médicos", ("moral", "true"))));
+        Assert.Equal(
+            "El uso D01 (Honorarios médicos) no se admite con el régimen fiscal 626. Elige otro uso.",
+            Revisar(Fisica, "626", uso));
+        Assert.NotNull(Revisar(Fisica, "612", Clave("D01", "Sin regímenes", ("fisica", "true"))));
+    }
 }

@@ -18,11 +18,11 @@ internal static class Claves
 
     public static ClaveSat Regimen616 => Clave("616", "Sin obligaciones fiscales", fisica: true, moral: false);
 
-    public static ClaveSat UsoG03 => Clave("G03", "Gastos en general", fisica: true, moral: true);
+    public static ClaveSat UsoG03 => Uso("G03", "Gastos en general", moral: true, "601,612");
 
-    public static ClaveSat UsoD01 => Clave("D01", "Honorarios médicos", fisica: true, moral: false);
+    public static ClaveSat UsoD01 => Uso("D01", "Honorarios médicos", moral: false, "612");
 
-    public static ClaveSat UsoS01 => Clave("S01", "Sin efectos fiscales", fisica: true, moral: true);
+    public static ClaveSat UsoS01 => Uso("S01", "Sin efectos fiscales", moral: true, "601,612,616");
 
     public static ClaveSat CodigoPostal(string clave) =>
         new(clave, clave.StartsWith('0') ? "Ciudad de México" : "Nuevo León", new DateOnly(2022, 1, 1), null,
@@ -39,6 +39,12 @@ internal static class Claves
             ["impuesto"] = impuesto,
             ["traslado"] = traslado ? "true" : "false",
         });
+
+    private static ClaveSat Uso(string clave, string descripcion, bool moral, string regimenes)
+    {
+        var uso = Clave(clave, descripcion, fisica: true, moral);
+        return uso with { Atributos = new Dictionary<string, string>(uso.Atributos) { ["regimenesReceptor"] = regimenes } };
+    }
 
     private static ClaveSat Clave(string clave, string descripcion, bool fisica, bool moral) =>
         new(clave, descripcion, new DateOnly(2022, 1, 1), null, new Dictionary<string, string>

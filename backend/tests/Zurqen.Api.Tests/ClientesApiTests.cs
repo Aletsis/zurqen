@@ -41,6 +41,7 @@ public sealed class FabricaDeClientes : ZurqenApiFactory
                 {
                     ["moral"] = "true",
                     ["fisica"] = clave is "601" ? "false" : "true",
+                    ["regimenesReceptor"] = clave is "S01" ? "601,616" : "601",
                 })
                 : null);
 

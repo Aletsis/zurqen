@@ -176,6 +176,14 @@ public sealed class ClienteTests
     }
 
     [Fact]
+    public void RF_FIS_04_el_uso_se_admite_con_el_regimen_del_cliente() =>
+        Assert.Equal(
+            "El uso G03 (Gastos en general) no se admite con el régimen fiscal 616. Elige otro uso.",
+            ErrorUnico(
+                Fiscales("ABCD010101AB1", regimen: "616").Valor.RevisarEnCatalogos(Claves.Regimen616, Claves.UsoG03),
+                "usoCfdi"));
+
+    [Fact]
     public void Las_claves_que_no_estan_vigentes_salen_juntas()
     {
         var error = Fiscales().Valor.RevisarEnCatalogos(null, null)!;

@@ -311,7 +311,7 @@ nuevos, en el orden que pida el mercado. El detalle por sprint está en [Arquite
   adicionales con costo por módulo.
 - [ ] Paquetes del SaaS: qué módulos incluye cada uno, si también limitan usuarios o timbres, y si cubren a una empresa
   o a todas las empresas del mismo cliente.
-- [ ] PAC: elegir proveedor según precio por timbre, API y soporte, y contratar sandbox antes del 25 de enero (el S3 se adelantó una semana).
+- [ ] PAC: elegir proveedor según precio por timbre, API y soporte, y contratar sandbox antes del 4 de enero (el S3 empezó el 22 de diciembre).
 - [ ] Retenciones al facturar a personas morales: confirmar con el despacho antes del S3.
 - [ ] Responsable y equipo del servidor propio y sus respaldos: antes del S6.
 - [ ] Papel del despacho externo en ZURQEN: antes del S7.

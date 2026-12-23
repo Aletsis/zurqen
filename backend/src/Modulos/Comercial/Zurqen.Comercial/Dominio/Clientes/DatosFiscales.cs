@@ -6,7 +6,7 @@ namespace Zurqen.Comercial.Dominio.Clientes;
 /// <summary>
 /// Lo que hace falta para facturarle a un cliente (RF-COM-01), como en su constancia de situación fiscal. Van todos o
 /// ninguno. <see cref="Crear"/> revisa la forma y el domicilio fiscal, y <see cref="RevisarEnCatalogos"/>, que el régimen
-/// y el uso existan y apliquen al tipo de persona del RFC.
+/// y el uso existan, apliquen al tipo de persona del RFC y se admitan juntos (RF-FIS-04).
 /// </summary>
 public sealed record DatosFiscales
 {
@@ -20,12 +20,6 @@ public sealed record DatosFiscales
 
     /// <inheritdoc cref="RegimenDelPublicoEnGeneral"/>
     public const string UsoDelPublicoEnGeneral = "S01";
-
-    /// <summary>Solo para CFDI de nómina: nunca es el uso de una factura a un cliente.</summary>
-    public const string UsoDeNomina = "CN01";
-
-    /// <summary>Solo para recibos de pago: lo pone ZURQEN al emitirlos, no el cliente.</summary>
-    public const string UsoDePagos = "CP01";
 
     private DatosFiscales(
         Rfc rfc, string nombreFiscal, string regimenFiscal, string codigoPostal, string usoCfdi, Direccion? domicilio)
@@ -95,7 +89,7 @@ public sealed record DatosFiscales
             errorDelRfc,
             errorDelNombre,
             ReglasDeRegimenFiscal.RevisarForma(regimen),
-            RevisarFormaDelUso(uso),
+            ReglasDeUsoDeCfdi.RevisarForma(uso),
             errorDelDomicilio?.Dentro(CampoDelDomicilio)) is { } error
             ? error
             : new DatosFiscales(rfcValido.Valor, nombre, regimen, cp, uso, direccion?.Valor);
@@ -107,9 +101,9 @@ public sealed record DatosFiscales
         new(rfc, nombreFiscal, regimenFiscal, codigoPostal, usoCfdi, domicilio);
 
     /// <summary>
-    /// null si el régimen y el uso están vigentes en los catálogos del SAT y aplican al tipo de persona del RFC. Recibe lo
-    /// que encontró en cada catálogo (null: no existe o no está vigente). El código postal ya lo revisó <see cref="Crear"/>.
-    /// Que el uso admita el régimen del cliente es RF-FIS-04, de Fiscal.
+    /// null si el régimen y el uso están vigentes en los catálogos del SAT, aplican al tipo de persona del RFC y se
+    /// admiten juntos (RF-FIS-04). Recibe lo que encontró en cada catálogo (null: no existe o no está vigente). El código
+    /// postal ya lo revisó <see cref="Crear"/>.
     /// </summary>
     public ErrorDeValidacion? RevisarEnCatalogos(ClaveSat? regimen, ClaveSat? uso) =>
         Rfc.Valor == Rfc.PublicoEnGeneral
@@ -122,29 +116,7 @@ public sealed record DatosFiscales
                     ? null
                     : ErrorDeValidacion.EnCampo(
                         "usoCfdi", $"El público en general lleva el uso de CFDI {UsoDelPublicoEnGeneral}."))
-            : ErrorDeValidacion.Unir(ReglasDeRegimenFiscal.RevisarEnCatalogo(RegimenFiscal, Rfc, regimen), RevisarUso(uso));
-
-    private static ErrorDeValidacion? RevisarFormaDelUso(string uso) =>
-        uso switch
-        {
-            UsoDeNomina => ErrorDeValidacion.EnCampo(
-                "usoCfdi", $"El uso {UsoDeNomina} es solo para recibos de nómina. Elige el que pide el cliente."),
-            UsoDePagos => ErrorDeValidacion.EnCampo(
-                "usoCfdi", $"El uso {UsoDePagos} es solo para recibos de pago. Elige el que pide el cliente."),
-            _ when uso.Length is < 3 or > 4 || !uso.All(char.IsAsciiLetterOrDigit) => ErrorDeValidacion.EnCampo(
-                "usoCfdi", "El uso de CFDI es la clave del catálogo del SAT, por ejemplo G03."),
-            _ => null,
-        };
-
-    private ErrorDeValidacion? RevisarUso(ClaveSat? uso) =>
-        uso switch
-        {
-            null => ErrorDeValidacion.EnCampo(
-                "usoCfdi", $"El uso de CFDI {UsoCfdi} no está vigente en el catálogo del SAT."),
-            _ when !uso.AplicaA(Rfc) => ErrorDeValidacion.EnCampo(
-                "usoCfdi",
-                $"El uso {uso.Clave} ({uso.Descripcion}) no aplica a una persona "
-                + $"{(Rfc.EsPersonaMoral ? "moral" : "física")}, que es lo que indica el RFC."),
-            _ => null,
-        };
+            : ErrorDeValidacion.Unir(
+                ReglasDeRegimenFiscal.RevisarEnCatalogo(RegimenFiscal, Rfc, regimen),
+                ReglasDeUsoDeCfdi.RevisarEnCatalogo(UsoCfdi, Rfc, regimen, uso));
 }
