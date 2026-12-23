@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # En orden de dependencia: el Núcleo crea app_empresa_actual(), que usan las políticas RLS de los demás.
-MODULOS=(Nucleo Fiscal Comercial)
+MODULOS=(Nucleo Fiscal Comercial Facturacion)
 
 # Un módulo nuevo que no esté en la lista se quedaría sin migrar en CI: mejor fallar aquí.
 for carpeta in src/Modulos/*/; do

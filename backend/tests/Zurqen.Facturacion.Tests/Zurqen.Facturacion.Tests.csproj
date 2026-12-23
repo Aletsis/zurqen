@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Modulos\Facturacion\Zurqen.Facturacion\Zurqen.Facturacion.csproj" />
+    <!-- Solo por CalculadoraDeImpuestos: es pura, y con ella los importes de las pruebas son los de verdad. -->
+    <ProjectReference Include="..\..\src\Modulos\Fiscal\Zurqen.Fiscal\Zurqen.Fiscal.csproj" />
   </ItemGroup>
 
 </Project>

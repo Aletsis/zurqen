@@ -1,0 +1,28 @@
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Facturacion.Dominio.Facturas;
+
+namespace Zurqen.Facturacion.Aplicacion.Facturas;
+
+/// <summary>Facturas de la empresa activa. El filtro por empresa lo aplica RLS, no el repositorio.</summary>
+public interface IFacturasRepositorio
+{
+    /// <summary>Con sus partidas e impuestos. Solo para leer: sus cambios no se guardan.</summary>
+    Task<Factura?> ObtenerAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// Con sus partidas e impuestos, en seguimiento y bloqueada hasta guardar: dos ediciones a la vez no deben mezclar sus
+    /// partidas.
+    /// </summary>
+    Task<Factura?> ObtenerParaCambiarAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// Lee hasta <see cref="SolicitudDePagina.CantidadALeer"/> facturas, sin sus partidas, cuyo cliente contiene cada una de
+    /// las <paramref name="palabras"/> en sus nombres o su RFC, de la más reciente a la más antigua.
+    /// </summary>
+    Task<IReadOnlyList<Factura>> ListarAsync(IReadOnlyList<string> palabras, SolicitudDePagina pagina, CancellationToken ct);
+
+    void Agregar(Factura factura);
+
+    /// <summary>Con sus partidas. Solo un borrador: lo ya timbrado nunca se borra.</summary>
+    void Eliminar(Factura factura);
+}

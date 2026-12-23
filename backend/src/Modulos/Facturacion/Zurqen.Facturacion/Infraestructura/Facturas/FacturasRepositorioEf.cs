@@ -1,0 +1,31 @@
+using Microsoft.EntityFrameworkCore;
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Infraestructura;
+using Zurqen.Facturacion.Aplicacion.Facturas;
+using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Facturacion.Infraestructura.Datos;
+
+namespace Zurqen.Facturacion.Infraestructura.Facturas;
+
+public sealed class FacturasRepositorioEf(FacturacionDbContext db) : IFacturasRepositorio
+{
+    private IQueryable<Factura> Completas => db.Facturas.Include(f => f.Partidas).ThenInclude(p => p.Impuestos);
+
+    public Task<Factura?> ObtenerAsync(Guid id, CancellationToken ct) =>
+        Completas.AsNoTracking().SingleOrDefaultAsync(f => f.Id == id, ct);
+
+    public async Task<Factura?> ObtenerParaCambiarAsync(Guid id, CancellationToken ct)
+    {
+        await db.Transaccion.IniciarAsync(ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM facturacion.facturas WHERE id = {id} FOR UPDATE", ct);
+        return await Completas.SingleOrDefaultAsync(f => f.Id == id, ct);
+    }
+
+    public async Task<IReadOnlyList<Factura>> ListarAsync(
+        IReadOnlyList<string> palabras, SolicitudDePagina pagina, CancellationToken ct) =>
+        await db.Facturas.AsNoTracking().ConPalabras(palabras).PaginarDesdeLaMasReciente(pagina).ToListAsync(ct);
+
+    public void Agregar(Factura factura) => db.Facturas.Add(factura);
+
+    public void Eliminar(Factura factura) => db.Facturas.Remove(factura);
+}
