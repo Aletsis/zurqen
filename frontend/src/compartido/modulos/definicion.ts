@@ -24,4 +24,6 @@ export interface DefinicionDeModulo {
   permisos?: readonly Permiso[]
   /** Página principal; mientras no exista se muestra el aviso de módulo pendiente. */
   pagina?: ComponentType
+  /** Cuánto espera a que alguien lo atienda: va junto a su nombre en el menú. No muestra nada si no hay pendientes. */
+  contador?: ComponentType
 }

@@ -15,10 +15,11 @@ export default function Navegacion({ modulos, pie }: Props) {
       <NavLink to="/" end className="nav-link">
         Inicio
       </NavLink>
-      {modulos.map((m) => (
-        <NavLink key={m.ruta} to={m.ruta} className="nav-link">
-          {m.nombre}
-          {m.version === 'V2' && <span className="etiqueta">V2</span>}
+      {modulos.map(({ ruta, nombre, version, contador: Contador }) => (
+        <NavLink key={ruta} to={ruta} className="nav-link">
+          {nombre}
+          {version === 'V2' && <span className="etiqueta">V2</span>}
+          {Contador && <Contador />}
         </NavLink>
       ))}
       {pie}

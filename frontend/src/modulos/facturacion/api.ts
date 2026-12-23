@@ -11,15 +11,34 @@ export type DatosDeFactura = components['schemas']['FacturaCapturada']
 export type PartidaCapturada = components['schemas']['PartidaCapturada']
 export type FacturaCalculada = components['schemas']['FacturaCalculadaDto']
 export type Totales = components['schemas']['TotalesDto']
+/** Lo que alguien debe atender para que se siga timbrando (RF-FAC-11). */
+export type AvisosDeTimbrado = components['schemas']['AvisosDeTimbradoDto']
+/** Los PAC que se pueden elegir y la cuenta de la empresa, sin su contraseña (RF-FAC-10). */
+export type Pac = components['schemas']['PacDto']
+export type CuentaDePac = components['schemas']['CuentaDePacDto']
+export type DatosDePac = components['schemas']['PacCapturado']
 /** Una sucursal activa con sus series de facturas. */
 export type SucursalParaFacturar = components['schemas']['SucursalParaFacturarDto']
 
 /**
  * Facturas de la empresa activa, de la más reciente a la más antigua, cuyo cliente tiene las palabras de `buscar` en sus
- * nombres o su RFC; exige VerFacturas o Timbrar.
+ * nombres o su RFC; exige VerFacturas o Timbrar. Con `porAtender`, solo las que cuentan los avisos.
  */
-export const listarFacturas = (buscar: string, cursor?: string, signal?: AbortSignal): Promise<PaginaDeFacturas> =>
-  exigir(api.GET('/api/v1/facturacion/facturas', { params: { query: { buscar: buscar || undefined, cursor } }, signal }))
+export const listarFacturas = (
+  buscar: string,
+  porAtender: boolean,
+  cursor?: string,
+  signal?: AbortSignal,
+): Promise<PaginaDeFacturas> =>
+  exigir(
+    api.GET('/api/v1/facturacion/facturas', {
+      params: { query: { buscar: buscar || undefined, porAtender: porAtender || undefined, cursor } },
+      signal,
+    }),
+  )
+
+export const obtenerAvisos = (signal?: AbortSignal): Promise<AvisosDeTimbrado> =>
+  exigir(api.GET('/api/v1/facturacion/facturas/avisos', { signal }))
 
 /** Con sus avisos: lo que hoy impediría timbrarla. */
 export const obtenerFactura = (id: string, signal?: AbortSignal): Promise<Factura> =>
@@ -46,3 +65,32 @@ export const editarFactura = (id: string, datos: DatosDeFactura): Promise<Factur
 /** Solo un borrador, que no tiene folio ni validez fiscal. */
 export const eliminarFactura = (id: string): Promise<void> =>
   cumplir(api.DELETE('/api/v1/facturacion/facturas/{id}', { params: { path: { id } } }))
+
+/**
+ * Le da folio, la sella y la deja por timbrar; el Worker la manda al PAC (RF-FAC-02).
+ * @param clave La misma en cada reintento de la misma petición: así nunca se emite dos veces.
+ */
+export const timbrarFactura = (id: string, clave: string): Promise<Factura> =>
+  exigir(
+    api.POST('/api/v1/facturacion/facturas/{id}/timbrar', {
+      params: { path: { id }, header: { 'Idempotency-Key': clave } },
+    }),
+  )
+
+/** Le pregunta otra vez al PAC, sin esperar al próximo intento (RF-FAC-04). */
+export const reintentarTimbrado = (id: string): Promise<Factura> =>
+  exigir(api.POST('/api/v1/facturacion/facturas/{id}/reintentar', { params: { path: { id } } }))
+
+/** Da por terminada una que no se timbró; conserva su folio (RF-FAC-11). */
+export const descartarFactura = (id: string, motivo: string): Promise<Factura> =>
+  exigir(api.POST('/api/v1/facturacion/facturas/{id}/descartar', { params: { path: { id } }, body: { motivo } }))
+
+/** Exige ConfigurarPac, como lo que sigue. */
+export const obtenerPac = (signal?: AbortSignal): Promise<Pac> => exigir(api.GET('/api/v1/facturacion/pac', { signal }))
+
+export const guardarPac = (datos: DatosDePac): Promise<CuentaDePac> =>
+  exigir(api.PUT('/api/v1/facturacion/pac', { body: datos }))
+
+/** Comprueba las credenciales sin guardarlas ni timbrar; regresa por qué no sirven, o null. */
+export const probarPac = async (datos: DatosDePac): Promise<string | null> =>
+  (await exigir(api.POST('/api/v1/facturacion/pac/probar', { body: datos }))).problema

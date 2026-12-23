@@ -43,14 +43,14 @@ function Principal() {
   const visibles = sesion ? modulosDelMenu(sesion, modulos) : []
 
   return (
-    <div className="app">
-      <Navegacion modulos={visibles} pie={<MenuDeUsuario />} />
-      <main className="content">
-        <ProveedorDeConsultas key={`${sesion?.usuario.id}/${sesion?.empresa.id}`}>
+    <ProveedorDeConsultas key={`${sesion?.usuario.id}/${sesion?.empresa.id}`}>
+      <div className="app">
+        <Navegacion modulos={visibles} pie={<MenuDeUsuario />} />
+        <main className="content">
           <Outlet />
-        </ProveedorDeConsultas>
-      </main>
-    </div>
+        </main>
+      </div>
+    </ProveedorDeConsultas>
   )
 }
 
