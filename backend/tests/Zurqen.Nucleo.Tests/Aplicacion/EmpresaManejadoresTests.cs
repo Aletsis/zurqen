@@ -1,6 +1,7 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Empresas;
+using Zurqen.Nucleo.Contratos.Empresas;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Tests.Soporte;
 
@@ -225,5 +226,17 @@ public sealed class EmpresaManejadoresTests
         Assert.Equal(
             new ErrorNoEncontrado("No se encontró la imagen del logotipo en el servidor; vuelve a subirla."),
             sinArchivo.Error);
+    }
+
+    [Fact]
+    public async Task Los_demas_modulos_leen_los_datos_del_emisor()
+    {
+        var empresa = Crear.Empresa();
+        var empresas = new EmpresasEnMemoria();
+        empresas.Agregar(empresa);
+
+        Assert.Equal(
+            new EmisorDeEmpresa(empresa.Rfc, "ABC SA DE CV", "601"),
+            await new ConsultaEmpresa(empresas, BaseDePruebas.Empresa(empresa.Id)).ObtenerEmisorAsync(default));
     }
 }

@@ -163,4 +163,23 @@ public sealed class SucursalesTests
             () => new SucursalesRepositorioEf(segundo).BloquearEstadosAsync(default));
         Assert.Equal(PostgresErrorCodes.LockNotAvailable, ex.SqlState);
     }
+
+    [Fact]
+    public async Task Lista_las_activas_de_su_empresa_en_orden_de_alta()
+    {
+        var a = await EmpresaConNorte();
+        await EmpresaConNorte();
+        await using (var cambio = BaseDePruebas.Contexto(a.EmpresaId))
+        {
+            var cerrada = Crear.Sucursal("SUR", "Sucursal Sur");
+            cerrada.Desactivar(hayOtraActiva: true);
+            cambio.Sucursales.Add(cerrada);
+            await cambio.SaveChangesAsync();
+        }
+
+        await using var db = BaseDePruebas.Contexto(a.EmpresaId);
+        var activas = await new SucursalesRepositorioEf(db).ListarActivasAsync(default);
+
+        Assert.Equal(["MATRIZ", "NORTE"], activas.Select(s => s.Clave));
+    }
 }

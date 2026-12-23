@@ -212,4 +212,15 @@ public sealed class AccesoActualTests
 
         Assert.True(contexto.HasFailed);
     }
+
+    [Fact]
+    public async Task Los_demas_modulos_preguntan_por_un_permiso_de_la_persona()
+    {
+        var (usuario, _) = Persona(Plantilla.Administracion);
+        var permisos = new PermisosDeLaSesion(Acceso(empresaId, usuario.Id));
+
+        Assert.True(await permisos.PuedeAsync(PermisosDelNucleo.Timbrar, default));
+        Assert.False(await permisos.PuedeAsync(PermisosDelNucleo.ConfigurarEmpresa, default));
+        Assert.False(await new PermisosDeLaSesion(Acceso(empresaId, null)).PuedeAsync(PermisosDelNucleo.Timbrar, default));
+    }
 }

@@ -18,6 +18,9 @@ public sealed class SucursalesRepositorioEf(NucleoDbContext db) : ISucursalesRep
     public async Task<IReadOnlyList<Sucursal>> ListarAsync(SolicitudDePagina pagina, CancellationToken ct) =>
         await db.Sucursales.AsNoTracking().Paginar(pagina).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Sucursal>> ListarActivasAsync(CancellationToken ct) =>
+        await db.Sucursales.AsNoTracking().Where(s => s.Activa).OrderBy(s => s.Id).ToListAsync(ct);
+
     public Task<bool> ExisteClaveAsync(string clave, Guid? exceptoId, CancellationToken ct) =>
         db.Sucursales.AnyAsync(s => s.Clave == clave && s.Id != exceptoId, ct);
 
