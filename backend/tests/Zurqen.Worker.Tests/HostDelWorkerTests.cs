@@ -13,6 +13,7 @@ using Zurqen.Fiscal;
 using Zurqen.Nucleo;
 using Zurqen.Nucleo.Infraestructura.Datos;
 using Zurqen.Nucleo.Infraestructura.Instalacion;
+using Zurqen.Nucleo.Infraestructura.Tareas;
 
 namespace Zurqen.Worker.Tests;
 
@@ -21,6 +22,19 @@ public sealed class HostDelWorkerTests
     private static readonly string Cadena =
         Environment.GetEnvironmentVariable("ZURQEN_TEST_CS")
         ?? "Host=localhost;Database=zurqen_test;Username=zurqen_app;Password=zurqen_app_dev";
+
+    /// <summary>zurqen_test es de todas las pruebas: un Worker de verdad movería las facturas de las demás.</summary>
+    private const string SinTareas = "--Zurqen:Tareas:Activas=false";
+
+    [Theory]
+    [InlineData(new string[0], true)]
+    [InlineData(new[] { SinTareas }, false)]
+    public void Ejecuta_las_tareas_de_los_modulos_salvo_que_se_apaguen(string[] args, bool activas)
+    {
+        using var host = HostDelWorker.Construir(["--environment", "Development", .. args]);
+
+        Assert.Equal(activas, host.Services.GetServices<IHostedService>().OfType<EjecutorDeTareas>().Any());
+    }
 
     private static NucleoDbContext Contexto()
     {
@@ -189,7 +203,7 @@ public sealed class HostDelWorkerTests
         await detener.CancelAsync();
 
         var codigo = await HostDelWorker.EjecutarAsync(
-            ["--environment", "Development", $"--ConnectionStrings:Zurqen={Cadena}"], TextWriter.Null, errores,
+            ["--environment", "Development", $"--ConnectionStrings:Zurqen={Cadena}", SinTareas], TextWriter.Null, errores,
             detener.Token);
 
         Assert.Equal(0, codigo);
@@ -206,7 +220,7 @@ public sealed class HostDelWorkerTests
         var reloj = System.Diagnostics.Stopwatch.StartNew();
 
         var codigo = await HostDelWorker.EjecutarAsync(
-            ["--environment", "Development", $"--ConnectionStrings:Zurqen={Cadena}"], TextWriter.Null, errores,
+            ["--environment", "Development", $"--ConnectionStrings:Zurqen={Cadena}", SinTareas], TextWriter.Null, errores,
             detener.Token);
 
         Assert.Equal(0, codigo);

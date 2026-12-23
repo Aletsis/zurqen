@@ -16,6 +16,7 @@ using Zurqen.Nucleo.Aplicacion.SegundoFactor;
 using Zurqen.Nucleo.Aplicacion.Series;
 using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Sucursales;
+using Zurqen.Nucleo.Aplicacion.Tareas;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Contratos.Bitacora;
 using Zurqen.Nucleo.Contratos.Certificados;
@@ -37,6 +38,7 @@ using Zurqen.Nucleo.Infraestructura.Modulos;
 using Zurqen.Nucleo.Infraestructura.Permisos;
 using Zurqen.Nucleo.Infraestructura.Series;
 using Zurqen.Nucleo.Infraestructura.Sucursales;
+using Zurqen.Nucleo.Infraestructura.Tareas;
 using Zurqen.Nucleo.Infraestructura.Usuarios;
 using Zurqen.Nucleo.Dominio.Modulos;
 using Zurqen.Nucleo.Dominio.Permisos;
@@ -129,6 +131,11 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IModulosActivos, ModulosActivos>();
         servicios.AddScoped<IManejador<ListarModulos, IReadOnlyList<ModuloDto>>, ListarModulosManejador>();
         servicios.AddScoped<IManejador<CambiarModulo, IReadOnlyList<ModuloDto>>, CambiarModuloManejador>();
+
+        // S3, D4: las tareas de los módulos, que ejecuta el Worker.
+        servicios.AddScoped<IEmpresasConModulo, EmpresasConModuloEf>();
+        servicios.AddScoped<TareaActual>();
+
         servicios.AddScoped<IAccesoActual, AccesoActual>();
         servicios.AddScoped<IPermisosDeLaSesion, PermisosDeLaSesion>();
         servicios.AddScoped<IManejador<ObtenerPermisos, MatrizDePermisosDto>, ObtenerPermisosManejador>();

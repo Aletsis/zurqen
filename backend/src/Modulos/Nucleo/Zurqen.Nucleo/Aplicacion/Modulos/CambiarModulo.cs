@@ -1,6 +1,7 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Contratos.Bitacora;
+using Zurqen.Nucleo.Contratos.Modulos;
 using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Dominio.Modulos;
 
@@ -17,12 +18,14 @@ public sealed record ModuloEnBitacora(string Clave, string Nombre, bool Activo);
 
 /// <summary>
 /// Pedir el estado que ya tiene no cambia nada ni va a la bitácora. Desactivar no borra datos: el módulo deja de
-/// verse y sus permisos dejan de conceder, y al reactivarlo todo sigue como estaba.
+/// verse y sus permisos dejan de conceder, y al reactivarlo todo sigue como estaba. Se niega si el módulo tiene trabajo a
+/// medias (<see cref="IRevisionAlDesactivar"/>).
 /// </summary>
 public sealed class CambiarModuloManejador(
     ReglasDeModulos reglas,
     IModulosDeEmpresaRepositorio modulos,
     IModulosContratados contratados,
+    IEnumerable<IRevisionAlDesactivar> revisiones,
     IUsuarioActual usuarioActual,
     IBitacora bitacora,
     IUnidadDeTrabajo unidadDeTrabajo,
@@ -58,6 +61,11 @@ public sealed class CambiarModuloManejador(
             return error;
         }
 
+        if (!activar && await TrabajoPendienteAsync(manifiesto.Clave, ct) is { } motivo)
+        {
+            return new ErrorDeRegla(motivo);
+        }
+
         var ahora = reloj.GetUtcNow();
         var por = usuarioActual.UsuarioId;
         var modulo = guardados.FirstOrDefault(m => m.Clave == manifiesto.Clave);
@@ -91,5 +99,18 @@ public sealed class CambiarModuloManejador(
             ErrorDeConflicto => new ErrorDeConflicto(MensajesDeModulos.CambioSimultaneo),
             var otro => otro,
         };
+    }
+
+    private async Task<string?> TrabajoPendienteAsync(string clave, CancellationToken ct)
+    {
+        foreach (var revision in revisiones.Where(r => r.Modulo == clave))
+        {
+            if (await revision.MotivoAsync(ct) is { } motivo)
+            {
+                return motivo;
+            }
+        }
+
+        return null;
     }
 }

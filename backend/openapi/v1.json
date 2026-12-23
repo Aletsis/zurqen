@@ -6706,7 +6706,8 @@
       "OrigenDeRegistro": {
         "enum": [
           "Web",
-          "Consola"
+          "Consola",
+          "Tarea"
         ]
       },
       "PaginaOfClaveSat": {

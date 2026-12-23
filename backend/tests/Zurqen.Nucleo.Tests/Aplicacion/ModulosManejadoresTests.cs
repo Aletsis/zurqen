@@ -2,6 +2,7 @@ using System.Text.Json;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Modulos;
+using Zurqen.Nucleo.Contratos.Modulos;
 using Zurqen.Nucleo.Dominio.Modulos;
 using Zurqen.Nucleo.Tests.Soporte;
 
@@ -26,10 +27,11 @@ public sealed class ModulosManejadoresTests
     private readonly ContratadosFalsos contratados = new();
     private readonly BitacoraEnMemoria bitacora = new();
     private readonly Guid usuarioId = Guid.CreateVersion7();
+    private readonly List<IRevisionAlDesactivar> revisiones = [];
     private UnidadDeTrabajoFalsa unidad = new();
 
     private CambiarModuloManejador Cambiar() => new(
-        reglas, modulos, contratados, new ContextoFijo(Guid.CreateVersion7(), usuarioId), bitacora, unidad,
+        reglas, modulos, contratados, revisiones, new ContextoFijo(Guid.CreateVersion7(), usuarioId), bitacora, unidad,
         new RelojFalso(Ahora));
 
     private Task<Resultado<IReadOnlyList<ModuloDto>>> CambiarAsync(string clave, bool? activo) =>
@@ -98,6 +100,37 @@ public sealed class ModulosManejadoresTests
         Assert.Equal("modulo.desactivado", registro.Accion);
         Assert.Equal(new ModuloEnBitacora("comercial", "Comercial", true), Leer(registro.Antes));
         Assert.Equal(new ModuloEnBitacora("comercial", "Comercial", false), Leer(registro.Despues));
+    }
+
+    private sealed class RevisionFija(string modulo, string? motivo) : IRevisionAlDesactivar
+    {
+        public string Modulo => modulo;
+
+        public Task<string?> MotivoAsync(CancellationToken ct) => Task.FromResult(motivo);
+    }
+
+    [Fact]
+    public async Task Con_trabajo_a_medias_no_se_desactiva_y_se_dice_por_que()
+    {
+        Guardado("comercial", true);
+        revisiones.AddRange([new RevisionFija("comercial", null), new RevisionFija("comercial", "Faltan 2 envíos.")]);
+
+        var error = (await CambiarAsync("comercial", false)).Error;
+
+        Assert.Equal(new ErrorDeRegla("Faltan 2 envíos."), error);
+        Assert.True(Assert.Single(modulos.Guardados).Activo);
+        Assert.Equal((0, 0), (unidad.Guardados, bitacora.Registros.Count));
+    }
+
+    [Fact]
+    public async Task El_trabajo_a_medias_de_otro_modulo_o_al_activar_no_importa()
+    {
+        Guardado("comercial", true);
+        revisiones.AddRange([new RevisionFija("facturacion", "Hay facturas."), new RevisionFija("comercial", null)]);
+
+        Assert.True((await CambiarAsync("facturacion", true)).EsExito);
+        modulos.Guardados.RemoveAll(m => m.Clave == "facturacion");
+        Assert.True((await CambiarAsync("comercial", false)).EsExito);
     }
 
     [Fact]

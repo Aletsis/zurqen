@@ -1435,7 +1435,7 @@ export interface components {
             nombre: null | string;
         };
         /** @enum {unknown} */
-        OrigenDeRegistro: "Web" | "Consola";
+        OrigenDeRegistro: "Web" | "Consola" | "Tarea";
         PaginaOfClaveSat: {
             elementos: components["schemas"]["ClaveSat"][];
             siguienteCursor: null | string;
