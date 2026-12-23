@@ -25,31 +25,38 @@ describe('Comercial', () => {
     vi.mocked(listarProductos).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
   })
 
-  it.each(['VerClientes', 'AdministrarClientes'] as const)('con %s lleva a Clientes', async (permiso) => {
-    renderEn('/comercial', conSesion({ permisos: [permiso] }))
-    expect(screen.getByRole('heading', { name: 'Comercial' })).toBeInTheDocument()
-    expect(screen.getByText(/constancia de situación fiscal\.$/)).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('link', { name: 'Clientes' }))
-
+  it('con los dos permisos muestra Clientes y Productos en el submenú', async () => {
+    renderEn('/comercial', conSesion({ permisos: ['VerClientes', 'VerProductos'] }))
     expect(await screen.findByRole('heading', { name: 'Clientes' })).toBeInTheDocument()
-  })
-
-  it.each(['VerProductos', 'AdministrarProductos', 'CambiarPrecios'] as const)('con %s solo lleva a Productos', async (permiso) => {
-    renderEn('/comercial', conSesion({ permisos: [permiso] }))
-    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Productos y servicios'])
+    expect(screen.getByRole('region', { name: 'Catálogos' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+      ['Clientes', '/comercial/clientes'],
+      ['Productos y servicios', '/comercial/productos'],
+    ])
 
     fireEvent.click(screen.getByRole('link', { name: 'Productos y servicios' }))
+
+    expect(await screen.findByRole('heading', { name: 'Productos y servicios' })).toBeInTheDocument()
+  })
+
+  it.each(['VerClientes', 'AdministrarClientes'] as const)('con solo %s abre Clientes', async (permiso) => {
+    renderEn('/comercial', conSesion({ permisos: [permiso] }))
+
+    expect(await screen.findByRole('heading', { name: 'Clientes' })).toBeInTheDocument()
+    expect(listarProductos).not.toHaveBeenCalled()
+  })
+
+  it.each(['VerProductos', 'AdministrarProductos', 'CambiarPrecios'] as const)('con solo %s abre Productos', async (permiso) => {
+    renderEn('/comercial/clientes', conSesion({ permisos: [permiso] }))
 
     expect(await screen.findByRole('heading', { name: 'Productos y servicios' })).toBeInTheDocument()
     expect(listarClientes).not.toHaveBeenCalled()
   })
 
-  it('sin permisos de clientes regresa al inicio y no los lista', () => {
+  it('sin permisos de Comercial lo explica y no lista nada', () => {
     renderEn('/comercial/clientes', conSesion({ permisos: ['VerFacturas'] }))
 
     expect(screen.getByRole('heading', { name: 'Comercial' })).toBeInTheDocument()
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
     expect(listarClientes).not.toHaveBeenCalled()
   })
 })

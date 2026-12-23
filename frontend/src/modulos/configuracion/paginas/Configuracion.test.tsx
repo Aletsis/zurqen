@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../compartido/api/errores.ts'
@@ -72,176 +72,79 @@ describe('Configuracion', () => {
     vi.mocked(listarModulos).mockReset().mockResolvedValue(modulosDePrueba())
   })
 
-  it('a Dirección le muestra Empresa, Sucursales, Series de folios, CSD y e.firma, Usuarios, Funciones y permisos, Módulos y Bitácora', () => {
-    renderEn('/configuracion')
+  it('a Dirección le muestra todas las secciones, por grupo', async () => {
+    renderEn('/configuracion/bitacora')
 
-    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
-    expect(screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-      ['Empresa', '/configuracion/empresa'],
-      ['Sucursales', '/configuracion/sucursales'],
-      ['Series de folios', '/configuracion/series'],
-      ['CSD y e.firma', '/configuracion/certificados'],
-      ['Usuarios', '/configuracion/usuarios'],
-      ['Funciones y permisos', '/configuracion/permisos'],
-      ['Módulos', '/configuracion/modulos'],
-      ['Bitácora', '/configuracion/bitacora'],
+    const submenu = screen.getByRole('navigation', { name: 'Configuración' })
+    expect(
+      within(submenu)
+        .getAllByRole('region')
+        .map((g) => [
+          g.getAttribute('aria-label'),
+          ...within(g)
+            .getAllByRole('link')
+            .map((l) => `${l.textContent} ${l.getAttribute('href')}`),
+        ]),
+    ).toEqual([
+      ['Empresa', 'Datos fiscales y logotipo /configuracion/empresa', 'Sucursales /configuracion/sucursales'],
+      ['Facturación', 'CSD y e.firma /configuracion/certificados', 'Series de folios /configuracion/series'],
+      [
+        'Personas y accesos',
+        'Usuarios /configuracion/usuarios',
+        'Funciones y permisos /configuracion/permisos',
+        'Número de empleado obligatorio /configuracion/numero-de-empleado',
+      ],
+      ['Sistema', 'Módulos /configuracion/modulos', 'Bitácora /configuracion/bitacora'],
+    ])
+    expect(await screen.findByRole('heading', { name: 'Bitácora' })).toBeInTheDocument()
+  })
+
+  it('con ConfigurarEmpresa lleva a los datos de la empresa y muestra lo que puede cambiar (RF-NUC-06, RF-NUC-14)', async () => {
+    renderEn('/configuracion', conSesion({ permisos: ['ConfigurarEmpresa'] }))
+
+    expect(await screen.findByRole('heading', { name: 'Datos fiscales y logotipo' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual([
+      'Datos fiscales y logotipo',
+      'Sucursales',
+      'Número de empleado obligatorio',
     ])
   })
 
-  it('con solo AdministrarUsuarios muestra solo Usuarios', () => {
-    renderEn('/configuracion', conSesion({ permisos: ['AdministrarUsuarios'] }))
+  it.each([
+    ['ConfigurarEmpresa', 'sucursales', 'Sucursales'],
+    ['ConfigurarEmpresa', 'numero-de-empleado', 'Número de empleado obligatorio'],
+    ['ConfigurarCertificados', 'certificados', 'CSD y e.firma'],
+    ['AdministrarSeries', 'series', 'Series de folios'],
+    ['AdministrarUsuarios', 'usuarios', 'Usuarios'],
+    ['EditarDatosDePersonas', 'usuarios', 'Usuarios'],
+    ['ConfigurarPermisos', 'permisos', 'Funciones y permisos'],
+    ['AdministrarModulos', 'modulos', 'Módulos'],
+    ['VerBitacora', 'bitacora', 'Bitácora'],
+  ] as const)('con solo %s abre %s', async (permiso, ruta, titulo) => {
+    renderEn(`/configuracion/${ruta}`, conSesion({ permisos: [permiso] }))
 
-    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Usuarios'])
+    expect(await screen.findByRole('heading', { level: 1, name: titulo })).toBeInTheDocument()
   })
 
-  it('con AdministrarUsuarios abre Usuarios', async () => {
-    renderEn('/configuracion/usuarios', conSesion({ permisos: ['AdministrarUsuarios'] }))
-
-    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
-    expect(listarUsuarios).toHaveBeenCalled()
-  })
-
-  it('con solo EditarDatosDePersonas muestra y abre Usuarios (RF-NUC-11)', async () => {
-    renderEn('/configuracion', conSesion({ permisos: ['EditarDatosDePersonas'] }))
-    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Usuarios'])
-
-    fireEvent.click(screen.getByRole('link', { name: 'Usuarios' }))
-
-    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
-    expect(listarUsuarios).toHaveBeenCalled()
-  })
-
-  it('sin AdministrarUsuarios ni EditarDatosDePersonas, ir directo a Usuarios regresa a Configuración', () => {
-    renderEn('/configuracion/usuarios', conSesion({ permisos: ['ConfigurarPermisos'] }))
-
-    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
-    expect(listarUsuarios).not.toHaveBeenCalled()
-  })
-
-  it('sin ConfigurarPermisos no muestra la sección', () => {
-    renderEn('/configuracion', conSesion({ permisos: ['VerBitacora'] }))
-
-    expect(screen.queryByRole('link', { name: 'Funciones y permisos' })).not.toBeInTheDocument()
-  })
-
-  it('con ConfigurarPermisos abre Funciones y permisos', async () => {
-    renderEn('/configuracion/permisos')
-
-    expect(await screen.findByRole('combobox', { name: 'Función' })).toBeInTheDocument()
-  })
-
-  it('sin ConfigurarPermisos, ir directo a la matriz regresa a Configuración', () => {
-    renderEn('/configuracion/permisos', conSesion({ permisos: ['VerBitacora'] }))
-
-    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
-    expect(obtenerPermisos).not.toHaveBeenCalled()
-  })
-
-  it('sin sesión no muestra secciones', () => {
-    renderEn('/configuracion/permisos', { tipo: 'cargando' })
-
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
-    expect(obtenerPermisos).not.toHaveBeenCalled()
-  })
-
-  it('una subruta desconocida regresa a Configuración', () => {
-    renderEn('/configuracion/no-existe')
-
-    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
-  })
-
-  it('con solo VerBitacora muestra y abre la Bitácora (RF-NUC-05)', async () => {
-    renderEn('/configuracion', conSesion({ permisos: ['VerBitacora'] }))
-    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Bitácora'])
-    screen.getByRole('link', { name: 'Bitácora' }).click()
+  it.each([
+    ['empresa', obtenerEmpresa],
+    ['sucursales', listarSucursales],
+    ['certificados', obtenerCertificados],
+    ['series', listarSeries],
+    ['usuarios', listarUsuarios],
+    ['permisos', obtenerPermisos],
+    ['modulos', listarModulos],
+  ])('sin su permiso, ir directo a %s lleva a lo que sí puede ver', async (ruta, leer) => {
+    renderEn(`/configuracion/${ruta}`, conSesion({ permisos: ['VerBitacora'] }))
 
     expect(await screen.findByRole('heading', { name: 'Bitácora' })).toBeInTheDocument()
-    expect(listarBitacora).toHaveBeenCalled()
+    expect(leer).not.toHaveBeenCalled()
   })
 
-  it('sin VerBitacora, ir directo a la Bitácora regresa a Configuración', () => {
+  it('sin VerBitacora, ir directo a la Bitácora no la lee', async () => {
     renderEn('/configuracion/bitacora', conSesion({ permisos: ['AdministrarUsuarios'] }))
 
-    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument()
     expect(listarBitacora).not.toHaveBeenCalled()
-  })
-
-  it('con AdministrarModulos muestra y abre Módulos (RF-NUC-13)', async () => {
-    renderEn('/configuracion', conSesion({ permisos: ['AdministrarModulos'] }))
-    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Módulos'])
-    fireEvent.click(screen.getByRole('link', { name: 'Módulos' }))
-
-    expect(await screen.findByRole('listitem', { name: 'Comercial' })).toBeInTheDocument()
-    expect(listarModulos).toHaveBeenCalled()
-  })
-
-  it('sin AdministrarModulos, ir directo a Módulos regresa a Configuración', () => {
-    renderEn('/configuracion/modulos', conSesion({ permisos: ['VerBitacora'] }))
-
-    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
-    expect(listarModulos).not.toHaveBeenCalled()
-  })
-
-  it('con ConfigurarEmpresa muestra y abre Empresa (RF-NUC-06)', async () => {
-    renderEn('/configuracion', conSesion({ permisos: ['ConfigurarEmpresa'] }))
-    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Empresa', 'Sucursales'])
-    fireEvent.click(screen.getByRole('link', { name: 'Empresa' }))
-
-    expect(await screen.findByRole('heading', { name: 'Empresa' })).toBeInTheDocument()
-    expect(obtenerEmpresa).toHaveBeenCalled()
-  })
-
-  it('sin ConfigurarEmpresa, ir directo a Empresa regresa a Configuración', () => {
-    renderEn('/configuracion/empresa', conSesion({ permisos: ['AdministrarUsuarios'] }))
-
-    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
-    expect(obtenerEmpresa).not.toHaveBeenCalled()
-  })
-
-  it('con ConfigurarEmpresa abre Sucursales (RF-NUC-14)', async () => {
-    renderEn('/configuracion', conSesion({ permisos: ['ConfigurarEmpresa'] }))
-    fireEvent.click(screen.getByRole('link', { name: 'Sucursales' }))
-
-    expect(await screen.findByRole('heading', { name: 'Sucursales' })).toBeInTheDocument()
-    expect(listarSucursales).toHaveBeenCalled()
-  })
-
-  it('sin ConfigurarEmpresa, ir directo a Sucursales regresa a Configuración', () => {
-    renderEn('/configuracion/sucursales', conSesion({ permisos: ['AdministrarUsuarios'] }))
-
-    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
-    expect(listarSucursales).not.toHaveBeenCalled()
-  })
-
-  it('con AdministrarSeries muestra y abre Series de folios (RF-NUC-09)', async () => {
-    renderEn('/configuracion', conSesion({ permisos: ['AdministrarSeries'] }))
-    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Series de folios'])
-    fireEvent.click(screen.getByRole('link', { name: 'Series de folios' }))
-
-    expect(await screen.findByRole('heading', { name: 'Series de folios' })).toBeInTheDocument()
-    expect(listarSeries).toHaveBeenCalled()
-  })
-
-  it('sin AdministrarSeries, ir directo a Series regresa a Configuración', () => {
-    renderEn('/configuracion/series', conSesion({ permisos: ['ConfigurarEmpresa'] }))
-
-    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
-    expect(listarSeries).not.toHaveBeenCalled()
-  })
-
-  it('con ConfigurarCertificados muestra y abre CSD y e.firma (RF-NUC-07)', async () => {
-    renderEn('/configuracion', conSesion({ permisos: ['ConfigurarCertificados'] }))
-    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['CSD y e.firma'])
-    fireEvent.click(screen.getByRole('link', { name: 'CSD y e.firma' }))
-
-    expect(await screen.findByRole('heading', { name: 'CSD y e.firma' })).toBeInTheDocument()
-    expect(obtenerCertificados).toHaveBeenCalled()
-  })
-
-  it('sin ConfigurarCertificados, ir directo a CSD y e.firma regresa a Configuración', () => {
-    renderEn('/configuracion/certificados', conSesion({ permisos: ['ConfigurarEmpresa'] }))
-
-    expect(screen.getByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
-    expect(obtenerCertificados).not.toHaveBeenCalled()
   })
 })

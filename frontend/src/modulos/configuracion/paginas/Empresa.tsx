@@ -17,11 +17,10 @@ import {
   type Empresa as DatosDeEmpresa,
   cambiarDatosFiscales,
   cambiarLogotipo,
-  cambiarNumeroDeEmpleadoObligatorio,
   obtenerEmpresa,
   urlDelLogotipo,
 } from '../api.ts'
-import { problemaDelLogotipo } from '../empresa.ts'
+import { NO_ES_IMAGEN, problemaDelLogotipo } from '../empresa.ts'
 
 const CONSULTA = ['empresa']
 
@@ -176,7 +175,16 @@ function LogotipoDeLaEmpresa({ empresa }: { empresa: DatosDeEmpresa }) {
     <section className="card" aria-labelledby="titulo-logotipo">
       <h2 id="titulo-logotipo">Logotipo</h2>
       {elegido ? (
-        <img className="logotipo" src={elegido.url} alt="Vista previa del logotipo nuevo" />
+        <img
+          className="logotipo"
+          src={elegido.url}
+          alt="Vista previa del logotipo nuevo"
+          onError={() => {
+            // Se llama como imagen, pero su contenido no lo es; el servidor lo rechazaría igual.
+            setProblema(NO_ES_IMAGEN)
+            setElegido(null)
+          }}
+        />
       ) : empresa.logotipo ? (
         <img className="logotipo" src={urlDelLogotipo(empresa.logotipo.version)} alt="Logotipo de la empresa" />
       ) : (
@@ -233,43 +241,7 @@ function LogotipoDeLaEmpresa({ empresa }: { empresa: DatosDeEmpresa }) {
   )
 }
 
-/** RF-NUC-11: al cambiarlo se recarga la sesión, que es de donde las pantallas leen el ajuste. */
-function NumeroDeEmpleadoObligatorio() {
-  const { estado, recargar } = useSesion()
-  const obligatorio = estado.tipo === 'con-sesion' && estado.sesion.empresa.numeroDeEmpleadoObligatorio
-  const cambiar = useMutation({
-    mutationFn: async (valor: boolean) => {
-      await cambiarNumeroDeEmpleadoObligatorio(valor)
-      await recargar()
-    },
-  })
-
-  return (
-    <section className="card" aria-labelledby="titulo-ajuste-numero">
-      <h2 id="titulo-ajuste-numero">Número de empleado</h2>
-      <label className="permiso">
-        <input
-          type="checkbox"
-          checked={obligatorio}
-          disabled={cambiar.isPending}
-          aria-describedby="ayuda-ajuste-numero"
-          onChange={(e) => cambiar.mutate(e.target.checked)}
-        />
-        <span>El número de empleado es obligatorio</span>
-      </label>
-      <small id="ayuda-ajuste-numero" className="ayuda">
-        Se pide al dar de alta y al editar a una persona. Quien aún no lo tiene puede seguir entrando.
-      </small>
-      {cambiar.error && (
-        <p className="error" role="alert">
-          {mensajeDeError(cambiar.error)}
-        </p>
-      )}
-    </section>
-  )
-}
-
-/** Configuración › Empresa (S2, PR 3): datos fiscales, logotipo y ajustes de la empresa activa. */
+/** Configuración › Datos fiscales y logotipo de la empresa activa (S2, PR 3). */
 export default function Empresa() {
   const { data: empresa, error } = useQuery({
     queryKey: CONSULTA,
@@ -279,12 +251,11 @@ export default function Empresa() {
   if (empresa) {
     return (
       <>
-        <h1>Empresa</h1>
+        <h1>Datos fiscales y logotipo</h1>
         <p className="subtitle">Con estos datos se emiten las facturas. Cada cambio queda en la bitácora.</p>
         <div className="empresa">
           <DatosFiscalesDeLaEmpresa empresa={empresa} />
           <LogotipoDeLaEmpresa empresa={empresa} />
-          <NumeroDeEmpleadoObligatorio />
         </div>
       </>
     )
@@ -293,7 +264,7 @@ export default function Empresa() {
   if (error) {
     return (
       <>
-        <h1>Empresa</h1>
+        <h1>Datos fiscales y logotipo</h1>
         <p className="error" role="alert">
           {mensajeDeError(error)}
         </p>

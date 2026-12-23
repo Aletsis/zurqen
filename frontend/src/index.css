@@ -185,19 +185,20 @@ h1 {
 @media (max-width: 768px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
-    padding-bottom: 4rem;
+    grid-template-rows: 1fr auto;
   }
 
   .sidebar {
-    position: fixed;
+    /* Al final de la página y pegada abajo: ocupa su lugar, así que nunca tapa el contenido. */
+    order: 1;
     top: auto;
     height: auto;
     bottom: 0;
-    left: 0;
-    right: 0;
     flex-direction: row;
+    flex-wrap: wrap;
     justify-content: space-around;
     border-right: none;
+    align-self: end;
     border-top: 1px solid var(--border);
     padding: 0.25rem;
     padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
@@ -216,6 +217,60 @@ h1 {
 
   .content {
     padding: 1rem;
+  }
+}
+
+/* Submenú de un módulo con varias secciones: a un lado del contenido o, si no cabe, un selector arriba. */
+.con-submenu {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.submenu {
+  position: sticky;
+  top: 1.5rem;
+  align-self: start;
+  display: grid;
+  gap: 1rem;
+}
+
+.submenu h2 {
+  margin: 0 0 0.25rem;
+  padding: 0 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.submenu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.submenu .nav-link {
+  padding: 0.4rem 0.75rem;
+}
+
+/* Con .con-submenu delante para ganarle a .campo, que está más abajo. */
+.con-submenu .submenu-angosto {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .con-submenu {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .submenu {
+    display: none;
+  }
+
+  .con-submenu .submenu-angosto {
+    display: flex;
+    max-width: 24rem;
   }
 }
 
@@ -389,10 +444,17 @@ h1 {
     border-top: none;
     padding-top: 0;
     flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
   }
 
   .usuario-datos {
     display: none;
+  }
+
+  /* .boton-enlace hereda la letra de la página; en la barra inferior todos miden lo mismo. */
+  .usuario .nav-link {
+    font-size: 0.75rem;
   }
 }
 
@@ -639,7 +701,9 @@ h1 {
 
 /* El mensaje de una página, separado del botón que le sigue. */
 main > .aviso,
-main > .error {
+main > .error,
+.con-submenu > div > .aviso,
+.con-submenu > div > .error {
   margin-bottom: 0.75rem;
 }
 
@@ -828,13 +892,18 @@ main > .error {
   overflow-wrap: anywhere;
 }
 
-.tabla tbody th .ayuda {
+.tabla tbody .ayuda {
   display: block;
   font-weight: 400;
 }
 
 .tabla .acciones {
   flex-wrap: nowrap;
+}
+
+/* Más juntos que en un formulario, para que la fila quepa junto al submenú. */
+.tabla .acciones button {
+  padding: 0.4rem 0.6rem;
 }
 
 /* Una marca junto a un dato («Falta el domicilio fiscal») va debajo, para no ensanchar la columna. */
