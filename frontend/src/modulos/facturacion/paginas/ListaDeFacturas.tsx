@@ -8,7 +8,7 @@ import Campo from '../../../compartido/formularios/Campo.tsx'
 import { useRetrasado } from '../../../compartido/formularios/useRetrasado.ts'
 import { enPesos } from '../../../compartido/montos/monto.ts'
 import { type FacturaDeLista, eliminarFactura, listarFacturas } from '../api.ts'
-import { METODOS_DE_PAGO, RUTA_FACTURAS, enDia } from '../textos.ts'
+import { ESTADOS, METODOS_DE_PAGO, RUTA_FACTURAS, enDia } from '../textos.ts'
 
 const CONSULTA = 'facturas'
 
@@ -54,10 +54,11 @@ const COLUMNAS: readonly Columna<FacturaDeLista>[] = [
       </>
     ),
   },
+  { titulo: 'Folio', celda: (f) => f.folio ?? 'Sin folio' },
   { titulo: 'Total', celda: (f) => <span className="monto">{enPesos(f.total)}</span> },
   { titulo: 'Creada', celda: (f) => enDia(f.creadaEn) },
   { titulo: 'Pago', celda: (f) => METODOS_DE_PAGO[f.metodoPago] },
-  { titulo: 'Estado', celda: (f) => f.estado },
+  { titulo: 'Estado', celda: (f) => ESTADOS[f.estado] },
 ]
 
 export default function ListaDeFacturas({ captura }: { captura: boolean }) {
@@ -78,21 +79,22 @@ export default function ListaDeFacturas({ captura }: { captura: boolean }) {
   const acciones: Columna<FacturaDeLista> = {
     titulo: 'Acciones',
     tituloOculto: true,
-    celda: (factura) => (
-      <div className="acciones">
-        <button
-          type="button"
-          className="boton-secundario"
-          aria-label={`Eliminar el borrador de ${factura.cliente}`}
-          onClick={() => {
-            setAviso(null)
-            setPorEliminar(factura)
-          }}
-        >
-          Eliminar
-        </button>
-      </div>
-    ),
+    celda: (factura) =>
+      factura.estado === 'Borrador' && (
+        <div className="acciones">
+          <button
+            type="button"
+            className="boton-secundario"
+            aria-label={`Eliminar el borrador de ${factura.cliente}`}
+            onClick={() => {
+              setAviso(null)
+              setPorEliminar(factura)
+            }}
+          >
+            Eliminar
+          </button>
+        </div>
+      ),
   }
 
   return (
@@ -108,7 +110,7 @@ export default function ListaDeFacturas({ captura }: { captura: boolean }) {
         </p>
       )}
       <div className="barra-de-listado">
-        <Campo etiqueta="Buscar por cliente o RFC">
+        <Campo etiqueta="Buscar por folio, cliente o RFC">
           {(control) => (
             <input
               {...control}

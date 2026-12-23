@@ -64,6 +64,7 @@ const TOTALES: Factura['totales'] = {
 const FACTURA: Factura = {
   id: 'x1',
   estado: 'Borrador',
+  emision: null,
   creadaEn: '2026-12-22T18:00:00Z',
   sucursal: { id: 's1', nombre: 'Matriz' },
   serie: { id: 'f', nombre: 'F' },
@@ -89,6 +90,7 @@ const FACTURA: Factura = {
 const DE_LISTA: FacturaDeLista = {
   id: 'x1',
   estado: 'Borrador',
+  folio: null,
   creadaEn: '2026-12-22T18:00:00Z',
   cliente: 'Aceros',
   rfc: 'XYZ010101AB1',
@@ -199,7 +201,10 @@ beforeEach(() => {
 describe('Facturación › Facturas: el listado (RF-FAC-01)', () => {
   it('dice de quién es cada factura, por cuánto, de cuándo y en qué estado', async () => {
     listar.mockResolvedValue({
-      elementos: [DE_LISTA, { ...DE_LISTA, id: 'x2', cliente: 'Prospecto', rfc: null, metodoPago: 'PUE' }],
+      elementos: [
+        DE_LISTA,
+        { ...DE_LISTA, id: 'x2', estado: 'PorTimbrar', folio: 'F12', cliente: 'Prospecto', rfc: null, metodoPago: 'PUE' },
+      ],
       siguienteCursor: null,
     })
     montar('/facturacion')
@@ -209,13 +214,23 @@ describe('Facturación › Facturas: el listado (RF-FAC-01)', () => {
       'AcerosXYZ010101AB1',
       'ProspectoSin datos fiscales',
     ])
-    expect(within(filas[0]).getAllByRole('cell').slice(0, 4).map((c) => c.textContent)).toEqual([
+    expect(within(filas[0]).getAllByRole('cell').slice(0, 5).map((c) => c.textContent)).toEqual([
+      'Sin folio',
       '$1,160.00',
       '22 dic 2026',
       'A crédito (PPD)',
       'Borrador',
     ])
-    expect(within(filas[1]).getAllByRole('cell')[2]).toHaveTextContent('De contado (PUE)')
+    expect(within(filas[1]).getAllByRole('cell').map((c) => c.textContent)).toEqual([
+      'F12',
+      '$1,160.00',
+      '22 dic 2026',
+      'De contado (PUE)',
+      'Por timbrar',
+      '',
+    ])
+    // Solo un borrador se puede eliminar.
+    expect(within(filas[0]).getByRole('button', { name: 'Eliminar el borrador de Aceros' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Aceros' })).toHaveAttribute('href', `${RUTA}/x1`)
     expect(screen.getByRole('link', { name: 'Nueva factura' })).toHaveAttribute('href', `${RUTA}/nueva`)
   })
@@ -227,11 +242,11 @@ describe('Facturación › Facturas: el listado (RF-FAC-01)', () => {
     await waitFor(() => expect(listar).toHaveBeenLastCalledWith('', 'cur1', expect.anything()))
 
     listar.mockResolvedValue({ elementos: [], siguienteCursor: null })
-    escribir('Buscar por cliente o RFC', '  papel ')
+    escribir('Buscar por folio, cliente o RFC', '  papel ')
 
     expect(await screen.findByText('Nada coincide con «papel».')).toBeInTheDocument()
     expect(listar).toHaveBeenLastCalledWith('papel', undefined, expect.anything())
-    escribir('Buscar por cliente o RFC', '')
+    escribir('Buscar por folio, cliente o RFC', '')
     await waitFor(() => expect(screen.queryByText(/Nada coincide/)).not.toBeInTheDocument())
   })
 
@@ -636,6 +651,34 @@ describe('Facturación › Facturas: un borrador guardado (RF-FAC-01)', () => {
     ])
     expect(screen.queryByRole('form')).not.toBeInTheDocument()
     expect(obtenerOpciones).not.toHaveBeenCalled()
+  })
+
+  it('ya emitida se consulta con su folio y su fecha, y nadie la edita (RF-FAC-02)', async () => {
+    obtener.mockResolvedValue({
+      ...FACTURA,
+      estado: 'PorTimbrar',
+      emision: { folio: 'F12', fecha: '2026-12-31T23:05:09' },
+    })
+    vi.mocked(obtenerOpciones).mockRejectedValue(new ApiError(500, 'Sin opciones.'))
+    montar(`${RUTA}/x1`)
+
+    expect(await screen.findByRole('table')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Factura F12 de Aceros$/)
+    expect(screen.getByText(/^Por timbrar: ya tiene folio y sello/)).toBeInTheDocument()
+    expect(screen.getAllByRole('term').slice(0, 3).map((t) => t.textContent)).toEqual(['Folio', 'Fecha', 'Cliente'])
+    expect(screen.getByText('F12')).toBeInTheDocument()
+    expect(screen.getByText(/^31 dic 2026, 11:05/)).toBeInTheDocument()
+    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('mientras es borrador lo dice, sin folio', async () => {
+    montar(`${RUTA}/x1`)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Factura$/)
+
+    await screen.findByRole('form')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Factura de Aceros$/)
+    expect(screen.getByText('Borrador: sin folio ni validez fiscal.')).toBeInTheDocument()
   })
 
   it('sin datos fiscales ni observaciones, el detalle solo muestra lo que hay', async () => {
