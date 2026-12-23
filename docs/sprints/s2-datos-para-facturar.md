@@ -483,6 +483,22 @@ sucursales; funciones propias de cada empresa y un permiso aparte para cambiar p
   revisarla en Funciones y permisos.
 - **Cambiar el precio en una cotización** es otra regla, y se decide en el S4.
 
+### PR 11 · `feat/frontend-submenus` — RF-NUC-03, RF-NUC-10, RF-NUC-11
+
+- **Submenú arriba del contenido** en Configuración y Comercial, en lugar de las tarjetas: un botón por grupo que despliega sus
+  secciones. Solo muestra las que la persona puede abrir. Con un solo grupo, como Comercial, sus secciones van directo en la
+  barra; con una sola sección, la abre sin submenú.
+- **Grupos de Configuración**, con las mismas rutas de antes:
+  - Empresa: Datos fiscales y logotipo, Sucursales.
+  - Facturación: CSD y e.firma, Series de folios.
+  - Personas y accesos: Usuarios, Funciones y permisos, Número de empleado obligatorio.
+  - Sistema: Módulos, Bitácora.
+- **Número de empleado obligatorio** tiene su propia ruta (`/configuracion/numero-de-empleado`) y conserva el permiso
+  `ConfigurarEmpresa`.
+- **Sin permiso para ninguna sección**, la página lo explica en vez de quedar vacía.
+- **Teléfono**: la barra inferior muestra todas sus opciones, con la misma letra, y no tapa el contenido.
+- **Logotipo**: un archivo que no es de verdad una imagen se rechaza al elegirlo, sin una vista previa rota.
+
 ## Lista de verificación de cada PR
 
 - [ ] Requisitos citados en el PR y en los nombres o comentarios de las pruebas.

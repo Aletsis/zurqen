@@ -10,7 +10,6 @@ import {
   type Empresa as DatosDeEmpresa,
   cambiarDatosFiscales,
   cambiarLogotipo,
-  cambiarNumeroDeEmpleadoObligatorio,
   obtenerEmpresa,
 } from '../api.ts'
 import Empresa from './Empresa.tsx'
@@ -19,7 +18,6 @@ vi.mock('../api.ts', () => ({
   obtenerEmpresa: vi.fn(),
   cambiarDatosFiscales: vi.fn(),
   cambiarLogotipo: vi.fn(),
-  cambiarNumeroDeEmpleadoObligatorio: vi.fn(),
   urlDelLogotipo: (version: string) => `/logotipo?v=${version}`,
 }))
 vi.mock('../../../compartido/catalogos/api.ts', () => ({ listarClavesSat: vi.fn(), buscarClaveSat: vi.fn() }))
@@ -27,7 +25,6 @@ vi.mock('../../../compartido/catalogos/api.ts', () => ({ listarClavesSat: vi.fn(
 const obtener = vi.mocked(obtenerEmpresa)
 const cambiar = vi.mocked(cambiarDatosFiscales)
 const subir = vi.mocked(cambiarLogotipo)
-const cambiarAjuste = vi.mocked(cambiarNumeroDeEmpleadoObligatorio)
 const buscarClave = vi.mocked(buscarClaveSat)
 
 const clave = (c: string, descripcion: string, fisica: boolean, moral: boolean): ClaveSat => ({
@@ -76,7 +73,6 @@ describe('Empresa', () => {
     obtener.mockReset().mockResolvedValue(EMPRESA)
     cambiar.mockReset()
     subir.mockReset()
-    cambiarAjuste.mockReset()
     vi.mocked(listarClavesSat).mockReset().mockResolvedValue(REGIMENES)
     buscarClave.mockReset().mockResolvedValue(clave('64000', 'Nuevo León', false, false))
   })
@@ -100,7 +96,7 @@ describe('Empresa', () => {
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No tienes permiso.')
-    expect(screen.getByRole('heading', { name: 'Empresa' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Datos fiscales y logotipo' })).toBeInTheDocument()
   })
 
   describe('datos fiscales (RF-NUC-06)', () => {
@@ -301,6 +297,19 @@ describe('Empresa', () => {
       URL.revokeObjectURL = vi.fn()
     })
 
+    it('si el archivo no es de verdad una imagen, lo dice y no deja guardarlo', async () => {
+      await renderizar()
+      elegir('Elegir logotipo', png)
+
+      fireEvent.error(screen.getByRole('img', { name: 'Vista previa del logotipo nuevo' }))
+
+      expect(screen.getByLabelText('Elegir logotipo')).toHaveAccessibleDescription(
+        expect.stringContaining('El logotipo debe ser una imagen PNG o JPEG.'),
+      )
+      expect(screen.queryByRole('img')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Guardar logotipo' })).not.toBeInTheDocument()
+    })
+
     it('se ve antes de guardarlo y después queda el guardado', async () => {
       subir.mockResolvedValue(CON_LOGOTIPO)
       await renderizar()
@@ -368,54 +377,6 @@ describe('Empresa', () => {
       expect(await screen.findByText('Lo que enviaste pesa más de lo que esta dirección acepta.')).toBeInTheDocument()
       fireEvent.click(boton('Cancelar'))
       await waitFor(() => expect(screen.getByLabelText('Elegir logotipo')).not.toHaveAttribute('aria-invalid'))
-    })
-  })
-
-  describe('número de empleado (RF-NUC-11)', () => {
-    const ajuste = () => region('Número de empleado')
-    const interruptor = () =>
-      within(ajuste()).getByRole<HTMLInputElement>('checkbox', { name: 'El número de empleado es obligatorio' })
-
-    it('se enciende y se vuelve a leer la sesión', async () => {
-      cambiarAjuste.mockResolvedValue({ numeroDeEmpleadoObligatorio: true })
-      const { recargar } = await renderizar()
-      expect(interruptor().checked).toBe(false)
-      expect(interruptor()).toHaveAccessibleDescription(
-        'Se pide al dar de alta y al editar a una persona. Quien aún no lo tiene puede seguir entrando.',
-      )
-
-      fireEvent.click(interruptor())
-
-      await waitFor(() => expect(recargar).toHaveBeenCalled())
-      expect(cambiarAjuste).toHaveBeenCalledWith(true)
-      await waitFor(() => expect(interruptor()).toBeEnabled())
-    })
-
-    it('encendido se puede apagar', async () => {
-      cambiarAjuste.mockResolvedValue({ numeroDeEmpleadoObligatorio: false })
-      await renderizar(
-        conSesion({
-          empresa: { id: 'e1', rfc: 'ABC010101AB1', razonSocial: 'ABC', numeroDeEmpleadoObligatorio: true },
-        }),
-      )
-      expect(interruptor().checked).toBe(true)
-
-      fireEvent.click(interruptor())
-
-      await waitFor(() => expect(cambiarAjuste).toHaveBeenCalledWith(false))
-    })
-
-    it('si no se pudo cambiar lo dice, y al reintentar borra el error', async () => {
-      cambiarAjuste.mockRejectedValueOnce(new ApiError(403, 'No tienes permiso.'))
-      cambiarAjuste.mockResolvedValueOnce({ numeroDeEmpleadoObligatorio: true })
-      const { recargar } = await renderizar()
-
-      fireEvent.click(interruptor())
-      expect(await within(ajuste()).findByRole('alert')).toHaveTextContent('No tienes permiso.')
-      expect(recargar).not.toHaveBeenCalled()
-      fireEvent.click(interruptor())
-
-      await waitFor(() => expect(within(ajuste()).queryByRole('alert')).not.toBeInTheDocument())
     })
   })
 })

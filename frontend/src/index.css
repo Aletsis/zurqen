@@ -185,19 +185,20 @@ h1 {
 @media (max-width: 768px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
-    padding-bottom: 4rem;
+    grid-template-rows: 1fr auto;
   }
 
   .sidebar {
-    position: fixed;
+    /* Al final de la página y pegada abajo: ocupa su lugar, así que nunca tapa el contenido. */
+    order: 1;
     top: auto;
     height: auto;
     bottom: 0;
-    left: 0;
-    right: 0;
     flex-direction: row;
+    flex-wrap: wrap;
     justify-content: space-around;
     border-right: none;
+    align-self: end;
     border-top: 1px solid var(--border);
     padding: 0.25rem;
     padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
@@ -216,6 +217,94 @@ h1 {
 
   .content {
     padding: 1rem;
+  }
+}
+
+/* Submenú de un módulo con varias secciones: una barra arriba del contenido, con un botón desplegable por grupo. */
+.submenu {
+  position: relative;
+  z-index: 5;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.5rem;
+}
+
+.submenu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.submenu > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.submenu > ul > li {
+  position: relative;
+}
+
+.submenu button {
+  font: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.submenu button.active,
+.submenu button:hover,
+.submenu button[aria-expanded='true'] {
+  background: var(--accent-bg);
+}
+
+.submenu button.active {
+  font-weight: 600;
+}
+
+.submenu button::after {
+  content: '';
+  display: inline-block;
+  width: 0.4em;
+  height: 0.4em;
+  margin-left: 0.6em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-0.2em) rotate(45deg);
+}
+
+.submenu button[aria-expanded='true']::after {
+  transform: translateY(0.05em) rotate(225deg);
+}
+
+.submenu li ul {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  min-width: 100%;
+  width: max-content;
+  padding: 0.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
+}
+
+/* En el teléfono la lista ocupa todo el ancho, debajo de la barra: así no se sale de la pantalla. */
+@media (max-width: 768px) {
+  .submenu > ul > li {
+    position: static;
+  }
+
+  .submenu li ul {
+    right: 0;
+    width: auto;
+  }
+
+  .submenu .nav-link {
+    font-size: 0.9rem;
+    padding: 0.5rem 0.6rem;
+    text-align: left;
   }
 }
 
@@ -389,10 +478,17 @@ h1 {
     border-top: none;
     padding-top: 0;
     flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
   }
 
   .usuario-datos {
     display: none;
+  }
+
+  /* .boton-enlace hereda la letra de la página; en la barra inferior todos miden lo mismo. */
+  .usuario .nav-link {
+    font-size: 0.75rem;
   }
 }
 
@@ -828,13 +924,18 @@ main > .error {
   overflow-wrap: anywhere;
 }
 
-.tabla tbody th .ayuda {
+.tabla tbody .ayuda {
   display: block;
   font-weight: 400;
 }
 
 .tabla .acciones {
   flex-wrap: nowrap;
+}
+
+/* Más juntos que en un formulario, para que la fila quepa junto al submenú. */
+.tabla .acciones button {
+  padding: 0.4rem 0.6rem;
 }
 
 /* Una marca junto a un dato («Falta el domicilio fiscal») va debajo, para no ensanchar la columna. */

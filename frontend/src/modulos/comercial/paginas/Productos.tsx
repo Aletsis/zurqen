@@ -307,8 +307,15 @@ const COLUMNAS: readonly Columna<Producto>[] = [
   },
   { titulo: 'Precio sin IVA', celda: (p) => <span className="monto">{enPesos(p.precioUnitario)}</span> },
   { titulo: 'IVA', celda: (p) => (p.iva ? IVAS[p.iva] : 'No lleva') },
-  { titulo: 'Clave del SAT', celda: (p) => p.claveProdServ },
-  { titulo: 'Unidad', celda: (p) => p.claveUnidad },
+  {
+    titulo: 'Clave del SAT',
+    celda: (p) => (
+      <>
+        {p.claveProdServ}
+        <small className="ayuda">Unidad {p.claveUnidad}</small>
+      </>
+    ),
+  },
 ]
 
 type Abierto = { tipo: 'formulario'; producto?: Producto } | { tipo: 'precio' | 'baja'; producto: Producto }
