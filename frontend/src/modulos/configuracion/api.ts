@@ -14,6 +14,19 @@ export const obtenerPermisos = (signal?: AbortSignal): Promise<MatrizDePermisos>
 export const cambiarPermisos = (funciones: PermisosDeFuncion[]): Promise<MatrizDePermisos> =>
   exigir(api.PUT('/api/v1/nucleo/permisos', { body: { funciones } }))
 
+export type NuevaFuncion = components['schemas']['CrearFuncion']
+
+/** Con `plantilla` null empieza sin permisos. Las tres de abajo también regresan la matriz resultante. */
+export const crearFuncion = (nueva: NuevaFuncion): Promise<MatrizDePermisos> =>
+  exigir(api.POST('/api/v1/nucleo/permisos/funciones', { body: nueva }))
+
+export const renombrarFuncion = (id: string, nombre: string): Promise<MatrizDePermisos> =>
+  exigir(api.PUT('/api/v1/nucleo/permisos/funciones/{id}', { params: { path: { id } }, body: { nombre } }))
+
+/** El servidor la niega (422) si es Dirección o si alguien la tiene. */
+export const eliminarFuncion = (id: string): Promise<MatrizDePermisos> =>
+  exigir(api.DELETE('/api/v1/nucleo/permisos/funciones/{id}', { params: { path: { id } } }))
+
 export type UsuarioDeEmpresa = components['schemas']['UsuarioDeEmpresaDto']
 export type FuncionAsignable = components['schemas']['FuncionAsignableDto']
 export type PaginaDeUsuarios = components['schemas']['PaginaOfUsuarioDeEmpresaDto']

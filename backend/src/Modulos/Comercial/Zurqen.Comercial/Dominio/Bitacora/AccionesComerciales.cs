@@ -20,5 +20,6 @@ public static class AccionesComerciales
 
     public const string ProductoCreado = "producto.creado";
     public const string ProductoEditado = "producto.editado";
+    public const string ProductoConPrecioCambiado = "producto.precio-cambiado";
     public const string ProductoDesactivado = "producto.desactivado";
 }

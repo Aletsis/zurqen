@@ -20,7 +20,11 @@ public static class DeclaracionesComerciales
             "Consultar y buscar los productos y servicios de la empresa con sus precios y sus claves del SAT.",
             PlantillasConPermiso.Ventas | PlantillasConPermiso.Administracion),
         new(Permiso.De(PermisoComercial.AdministrarProductos), Grupo, "Administrar productos y servicios",
-            "Dar de alta, editar y dar de baja los productos y servicios, incluidos sus precios. Incluye verlos.",
+            "Editar los productos y servicios, salvo su precio, y darlos de baja. Para agregar uno también se necesita "
+            + "Cambiar precios. Incluye verlos.",
+            PlantillasConPermiso.Ventas | PlantillasConPermiso.Administracion),
+        new(Permiso.De(PermisoComercial.CambiarPrecios), Grupo, "Cambiar precios",
+            "Cambiar el precio de los productos y servicios del catálogo, sin cambiar sus demás datos. Incluye verlos.",
             PlantillasConPermiso.Ventas | PlantillasConPermiso.Administracion),
     ];
 }

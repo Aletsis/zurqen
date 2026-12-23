@@ -16,13 +16,14 @@ public sealed class ProductoTests
         string? numero = "LAP-01",
         string? prodServ = "43211503",
         string? unidad = "H87",
-        string? precio = "15999.90",
         string? objeto = "02",
         IvaPorDefecto? iva = IvaPorDefecto.Tasa16) =>
-        DatosDeProducto.Crear(descripcion, numero, prodServ, unidad, precio, objeto, iva);
+        DatosDeProducto.Crear(descripcion, numero, prodServ, unidad, objeto, iva);
+
+    private static PrecioDeProducto Precio(string texto = "15999.90") => PrecioDeProducto.Crear(texto).Valor;
 
     /// <summary>El único error, que debe ser de ese campo.</summary>
-    private static string? ErrorEn(string campo, Resultado<DatosDeProducto> datos)
+    private static string? ErrorEn<T>(string campo, Resultado<T> datos)
     {
         if (datos.EsExito)
         {
@@ -37,7 +38,7 @@ public sealed class ProductoTests
     [Fact]
     public void Guarda_los_datos_limpios()
     {
-        var p = Producto.Crear(Datos(" Laptop de 14\" ", "  LAP-01 ", " 43211503 ", " h87 ", " 15,999.905 ", " 02 ").Valor);
+        var p = Producto.Crear(Datos(" Laptop de 14\" ", "  LAP-01 ", " 43211503 ", " h87 ", " 02 ").Valor, Precio(" 15,999.905 "));
 
         Assert.Equal(
             ("Laptop de 14\"", "LAP-01", "43211503", "H87", 15999.905m, "02", IvaPorDefecto.Tasa16, true),
@@ -50,10 +51,10 @@ public sealed class ProductoTests
     [Fact]
     public void Dice_todo_lo_que_falta_a_la_vez()
     {
-        var error = Assert.IsType<ErrorDeValidacion>(DatosDeProducto.Crear(null, null, null, null, null, null, null).Error);
+        var error = Assert.IsType<ErrorDeValidacion>(DatosDeProducto.Crear(null, null, null, null, null, null).Error);
 
         Assert.Equal(
-            ["claveProdServ", "claveUnidad", "descripcion", "objetoImp", "precioUnitario"], error.Errores.Keys.Order());
+            ["claveProdServ", "claveUnidad", "descripcion", "objetoImp"], error.Errores.Keys.Order());
     }
 
     [Theory]
@@ -113,7 +114,7 @@ public sealed class ProductoTests
     [InlineData("0.0000001", false)]
     [InlineData(null, false)]
     public void El_precio_es_mayor_que_cero_y_cabe_en_numeric_18_6(string? precio, bool valido) =>
-        Assert.Equal(valido ? null : PrecioInvalido, ErrorEn("precioUnitario", Datos(precio: precio)));
+        Assert.Equal(valido ? null : PrecioInvalido, ErrorEn("precioUnitario", PrecioDeProducto.Crear(precio)));
 
     [Theory]
     [InlineData("01")]
@@ -121,7 +122,7 @@ public sealed class ProductoTests
     [InlineData("04")]
     public void Sin_desglose_no_lleva_iva(string objeto)
     {
-        Assert.Empty(Producto.Crear(Datos(objeto: objeto, iva: null).Valor).Impuestos);
+        Assert.Empty(Producto.Crear(Datos(objeto: objeto, iva: null).Valor, Precio()).Impuestos);
         Assert.Equal(
             "Solo lleva IVA si el objeto de impuesto es 02 (sí objeto de impuesto).",
             ErrorEn("iva", Datos(objeto: objeto)));
@@ -167,7 +168,7 @@ public sealed class ProductoTests
 
         Assert.Equal(
             [new ImpuestoDeProducto(TipoDeImpuesto.Traslado, "002", factor, esperada)],
-            Producto.Crear(Datos(iva: iva).Valor).Impuestos);
+            Producto.Crear(Datos(iva: iva).Valor, Precio()).Impuestos);
         Assert.Equal(clave, iva.ClaveDeTasa());
     }
 
@@ -217,10 +218,22 @@ public sealed class ProductoTests
     [Fact]
     public void Editar_dice_si_cambio_algo()
     {
-        var producto = Producto.Crear(Datos().Valor);
+        var producto = Producto.Crear(Datos().Valor, Precio());
 
-        Assert.False(producto.Editar(Datos(precio: "15,999.900000").Valor));
+        Assert.False(producto.Editar(Datos(" Laptop ").Valor));
         Assert.True(producto.Editar(Datos("Tableta", numero: null).Valor));
-        Assert.Equal(("Tableta", "tableta 43211503"), (producto.Descripcion, producto.Busqueda));
+        Assert.Equal(
+            ("Tableta", "tableta 43211503", 15999.90m),
+            (producto.Descripcion, producto.Busqueda, producto.PrecioUnitario));
+    }
+
+    [Fact]
+    public void Cambiar_el_precio_dice_si_cambio_y_deja_lo_demas()
+    {
+        var producto = Producto.Crear(Datos().Valor, Precio());
+
+        Assert.False(producto.CambiarPrecio(Precio("15,999.900000")));
+        Assert.True(producto.CambiarPrecio(Precio("14,500")));
+        Assert.Equal(("Laptop", 14500m), (producto.Descripcion, producto.PrecioUnitario));
     }
 }

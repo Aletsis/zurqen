@@ -21,6 +21,9 @@ export const ACCIONES_DE_BITACORA: Readonly<Record<string, string>> = {
   'segundo-factor.activado': 'Segundo factor activado',
   'segundo-factor.restablecido': 'Segundo factor restablecido',
   'permisos.cambiados': 'Permisos cambiados',
+  'funcion.creada': 'Función agregada',
+  'funcion.renombrada': 'Función renombrada',
+  'funcion.eliminada': 'Función eliminada',
   'usuario.creado': 'Persona dada de alta',
   'usuario.editado': 'Datos de la persona cambiados',
   // Antes del PR 10 del S1 las funciones se registraban aparte; esos registros se conservan.
@@ -54,6 +57,7 @@ export const ACCIONES_DE_BITACORA: Readonly<Record<string, string>> = {
   'direccion_de_cliente.desactivada': 'Dirección de cliente dada de baja',
   'producto.creado': 'Producto o servicio dado de alta',
   'producto.editado': 'Datos del producto o servicio cambiados',
+  'producto.precio-cambiado': 'Precio del producto o servicio cambiado',
   'producto.desactivado': 'Producto o servicio dado de baja',
   'modulo.activado': 'Módulo activado',
   'modulo.desactivado': 'Módulo desactivado',

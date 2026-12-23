@@ -20,7 +20,7 @@ internal sealed class ProductoConfiguracion : IEntityTypeConfiguration<Producto>
         e.Property(x => x.ClaveProdServ).HasMaxLength(DatosDeProducto.LongitudDeClaveProdServ).IsFixedLength();
         e.Property(x => x.ClaveUnidad).HasMaxLength(DatosDeProducto.LongitudMaximaDeClaveUnidad);
         e.Property(x => x.PrecioUnitario).HasPrecision(
-            DatosDeProducto.EnterosDelPrecio + DatosDeProducto.DecimalesDelPrecio, DatosDeProducto.DecimalesDelPrecio);
+            PrecioDeProducto.Enteros + PrecioDeProducto.Decimales, PrecioDeProducto.Decimales);
         e.Property(x => x.ObjetoImp).HasMaxLength(2).IsFixedLength();
         e.Property(x => x.Iva).HasConversion<string>().HasMaxLength(10);
 

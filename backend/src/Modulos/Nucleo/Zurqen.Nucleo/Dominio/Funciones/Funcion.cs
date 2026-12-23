@@ -3,7 +3,7 @@ using Zurqen.Compartido.Dominio;
 namespace Zurqen.Nucleo.Dominio.Funciones;
 
 /// <summary>
-/// Función que una empresa da a sus personas (RF-NUC-03, S1 D4). Cada empresa define las suyas; hoy nace con
+/// Función que una empresa da a sus personas (RF-NUC-03, S1 D4). Cada empresa define las suyas; nace con
 /// Ventas, Administración y Dirección (<see cref="DeSistema"/>). Sus permisos salen de la <see cref="Plantilla"/> más
 /// los ajustes de la empresa, así que un permiso nuevo toma el valor de la plantilla sin migrar datos.
 /// </summary>
@@ -37,15 +37,10 @@ public sealed class Funcion : EntidadDeEmpresa
 
     public static Resultado<Funcion> Crear(string? nombre, Plantilla? plantilla)
     {
-        var limpio = nombre?.Trim() ?? string.Empty;
-        if (limpio.Length == 0)
+        var limpio = ValidarNombre(nombre);
+        if (limpio.Error is { } invalido)
         {
-            return ErrorDeValidacion.EnCampo("nombre", MensajesDeFunciones.NombreRequerido);
-        }
-
-        if (limpio.Length > LargoMaximoDelNombre)
-        {
-            return ErrorDeValidacion.EnCampo("nombre", MensajesDeFunciones.NombreMuyLargo);
+            return invalido;
         }
 
         if (plantilla is { } valor && !Enum.IsDefined(valor))
@@ -53,8 +48,40 @@ public sealed class Funcion : EntidadDeEmpresa
             return ErrorDeValidacion.EnCampo("plantilla", MensajesDeFunciones.PlantillaNoValida);
         }
 
-        return new Funcion(limpio, plantilla);
+        return new Funcion(limpio.Valor, plantilla);
     }
+
+    /// <summary>Regresa si cambió. Dirección conserva su nombre, porque los avisos de ZURQEN la mencionan.</summary>
+    public Resultado<bool> Renombrar(string? nombre)
+    {
+        if (EsDireccion)
+        {
+            return new ErrorDeRegla(MensajesDeFunciones.DireccionNoSeRenombra);
+        }
+
+        var limpio = ValidarNombre(nombre);
+        if (limpio.Error is { } invalido)
+        {
+            return invalido;
+        }
+
+        var cambia = Nombre != limpio.Valor;
+        Nombre = limpio.Valor;
+        return cambia;
+    }
+
+    /// <summary>Dirección nunca se elimina, y las demás solo si nadie las tiene, ni siquiera personas desactivadas.</summary>
+    public Resultado PuedeEliminarse(int personas) =>
+        (EsDireccion, personas) switch
+        {
+            (true, _) => new ErrorDeRegla(MensajesDeFunciones.DireccionNoSeElimina),
+            (false, > 0) => new ErrorDeRegla(MensajesDeFunciones.LaTienen(personas)),
+            _ => Resultado.Exito(),
+        };
+
+    /// <summary>Si alguien confundiría los dos nombres: no cuentan mayúsculas ni acentos.</summary>
+    public bool SeLlamaComo(Funcion otra) =>
+        TextoDeBusqueda.Normalizar(Nombre) == TextoDeBusqueda.Normalizar(otra.Nombre);
 
     /// <summary>Las tres funciones con las que nace cada empresa, en este orden.</summary>
     public static IReadOnlyList<Funcion> DeSistema() =>
@@ -86,5 +113,16 @@ public sealed class Funcion : EntidadDeEmpresa
 
         SegundoFactorObligatorio = obligatorio;
         return Resultado.Exito();
+    }
+
+    private static Resultado<string> ValidarNombre(string? nombre)
+    {
+        var limpio = nombre?.Trim() ?? string.Empty;
+        return limpio.Length switch
+        {
+            0 => ErrorDeValidacion.EnCampo("nombre", MensajesDeFunciones.NombreRequerido),
+            > LargoMaximoDelNombre => ErrorDeValidacion.EnCampo("nombre", MensajesDeFunciones.NombreMuyLargo),
+            _ => limpio,
+        };
     }
 }

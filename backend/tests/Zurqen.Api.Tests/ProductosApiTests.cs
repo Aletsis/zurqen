@@ -59,6 +59,8 @@ public sealed class ProductosApiTests(FabricaDeProductos fabrica) : IClassFixtur
     private static ProductoCapturado Laptop =>
         new("Laptop", "LAP-01", "43211503", "H87", "15,999.90", "02", IvaPorDefecto.Tasa16);
 
+    private static CambiosDeProducto Cambios => new("Laptop", "LAP-01", "43211503", "H87", "02", IvaPorDefecto.Tasa16);
+
     private static async Task<T> Leer<T>(HttpResponseMessage respuesta, HttpStatusCode esperado = HttpStatusCode.OK)
     {
         Exigir(respuesta, esperado);
@@ -66,17 +68,16 @@ public sealed class ProductosApiTests(FabricaDeProductos fabrica) : IClassFixtur
     }
 
     /// <summary>Una empresa con Comercial activo: su persona de Dirección y otra de Ventas.</summary>
-    private async Task<(HttpClient Direccion, HttpClient Ventas)> ConComercial(PermisoComercial? sin = null)
+    private async Task<(HttpClient Direccion, HttpClient Ventas)> ConComercial(params PermisoComercial[] sin)
     {
         var (direccion, persona) = await ConSesion(fabrica);
         Exigir(
             await direccion.PutAsJsonAsync("/api/v1/nucleo/modulos/comercial", new EstadoDeModulo(true), Json),
             HttpStatusCode.OK);
-        if (sin is { } permiso)
+        await using (var db = Contexto(persona.EmpresaId))
         {
-            await using var db = Contexto(persona.EmpresaId);
             var funcion = db.Funciones.Single(f => f.Plantilla == Plantilla.Ventas);
-            db.PermisosDeFuncion.Add(AjusteDePermiso.Crear(funcion.Id, Permiso.De(permiso), false));
+            db.PermisosDeFuncion.AddRange(sin.Select(p => AjusteDePermiso.Crear(funcion.Id, Permiso.De(p), false)));
             await db.SaveChangesAsync();
         }
 
@@ -88,6 +89,9 @@ public sealed class ProductosApiTests(FabricaDeProductos fabrica) : IClassFixtur
 
     private static Task<HttpResponseMessage> Alta(HttpClient cliente, ProductoCapturado datos) =>
         cliente.PostAsJsonAsync(Ruta, datos, Json);
+
+    private static Task<HttpResponseMessage> Precio(HttpClient cliente, Guid id, string precio) =>
+        cliente.PutAsJsonAsync($"{Ruta}/{id}/precio", new PrecioCapturado(precio), Json);
 
     private static async Task<IReadOnlyList<ProductoDto>> Listar(HttpClient cliente, string consulta = "") =>
         (await Leer<Pagina<ProductoDto>>(await cliente.GetAsync(Ruta + consulta))).Elementos;
@@ -105,18 +109,21 @@ public sealed class ProductosApiTests(FabricaDeProductos fabrica) : IClassFixtur
         Assert.Empty(await Listar(ventas, "?buscar=tableta"));
 
         var editado = await Leer<ProductoDto>(await ventas.PutAsJsonAsync(
-            $"{Ruta}/{creado.Id}", Laptop with { PrecioUnitario = "0.123456", ObjetoImp = "01", Iva = null }, Json));
-        Assert.Equal(creado with { PrecioUnitario = "0.123456", ObjetoImp = "01", Iva = null }, editado);
+            $"{Ruta}/{creado.Id}", Cambios with { ObjetoImp = "01", Iva = null }, Json));
+        Assert.Equal(creado with { ObjetoImp = "01", Iva = null }, editado);
+        Assert.Equal(
+            editado with { PrecioUnitario = "0.123456" },
+            await Leer<ProductoDto>(await Precio(ventas, creado.Id, "0.123456")));
 
         Exigir(await ventas.PostAsync($"{Ruta}/{creado.Id}/desactivar", null), HttpStatusCode.NoContent);
         Assert.Empty(await Listar(ventas));
         var otraVez = await Leer<ProblemDetails>(
-            await ventas.PutAsJsonAsync($"{Ruta}/{creado.Id}", Laptop, Json), HttpStatusCode.NotFound);
+            await ventas.PutAsJsonAsync($"{Ruta}/{creado.Id}", Cambios, Json), HttpStatusCode.NotFound);
         Assert.Equal("El producto o servicio no existe.", otraVez.Detail);
 
         var registros = await Leer<Pagina<RegistroDeBitacoraDto>>(await direccion.GetAsync("/api/v1/nucleo/bitacora"));
         Assert.Equal(
-            ["producto.desactivado", "producto.editado", "producto.creado"],
+            ["producto.desactivado", "producto.precio-cambiado", "producto.editado", "producto.creado"],
             registros.Elementos.Where(r => r.Entidad == "producto").Select(r => r.Accion));
     }
 
@@ -158,7 +165,8 @@ public sealed class ProductosApiTests(FabricaDeProductos fabrica) : IClassFixtur
         var creado = await Leer<ProductoDto>(await Alta(una, Laptop), HttpStatusCode.Created);
 
         Assert.Empty(await Listar(otra));
-        Exigir(await otra.PutAsJsonAsync($"{Ruta}/{creado.Id}", Laptop, Json), HttpStatusCode.NotFound);
+        Exigir(await otra.PutAsJsonAsync($"{Ruta}/{creado.Id}", Cambios, Json), HttpStatusCode.NotFound);
+        Exigir(await Precio(otra, creado.Id, "1"), HttpStatusCode.NotFound);
         Exigir(await otra.PostAsync($"{Ruta}/{creado.Id}/desactivar", null), HttpStatusCode.NotFound);
     }
 
@@ -174,13 +182,43 @@ public sealed class ProductosApiTests(FabricaDeProductos fabrica) : IClassFixtur
     [Fact]
     public async Task RF_NUC_03_ver_productos_no_permite_cambiarlos()
     {
-        var (_, lector) = await ConComercial(sin: PermisoComercial.AdministrarProductos);
+        var (_, lector) = await ConComercial(sin: [PermisoComercial.AdministrarProductos, PermisoComercial.CambiarPrecios]);
         var id = Guid.NewGuid();
 
         Assert.Empty(await Listar(lector));
         Exigir(await Alta(lector, Laptop), HttpStatusCode.Forbidden);
-        Exigir(await lector.PutAsJsonAsync($"{Ruta}/{id}", Laptop, Json), HttpStatusCode.Forbidden);
+        Exigir(await lector.PutAsJsonAsync($"{Ruta}/{id}", Cambios, Json), HttpStatusCode.Forbidden);
+        Exigir(await Precio(lector, id, "1"), HttpStatusCode.Forbidden);
         Exigir(await lector.PostAsync($"{Ruta}/{id}/desactivar", null), HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task RF_NUC_03_quien_solo_cambia_precios_no_cambia_lo_demas()
+    {
+        var (direccion, ventas) = await ConComercial(
+            sin: [PermisoComercial.VerProductos, PermisoComercial.AdministrarProductos]);
+        var creado = await Leer<ProductoDto>(await Alta(direccion, Laptop), HttpStatusCode.Created);
+
+        Exigir(await Precio(ventas, creado.Id, "14,500"), HttpStatusCode.OK);
+        Assert.Equal([creado with { PrecioUnitario = "14500.00" }], await Listar(ventas));
+        Exigir(await Alta(ventas, Laptop), HttpStatusCode.Forbidden);
+        Exigir(await ventas.PutAsJsonAsync($"{Ruta}/{creado.Id}", Cambios, Json), HttpStatusCode.Forbidden);
+        Exigir(await ventas.PostAsync($"{Ruta}/{creado.Id}/desactivar", null), HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task RF_NUC_03_quien_no_cambia_precios_edita_lo_demas_pero_no_da_de_alta()
+    {
+        var (direccion, ventas) = await ConComercial(sin: PermisoComercial.CambiarPrecios);
+        var creado = await Leer<ProductoDto>(await Alta(direccion, Laptop), HttpStatusCode.Created);
+
+        // Aunque mande un precio, editar no lo cambia.
+        var editado = await Leer<ProductoDto>(await ventas.PutAsJsonAsync(
+            $"{Ruta}/{creado.Id}", Laptop with { Descripcion = "Tableta", PrecioUnitario = "1" }, Json));
+
+        Assert.Equal(creado with { Descripcion = "Tableta" }, editado);
+        Exigir(await Precio(ventas, creado.Id, "1"), HttpStatusCode.Forbidden);
+        Exigir(await Alta(ventas, Laptop), HttpStatusCode.Forbidden);
     }
 
     [Fact]

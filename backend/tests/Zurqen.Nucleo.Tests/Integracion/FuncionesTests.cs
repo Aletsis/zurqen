@@ -1,6 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Zurqen.Compartido.Infraestructura;
+using Zurqen.Nucleo.Contratos.Permisos;
 using Zurqen.Nucleo.Dominio.Funciones;
+using Zurqen.Nucleo.Dominio.Permisos;
+using Zurqen.Nucleo.Infraestructura.Funciones;
 using Zurqen.Nucleo.Dominio.Usuarios;
 using Zurqen.Nucleo.Tests.Soporte;
 
@@ -43,6 +47,59 @@ public sealed class FuncionesTests
         Assert.False(await db.FuncionesDeMembresia.AnyAsync());
         // La membresía propia sí se ve (para elegir empresa), pero sin las funciones de esa empresa.
         Assert.Empty((await db.Membresias.SingleAsync()).FuncionIds);
+    }
+
+    [Fact]
+    public async Task RF_NUC_03_eliminar_una_funcion_se_lleva_sus_ajustes_y_cuenta_tambien_a_las_personas_desactivadas()
+    {
+        var empresa = await BaseDePruebas.CrearEmpresa();
+        await BaseDePruebas.CrearPersona(empresa, Plantilla.Ventas);
+        await using (var previo = BaseDePruebas.Contexto(empresa))
+        {
+            (await previo.Membresias.SingleAsync()).Desactivar();
+            var administracion = await previo.Funciones.SingleAsync(f => f.Plantilla == Plantilla.Administracion);
+            previo.PermisosDeFuncion.Add(
+                AjusteDePermiso.Crear(administracion.Id, PermisosDelNucleo.ConfigurarEmpresa, true));
+            await previo.SaveChangesAsync();
+        }
+
+        await using var db = BaseDePruebas.Contexto(empresa);
+        var repositorio = new FuncionesRepositorioEf(db);
+        var funciones = await repositorio.ListarParaCambiarAsync(default);
+        var sinPersonas = funciones.Single(f => f.Plantilla == Plantilla.Administracion);
+
+        Assert.Equal(1, await repositorio.ContarPersonasAsync(funciones.Single(f => f.Plantilla == Plantilla.Ventas).Id, default));
+        Assert.Equal(0, await repositorio.ContarPersonasAsync(sinPersonas.Id, default));
+        repositorio.Quitar(sinPersonas);
+        Assert.True((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default)).EsExito);
+
+        await using var otra = BaseDePruebas.Contexto(empresa);
+        Assert.Equal(["Dirección", "Ventas"], await otra.Funciones.Select(f => f.Nombre).OrderBy(n => n).ToListAsync());
+        Assert.False(await otra.PermisosDeFuncion.AnyAsync());
+    }
+
+    [Fact]
+    public async Task Mientras_se_elimina_nadie_recibe_la_funcion_ni_se_cambia_otra()
+    {
+        var empresa = await BaseDePruebas.CrearEmpresa();
+        await using var primero = BaseDePruebas.Contexto(empresa);
+        var repositorio = new FuncionesRepositorioEf(primero);
+        var ventas = (await repositorio.ListarParaCambiarAsync(default)).Single(f => f.Plantilla == Plantilla.Ventas);
+        await repositorio.ContarPersonasAsync(ventas.Id, default);
+
+        await using var segundo = BaseDePruebas.Contexto(empresa);
+        await segundo.Transaccion.IniciarAsync(default);
+        await segundo.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '200ms'");
+        var ex = await Assert.ThrowsAsync<PostgresException>(() => segundo.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM nucleo.funciones WHERE id = {ventas.Id} FOR KEY SHARE"));
+        Assert.Equal(PostgresErrorCodes.LockNotAvailable, ex.SqlState);
+
+        await using var tercero = BaseDePruebas.Contexto(empresa);
+        await tercero.Transaccion.IniciarAsync(default);
+        await tercero.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '200ms'");
+        var otraFuncion = await Assert.ThrowsAsync<PostgresException>(
+            () => new FuncionesRepositorioEf(tercero).ListarParaCambiarAsync(default));
+        Assert.Equal(PostgresErrorCodes.LockNotAvailable, otraFuncion.SqlState);
     }
 
     [Fact]

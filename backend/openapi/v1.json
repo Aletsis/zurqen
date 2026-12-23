@@ -1315,6 +1315,252 @@
         }
       }
     },
+    "/api/v1/nucleo/permisos/funciones": {
+      "post": {
+        "tags": [
+          "Permisos"
+        ],
+        "summary": "Agrega una función propia de la empresa.",
+        "description": "Con plantilla (Ventas o Administracion) empieza con sus permisos; con null, sin ninguno. El nombre no se repite en la empresa, sin importar mayúsculas ni acentos (409). Queda en la bitácora. Regresa la matriz resultante.",
+        "operationId": "CrearFuncion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrearFuncion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatrizDePermisosDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/nucleo/permisos/funciones/{id}": {
+      "put": {
+        "tags": [
+          "Permisos"
+        ],
+        "summary": "Cambia el nombre de una función; quienes la tienen la conservan.",
+        "description": "Dirección no se renombra (422). Si cambia, queda en la bitácora. Regresa la matriz resultante.",
+        "operationId": "RenombrarFuncion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NombreDeFuncion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatrizDePermisosDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Permisos"
+        ],
+        "summary": "Elimina una función que nadie tiene.",
+        "description": "Responde 422 si es Dirección o si alguien la tiene, aunque esté desactivado. Queda en la bitácora con los permisos que tenía. Regresa la matriz resultante.",
+        "operationId": "EliminarFuncion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatrizDePermisosDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/nucleo/modulos": {
       "get": {
         "tags": [
@@ -3930,7 +4176,7 @@
           "Productos y servicios"
         ],
         "summary": "Da de alta un producto o servicio en la empresa activa.",
-        "description": "El precio va en pesos, antes de impuestos, como texto y mayor que cero, con hasta seis decimales. La clave de producto o servicio, la de unidad, el objeto de impuesto y la tasa de IVA deben estar vigentes en los catálogos del SAT. Con el objeto de impuesto 02 el IVA es obligatorio, y con 01, 03 o 04 va null; los demás todavía no se admiten. Queda en la bitácora.",
+        "description": "El precio va en pesos, antes de impuestos, como texto y mayor que cero, con hasta seis decimales. La clave de producto o servicio, la de unidad, el objeto de impuesto y la tasa de IVA deben estar vigentes en los catálogos del SAT. Con el objeto de impuesto 02 el IVA es obligatorio, y con 01, 03 o 04 va null; los demás todavía no se admiten. Exige AdministrarProductos y CambiarPrecios. Queda en la bitácora.",
         "operationId": "CrearProducto",
         "requestBody": {
           "content": {
@@ -3991,7 +4237,7 @@
         "tags": [
           "Productos y servicios"
         ],
-        "summary": "Cambia los datos de un producto o servicio activo.",
+        "summary": "Cambia los datos de un producto o servicio activo, salvo su precio.",
         "description": "Con las mismas reglas del alta. Los documentos que ya lo usaron no cambian. Si cambia, queda en la bitácora con antes y después.",
         "operationId": "EditarProducto",
         "parameters": [
@@ -4009,7 +4255,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProductoCapturado"
+                "$ref": "#/components/schemas/CambiosDeProducto"
               }
             }
           },
@@ -4091,6 +4337,89 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comercial/productos/{id}/precio": {
+      "put": {
+        "tags": [
+          "Productos y servicios"
+        ],
+        "summary": "Cambia solo el precio de un producto o servicio activo.",
+        "description": "En pesos, antes de impuestos, como texto y mayor que cero, con hasta seis decimales. Los documentos que ya lo usaron no cambian. Si cambia, queda en la bitácora con antes y después.",
+        "operationId": "CambiarPrecioDeProducto",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrecioCapturado"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           },
           "401": {
             "description": "Unauthorized",
@@ -4294,6 +4623,59 @@
             "type": [
               "null",
               "string"
+            ]
+          }
+        }
+      },
+      "CambiosDeProducto": {
+        "required": [
+          "descripcion",
+          "numeroIdentificacion",
+          "claveProdServ",
+          "claveUnidad",
+          "objetoImp",
+          "iva"
+        ],
+        "type": "object",
+        "properties": {
+          "descripcion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "numeroIdentificacion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "claveProdServ": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "claveUnidad": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "objetoImp": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iva": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IvaPorDefecto"
+              }
             ]
           }
         }
@@ -4567,6 +4949,31 @@
             "type": [
               "null",
               "string"
+            ]
+          }
+        }
+      },
+      "CrearFuncion": {
+        "required": [
+          "nombre",
+          "plantilla"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plantilla": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Plantilla"
+              }
             ]
           }
         }
@@ -5411,6 +5818,20 @@
           }
         }
       },
+      "NombreDeFuncion": {
+        "required": [
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "OrigenDeRegistro": {
         "enum": [
           "Web",
@@ -5581,7 +6002,8 @@
           "VerClientes",
           "AdministrarClientes",
           "VerProductos",
-          "AdministrarProductos"
+          "AdministrarProductos",
+          "CambiarPrecios"
         ],
         "type": "string"
       },
@@ -5684,6 +6106,20 @@
           "Direccion",
           null
         ]
+      },
+      "PrecioCapturado": {
+        "required": [
+          "precioUnitario"
+        ],
+        "type": "object",
+        "properties": {
+          "precioUnitario": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "ProblemDetails": {
         "type": "object",

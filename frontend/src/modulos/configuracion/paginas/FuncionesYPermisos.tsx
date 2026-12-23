@@ -3,6 +3,7 @@ import { useSesion } from '../../../compartido/sesion/contexto.ts'
 import type { Permiso } from '../../../compartido/sesion/permisos.ts'
 import { type MatrizDePermisos, cambiarPermisos, obtenerPermisos } from '../api.ts'
 import { CANDADO } from '../textos.ts'
+import { ConfirmarEliminacion, FormularioDeFuncion } from './DialogosDeFuncion.tsx'
 
 type Carga =
   | { tipo: 'cargando' }
@@ -50,12 +51,14 @@ const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo 
  * RF-NUC-03 (S1, D5 y D6): Dirección elige qué puede hacer cada función de su empresa y a cuáles exige segundo
  * factor. Se edita una función a la vez, con sus permisos agrupados como los describe el catálogo del servidor, así que
  * la pantalla crece sin cambios cuando hay más funciones o más permisos. Los candados se muestran deshabilitados.
+ * También agrega, renombra y elimina funciones propias; lo que no se ha guardado en otras se conserva.
  */
 export default function FuncionesYPermisos() {
   const { recargar } = useSesion()
   const [carga, setCarga] = useState<Carga>({ tipo: 'cargando' })
   const [borrador, setBorrador] = useState<Eleccion[]>([])
   const [seleccionada, setSeleccionada] = useState(0)
+  const [abierto, setAbierto] = useState<'agregar' | 'renombrar' | 'eliminar' | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -105,6 +108,28 @@ export default function FuncionesYPermisos() {
     setAviso(null)
     setError(null)
     setBorrador((actual) => actual.map((f, i) => (i === seleccionada ? cambio(f) : f)))
+  }
+
+  const abrir = (dialogo: 'agregar' | 'renombrar' | 'eliminar') => {
+    setAviso(null)
+    setError(null)
+    setAbierto(dialogo)
+  }
+
+  /** Muestra la matriz que quedó y elige esa función; sin ella (se eliminó), la primera. */
+  function mostrar(nueva: MatrizDePermisos, funcionId: string | undefined, mensaje: string) {
+    const sinGuardar = new Map(cambiadas.map((f) => [f.funcionId, f]))
+    setCarga({ tipo: 'lista', matriz: nueva })
+    setBorrador(borradorDe(nueva).map((f) => sinGuardar.get(f.funcionId) ?? f))
+    setSeleccionada(Math.max(0, nueva.funciones.findIndex((f) => f.id === funcionId)))
+    setAbierto(null)
+    setAviso(mensaje)
+  }
+
+  function agregada(nueva: MatrizDePermisos) {
+    const anteriores = matriz.funciones.map((f) => f.id)
+    const agregada = nueva.funciones.find((f) => !anteriores.includes(f.id))
+    mostrar(nueva, agregada?.id, `Función ${agregada?.nombre} agregada. Revisa sus permisos y asígnala en Usuarios.`)
   }
 
   const alternarPermiso = (permiso: Permiso) =>
@@ -158,6 +183,36 @@ export default function FuncionesYPermisos() {
         </select>
         <small id="origen-de-funcion">{origenDe(funcion)}</small>
       </div>
+      <div className="acciones acciones-de-funcion">
+        <button type="button" className="boton-secundario" disabled={guardando} onClick={() => abrir('agregar')}>
+          Agregar función
+        </button>
+        {funcion.plantilla !== 'Direccion' && (
+          <>
+            <button type="button" className="boton-secundario" disabled={guardando} onClick={() => abrir('renombrar')}>
+              Renombrar
+            </button>
+            <button type="button" className="boton-secundario" disabled={guardando} onClick={() => abrir('eliminar')}>
+              Eliminar
+            </button>
+          </>
+        )}
+      </div>
+      {abierto === 'agregar' && <FormularioDeFuncion onCancelar={() => setAbierto(null)} onGuardada={agregada} />}
+      {abierto === 'renombrar' && (
+        <FormularioDeFuncion
+          funcion={funcion}
+          onCancelar={() => setAbierto(null)}
+          onGuardada={(m) => mostrar(m, funcion.id, 'Nombre de la función guardado.')}
+        />
+      )}
+      {abierto === 'eliminar' && (
+        <ConfirmarEliminacion
+          funcion={funcion}
+          onCancelar={() => setAbierto(null)}
+          onEliminada={(m) => mostrar(m, undefined, `Función ${funcion.nombre} eliminada.`)}
+        />
+      )}
       <div className="card">
         {porGrupo(matriz.catalogo).map(([grupo, descripciones]) => (
           <fieldset key={grupo} className="grupo-de-permisos">

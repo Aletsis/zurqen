@@ -121,7 +121,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   servicio (`direcciones_de_cliente`, una predeterminada, se dan de baja) se leen con `ListarDireccionesAsync`; un documento
   que use una guarda su id y una copia de cómo estaba. Las direcciones en México son `Direccion` (`Zurqen.Compartido`).
 - Productos y servicios: también se dan de baja, nunca se borran. Se leen por `IConsultaProductos` (`Zurqen.Comercial.Contratos`),
-  por lote de ids y con los dados de baja: revisa `Activo`. Solo objetos de impuesto 01 a 04, y el IVA solo con 02; las retenciones
+  por lote de ids y con los dados de baja: revisa `Activo`. El precio se cambia aparte
+  (`CambiarPrecios`) y el alta exige los dos permisos. Solo objetos de impuesto 01 a 04, y el IVA solo con 02; las retenciones
   están en el contrato, pero todavía no se capturan.
 - Crecimiento ya decidido (variantes, punto de venta, almacenes; `docs/arquitectura-y-sprints.md#crecimiento-del-catálogo-las-ventas-y-los-almacenes`):
   - Las partidas guardan el id del producto y una copia de sus datos, y la factura guarda su documento de origen. No supongas que
@@ -169,7 +170,7 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   `ActivarSegundoFactor`; la regla se evalúa en cada petición (`ManejadorDelSegundoFactor`), no en la cookie. Con
   segundo factor activo, la contraseña solo abre un inicio pendiente (cookie `zurqen_segundo_factor`, 5 min).
 - Funciones (RF-NUC-03, D4): cada empresa define las suyas en `nucleo.funciones` y nace con Ventas, Administración y
-  Dirección. Las membresías apuntan a ellas por id (`nucleo.funciones_de_membresia`); nunca compares funciones por
+  Dirección; puede agregar, renombrar y eliminar otras. Las membresías apuntan a ellas por id (`nucleo.funciones_de_membresia`); nunca compares funciones por
   nombre. La función con plantilla Dirección es la de sistema: una por empresa, conserva los candados y siempre exige
   segundo factor.
 - Permisos (RF-NUC-03, D5): cada endpoint declara `.RequerirPermiso(PermisoDelNucleo.X)` (el enum de permisos de su

@@ -6,8 +6,8 @@ using Zurqen.Nucleo.Contratos.Bitacora;
 
 namespace Zurqen.Comercial.Aplicacion.Productos;
 
-/// <summary>Cambia los datos de un producto activo (RF-COM-03).</summary>
-public sealed record EditarProducto(Guid Id, ProductoCapturado Datos);
+/// <summary>Cambia los datos de un producto activo, salvo su precio (RF-COM-03; <see cref="CambiarPrecio"/>).</summary>
+public sealed record EditarProducto(Guid Id, CambiosDeProducto Datos);
 
 /// <summary>Lo ya emitido no cambia. Si nada cambia, no guarda ni registra.</summary>
 public sealed class EditarProductoManejador(

@@ -117,7 +117,27 @@ internal sealed class FuncionesEnMemoria : IFuncionesRepositorio
             Guardadas.Where(f => EmpresaActiva is not { } id || f.EmpresaId == id)));
     }
 
+    /// <summary>Lo que se bloqueó, en orden: "empresa" y el id de cada función.</summary>
+    public List<string> Bloqueos { get; } = [];
+
+    /// <summary>Cuántas personas tienen cada función.</summary>
+    public Dictionary<Guid, int> Personas { get; } = [];
+
+    public Task<IReadOnlyList<Funcion>> ListarParaCambiarAsync(CancellationToken ct)
+    {
+        Bloqueos.Add("empresa");
+        return ListarAsync(ct);
+    }
+
+    public Task<int> ContarPersonasAsync(Guid funcionId, CancellationToken ct)
+    {
+        Bloqueos.Add(funcionId.ToString());
+        return Task.FromResult(Personas.GetValueOrDefault(funcionId));
+    }
+
     public void Agregar(Funcion funcion) => Guardadas.Add(funcion);
+
+    public void Quitar(Funcion funcion) => Guardadas.Remove(funcion);
 
     /// <summary>Las funciones de sistema de la empresa, creadas la primera vez que se piden.</summary>
     public IReadOnlyList<Funcion> DeSistema(Guid empresaId)

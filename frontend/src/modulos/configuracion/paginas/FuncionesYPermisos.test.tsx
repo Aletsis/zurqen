@@ -5,13 +5,22 @@ import type { ContextoDeSesion } from '../../../compartido/sesion/contexto.ts'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
 import { ALMACEN, FUNCIONES, matrizDePrueba } from '../../../pruebas/permisos.ts'
 import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
-import { cambiarPermisos, obtenerPermisos } from '../api.ts'
+import { cambiarPermisos, crearFuncion, eliminarFuncion, obtenerPermisos, renombrarFuncion } from '../api.ts'
 import FuncionesYPermisos from './FuncionesYPermisos.tsx'
 
-vi.mock('../api.ts', () => ({ obtenerPermisos: vi.fn(), cambiarPermisos: vi.fn() }))
+vi.mock('../api.ts', () => ({
+  obtenerPermisos: vi.fn(),
+  cambiarPermisos: vi.fn(),
+  crearFuncion: vi.fn(),
+  renombrarFuncion: vi.fn(),
+  eliminarFuncion: vi.fn(),
+}))
 
 const obtener = vi.mocked(obtenerPermisos)
 const cambiar = vi.mocked(cambiarPermisos)
+const crear = vi.mocked(crearFuncion)
+const renombrar = vi.mocked(renombrarFuncion)
+const eliminar = vi.mocked(eliminarFuncion)
 
 function renderCon(valor: ContextoDeSesion = contextoFalso(conSesion())) {
   render(
@@ -29,12 +38,16 @@ const elegir = (nombre: string) =>
     target: { value: within(selector()).getByRole<HTMLOptionElement>('option', { name: nombre }).value },
   })
 const guardar = () => screen.getByRole('button', { name: 'Guardar cambios' })
+const boton = (nombre: string) => screen.getByRole<HTMLButtonElement>('button', { name: nombre })
+const nombre = () => screen.getByLabelText<HTMLInputElement>('Nombre')
+const elegida = () => selector().selectedOptions[0].textContent
+const esc = () => fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }))
 const descartar = () => screen.getByRole('button', { name: 'Descartar cambios' })
 
 describe('FuncionesYPermisos (RF-NUC-03)', () => {
   beforeEach(() => {
     obtener.mockReset().mockResolvedValue(matrizDePrueba())
-    cambiar.mockReset()
+    for (const falsa of [cambiar, crear, renombrar, eliminar]) falsa.mockReset()
   })
 
   it('elige una función y muestra sus permisos agrupados como los describe el catálogo', async () => {
@@ -305,5 +318,148 @@ describe('FuncionesYPermisos (RF-NUC-03)', () => {
     fireEvent.click(casilla('Cancelar facturas'))
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  describe('funciones propias', () => {
+    const conAlmacen = matrizDePrueba({}, {}, true)
+
+    it('agrega una, la deja elegida y conserva lo que no se ha guardado en otras', async () => {
+      let terminar: (m: typeof conAlmacen) => void = () => {}
+      crear.mockReturnValue(new Promise((r) => (terminar = r)))
+      renderCon()
+      await screen.findAllByRole('option')
+      fireEvent.click(casilla('Ver facturas'))
+
+      fireEvent.click(boton('Agregar función'))
+      expect(screen.getByRole('dialog', { name: 'Agregar función' })).toBeInTheDocument()
+      expect(nombre()).toHaveValue('')
+      expect(nombre()).toBeRequired()
+      expect(nombre()).toHaveAccessibleDescription('Por ejemplo, Almacén o Cobranza.')
+      const plantilla = screen.getByLabelText('Empezar con los permisos de')
+      expect(within(plantilla).getAllByRole('option').map((o) => o.textContent)).toEqual([
+        'Ninguno: los elijo yo',
+        'Plantilla Ventas',
+        'Plantilla Administración',
+      ])
+      fireEvent.change(nombre(), { target: { value: 'Almacén' } })
+      fireEvent.click(boton('Guardar'))
+      expect(await screen.findByRole('button', { name: 'Guardando…' })).toBeDisabled()
+      expect(boton('Cancelar')).toBeDisabled()
+      esc()
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      terminar(conAlmacen)
+
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Función Almacén agregada. Revisa sus permisos y asígnala en Usuarios.',
+      )
+      expect(crear).toHaveBeenCalledWith({ nombre: 'Almacén', plantilla: null })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(elegida()).toBe('Almacén')
+      elegir('Ventas (sin guardar)')
+      expect(casilla('Ver facturas').checked).toBe(true)
+    })
+
+    it('puede empezar con una plantilla y dice los errores en su campo', async () => {
+      crear.mockRejectedValueOnce(
+        new ApiError(400, 'Revisa.', { errors: { nombre: ['Nombre malo.'], plantilla: ['Plantilla mala.'] } }),
+      )
+      crear.mockRejectedValueOnce(new ApiError(409, 'Ya hay una función que se llama Ventas.'))
+      crear.mockReturnValueOnce(new Promise(() => {}))
+      renderCon()
+      await screen.findAllByRole('option')
+      fireEvent.click(boton('Agregar función'))
+      fireEvent.change(nombre(), { target: { value: 'ventas' } })
+      fireEvent.change(screen.getByLabelText('Empezar con los permisos de'), { target: { value: 'Ventas' } })
+
+      fireEvent.click(boton('Guardar'))
+      expect(await screen.findByText('Nombre malo.')).toBeInTheDocument()
+      expect(screen.getByText('Plantilla mala.')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(crear).toHaveBeenCalledWith({ nombre: 'ventas', plantilla: 'Ventas' })
+
+      fireEvent.click(boton('Guardar'))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Ya hay una función que se llama Ventas.')
+      fireEvent.click(boton('Guardar'))
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    })
+
+    it('renombra la elegida sin cambiarla', async () => {
+      obtener.mockResolvedValue(conAlmacen)
+      const nueva = matrizDePrueba({}, {}, true)
+      nueva.funciones[3].nombre = 'Bodega'
+      renombrar.mockResolvedValue(nueva)
+      renderCon()
+      await screen.findAllByRole('option')
+      elegir('Almacén')
+
+      fireEvent.click(boton('Renombrar'))
+      expect(screen.getByRole('dialog', { name: 'Renombrar Almacén' })).toBeInTheDocument()
+      expect(nombre()).toHaveValue('Almacén')
+      expect(nombre()).toHaveAccessibleDescription('Quienes tienen esta función la conservan.')
+      expect(screen.queryByLabelText('Empezar con los permisos de')).not.toBeInTheDocument()
+      fireEvent.click(boton('Cancelar'))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+      fireEvent.click(boton('Renombrar'))
+      fireEvent.change(nombre(), { target: { value: 'Bodega' } })
+      fireEvent.click(boton('Guardar'))
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Nombre de la función guardado.')
+      expect(renombrar).toHaveBeenCalledWith(ALMACEN.id, 'Bodega')
+      expect(crear).not.toHaveBeenCalled()
+      expect(elegida()).toBe('Bodega')
+    })
+
+    it('elimina con confirmación, y si alguien la tiene dice por qué no', async () => {
+      obtener.mockResolvedValue(conAlmacen)
+      let terminar: (m: typeof conAlmacen) => void = () => {}
+      eliminar
+        .mockRejectedValueOnce(new ApiError(422, 'Una persona tiene esta función.'))
+        .mockReturnValueOnce(new Promise((r) => (terminar = r)))
+      renderCon()
+      await screen.findAllByRole('option')
+      elegir('Almacén')
+
+      fireEvent.click(boton('Eliminar'))
+      expect(screen.getByRole('dialog', { name: 'Eliminar Almacén' })).toHaveTextContent('no se puede deshacer')
+      fireEvent.click(boton('Cancelar'))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(eliminar).not.toHaveBeenCalled()
+
+      fireEvent.click(boton('Eliminar'))
+      fireEvent.click(boton('Sí, eliminar'))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Una persona tiene esta función.')
+      fireEvent.click(boton('Sí, eliminar'))
+      await waitFor(() => expect(boton('Sí, eliminar')).toBeDisabled())
+      expect(boton('Cancelar')).toBeDisabled()
+      esc()
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      terminar(matrizDePrueba())
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Función Almacén eliminada.')
+      expect(eliminar).toHaveBeenCalledWith(ALMACEN.id)
+      expect(elegida()).toBe('Ventas')
+      expect(screen.queryByRole('option', { name: 'Almacén' })).not.toBeInTheDocument()
+
+      fireEvent.click(boton('Agregar función'))
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      esc()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('Dirección no se renombra ni se elimina, y mientras se guarda no se cambia ninguna', async () => {
+      cambiar.mockReturnValue(new Promise(() => {}))
+      renderCon()
+      await screen.findAllByRole('option')
+      elegir('Dirección')
+      expect(screen.queryByRole('button', { name: 'Renombrar' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument()
+
+      elegir('Ventas')
+      fireEvent.click(casilla('Ver facturas'))
+      fireEvent.click(guardar())
+
+      expect(['Agregar función', 'Renombrar', 'Eliminar'].map((b) => boton(b).disabled)).toEqual([true, true, true])
+    })
   })
 })

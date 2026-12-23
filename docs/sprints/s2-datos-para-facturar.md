@@ -467,6 +467,22 @@ sucursales; funciones propias de cada empresa y un permiso aparte para cambiar p
   garantiza una restricción de cada tabla).
 - **Pantalla**: el formulario de sucursal ofrece «Usar el domicilio fiscal» si la empresa ya lo tiene completo.
 
+### PR 10 · `feat/nucleo-funciones-propias` — RF-NUC-03, RF-COM-03
+
+- **Funciones propias** (`POST`, `PUT` y `DELETE` en `/permisos/funciones`, con el permiso `ConfigurarPermisos`): se agregan con
+  la plantilla Ventas o Administración, o sin permisos. Una función con plantilla sigue tomando de ella los permisos nuevos que
+  lleguen con otros módulos.
+- **El nombre no se repite** en la empresa, sin contar mayúsculas ni acentos.
+- **Eliminar** solo se puede si nadie la tiene, contando a las personas desactivadas. La función Dirección no se duplica, no se
+  renombra y no se elimina; Ventas y Administración sí se pueden renombrar o eliminar.
+- **Bitácora**: `funcion.creada`, `funcion.renombrada` y `funcion.eliminada`, con los permisos que tenía.
+- **Permiso «Cambiar precios»** (`CambiarPrecios`, en Ventas y Administración por omisión): el precio se cambia aparte, en
+  `PUT /productos/{id}/precio`, con su acción `producto.precio-cambiado`. `AdministrarProductos` edita todo menos el precio, y dar
+  de alta un producto exige los dos permisos.
+- **Una función a la que se le había quitado `AdministrarProductos`** recibe `CambiarPrecios` si su plantilla lo tiene: hay que
+  revisarla en Funciones y permisos.
+- **Cambiar el precio en una cotización** es otra regla, y se decide en el S4.
+
 ## Lista de verificación de cada PR
 
 - [ ] Requisitos citados en el PR y en los nombres o comentarios de las pruebas.

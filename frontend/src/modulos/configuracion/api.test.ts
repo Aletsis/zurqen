@@ -14,6 +14,7 @@ import {
   cambiarModulo,
   cambiarPermisos,
   cambiarPrefijoDeSerie,
+  crearFuncion,
   crearSerie,
   crearSucursal,
   crearUsuario,
@@ -23,6 +24,7 @@ import {
   editarSucursal,
   editarUsuario,
   elegirSeriePredeterminada,
+  eliminarFuncion,
   listarBitacora,
   listarFuncionesAsignables,
   listarModulos,
@@ -33,6 +35,7 @@ import {
   obtenerEmpresa,
   obtenerFiltrosDeBitacora,
   obtenerPermisos,
+  renombrarFuncion,
   restablecerContrasena,
   restablecerSegundoFactor,
   urlDelLogotipo,
@@ -66,6 +69,30 @@ describe('API de permisos (RF-NUC-03)', () => {
     expect(new URL(peticion().url).pathname).toBe('/api/v1/nucleo/permisos')
     expect(peticion().headers.get('X-Zurqen')).toBe('1')
     expect(await peticion().json()).toEqual({ funciones })
+  })
+
+  it('agrega, renombra y elimina una función', async () => {
+    fetch.mockImplementation(async () => Response.json(matrizDePrueba()))
+    const nueva = { nombre: 'Almacén', plantilla: null }
+
+    await expect(crearFuncion(nueva)).resolves.toEqual(matrizDePrueba())
+    expect([peticion().method, new URL(peticion().url).pathname]).toEqual(['POST', '/api/v1/nucleo/permisos/funciones'])
+    expect(await peticion().json()).toEqual(nueva)
+    fetch.mockClear()
+
+    await expect(renombrarFuncion('f1', 'Bodega')).resolves.toEqual(matrizDePrueba())
+    expect([peticion().method, new URL(peticion().url).pathname]).toEqual([
+      'PUT',
+      '/api/v1/nucleo/permisos/funciones/f1',
+    ])
+    expect(await peticion().json()).toEqual({ nombre: 'Bodega' })
+    fetch.mockClear()
+
+    await expect(eliminarFuncion('f1')).resolves.toEqual(matrizDePrueba())
+    expect([peticion().method, new URL(peticion().url).pathname]).toEqual([
+      'DELETE',
+      '/api/v1/nucleo/permisos/funciones/f1',
+    ])
   })
 
   it('un candado (422) se lanza con el mensaje del servidor', async () => {

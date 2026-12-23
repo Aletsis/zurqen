@@ -60,6 +60,7 @@ public sealed class ModuloComercial : IModulo
         servicios.AddScoped<IManejador<ListarProductos, Pagina<ProductoDto>>, ListarProductosManejador>();
         servicios.AddScoped<IManejador<CrearProducto, ProductoDto>, CrearProductoManejador>();
         servicios.AddScoped<IManejador<EditarProducto, ProductoDto>, EditarProductoManejador>();
+        servicios.AddScoped<IManejador<CambiarPrecio, ProductoDto>, CambiarPrecioManejador>();
         servicios.AddScoped<IManejador<DesactivarProducto, SinContenido>, DesactivarProductoManejador>();
     }
 

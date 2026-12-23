@@ -15,7 +15,7 @@ const SECCIONES: readonly Seccion[] = [
     ruta: 'productos',
     nombre: 'Productos y servicios',
     descripcion: 'Lo que vendes, con su precio, su IVA y las claves del SAT que lleva la factura.',
-    permisos: ['VerProductos', 'AdministrarProductos'],
+    permisos: ['VerProductos', 'AdministrarProductos', 'CambiarPrecios'],
     pagina: Productos,
   },
 ]
