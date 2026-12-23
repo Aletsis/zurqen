@@ -169,7 +169,7 @@ El egreso (notas de crédito) queda para después de la V2: el negocio casi nunc
 
 **Cancelación** (V1): con motivo del SAT (01 con el UUID que la sustituye, 02, 03 o 04) y seguimiento del estatus mientras el receptor acepta o rechaza cuando aplica; el estimado de impuestos del mes se recalcula al confirmarse.
 
-**Integración con el PAC**: una interfaz `IProveedorTimbrado` con implementaciones intercambiables (por ejemplo Finkok, SW Sapien o Facturama), un ambiente de pruebas por PAC y reintentos automáticos ante fallas de red sin duplicar timbres.
+**Integración con el PAC**: una interfaz `IProveedorTimbrado` con implementaciones intercambiables (SW Sapien y Facturama), que cada empresa elige y configura en pantalla, un ambiente de pruebas por PAC y reintentos automáticos ante fallas de red sin duplicar timbres.
 
 **Facturas recibidas** (V1): el worker descarga periódicamente del SAT, con la e.firma guardada cifrada, los CFDI que los proveedores emitieron a la empresa, sin duplicar UUID, y los registra como gastos con su IVA.
 
@@ -311,7 +311,7 @@ nuevos, en el orden que pida el mercado. El detalle por sprint está en [Arquite
   adicionales con costo por módulo.
 - [ ] Paquetes del SaaS: qué módulos incluye cada uno, si también limitan usuarios o timbres, y si cubren a una empresa
   o a todas las empresas del mismo cliente.
-- [ ] PAC: elegir proveedor según precio por timbre, API y soporte, y contratar sandbox antes del 4 de enero (el S3 empezó el 22 de diciembre).
+- [x] PAC: SW Sapien y Facturama; cada empresa elige con cuál timbra (23 de diciembre de 2026). Falta pedir sus cuentas de pruebas antes del 4 de enero.
 - [ ] Retenciones al facturar a personas morales: confirmar con el despacho antes del S3.
 - [ ] Responsable y equipo del servidor propio y sus respaldos: antes del S6.
 - [ ] Papel del despacho externo en ZURQEN: antes del S7.

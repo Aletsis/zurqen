@@ -28,7 +28,7 @@ Los PRs 1 a 3 no dependen de nadie más. Lo demás tiene fecha límite:
 
 | Qué | Quién | Antes de | Si no llega |
 | --- | --- | --- | --- |
-| Cuenta de pruebas del PAC (D1) | Dirección | lun 4 ene | El PR 4 se prueba con un PAC simulado, y el sprint no cierra hasta timbrar en el real |
+| Cuentas de pruebas de SW Sapien y de Facturama (D1) | Dirección | lun 4 ene | El PR 4a se prueba con un PAC simulado, y el sprint no cierra hasta timbrar en uno real |
 | Reglas de retención, con un ejemplo numérico (D7) | Despacho | lun 4 ene | Se construye el motor sin activar ninguna regla. No se factura de verdad a personas morales hasta confirmarla |
 | Público en general (D8) | Despacho | mié 30 dic | Se rechaza con un mensaje claro |
 | Guía de llenado del SAT, de su sitio | Desarrollo | mié 30 dic | Se trabaja con la matriz de validaciones que publican terceros (ver [Por comprobar](#por-comprobar)) |
@@ -39,16 +39,16 @@ Del S2: fusionar los PRs 38 y 39, y subir en pantalla un CSD de prueba (pasos 4 
 
 | # | Decisión | Con qué se trabaja |
 | --- | --- | --- |
-| D1 | Qué PAC | **SW Sapien**, si su cotización conviene. Recibe el XML ya sellado, así que el CSD nunca sale de ZURQEN; tiene ambiente de pruebas y CSD de prueba; y documenta qué responde a un XML repetido. Facturama recibe los datos en JSON y regresa el sello, lo que implicaría entregarle el CSD. Finkok pide al menos 500 facturas al mes en su plan por consumo |
+| D1 | Qué PAC | **Dos: SW Sapien y Facturama**; cada empresa elige con cuál timbra (decidido el 23 de diciembre). SW recibe el XML ya sellado, así que el CSD nunca sale de ZURQEN, y documenta qué responde a un XML repetido. Facturama recibe los datos en JSON y sella él: la persona sube su CSD en el portal de Facturama y ZURQEN solo guarda el usuario y la contraseña de esa cuenta. Finkok pide al menos 500 facturas al mes en su plan por consumo |
 | D2 | Cómo no timbrar dos veces | El XML sellado se guarda **antes** de llamar al PAC, y cada reintento manda exactamente los mismos bytes. El PAC reconoce el sello repetido y regresa el timbre original. Mientras no se sepa si timbró, la factura no se puede editar |
-| D3 | Quién llama al PAC | Solo el **Worker**. La API valida, toma el folio, sella, guarda y responde; la pantalla muestra «Timbrando…» y consulta el estado. Un solo camino para el primer intento y los reintentos. A cambio, el Worker debe estar siempre corriendo |
+| D3 | Quién llama al PAC | Solo el **Worker**. La API valida, toma el folio, sella, guarda y responde; la pantalla muestra «Timbrando…» y consulta el estado. Un solo camino para el primer intento y los reintentos. A cambio, el Worker debe estar siempre corriendo. Única excepción: «Probar conexión», que la hace la API y no timbra nada |
 | D4 | Cómo recorre el Worker las empresas, si RLS no le deja ver ninguna sin empresa activa | Función `SECURITY DEFINER` que solo regresa los ids de las empresas con un módulo activo. Con cada id fija la empresa y trabaja bajo RLS, como la API. Se documenta como excepción en `CLAUDE.md` |
 | D5 | Quién sella | El Núcleo, con `ISelladorConCsd` en sus Contratos: recibe la cadena original y regresa sello, certificado y su número. Revisa vigencia y RFC. La llave privada no sale del módulo |
 | D6 | Redondeo | Importes e impuestos de cada partida a 2 decimales, y los totales como suma de lo ya redondeado: lo que se imprime siempre suma. Cumple los límites de la matriz del SAT con cualquier cantidad y precio |
 | D7 | Retenciones | El motor las calcula desde el inicio. Propuesta para confirmar con el despacho: ISR de 1.25 % cuando emite una persona física en RESICO (626) y recibe una persona moral; IVA solo en los productos que lo indiquen. Quien factura las ve antes de timbrar |
 | D8 | Facturas a público en general (`XAXX010101000`) | No en el S3: van en la factura global, que está fuera de la V1 |
 | D9 | Outbox de eventos | **No se construye en el S3.** Todavía no existe, y el primer consumidor de `CfdiTimbrado` es Impuestos, en el S6. Se construye con él, y lo ya timbrado se le entrega por consulta al activarse |
-| D10 | Credenciales del PAC | De la instalación, en la configuración del servidor (`Zurqen:Pac`), con ambiente `Pruebas` o `Produccion`. Por empresa, cifradas, al vender como SaaS |
+| D10 | Credenciales del PAC | **De cada empresa**, capturadas en pantalla por quien tiene «Configurar PAC» (de entrada, solo Dirección) y cifradas con la llave maestra, como el CSD. La empresa elige el ambiente; Producción solo se ofrece si el servidor la habilita (`Zurqen:Pac:Produccion`), que queda apagada hasta el S6 |
 | D11 | PDF | **QuestPDF**: se escribe en C#, sin navegador en el servidor. Es gratis con ingresos anuales menores a 1 millón de dólares; arriba de eso, desde 999 dólares. El logotipo y los datos salen de una copia guardada al emitir |
 | D12 | Archivos del SAT para sellar y validar | Copia fija en el repositorio (XSD y XSLT), sin leerlos del SAT al facturar. En noviembre uno dejó de estar disponible y rompió el sellado de quienes lo leían en línea |
 
@@ -69,16 +69,21 @@ stateDiagram-v2
     PorTimbrar --> PorTimbrar: falla de red (mismo XML)
     PorTimbrar --> Timbrada: el PAC regresa el UUID
     PorTimbrar --> Rechazada: el PAC dice qué está mal
+    PorTimbrar --> Vencida: 72 horas sin respuesta
     Rechazada --> PorTimbrar: se corrige y se vuelve a sellar, con el mismo folio
-    Rechazada --> Descartada: conserva su folio
+    Vencida --> Timbrada: el PAC dice que sí la había timbrado
+    Vencida --> PorTimbrar: confirmado que no se timbró, se emite con fecha nueva y el mismo folio
+    Rechazada --> Descartada: con su motivo; conserva su folio
+    Vencida --> Descartada: solo si se confirmó que no se timbró
     Timbrada --> [*]
+    Descartada --> [*]
 ```
 
 *Solo un rechazo explícito del PAC permite corregir. Una falla de red nunca: el CFDI podría existir ya.*
 
 - Un borrador no tiene folio y se puede eliminar.
-- **Más de 72 horas sin timbrar:** el SAT ya no acepta esa fecha. El Worker deja de reintentar y avisa. Antes de volver a sellar se
-  comprueba con el PAC que ese XML no se timbró.
+- **Más de 72 horas sin timbrar:** el SAT ya no acepta esa fecha. La factura pasa a «Vencida» y el Worker le pregunta al PAC, cada hora
+  hasta que responda, si aquel XML se timbró. Solo si confirma que no, alguien con «Timbrar» puede emitirla otra vez.
 
 ## Plan día por día
 
@@ -92,8 +97,8 @@ stateDiagram-v2
 | 6 | mié 30 dic | Pantalla para capturar la factura | 2 |
 | 7 | jue 31 dic | XML 4.0 y validación con el XSD | 3 |
 | 8 | lun 4 ene | Cadena original, sello y emisión con folio | 3 |
-| 9 | mar 5 ene | Tareas del Worker, `IProveedorTimbrado` y cliente del PAC | 4 |
-| 10 | mié 6 ene | Reintentos, rechazos, estados en pantalla; pruebas con el PAC real | 4 |
+| 9 | mar 5 ene | Tareas del Worker, `IProveedorTimbrado`, configuración del PAC y PAC simulado (se adelantó al 23 de diciembre) | 4a |
+| 10 | mié 6 ene | SW Sapien y Facturama, con sus cuentas de pruebas | 4b y 4c |
 | 11 | jue 7 ene | PDF y descargas | 5 |
 | 12 | vie 8 ene | Recorrido completo, demo y retrospectiva | — |
 
@@ -143,25 +148,49 @@ No hay colchón dentro del sprint, pero quedan libres del 11 de enero al 5 de fe
 - Estado «Por timbrar», con folio: ya no se edita ni se elimina, y se busca por su folio. El XML sellado queda en
   `facturacion.comprobantes`, que la aplicación solo puede insertar y leer.
 - El nombre fiscal de la empresa y el de los clientes ya no admiten `|` ni caracteres de control, igual que los productos.
-- El botón «Timbrar» llega con el PR 4: sin el Worker, la factura se quedaría «Por timbrar» para siempre.
+- El botón «Timbrar» llega con el PR 4a: sin el Worker, la factura se quedaría «Por timbrar» para siempre.
 - Pruebas: el sello se verifica con la llave pública del certificado; facturas en Tijuana y Cancún para la hora local; dos
   peticiones a la vez producen un solo folio.
 
-### PR 4 · `feat/facturacion-timbrado` — RF-FAC-03, RF-FAC-04, RF-FAC-05
+### PR 4a · `feat/facturacion-timbrado` — RF-FAC-03, RF-FAC-04, RF-FAC-05, RF-FAC-10, RF-FAC-11
 
-- Primera tarea del Worker: recorre las empresas con Facturación activa (D4) y timbra lo pendiente, con espera creciente.
-- `IProveedorTimbrado` distingue tres respuestas: timbrado (también si ya lo estaba), rechazado con su motivo, y sin respuesta.
-- Al timbrar guarda UUID, sello del SAT, certificado del SAT, fecha de certificación y XML timbrado. Comprueba que el XML que
-  regresa sea el que se mandó.
+Todo el timbrado menos los PAC reales, con decisiones del 23 de diciembre.
+
+- **Configurar el PAC** (Facturación › PAC): proveedor, ambiente y acceso, por empresa (D10). La contraseña o el token no se vuelven a
+  mostrar. «Probar conexión» no timbra nada, y se puede guardar sin probar.
+- **Cambiar de PAC o de ambiente**: un borrador usa el que esté configurado al oprimir «Timbrar»; lo que ya estaba por timbrar termina
+  con el anterior, cuyas credenciales se conservan solo mientras haga falta.
+- **Tarea del Worker**: recorre las empresas con Facturación activa (D4) y timbra lo pendiente. Dos Workers a la vez no mandan la misma
+  factura. Sin respuesta, reintenta a los 30 segundos, 2, 10 y 30 minutos, y después cada hora hasta las 72 horas.
+- **`IProveedorTimbrado`** distingue: timbrado (también si ya lo estaba), rechazado con su motivo, sin respuesta y problema con la cuenta
+  (sin timbres o credenciales incorrectas). Lo último pausa el timbrado de esa cuenta, sin perder facturas, hasta que se guarden
+  credenciales nuevas o alguien elija «Reintentar ahora».
+- Al timbrar guarda UUID, sello y certificado del SAT, fecha y XML timbrado en `facturacion.timbres`, en la misma transacción que el
+  cambio de estado, después de comprobar que el XML que regresa sea el que se mandó.
 - Una factura timbrada no se modifica ni se borra: lo impiden el dominio y un trigger de la base. Las columnas de cancelación
   del S5 irán aparte.
-- Botón «Timbrar», con su `Idempotency-Key`. Al corregir un rechazo se vuelve a sellar con el mismo folio: habrá que admitir otro
-  comprobante para esa factura, porque hoy es uno por factura.
+- **Corregir un rechazo**: se cambia todo menos la serie y la sucursal, y conserva su folio. **Descartar** exige un motivo; la factura
+  queda visible con su folio y ya no se timbra.
+- **Pantalla**: «Timbrar» confirma cliente, RFC, total, forma de cobro y ambiente. El menú cuenta las facturas que necesitan atención
+  (rechazadas, vencidas o detenidas por la cuenta del PAC) y el listado las filtra.
+- **Desactivar Facturación** se niega mientras haya facturas por timbrar. El Núcleo le pregunta a cada módulo con
+  `IRevisionAlDesactivar`, sin conocerlos.
+- **PAC simulado**: solo existe en desarrollo y en las pruebas.
+- Pruebas: se corta la conexión después de que el PAC timbró y queda un solo UUID; dos Workers a la vez; más de 72 horas.
+
+### PR 4b · SW Sapien
+
+- Acceso con token sin vencimiento o con usuario y contraseña. Repetir el mismo XML regresa el timbre original.
 - Los rechazos se muestran en español con su código y, si se conoce, el dato por corregir.
-- Bitácora: `factura.creada`, `.editada`, `.eliminada`, `.emitida`, `.timbrada`, `.rechazada` y `.descartada`. Las credenciales y
-  el token del PAC no llegan a registros.
-- Pruebas: se corta la conexión después de que el PAC timbró y queda un solo UUID; dos Workers a la vez; más de 72 horas. Las del
-  PAC real corren aparte y no bloquean los PRs.
+- Las pruebas contra su ambiente corren aparte y no bloquean los PRs.
+
+### PR 4c · Facturama
+
+- Manda los datos en JSON; el sello lo pone Facturama con el CSD que la persona subió en su portal, así que con este PAC no hace falta
+  el CSD en ZURQEN.
+- Guarda el JSON exacto que mandó y compara el XML que regresa con la factura: RFC, folio, partidas, impuestos y total.
+- Si se pierde la respuesta, busca la factura (serie, folio, RFC y total) antes de volver a mandarla; si no lo puede confirmar, no la
+  manda otra vez.
 
 ### PR 5 · `feat/facturacion-pdf` — RF-FAC-06
 
@@ -228,7 +257,7 @@ La misma del [S2](s2-datos-para-facturar.md#lista-de-verificación-de-cada-pr), 
 
 | Riesgo | Mitigación |
 | --- | --- |
-| La cuenta de pruebas del PAC no llega a tiempo | PRs 1 a 3 primero; PAC simulado con las tres respuestas; el sprint no se da por cerrado sin timbrar en el real |
+| La cuenta de pruebas del PAC no llega a tiempo | PRs 1 a 3 primero; PAC simulado con todas sus respuestas; el sprint no se da por cerrado sin timbrar en el real |
 | Retenciones sin confirmar | El motor las admite apagadas; sin regla confirmada no se pasa a producción |
 | El XSLT del SAT no corre en .NET | Se prueba el día 1. Si falla, se escribe la cadena en C# y se compara con ejemplos oficiales |
 | El PAC timbra, pero la respuesta se pierde | D2: mismo XML, mismo timbre. Es la prueba más importante del sprint |
