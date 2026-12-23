@@ -39,6 +39,9 @@ internal sealed class SeriesEnMemoria : ISeriesRepositorio
             .Take(pagina.CantidadALeer)
             .ToList());
 
+    public Task<IReadOnlyList<Serie>> ListarActivasAsync(TipoDocumento tipoDocumento, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Serie>>([.. Guardadas.Where(s => s.TipoDocumento == tipoDocumento && s.Activa)]);
+
     public Task BloquearCambiosAsync(CancellationToken ct)
     {
         bloqueadas = true;
@@ -92,6 +95,9 @@ internal sealed class SucursalesEnMemoria : ISucursalesRepositorio
             .OrderBy(s => s.Id)
             .Take(pagina.CantidadALeer)
             .ToList());
+
+    public Task<IReadOnlyList<Sucursal>> ListarActivasAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Sucursal>>([.. Guardadas.Where(s => s.Activa)]);
 
     public Task<bool> ExisteClaveAsync(string clave, Guid? exceptoId, CancellationToken ct) =>
         Task.FromResult(Guardadas.Any(s => s.Clave == clave && s.Id != exceptoId));

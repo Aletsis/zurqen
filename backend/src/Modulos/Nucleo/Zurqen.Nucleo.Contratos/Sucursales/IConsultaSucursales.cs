@@ -14,4 +14,7 @@ public interface IConsultaSucursales
     /// desactivadas; quien emite uno nuevo revisa <see cref="SucursalDeEmpresa.Activa"/>.
     /// </summary>
     Task<SucursalDeEmpresa?> ObtenerAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Las activas, en orden de alta: las que se pueden elegir en un documento nuevo.</summary>
+    Task<IReadOnlyList<SucursalDeEmpresa>> ListarActivasAsync(CancellationToken ct);
 }

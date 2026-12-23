@@ -233,4 +233,21 @@ public sealed class SeriesRepositorioEfTests
 
         Assert.Equal(PostgresErrorCodes.LockNotAvailable, ex.SqlState);
     }
+
+    [Fact]
+    public async Task Lista_las_activas_de_un_tipo_solo_de_su_empresa()
+    {
+        var (empresaId, matriz) = await Empresa();
+        var (otraId, otraMatriz) = await Empresa();
+        var primera = Crear.Serie("A", TipoDocumento.Factura, matriz, predeterminada: true);
+        var cerrada = Crear.Serie("B", TipoDocumento.Factura, matriz);
+        cerrada.Desactivar(hayOtraActiva: true);
+        await Guardar(empresaId, primera, cerrada, Crear.Serie("C", sucursal: matriz));
+        await Guardar(otraId, Crear.Serie("D", TipoDocumento.Factura, otraMatriz));
+
+        await using var db = BaseDePruebas.Contexto(empresaId);
+        var activas = await new SeriesRepositorioEf(db).ListarActivasAsync(TipoDocumento.Factura, default);
+
+        Assert.Equal([primera.Id], activas.Select(s => s.Id));
+    }
 }

@@ -4453,6 +4453,449 @@
           }
         }
       }
+    },
+    "/api/v1/facturacion/facturas": {
+      "get": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Facturas de la empresa activa, de la más reciente a la más antigua.",
+        "description": "buscar: palabras de los nombres o del RFC del cliente, sin importar acentos ni mayúsculas.",
+        "operationId": "ListarFacturas",
+        "parameters": [
+          {
+            "name": "buscar",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaOfFacturaDeListaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Guarda un borrador de factura.",
+        "description": "Copia los datos fiscales del cliente y los de cada producto: si después cambian, la factura no. El precio que se propone es el del catálogo; otro distinto exige CambiarPrecios. Lo que hoy impediría timbrarla va en avisos y no impide guardarla. No toma folio. Queda en la bitácora.",
+        "operationId": "CrearFactura",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FacturaCapturada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/facturacion/facturas/{id}": {
+      "get": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Una factura con sus partidas, sus totales y lo que hoy impediría timbrarla.",
+        "operationId": "ObtenerFactura",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacturaDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Reemplaza un borrador con lo capturado y con los datos de hoy de su cliente y sus productos.",
+        "description": "Con las mismas reglas que al crearla, salvo que conserva los precios que ya tenía y lo que se dio de baja después. Si cambia, queda en la bitácora con antes y después.",
+        "operationId": "EditarFactura",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FacturaCapturada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Elimina un borrador, que no tiene folio ni validez fiscal.",
+        "description": "Cómo era queda en la bitácora.",
+        "operationId": "EliminarFactura",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/facturacion/facturas/opciones": {
+      "get": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Las sucursales activas con sus series de facturas, para elegirlas al capturar.",
+        "operationId": "ObtenerOpcionesDeFactura",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SucursalParaFacturarDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/facturacion/facturas/calcular": {
+      "post": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Calcula los importes, los impuestos y el total de unas partidas, sin guardar nada.",
+        "description": "Con las mismas reglas que al guardar; los errores van en su partida (partidas.0.cantidad).",
+        "operationId": "CalcularFactura",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalcularFactura"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacturaCalculadaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4494,6 +4937,31 @@
         "properties": {
           "numeroDeEmpleadoObligatorio": {
             "type": "boolean"
+          }
+        }
+      },
+      "CalcularFactura": {
+        "required": [
+          "facturaId",
+          "partidas"
+        ],
+        "type": "object",
+        "properties": {
+          "facturaId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "partidas": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PartidaCapturada"
+            }
           }
         }
       },
@@ -4845,6 +5313,36 @@
             "additionalProperties": {
               "type": "string"
             }
+          }
+        }
+      },
+      "ClienteDeFacturaDto": {
+        "required": [
+          "id",
+          "nombre",
+          "rfc",
+          "nombreFiscal"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "rfc": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nombreFiscal": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -5410,6 +5908,22 @@
           }
         }
       },
+      "ElegidaDto": {
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
+          }
+        }
+      },
       "EmpresaDeSesionDto": {
         "required": [
           "id",
@@ -5487,6 +6001,11 @@
           "DeOtroRfc"
         ]
       },
+      "EstadoDeFactura": {
+        "enum": [
+          "Borrador"
+        ]
+      },
       "EstadoDeModulo": {
         "required": [
           "activo"
@@ -5517,6 +6036,203 @@
           },
           "baseDeDatos": {
             "type": "string"
+          }
+        }
+      },
+      "FacturaCalculadaDto": {
+        "required": [
+          "importes",
+          "totales"
+        ],
+        "type": "object",
+        "properties": {
+          "importes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totales": {
+            "$ref": "#/components/schemas/TotalesDto"
+          }
+        }
+      },
+      "FacturaCapturada": {
+        "required": [
+          "sucursalId",
+          "serieId",
+          "clienteId",
+          "usoCfdi",
+          "metodoPago",
+          "formaPago",
+          "observaciones",
+          "partidas"
+        ],
+        "type": "object",
+        "properties": {
+          "sucursalId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "serieId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "clienteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "usoCfdi": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "metodoPago": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "formaPago": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "observaciones": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partidas": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PartidaCapturada"
+            }
+          }
+        }
+      },
+      "FacturaDeListaDto": {
+        "required": [
+          "id",
+          "estado",
+          "creadaEn",
+          "cliente",
+          "rfc",
+          "metodoPago",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDeFactura"
+          },
+          "creadaEn": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cliente": {
+            "type": "string"
+          },
+          "rfc": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "metodoPago": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          }
+        }
+      },
+      "FacturaDto": {
+        "required": [
+          "id",
+          "estado",
+          "creadaEn",
+          "sucursal",
+          "serie",
+          "cliente",
+          "usoCfdi",
+          "metodoPago",
+          "formaPago",
+          "observaciones",
+          "partidas",
+          "totales",
+          "avisos"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDeFactura"
+          },
+          "creadaEn": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sucursal": {
+            "$ref": "#/components/schemas/ElegidaDto"
+          },
+          "serie": {
+            "$ref": "#/components/schemas/ElegidaDto"
+          },
+          "cliente": {
+            "$ref": "#/components/schemas/ClienteDeFacturaDto"
+          },
+          "usoCfdi": {
+            "type": "string"
+          },
+          "metodoPago": {
+            "type": "string"
+          },
+          "formaPago": {
+            "type": "string"
+          },
+          "observaciones": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partidas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartidaDto"
+            }
+          },
+          "totales": {
+            "$ref": "#/components/schemas/TotalesDto"
+          },
+          "avisos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -5880,6 +6596,27 @@
           }
         }
       },
+      "PaginaOfFacturaDeListaDto": {
+        "required": [
+          "elementos",
+          "siguienteCursor"
+        ],
+        "type": "object",
+        "properties": {
+          "elementos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacturaDeListaDto"
+            }
+          },
+          "siguienteCursor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "PaginaOfProductoDto": {
         "required": [
           "elementos",
@@ -5985,6 +6722,70 @@
           }
         }
       },
+      "PartidaCapturada": {
+        "required": [
+          "productoId",
+          "cantidad",
+          "valorUnitario"
+        ],
+        "type": "object",
+        "properties": {
+          "productoId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "cantidad": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "valorUnitario": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PartidaDto": {
+        "required": [
+          "productoId",
+          "descripcion",
+          "numeroIdentificacion",
+          "cantidad",
+          "valorUnitario",
+          "importe"
+        ],
+        "type": "object",
+        "properties": {
+          "productoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "numeroIdentificacion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cantidad": {
+            "type": "string"
+          },
+          "valorUnitario": {
+            "type": "string"
+          },
+          "importe": {
+            "type": "string"
+          }
+        }
+      },
       "Permiso": {
         "enum": [
           "ConfigurarEmpresa",
@@ -5995,15 +6796,15 @@
           "ConfigurarPermisos",
           "VerBitacora",
           "AdministrarSeries",
-          "VerFacturas",
-          "Timbrar",
-          "Cancelar",
           "VerCatalogosSat",
           "VerClientes",
           "AdministrarClientes",
           "VerProductos",
           "AdministrarProductos",
-          "CambiarPrecios"
+          "CambiarPrecios",
+          "VerFacturas",
+          "Timbrar",
+          "Cancelar"
         ],
         "type": "string"
       },
@@ -6357,6 +7158,21 @@
           }
         }
       },
+      "RetencionDto": {
+        "required": [
+          "impuesto",
+          "importe"
+        ],
+        "type": "object",
+        "properties": {
+          "impuesto": {
+            "type": "string"
+          },
+          "importe": {
+            "type": "string"
+          }
+        }
+      },
       "SegundoFactorDeFuncionDto": {
         "required": [
           "obligatorio",
@@ -6436,6 +7252,26 @@
           },
           "activa": {
             "type": "boolean"
+          },
+          "predeterminada": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SerieParaFacturarDto": {
+        "required": [
+          "id",
+          "prefijo",
+          "predeterminada"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "prefijo": {
+            "type": "string"
           },
           "predeterminada": {
             "type": "boolean"
@@ -6529,6 +7365,29 @@
           }
         }
       },
+      "SucursalParaFacturarDto": {
+        "required": [
+          "id",
+          "nombre",
+          "series"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SerieParaFacturarDto"
+            }
+          }
+        }
+      },
       "TipoDocumento": {
         "enum": [
           "Cotizacion",
@@ -6536,6 +7395,68 @@
           "NotaCredito",
           "Pago"
         ]
+      },
+      "TotalesDto": {
+        "required": [
+          "subtotal",
+          "traslados",
+          "retenciones",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "subtotal": {
+            "type": "string"
+          },
+          "traslados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrasladoDto"
+            }
+          },
+          "retenciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RetencionDto"
+            }
+          },
+          "total": {
+            "type": "string"
+          }
+        }
+      },
+      "TrasladoDto": {
+        "required": [
+          "impuesto",
+          "factor",
+          "tasa",
+          "base",
+          "importe"
+        ],
+        "type": "object",
+        "properties": {
+          "impuesto": {
+            "type": "string"
+          },
+          "factor": {
+            "type": "string"
+          },
+          "tasa": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "base": {
+            "type": "string"
+          },
+          "importe": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       },
       "UsarCodigoDeRecuperacion": {
         "required": [
@@ -6731,6 +7652,9 @@
     },
     {
       "name": "Productos y servicios"
+    },
+    {
+      "name": "Facturas"
     }
   ]
 }

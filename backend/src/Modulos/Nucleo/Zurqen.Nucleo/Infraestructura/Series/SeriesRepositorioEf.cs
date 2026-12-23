@@ -31,6 +31,12 @@ public sealed class SeriesRepositorioEf(NucleoDbContext db) : ISeriesRepositorio
             .Paginar(pagina)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Serie>> ListarActivasAsync(TipoDocumento tipoDocumento, CancellationToken ct) =>
+        await db.Series.AsNoTracking()
+            .Where(s => s.TipoDocumento == tipoDocumento && s.Activa)
+            .OrderBy(s => s.Id)
+            .ToListAsync(ct);
+
     public Task BloquearCambiosAsync(CancellationToken ct) => db.BloquearEmpresaAsync(ct);
 
     public Task<Serie?> ObtenerPredeterminadaAsync(

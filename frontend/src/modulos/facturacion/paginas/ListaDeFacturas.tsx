@@ -1,0 +1,166 @@
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { mensajeDeError } from '../../../compartido/api/errores.ts'
+import Dialogo from '../../../compartido/componentes/Dialogo.tsx'
+import TablaConCursor, { type Columna } from '../../../compartido/componentes/TablaConCursor.tsx'
+import Campo from '../../../compartido/formularios/Campo.tsx'
+import { useRetrasado } from '../../../compartido/formularios/useRetrasado.ts'
+import { enPesos } from '../../../compartido/montos/monto.ts'
+import { type FacturaDeLista, eliminarFactura, listarFacturas } from '../api.ts'
+import { METODOS_DE_PAGO, RUTA_FACTURAS, enDia } from '../textos.ts'
+
+const CONSULTA = 'facturas'
+
+/** Pide confirmación: un borrador eliminado no se recupera. */
+function ConfirmarEliminacion(props: { factura: FacturaDeLista; onEliminada: () => void; onCancelar: () => void }) {
+  const { factura, onEliminada, onCancelar } = props
+  const eliminacion = useMutation({ mutationFn: () => eliminarFactura(factura.id), onSuccess: onEliminada })
+  return (
+    <Dialogo titulo={`Eliminar el borrador de ${factura.cliente}`} cerrable={!eliminacion.isPending} onCerrar={onCancelar}>
+      <p>
+        Es por {enPesos(factura.total)}. No tiene folio ni validez fiscal, así que no hay que cancelarlo ante el SAT. No se
+        puede recuperar.
+      </p>
+      {eliminacion.error && (
+        <p className="error" role="alert">
+          {mensajeDeError(eliminacion.error)}
+        </p>
+      )}
+      <div className="acciones">
+        <button
+          type="button"
+          className="boton peligro"
+          disabled={eliminacion.isPending}
+          onClick={() => eliminacion.mutate()}
+        >
+          Sí, eliminar
+        </button>
+        <button type="button" className="boton-secundario" disabled={eliminacion.isPending} onClick={onCancelar}>
+          Cancelar
+        </button>
+      </div>
+    </Dialogo>
+  )
+}
+
+const COLUMNAS: readonly Columna<FacturaDeLista>[] = [
+  {
+    titulo: 'Cliente',
+    celda: (f) => (
+      <>
+        <Link to={`${RUTA_FACTURAS}/${f.id}`}>{f.cliente}</Link>
+        <small className="ayuda">{f.rfc ?? 'Sin datos fiscales'}</small>
+      </>
+    ),
+  },
+  { titulo: 'Total', celda: (f) => <span className="monto">{enPesos(f.total)}</span> },
+  { titulo: 'Creada', celda: (f) => enDia(f.creadaEn) },
+  { titulo: 'Pago', celda: (f) => METODOS_DE_PAGO[f.metodoPago] },
+  { titulo: 'Estado', celda: (f) => f.estado },
+]
+
+export default function ListaDeFacturas({ captura }: { captura: boolean }) {
+  const consultas = useQueryClient()
+  const [texto, setTexto] = useState('')
+  const buscar = useRetrasado(texto.trim())
+  const [porEliminar, setPorEliminar] = useState<FacturaDeLista | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const { data, error, hasNextPage, isFetchingNextPage, isPlaceholderData, fetchNextPage } = useInfiniteQuery({
+    queryKey: [CONSULTA, buscar],
+    queryFn: ({ pageParam, signal }) => listarFacturas(buscar, pageParam, signal),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (pagina) => pagina.siguienteCursor,
+    // Mientras llega la búsqueda nueva se sigue viendo la anterior.
+    placeholderData: keepPreviousData,
+  })
+
+  const acciones: Columna<FacturaDeLista> = {
+    titulo: 'Acciones',
+    tituloOculto: true,
+    celda: (factura) => (
+      <div className="acciones">
+        <button
+          type="button"
+          className="boton-secundario"
+          aria-label={`Eliminar el borrador de ${factura.cliente}`}
+          onClick={() => {
+            setAviso(null)
+            setPorEliminar(factura)
+          }}
+        >
+          Eliminar
+        </button>
+      </div>
+    ),
+  }
+
+  return (
+    <>
+      <h1>Facturas</h1>
+      <p className="subtitle">
+        Por ahora se guardan como borrador, sin folio ni validez fiscal: aquí todavía no se pueden timbrar. Cada cambio queda
+        en la bitácora.
+      </p>
+      {aviso && (
+        <p className="aviso" role="status">
+          {aviso}
+        </p>
+      )}
+      <div className="barra-de-listado">
+        <Campo etiqueta="Buscar por cliente o RFC">
+          {(control) => (
+            <input
+              {...control}
+              type="search"
+              value={texto}
+              maxLength={100}
+              onChange={(e) => setTexto(e.target.value)}
+            />
+          )}
+        </Campo>
+        {captura && (
+          <Link className="boton" to={`${RUTA_FACTURAS}/nueva`}>
+            Nueva factura
+          </Link>
+        )}
+      </div>
+
+      {porEliminar && (
+        <ConfirmarEliminacion
+          factura={porEliminar}
+          onCancelar={() => setPorEliminar(null)}
+          onEliminada={() => {
+            setPorEliminar(null)
+            setAviso(`Se eliminó el borrador de ${porEliminar.cliente}.`)
+            void consultas.invalidateQueries({ queryKey: [CONSULTA] })
+          }}
+        />
+      )}
+
+      {error && (
+        <p className="error" role="alert">
+          {mensajeDeError(error)}
+        </p>
+      )}
+      {data ? (
+        <TablaConCursor
+          etiqueta="Facturas de la empresa"
+          columnas={captura ? [...COLUMNAS, acciones] : COLUMNAS}
+          filas={data.pages.flatMap((p) => p.elementos)}
+          vacia={buscar === '' ? 'Todavía no hay facturas.' : `Nada coincide con «${buscar}».`}
+          actualizando={isPlaceholderData}
+          hayMas={hasNextPage}
+          cargandoMas={isFetchingNextPage}
+          onCargarMas={() => void fetchNextPage()}
+        />
+      ) : (
+        !error && (
+          <p className="cargando" role="status">
+            Cargando facturas…
+          </p>
+        )
+      )}
+    </>
+  )
+}

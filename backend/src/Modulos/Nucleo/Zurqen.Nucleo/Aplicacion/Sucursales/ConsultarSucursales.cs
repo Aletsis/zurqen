@@ -1,6 +1,7 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Contratos.Sucursales;
+using Zurqen.Nucleo.Dominio.Sucursales;
 
 namespace Zurqen.Nucleo.Aplicacion.Sucursales;
 
@@ -27,7 +28,10 @@ public sealed class ListarSucursalesManejador(ISucursalesRepositorio sucursales)
 public sealed class ConsultaSucursales(ISucursalesRepositorio sucursales) : IConsultaSucursales
 {
     public async Task<SucursalDeEmpresa?> ObtenerAsync(Guid id, CancellationToken ct) =>
-        await sucursales.ObtenerAsync(id, ct) is { } s
-            ? new SucursalDeEmpresa(s.Id, s.Clave, s.Nombre, s.CodigoPostal, s.Activa)
-            : null;
+        await sucursales.ObtenerAsync(id, ct) is { } s ? De(s) : null;
+
+    public async Task<IReadOnlyList<SucursalDeEmpresa>> ListarActivasAsync(CancellationToken ct) =>
+        [.. (await sucursales.ListarActivasAsync(ct)).Select(De)];
+
+    private static SucursalDeEmpresa De(Sucursal s) => new(s.Id, s.Clave, s.Nombre, s.CodigoPostal, s.Activa);
 }

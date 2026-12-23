@@ -303,4 +303,17 @@ public sealed class SucursalesManejadoresTests
             await consulta.ObtenerAsync(sucursal.Id, default));
         Assert.Null(await consulta.ObtenerAsync(Guid.CreateVersion7(), default));
     }
+
+    [Fact]
+    public async Task Los_demas_modulos_listan_solo_las_activas()
+    {
+        var sucursal = Guardada();
+        var cerrada = Crear.Sucursal("SUR", "Sucursal Sur");
+        cerrada.Desactivar(hayOtraActiva: true);
+        sucursales.Agregar(cerrada);
+
+        Assert.Equal(
+            [new SucursalDeEmpresa(sucursal.Id, "NORTE", "Sucursal Norte", "64000", true)],
+            await new ConsultaSucursales(sucursales).ListarActivasAsync(default));
+    }
 }

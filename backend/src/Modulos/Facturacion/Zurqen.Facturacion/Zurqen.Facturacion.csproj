@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- Mismas versiones de EF Core que en Zurqen.Nucleo y Zurqen.Compartido (ver el comentario en Zurqen.Nucleo). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Compartido\Zurqen.Compartido\Zurqen.Compartido.csproj" />
+    <ProjectReference Include="..\..\Nucleo\Zurqen.Nucleo.Contratos\Zurqen.Nucleo.Contratos.csproj" />
+    <ProjectReference Include="..\..\Fiscal\Zurqen.Fiscal.Contratos\Zurqen.Fiscal.Contratos.csproj" />
+    <ProjectReference Include="..\..\Comercial\Zurqen.Comercial.Contratos\Zurqen.Comercial.Contratos.csproj" />
+    <ProjectReference Include="..\Zurqen.Facturacion.Contratos\Zurqen.Facturacion.Contratos.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Zurqen.Facturacion.Tests" />
+  </ItemGroup>
+
+</Project>

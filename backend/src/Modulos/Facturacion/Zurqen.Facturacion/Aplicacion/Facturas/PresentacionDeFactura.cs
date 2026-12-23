@@ -1,0 +1,128 @@
+using Zurqen.Comercial.Contratos.Clientes;
+using Zurqen.Comercial.Contratos.Productos;
+using Zurqen.Compartido.Aplicacion;
+using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Fiscal.Contratos.Cfdi;
+using Zurqen.Nucleo.Contratos.Certificados;
+using Zurqen.Nucleo.Contratos.Empresas;
+using Zurqen.Nucleo.Contratos.Folios;
+using Zurqen.Nucleo.Contratos.Sucursales;
+
+namespace Zurqen.Facturacion.Aplicacion.Facturas;
+
+/// <summary>
+/// La factura como se muestra, con lo que hoy impediría timbrarla (RF-FAC-01). Los avisos no impiden guardar el borrador: se
+/// puede dejar a medias y corregir después, por ejemplo cuando el cliente mande sus datos fiscales.
+/// </summary>
+public sealed class PresentacionDeFactura(
+    IConsultaEmpresa empresa,
+    IConsultaSucursales sucursales,
+    IConsultaSeries series,
+    IConsultaCertificados certificados,
+    IConsultaClientes clientes,
+    IConsultaProductos productos,
+    IReglasDelCfdi reglas,
+    TimeProvider reloj)
+{
+    private const string GuardaOtraVez = "Guarda otra vez el borrador para usar los datos nuevos.";
+
+    public async Task<FacturaDto> DtoAsync(Factura factura, CancellationToken ct)
+    {
+        // Sucursales, series, clientes y productos se desactivan, nunca se borran: siempre están.
+        var sucursal = (await sucursales.ObtenerAsync(factura.SucursalId, ct))!;
+        var serie = (await series.ObtenerAsync(factura.SerieId, ct))!;
+        string?[] avisos =
+        [
+            .. await DelClienteAsync(factura, ct),
+            sucursal.Activa ? null : $"La sucursal {sucursal.Nombre} está desactivada. Elige otra.",
+            serie.Activa ? null : $"La serie {serie.Prefijo} está desactivada. Elige otra.",
+            (await certificados.RevisarCsdAsync(ct))?.Mensaje,
+            .. await DeLosProductosAsync(factura, ct),
+            .. await DeLasReglasAsync(factura, sucursal, ct),
+        ];
+
+        return new FacturaDto(
+            factura.Id,
+            factura.Estado,
+            factura.CreadoEn,
+            new ElegidaDto(sucursal.Id, sucursal.Nombre),
+            new ElegidaDto(serie.Id, serie.Prefijo),
+            new ClienteDeFacturaDto(factura.ClienteId, factura.NombreDelCliente, factura.Rfc?.Valor, factura.NombreFiscal),
+            factura.UsoCfdi,
+            factura.MetodoPago,
+            factura.FormaPago,
+            factura.Observaciones,
+            [.. factura.Partidas.Select(PartidaDto.De)],
+            TotalesDto.De(factura.Documento),
+            [.. avisos.OfType<string>()]);
+    }
+
+    private async Task<IEnumerable<string?>> DelClienteAsync(Factura factura, CancellationToken ct)
+    {
+        var actual = (await clientes.ObtenerAsync(factura.ClienteId, ct))!;
+        return
+        [
+            actual.Activo ? null : $"{actual.Nombre} está dado de baja. Elige otro cliente.",
+            (factura.Cliente.Receptor, ClienteDeFactura.De(actual).Receptor) switch
+            {
+                (null, null) => $"{actual.Nombre} no tiene datos fiscales. Captúralos en Comercial › Clientes.",
+                var (guardado, vigente) when guardado != vigente =>
+                    $"Los datos fiscales de {actual.Nombre} cambiaron. {GuardaOtraVez}",
+                _ => null,
+            },
+        ];
+    }
+
+    private async Task<IEnumerable<string?>> DeLosProductosAsync(Factura factura, CancellationToken ct)
+    {
+        var copias = factura.Partidas.Select(p => p.Producto).DistinctBy(p => p.Id).ToList();
+        var actuales = (await productos.ObtenerAsync([.. copias.Select(p => p.Id)], ct)).ToDictionary(p => p.Id);
+        return copias.Select(copia => actuales[copia.Id] switch
+        {
+            { Activo: false } => $"{copia.Descripcion} está dado de baja. Quita esa partida o elige otro producto.",
+            var actual when !ProductoDeFactura.De(actual).Equals(copia) =>
+                $"Los datos de {copia.Descripcion} cambiaron en el catálogo. {GuardaOtraVez}",
+            _ => null,
+        });
+    }
+
+    /// <summary>RF-FIS-04, con la copia guardada y en la fecha de hoy. Sin datos fiscales no hay qué revisar todavía.</summary>
+    private async Task<IEnumerable<string>> DeLasReglasAsync(Factura factura, SucursalDeEmpresa sucursal, CancellationToken ct)
+    {
+        if (factura.Cliente.Receptor is not { } receptor)
+        {
+            return [];
+        }
+
+        var emisor = await empresa.ObtenerEmisorAsync(ct);
+        var partidas = factura.Partidas;
+        var error = await reglas.RevisarAsync(
+            new DatosDelCfdi(
+                FechaDeMexico.Hoy(reloj),
+                new EmisorDelCfdi(emisor.Rfc, emisor.RegimenFiscal, sucursal.CodigoPostal),
+                new ReceptorDelCfdi(receptor.Rfc, receptor.RegimenFiscal, receptor.CodigoPostal, factura.UsoCfdi),
+                factura.MetodoPago,
+                factura.FormaPago,
+                [
+                    .. partidas.Select(p => p.Producto).Select(p =>
+                        new ClavesDePartida(p.ClaveProdServ, p.ClaveUnidad, p.ObjetoImp, p.Traslados, p.Retenciones)),
+                ]),
+            ct);
+        return error is null
+            ? []
+            : error.Errores.SelectMany(e => e.Value.Select(mensaje => DondeEsta(e.Key, factura, sucursal, partidas) + mensaje));
+    }
+
+    /// <summary>De "partidas.0.claveUnidad" a "Partida 1 (Laptop): ".</summary>
+    private static string DondeEsta(
+        string campo, Factura factura, SucursalDeEmpresa sucursal, IReadOnlyList<PartidaDeFactura> partidas) =>
+        campo.Split('.') switch
+        {
+            ["emisor", "codigoPostal"] => $"Sucursal {sucursal.Nombre}: ",
+            ["emisor", ..] => "Datos fiscales de la empresa: ",
+            ["receptor", "usoCfdi"] => string.Empty,
+            ["receptor", ..] => $"Datos fiscales de {factura.NombreDelCliente}: ",
+            ["partidas", var i, ..] => $"Partida {int.Parse(i) + 1} ({partidas[int.Parse(i)].Descripcion}): ",
+            _ => string.Empty,
+        };
+}

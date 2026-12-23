@@ -1,0 +1,403 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
+import { ApiError, mensajeDeError } from '../../../compartido/api/errores.ts'
+import type { ClaveSat } from '../../../compartido/catalogos/api.ts'
+import SelectorDeCatalogo from '../../../compartido/catalogos/SelectorDeCatalogo.tsx'
+import { PUBLICO_EN_GENERAL } from '../../../compartido/fiscal/rfc.ts'
+import BuscadorConSugerencias from '../../../compartido/formularios/BuscadorConSugerencias.tsx'
+import Campo from '../../../compartido/formularios/Campo.tsx'
+import { mostrarErrores } from '../../../compartido/formularios/errores.ts'
+import { useRetrasado } from '../../../compartido/formularios/useRetrasado.ts'
+import { conComas, enPesos } from '../../../compartido/montos/monto.ts'
+import { useSesion } from '../../../compartido/sesion/contexto.ts'
+import { tieneAlguno } from '../../../compartido/sesion/permisos.ts'
+import { type Cliente, type Producto, listarClientes, listarProductos } from '../../comercial/api.ts'
+import { type DatosDeFactura, type Factura, type SucursalParaFacturar, calcularFactura } from '../api.ts'
+import { METODOS_DE_PAGO } from '../textos.ts'
+import ResumenDeTotales from './ResumenDeTotales.tsx'
+
+/** "Por definir": la única forma de una factura a crédito; la real va en cada cobro. */
+const POR_DEFINIR = '99'
+const A_CREDITO = 'PPD'
+/** Los del complemento de pagos y la nómina: el servidor no los admite en una factura. */
+const USOS_QUE_NO_SON_DE_FACTURA = ['CN01', 'CP01']
+
+const CAMPOS = [
+  'sucursalId',
+  'serieId',
+  'clienteId',
+  'usoCfdi',
+  'metodoPago',
+  'formaPago',
+  'observaciones',
+] as const
+
+/** `producto` es solo para mostrarlo: se manda su id. */
+type ValoresDePartida = { productoId: string; producto: string; cantidad: string; valorUnitario: string }
+
+type Valores = Record<(typeof CAMPOS)[number], string> & { cliente: string; partidas: ValoresDePartida[] }
+
+const PARTIDA_VACIA: ValoresDePartida = { productoId: '', producto: '', cantidad: '1', valorUnitario: '' }
+
+const nombrarProducto = (p: Pick<Producto, 'descripcion' | 'numeroIdentificacion'>) =>
+  [p.descripcion, p.numeroIdentificacion].filter(Boolean).join(' · ')
+
+const nombrarCliente = (nombre: string, rfc?: string | null) => `${nombre} · ${rfc ?? 'sin datos fiscales'}`
+
+const seriePropuesta = (sucursal?: SucursalParaFacturar) => sucursal?.series.find((s) => s.predeterminada)?.id ?? ''
+
+function valoresDe(factura: Factura | undefined, opciones: readonly SucursalParaFacturar[]): Valores {
+  if (!factura) {
+    const [primera] = opciones
+    return {
+      sucursalId: primera?.id ?? '',
+      serieId: seriePropuesta(primera),
+      clienteId: '',
+      cliente: '',
+      usoCfdi: '',
+      metodoPago: 'PUE',
+      formaPago: '',
+      observaciones: '',
+      partidas: [PARTIDA_VACIA],
+    }
+  }
+  return {
+    sucursalId: factura.sucursal.id,
+    serieId: factura.serie.id,
+    clienteId: factura.cliente.id,
+    cliente: nombrarCliente(factura.cliente.nombre, factura.cliente.rfc),
+    usoCfdi: factura.usoCfdi,
+    metodoPago: factura.metodoPago,
+    formaPago: factura.formaPago,
+    observaciones: factura.observaciones ?? '',
+    partidas: factura.partidas.map((p) => ({
+      productoId: p.productoId,
+      producto: nombrarProducto(p),
+      cantidad: p.cantidad,
+      valorUnitario: conComas(p.valorUnitario),
+    })),
+  }
+}
+
+const capturar = ({ productoId, cantidad, valorUnitario }: ValoresDePartida) => ({ productoId, cantidad, valorUnitario })
+
+const estaCompleta = (p: ValoresDePartida) => p.productoId !== '' && p.cantidad.trim() !== '' && p.valorUnitario.trim() !== ''
+
+/** Los importes de las partidas completas, que calcula el servidor cuando se deja de escribir. */
+function useCalculo(facturaId: string | null, partidas: ValoresDePartida[]) {
+  const actual = JSON.stringify(partidas.map(capturar))
+  const retrasado = useRetrasado(actual)
+  const completas = partidas.length > 0 && partidas.every(estaCompleta)
+  const { data, error, isFetching } = useQuery({
+    queryKey: ['factura-calculada', facturaId, retrasado],
+    queryFn: ({ signal }) => calcularFactura(facturaId, JSON.parse(retrasado), signal),
+    enabled: completas && retrasado === actual,
+    placeholderData: keepPreviousData,
+  })
+  const alDia = completas && retrasado === actual && !isFetching
+  return { calculada: completas ? data : undefined, error: alDia ? error : null, alDia: alDia && !error }
+}
+
+/** Una sucursal o serie que la factura ya tenía y hoy no se puede elegir: se muestra para no cambiarla sin avisar. */
+const conLaGuardada = (visibles: readonly { id: string; nombre: string }[], guardada?: { id: string; nombre: string }) =>
+  guardada && !visibles.some((o) => o.id === guardada.id)
+    ? [...visibles, { id: guardada.id, nombre: `${guardada.nombre} (desactivada)` }]
+    : visibles
+
+/**
+ * Captura de una factura (RF-FAC-01). Solo se eligen clientes y productos de los catálogos; los importes los calcula el
+ * servidor y los errores van en su campo. El precio lo cambia quien tiene CambiarPrecios.
+ */
+export default function FormularioDeFactura(props: {
+  factura?: Factura
+  opciones: readonly SucursalParaFacturar[]
+  /** Si falla, el error se muestra en el formulario. */
+  onGuardar: (datos: DatosDeFactura) => Promise<void>
+}) {
+  const { factura, opciones, onGuardar } = props
+  const { estado } = useSesion()
+  const cambiaPrecios = estado.tipo === 'con-sesion' && tieneAlguno(estado.sesion, ['CambiarPrecios'])
+  const [error, setError] = useState<string | null>(null)
+  const form = useForm<Valores>({ defaultValues: valoresDe(factura, opciones) })
+  const { control, register, setValue } = form
+  const { errors, isSubmitting } = form.formState
+  const { fields, append, remove } = useFieldArray({ control, name: 'partidas' })
+  const { sucursalId, metodoPago, cliente, partidas } = useWatch({ control }) as Valores
+  const calculo = useCalculo(factura?.id ?? null, partidas)
+  const erroresDelCalculo = calculo.error instanceof ApiError ? calculo.error.errores : {}
+  const hayErroresPorCampo = Object.keys(erroresDelCalculo).some((campo) => campo.startsWith('partidas.'))
+
+  const sucursal = opciones.find((s) => s.id === sucursalId)
+  const series = conLaGuardada(
+    (sucursal?.series ?? []).map((s) => ({ id: s.id, nombre: s.prefijo })),
+    factura?.sucursal.id === sucursalId ? factura?.serie : undefined,
+  )
+
+  const guardar = form.handleSubmit(async (valores) => {
+    const { cliente: _, ...datos } = valores
+    setError(null)
+    try {
+      await onGuardar({ ...datos, partidas: valores.partidas.map(capturar) })
+    } catch (e) {
+      const deLasPartidas = valores.partidas.flatMap((_p, i) =>
+        (['productoId', 'cantidad', 'valorUnitario'] as const).map((campo) => `partidas.${i}.${campo}` as const),
+      )
+      setError(mostrarErrores(e, [...CAMPOS, ...deLasPartidas], form.setError))
+    }
+  })
+
+  /** Lo que dijo el servidor al guardar o, mientras se captura, al calcular. */
+  const errorDePartida = (i: number, campo: 'productoId' | 'cantidad' | 'valorUnitario') =>
+    errors.partidas?.[i]?.[campo]?.message ?? erroresDelCalculo[`partidas.${i}.${campo}`]?.join(' ')
+
+  function elegirCliente(elegido: Cliente | null) {
+    setValue('clienteId', elegido?.id ?? '')
+    setValue('cliente', elegido ? nombrarCliente(elegido.nombre, elegido.datosFiscales?.rfc) : '')
+    if (elegido?.datosFiscales) setValue('usoCfdi', elegido.datosFiscales.usoCfdi)
+  }
+
+  function elegirProducto(i: number, elegido: Producto | null) {
+    setValue(`partidas.${i}.productoId`, elegido?.id ?? '')
+    setValue(`partidas.${i}.producto`, elegido ? nombrarProducto(elegido) : '')
+    setValue(`partidas.${i}.valorUnitario`, elegido ? conComas(elegido.precioUnitario) : '')
+  }
+
+  return (
+    <form className="factura" aria-label="Factura" onSubmit={(e) => void guardar(e)}>
+      <section className="card">
+        <h2>Datos generales</h2>
+        <div className="renglon">
+          <Controller
+            control={control}
+            name="clienteId"
+            render={({ field }) => (
+              <BuscadorConSugerencias
+                etiqueta="Cliente"
+                elegido={cliente}
+                consulta={['clientes-para-facturar']}
+                buscar={async (texto, signal) => {
+                  const pagina = await listarClientes(texto, undefined, signal)
+                  return {
+                    // El público en general va en la factura global.
+                    opciones: pagina.elementos.filter((c) => c.datosFiscales?.rfc !== PUBLICO_EN_GENERAL),
+                    hayMas: pagina.siguienteCursor !== null,
+                  }
+                }}
+                idDe={(c) => c.id}
+                nombrar={(c) => nombrarCliente(c.nombre, c.datosFiscales?.rfc)}
+                alFallar="No se pudo buscar entre los clientes"
+                ayuda="Busca por nombre o RFC."
+                error={errors.clienteId?.message}
+                deshabilitado={isSubmitting}
+                ref={field.ref}
+                onElegir={elegirCliente}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="usoCfdi"
+            render={({ field }) => (
+              <SelectorDeCatalogo
+                catalogo="UsoCfdi"
+                etiqueta="Uso de CFDI"
+                valor={field.value}
+                aplica={(c: ClaveSat) => !USOS_QUE_NO_SON_DE_FACTURA.includes(c.clave)}
+                error={errors.usoCfdi?.message}
+                ref={field.ref}
+                onCambio={field.onChange}
+              />
+            )}
+          />
+        </div>
+        <div className="renglon">
+          <Campo etiqueta="Sucursal" error={errors.sucursalId?.message}>
+            {(c) => (
+              <select
+                {...c}
+                {...register('sucursalId', {
+                  onChange: (e) => setValue('serieId', seriePropuesta(opciones.find((s) => s.id === e.target.value))),
+                })}
+                required
+              >
+                {conLaGuardada(opciones, factura?.sucursal).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.nombre}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Campo>
+          <Campo
+            etiqueta="Serie"
+            error={errors.serieId?.message}
+            ayuda={
+              series.length === 0
+                ? 'Esta sucursal no tiene series de facturas. Agrégalas en Configuración › Series de folios.'
+                : 'El folio se toma al timbrar.'
+            }
+          >
+            {(c) => (
+              <Controller
+                control={control}
+                name="serieId"
+                render={({ field }) => (
+                  <select {...c} {...field} required>
+                    <option value="">Elige una serie</option>
+                    {series.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.nombre}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              />
+            )}
+          </Campo>
+          <Campo etiqueta="Pago" error={errors.metodoPago?.message}>
+            {(c) => (
+              <select
+                {...c}
+                {...register('metodoPago', {
+                  onChange: (e) => setValue('formaPago', e.target.value === A_CREDITO ? POR_DEFINIR : ''),
+                })}
+              >
+                {Object.entries(METODOS_DE_PAGO).map(([clave, nombre]) => (
+                  <option key={clave} value={clave}>
+                    {nombre}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Campo>
+          <Controller
+            control={control}
+            name="formaPago"
+            render={({ field }) => (
+              <SelectorDeCatalogo
+                catalogo="FormaPago"
+                etiqueta="Forma de pago"
+                valor={field.value}
+                aplica={(c: ClaveSat) => (c.clave === POR_DEFINIR) === (metodoPago === A_CREDITO)}
+                error={errors.formaPago?.message}
+                ref={field.ref}
+                onCambio={field.onChange}
+              />
+            )}
+          />
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>Partidas</h2>
+        <ol className="partidas">
+          {fields.map((partida, i) => (
+            <li key={partida.id} aria-label={`Partida ${i + 1}`}>
+              <Controller
+                control={control}
+                name={`partidas.${i}.productoId`}
+                render={({ field }) => (
+                  <BuscadorConSugerencias
+                    etiqueta="Producto o servicio"
+                    elegido={partidas[i]?.producto ?? ''}
+                    consulta={['productos-para-facturar']}
+                    buscar={async (texto, signal) => {
+                      const pagina = await listarProductos(texto, undefined, signal)
+                      return { opciones: pagina.elementos, hayMas: pagina.siguienteCursor !== null }
+                    }}
+                    idDe={(p) => p.id}
+                    nombrar={(p) => `${nombrarProducto(p)} · ${enPesos(p.precioUnitario)}`}
+                    alFallar="No se pudo buscar en el catálogo"
+                    error={errorDePartida(i, 'productoId')}
+                    deshabilitado={isSubmitting}
+                    ref={field.ref}
+                    onElegir={(p) => elegirProducto(i, p)}
+                  />
+                )}
+              />
+              <Campo etiqueta="Cantidad" error={errorDePartida(i, 'cantidad')}>
+                {(c) => (
+                  <input
+                    {...c}
+                    {...register(`partidas.${i}.cantidad`)}
+                    required
+                    inputMode="decimal"
+                    maxLength={25}
+                    autoComplete="off"
+                    readOnly={isSubmitting}
+                  />
+                )}
+              </Campo>
+              <Campo etiqueta="Precio sin IVA" error={errorDePartida(i, 'valorUnitario')}>
+                {(c) => (
+                  <input
+                    {...c}
+                    {...register(`partidas.${i}.valorUnitario`)}
+                    required
+                    inputMode="decimal"
+                    maxLength={25}
+                    autoComplete="off"
+                    readOnly={isSubmitting || !cambiaPrecios}
+                  />
+                )}
+              </Campo>
+              <p className="importe" aria-busy={!calculo.alDia}>
+                <span className="ayuda">Importe</span>
+                {calculo.calculada?.importes[i] ? enPesos(calculo.calculada.importes[i]) : '—'}
+              </p>
+              <button
+                type="button"
+                className="boton-secundario"
+                aria-label={`Quitar la partida ${i + 1}`}
+                disabled={isSubmitting || fields.length === 1}
+                onClick={() => remove(i)}
+              >
+                Quitar
+              </button>
+            </li>
+          ))}
+        </ol>
+        {!cambiaPrecios && (
+          <p className="nota">Se usan los precios del catálogo. Para cambiarlos necesitas el permiso Cambiar precios.</p>
+        )}
+        <button
+          type="button"
+          className="boton-secundario"
+          disabled={isSubmitting}
+          // El foco pasa al producto de la partida nueva.
+          onClick={() => append(PARTIDA_VACIA, { focusName: `partidas.${fields.length}.productoId` })}
+        >
+          Agregar partida
+        </button>
+        {calculo.error && !hayErroresPorCampo && (
+          <p className="error" role="alert">
+            {mensajeDeError(calculo.error)}
+          </p>
+        )}
+        {calculo.calculada && !calculo.error && (
+          <ResumenDeTotales totales={calculo.calculada.totales} actualizando={!calculo.alDia} />
+        )}
+      </section>
+
+      <Campo
+        etiqueta="Observaciones (opcional)"
+        error={errors.observaciones?.message}
+        ayuda="Irán en el PDF; el SAT no las recibe."
+      >
+        {(c) => <textarea {...c} {...register('observaciones')} rows={3} maxLength={1000} readOnly={isSubmitting} />}
+      </Campo>
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="acciones">
+        <button type="submit" className="boton" disabled={isSubmitting}>
+          {isSubmitting ? 'Guardando…' : 'Guardar borrador'}
+        </button>
+      </div>
+    </form>
+  )
+}

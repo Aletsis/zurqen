@@ -32,12 +32,6 @@ public static class DeclaracionesDelNucleo
             PlantillasConPermiso.Administracion),
         D(PermisoDelNucleo.AdministrarSeries, Facturacion, "Administrar series de folios",
             "Crear, editar y desactivar las series de cada sucursal y elegir la predeterminada.", PlantillasConPermiso.Administracion),
-        D(PermisoDelNucleo.VerFacturas, Facturacion, "Ver facturas",
-            "Consultar las facturas emitidas y descargar su XML y su PDF.", PlantillasConPermiso.Administracion),
-        D(PermisoDelNucleo.Timbrar, Facturacion, "Timbrar facturas",
-            "Sellar las facturas y enviarlas al PAC.", PlantillasConPermiso.Administracion),
-        D(PermisoDelNucleo.Cancelar, Facturacion, "Cancelar facturas",
-            "Solicitar ante el SAT la cancelación de facturas.", PlantillasConPermiso.Administracion),
     ];
 
     private static DeclaracionDePermiso D(

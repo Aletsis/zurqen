@@ -64,10 +64,11 @@ por carpeta: `src/Modulos/<Modulo>/Zurqen.<Modulo>[.Contratos]/`):
 Dentro de un módulo: `Dominio/` (sin EF Core ni ASP.NET), `Aplicacion/` (sin `Infraestructura` ni `Endpoints`),
 `Infraestructura/`, `Endpoints/`. Cada módulo implementa `IModulo` (registra servicios y rutas bajo
 `/api/v1/<modulo>`); los hosts solo los recorren.
-Estado actual (S2): existen el Núcleo (`backend/src/Modulos/Nucleo/`, esquema `nucleo`, `NucleoDbContext`) con
+Estado actual (S3): existen el Núcleo (`backend/src/Modulos/Nucleo/`, esquema `nucleo`, `NucleoDbContext`) con
 `Zurqen.Nucleo.Contratos`, y Fiscal (`backend/src/Modulos/Fiscal/`, esquema `fiscal`, `FiscalDbContext`, catálogos del
-SAT) con `Zurqen.Fiscal.Contratos`, y Comercial (`backend/src/Modulos/Comercial/`, esquema `comercial`,
-`ComercialDbContext`, clientes y productos) con `Zurqen.Comercial.Contratos`. Los demás módulos consultan los catálogos por
+SAT) con `Zurqen.Fiscal.Contratos`, Comercial (`backend/src/Modulos/Comercial/`, esquema `comercial`,
+`ComercialDbContext`, clientes y productos) con `Zurqen.Comercial.Contratos`, y Facturación (`backend/src/Modulos/Facturacion/`,
+esquema `facturacion`, `FacturacionDbContext`, facturas en borrador) con `Zurqen.Facturacion.Contratos`. Los demás módulos consultan los catálogos por
 `ICatalogosSat` (`Zurqen.Compartido`, D2 del S2), nunca por las tablas de Fiscal.
 
 Plataforma modular (decidida el 17 de diciembre de 2026; se construye en el S2, PRs 1 y 4, ver
@@ -111,6 +112,13 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   bitácora ni en registros, y el comando que los lleva no es un `record` (su `ToString` los escribiría).
 - El CSD y la e.firma viven en `nucleo.certificados`: uno activo por tipo, y solo cambia la columna `activo`. La e.firma es solo para
   servicios del SAT, nunca para sellar. Quien los use revisa antes su vigencia y que sean del RFC de la empresa.
+- Lo demás que el Núcleo publica en sus Contratos: `IConsultaEmpresa` (RFC, razón social y régimen del emisor), `IConsultaSeries`,
+  `IConsultaCertificados` (por qué no se puede sellar, nunca el certificado ni su llave) e `IPermisosDeLaSesion`, para cuando un permiso depende de los
+  datos y no solo del endpoint.
+- Facturas (RF-FAC-01): la factura guarda una copia de su cliente y de cada producto, con sus ids; un cambio posterior en Comercial
+  no la toca, y guardar el borrador vuelve a copiarlos. Un borrador no tiene folio y es lo único que se elimina. Lo desactivado o dado
+  de baja no se elige, pero el borrador que ya lo tenía se sigue editando. Lo que solo impide timbrar va en `avisos`, no como
+  error. Otro precio que el del catálogo exige `CambiarPrecios`. El público en general se rechaza (D8 del S3).
 - Reglas que usan varios módulos van en `Zurqen.Compartido`: `CorreoElectronico`, `TextoDeBusqueda` (sin mayúsculas ni
   acentos), `ReglasDeCodigoPostal`, `ReglasDeRegimenFiscal` y
   `ReglasDeUsoDeCfdi` (el uso debe admitirse con el régimen, RF-FIS-04).
@@ -133,7 +141,7 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Montos que llegan como texto: `MontoEnTexto` (`Zurqen.Compartido`) los lee y los escribe. Búsquedas de un listado: la entidad
   implementa `IConBusqueda` y el repositorio usa `ConPalabras`.
 - Una clave de `ICatalogosSat` puede tener varias filas vigentes (`c_TasaOCuota`): léelas con `ListarVigentesAsync`.
-- Listados con `SolicitudDePagina` / `Pagina<T>` (cursor opaco sobre el id).
+- Listados con `SolicitudDePagina` / `Pagina<T>` (cursor opaco sobre el id); los documentos, con `PaginarDesdeLaMasReciente`.
 - Todo movimiento (RF-NUC-05): cada caso de uso que cambia datos llama `IBitacora.Registrar` (`Zurqen.Nucleo.Contratos`) antes de guardar el cambio, con
   `antes`/`despues`; las propiedades con secretos llevan `[Secreto]` y nunca van en tipos anónimos. La tabla
   `nucleo.bitacora` solo admite `INSERT`/`SELECT` y un trigger rechaza cambiarla o borrarla.
@@ -216,9 +224,11 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   Código por módulo en `frontend/src/modulos/<modulo>/`, lo compartido en `frontend/src/compartido/`.
   Consultas con TanStack Query (`ProveedorDeConsultas`); formularios con React Hook Form y `Campo`, con los errores del
   servidor puestos en su campo por `mostrarErrores`: no repitas las validaciones en el cliente. Catálogos cortos del SAT
-  con `SelectorDeCatalogo`; los largos (productos, unidades), con `BuscadorDeCatalogo`. Para elegir varias
-  opciones ya cargadas, `SelectorMultiple`. Montos a la vista con `enPesos`. Listados por cursor con `TablaConCursor`, búsquedas con `useRetrasado` y un módulo con
-  varias pantallas con `PaginaConSecciones`: declara sus secciones por grupo, con sus permisos, y el submenú sale de ahí.
+  con `SelectorDeCatalogo`; los largos (productos, unidades), con `BuscadorDeCatalogo`; clientes y productos de la empresa, con
+  `BuscadorConSugerencias`. Para elegir varias opciones ya cargadas, `SelectorMultiple`. Montos a la vista con `enPesos`. Listados
+  por cursor con `TablaConCursor`, búsquedas con `useRetrasado` y un módulo con varias pantallas con `PaginaConSecciones`: declara
+  sus secciones por grupo, con sus permisos, y el submenú sale de ahí (`conSubrutas` si una sección tiene rutas propias, como
+  `/facturacion/facturas/nueva`).
 - Pruebas: dominio con pruebas unitarias; persistencia y RLS contra PostgreSQL real (sin bases en memoria);
   CFDI validado contra el XSD del SAT y el sandbox del PAC. Frontend con Vitest y Testing Library, junto al
   archivo que prueban (`*.test.ts(x)`).

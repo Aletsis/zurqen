@@ -71,4 +71,22 @@ public sealed class ConsultasDeSeriesTests
         var error = Assert.IsType<ErrorDeValidacion>(resultado.Error);
         Assert.Contains(campo, error.Errores.Keys);
     }
+
+    [Fact]
+    public async Task Los_demas_modulos_leen_una_serie_y_las_activas_de_un_tipo()
+    {
+        var factura = Crear.Serie("F", TipoDocumento.Factura, predeterminada: true);
+        var cerrada = Crear.Serie("G", TipoDocumento.Factura);
+        cerrada.Desactivar(hayOtraActiva: true);
+        series.Agregar(factura);
+        series.Agregar(cerrada);
+        series.Agregar(Crear.Serie("C"));
+        var consulta = new ConsultaSeries(series);
+
+        var esperada = new SerieDeEmpresa(factura.Id, factura.SucursalId, TipoDocumento.Factura, "F", true, true);
+        Assert.Equal([esperada], await consulta.ListarActivasAsync(TipoDocumento.Factura, default));
+        Assert.Equal(esperada, await consulta.ObtenerAsync(factura.Id, default));
+        Assert.False((await consulta.ObtenerAsync(cerrada.Id, default))!.Activa);
+        Assert.Null(await consulta.ObtenerAsync(Guid.CreateVersion7(), default));
+    }
 }

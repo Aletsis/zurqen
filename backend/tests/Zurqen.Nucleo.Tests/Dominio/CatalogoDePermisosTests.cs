@@ -41,13 +41,14 @@ public sealed class CatalogoDePermisosTests
     {
         Assert.Equal(
             ["Empresa", "Empresa", "Empresa", "Usuarios y seguridad", "Usuarios y seguridad", "Usuarios y seguridad",
-                "Usuarios y seguridad", "Facturación", "Facturación", "Facturación", "Facturación"],
+                "Usuarios y seguridad", "Facturación"],
             DeclaracionesDelNucleo.Todas.Select(d => d.Grupo));
         Assert.Equal(
             new DeclaracionDePermiso(
-                PermisosDelNucleo.Timbrar, "Facturación", "Timbrar facturas", "Sellar las facturas y enviarlas al PAC.",
+                PermisosDelNucleo.VerBitacora, "Usuarios y seguridad", "Ver la bitácora",
+                "Consultar quién hizo cada movimiento en la empresa, cuándo y desde dónde.",
                 PlantillasConPermiso.Administracion),
-            DeclaracionesDelNucleo.Todas.Single(d => d.Permiso == PermisosDelNucleo.Timbrar));
+            DeclaracionesDelNucleo.Todas.Single(d => d.Permiso == PermisosDelNucleo.VerBitacora));
         Assert.Equal(
             new DeclaracionDePermiso(
                 PermisosDelNucleo.AdministrarModulos, "Empresa", "Administrar módulos",
@@ -59,8 +60,7 @@ public sealed class CatalogoDePermisosTests
     public void Solo_Administracion_tiene_permisos_del_Nucleo_por_omision_y_nunca_los_de_configurar()
     {
         Assert.Equal(
-            [PermisosDelNucleo.VerBitacora, PermisosDelNucleo.AdministrarSeries, PermisosDelNucleo.VerFacturas,
-                PermisosDelNucleo.Timbrar, PermisosDelNucleo.Cancelar],
+            [PermisosDelNucleo.VerBitacora, PermisosDelNucleo.AdministrarSeries],
             DeclaracionesDelNucleo.Todas
                 .Where(d => d.PorOmision == PlantillasConPermiso.Administracion)
                 .Select(d => d.Permiso));

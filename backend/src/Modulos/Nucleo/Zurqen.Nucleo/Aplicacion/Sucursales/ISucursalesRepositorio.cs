@@ -15,6 +15,9 @@ public interface ISucursalesRepositorio
     /// <summary>Lee hasta <see cref="SolicitudDePagina.CantidadALeer"/> sucursales, activas o no, en orden de alta.</summary>
     Task<IReadOnlyList<Sucursal>> ListarAsync(SolicitudDePagina pagina, CancellationToken ct);
 
+    /// <summary>Solo para leer; todas las activas, en orden de alta.</summary>
+    Task<IReadOnlyList<Sucursal>> ListarActivasAsync(CancellationToken ct);
+
     /// <summary>Si otra sucursal, distinta de <paramref name="exceptoId"/>, ya usa la clave.</summary>
     Task<bool> ExisteClaveAsync(string clave, Guid? exceptoId, CancellationToken ct);
 

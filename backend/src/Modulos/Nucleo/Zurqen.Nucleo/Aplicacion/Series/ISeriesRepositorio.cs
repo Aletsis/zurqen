@@ -25,6 +25,9 @@ public interface ISeriesRepositorio
     /// </summary>
     Task<IReadOnlyList<Serie>> ListarAsync(Guid? sucursalId, SolicitudDePagina pagina, CancellationToken ct);
 
+    /// <summary>Solo para leer; todas las activas de ese tipo, en orden de alta.</summary>
+    Task<IReadOnlyList<Serie>> ListarActivasAsync(TipoDocumento tipoDocumento, CancellationToken ct);
+
     /// <summary>
     /// Espera a que termine cualquier otro cambio de series en la empresa y bloquea los siguientes hasta guardar; no
     /// detiene la toma de folios. Va antes de leer: cuál es la predeterminada depende de varias filas.

@@ -19,9 +19,6 @@ public static class PermisosDelNucleo
     public static readonly Permiso AdministrarModulos = Permiso.De(PermisoDelNucleo.AdministrarModulos);
     public static readonly Permiso VerBitacora = Permiso.De(PermisoDelNucleo.VerBitacora);
     public static readonly Permiso AdministrarSeries = Permiso.De(PermisoDelNucleo.AdministrarSeries);
-    public static readonly Permiso VerFacturas = Permiso.De(PermisoDelNucleo.VerFacturas);
-    public static readonly Permiso Timbrar = Permiso.De(PermisoDelNucleo.Timbrar);
-    public static readonly Permiso Cancelar = Permiso.De(PermisoDelNucleo.Cancelar);
     public static readonly Permiso VerCatalogosSat = Permiso.De(PermisoFiscal.VerCatalogosSat);
 
     /// <summary>En el orden del catálogo (los del Núcleo y después los de Fiscal), que es como salen en la sesión.</summary>

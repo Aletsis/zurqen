@@ -1,0 +1,86 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Zurqen.Compartido.Dominio;
+using Zurqen.Facturacion.Dominio.Facturas;
+
+namespace Zurqen.Facturacion.Infraestructura.Datos.Configuraciones;
+
+internal sealed class FacturaConfiguracion : IEntityTypeConfiguration<Factura>
+{
+    public void Configure(EntityTypeBuilder<Factura> e)
+    {
+        // RF-FAC-01: los datos fiscales del cliente van todos o ninguno, y el origen también.
+        e.ToTable("facturas", t =>
+        {
+            t.HasCheckConstraint(
+                "ck_facturas_receptor_completo", "num_nulls(rfc, nombre_fiscal, regimen_fiscal, codigo_postal) IN (0, 4)");
+            t.HasCheckConstraint("ck_facturas_origen_completo", "num_nulls(origen_modulo, origen_documento_id) IN (0, 2)");
+            t.HasCheckConstraint("ck_facturas_total", "total = subtotal + total_trasladado - total_retenido");
+        });
+        e.Ignore(x => x.Cliente);
+        e.Ignore(x => x.Documento);
+        e.Property(x => x.Estado).HasConversion<string>().HasMaxLength(20);
+        e.Property(x => x.NombreDelCliente).HasMaxLength(300);
+        e.Property(x => x.Rfc).HasConversion(r => r!.Valor, v => Rfc.Reconstituir(v)).HasMaxLength(Rfc.LongitudMaxima);
+        e.Property(x => x.NombreFiscal).HasMaxLength(300);
+        e.Property(x => x.RegimenFiscal).HasMaxLength(3).IsFixedLength();
+        e.Property(x => x.CodigoPostal).HasMaxLength(5).IsFixedLength();
+        e.Property(x => x.UsoCfdi).HasMaxLength(4);
+        e.Property(x => x.MetodoPago).HasMaxLength(3).IsFixedLength();
+        e.Property(x => x.FormaPago).HasMaxLength(2).IsFixedLength();
+        e.Property(x => x.Observaciones).HasMaxLength(CondicionesDeFactura.LongitudMaximaDeObservaciones);
+        e.Property(x => x.OrigenModulo).HasMaxLength(50);
+        e.Property(x => x.Subtotal).HasPrecision(18, 2);
+        e.Property(x => x.TotalTrasladado).HasPrecision(18, 2);
+        e.Property(x => x.TotalRetenido).HasPrecision(18, 2);
+        e.Property(x => x.Total).HasPrecision(18, 2);
+
+        e.HasMany(x => x.Partidas).WithOne().HasForeignKey(p => p.FacturaId).OnDelete(DeleteBehavior.Cascade);
+        e.Navigation(x => x.Partidas).HasField("partidas").UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        // El listado: por empresa (RLS) y de la más reciente a la más antigua.
+        e.HasIndex(x => new { x.EmpresaId, x.Id });
+    }
+}
+
+internal sealed class PartidaDeFacturaConfiguracion : IEntityTypeConfiguration<PartidaDeFactura>
+{
+    public void Configure(EntityTypeBuilder<PartidaDeFactura> e)
+    {
+        e.ToTable("partidas_de_factura", t => t.HasCheckConstraint(
+            "ck_partidas_de_factura_positivas", "cantidad > 0 AND valor_unitario > 0 AND importe > 0"));
+        // El id nace en el dominio: así EF sabe que una partida agregada a una factura guardada es nueva.
+        e.Property(x => x.Id).ValueGeneratedNever();
+        e.Ignore(x => x.Producto);
+        e.Property(x => x.Descripcion).HasMaxLength(1000);
+        e.Property(x => x.NumeroIdentificacion).HasMaxLength(100);
+        e.Property(x => x.ClaveProdServ).HasMaxLength(8).IsFixedLength();
+        e.Property(x => x.ClaveUnidad).HasMaxLength(3);
+        e.Property(x => x.ObjetoImp).HasMaxLength(2).IsFixedLength();
+        e.Property(x => x.Cantidad).HasPrecision(18, 6);
+        e.Property(x => x.ValorUnitario).HasPrecision(18, 6);
+        e.Property(x => x.Importe).HasPrecision(18, 2);
+
+        e.HasMany(x => x.Impuestos).WithOne().HasForeignKey(i => i.PartidaId).OnDelete(DeleteBehavior.Cascade);
+        e.Navigation(x => x.Impuestos).HasField("impuestos").UsePropertyAccessMode(PropertyAccessMode.Field);
+        e.HasIndex(x => new { x.EmpresaId, x.FacturaId });
+    }
+}
+
+internal sealed class ImpuestoDePartidaConfiguracion : IEntityTypeConfiguration<ImpuestoDePartida>
+{
+    public void Configure(EntityTypeBuilder<ImpuestoDePartida> e)
+    {
+        // Un exento no lleva tasa ni importe; los demás, los dos.
+        e.ToTable("impuestos_de_partida", t => t.HasCheckConstraint(
+            "ck_impuestos_de_partida_exento", "num_nulls(tasa, importe) = CASE WHEN factor = 'Exento' THEN 2 ELSE 0 END"));
+        e.Property(x => x.Id).ValueGeneratedNever();
+        e.Property(x => x.Tipo).HasConversion<string>().HasMaxLength(10);
+        e.Property(x => x.Impuesto).HasMaxLength(3).IsFixedLength();
+        e.Property(x => x.Factor).HasMaxLength(6);
+        e.Property(x => x.Tasa).HasPrecision(8, 6);
+        e.Property(x => x.Base).HasPrecision(18, 2);
+        e.Property(x => x.Importe).HasPrecision(18, 2);
+        e.HasIndex(x => new { x.EmpresaId, x.PartidaId });
+    }
+}

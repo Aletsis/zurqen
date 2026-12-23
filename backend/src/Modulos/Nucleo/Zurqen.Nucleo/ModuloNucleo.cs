@@ -18,8 +18,11 @@ using Zurqen.Nucleo.Aplicacion.Sesion;
 using Zurqen.Nucleo.Aplicacion.Sucursales;
 using Zurqen.Nucleo.Aplicacion.Usuarios;
 using Zurqen.Nucleo.Contratos.Bitacora;
+using Zurqen.Nucleo.Contratos.Certificados;
+using Zurqen.Nucleo.Contratos.Empresas;
 using Zurqen.Nucleo.Contratos.Folios;
 using Zurqen.Nucleo.Contratos.Modulos;
+using Zurqen.Nucleo.Contratos.Permisos;
 using Zurqen.Nucleo.Contratos.Sucursales;
 using Zurqen.Nucleo.Endpoints.Consola;
 using Zurqen.Nucleo.Endpoints;
@@ -67,6 +70,7 @@ public sealed class ModuloNucleo : IModulo
         // RF-NUC-09: series por sucursal y toma de folios.
         servicios.AddScoped<ISeriesRepositorio, SeriesRepositorioEf>();
         servicios.AddScoped<IFoliador, FoliadorEf>();
+        servicios.AddScoped<IConsultaSeries, ConsultaSeries>();
         servicios.AddScoped<IManejador<CrearSerie, SerieDto>, CrearSerieManejador>();
         servicios.AddScoped<IManejador<EditarSerie, SerieDto>, EditarSerieManejador>();
         servicios.AddScoped<IManejador<CambiarEstadoDeSerie, SerieDto>, CambiarEstadoDeSerieManejador>();
@@ -86,6 +90,7 @@ public sealed class ModuloNucleo : IModulo
         servicios.AgregarAutenticacion();
         servicios.AddScoped<IEmpresasRepositorio, EmpresasRepositorioEf>();
         servicios.AddScoped<IActivacionDeEmpresa, ActivacionDeEmpresa>();
+        servicios.AddScoped<IConsultaEmpresa, ConsultaEmpresa>();
 
         // RF-NUC-06 y RF-NUC-10. ICatalogosSat lo implementa Fiscal (S2, D2) e IAlmacenArchivos lo registra el host (D6).
         servicios.AddScoped<IManejador<ObtenerEmpresa, EmpresaDto>, ObtenerEmpresaManejador>();
@@ -103,6 +108,7 @@ public sealed class ModuloNucleo : IModulo
 
         // RF-NUC-07 y RF-NUC-08: CSD y e.firma. ICifradorDeSecretos lo registra el host, con la llave maestra (S2, D5).
         servicios.AddScoped<ICertificadosRepositorio, CertificadosRepositorioEf>();
+        servicios.AddScoped<IConsultaCertificados, ConsultaCertificados>();
         servicios.AddScoped<IManejador<ObtenerCertificados, CertificadosDto>, ObtenerCertificadosManejador>();
         servicios.AddScoped<IManejador<SubirCertificado, CertificadoDto>, SubirCertificadoManejador>();
 
@@ -122,6 +128,7 @@ public sealed class ModuloNucleo : IModulo
         servicios.AddScoped<IManejador<ListarModulos, IReadOnlyList<ModuloDto>>, ListarModulosManejador>();
         servicios.AddScoped<IManejador<CambiarModulo, IReadOnlyList<ModuloDto>>, CambiarModuloManejador>();
         servicios.AddScoped<IAccesoActual, AccesoActual>();
+        servicios.AddScoped<IPermisosDeLaSesion, PermisosDeLaSesion>();
         servicios.AddScoped<IManejador<ObtenerPermisos, MatrizDePermisosDto>, ObtenerPermisosManejador>();
         servicios.AddScoped<IManejador<CambiarPermisos, MatrizDePermisosDto>, CambiarPermisosManejador>();
         servicios.AddScoped<IManejador<CrearFuncion, MatrizDePermisosDto>, CrearFuncionManejador>();

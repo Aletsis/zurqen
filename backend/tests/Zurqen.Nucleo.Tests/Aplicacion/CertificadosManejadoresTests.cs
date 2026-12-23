@@ -205,4 +205,31 @@ public sealed class CertificadosManejadoresTests
             ["DiasParaVencer", "Estado", "Numero", "Rfc", "VigenteDesde", "VigenteHasta"],
             typeof(CertificadoDto).GetProperties().Select(p => p.Name).Order());
     }
+
+    private Task<ErrorDeRegla?> RevisarCsd() =>
+        new ConsultaCertificados(_actual, _empresas, _certificados, _reloj).RevisarCsdAsync(default);
+
+    [Fact]
+    public async Task Los_demas_modulos_saben_por_que_no_se_puede_sellar()
+    {
+        await Subir(CertificadosDePrueba.EFirma(Rfc), TipoDeCertificado.EFirma);
+        Assert.Equal("La empresa no tiene CSD. Súbelo en Configuración › CSD y e.firma.", (await RevisarCsd())!.Mensaje);
+
+        // Por vencer todavía sella.
+        await Subir(Csd(hasta: Ahora.AddDays(2)));
+        Assert.Null(await RevisarCsd());
+
+        _reloj.Avanzar(TimeSpan.FromDays(3));
+        Assert.Equal(
+            "El CSD de la empresa ya venció. Sube uno vigente en Configuración › CSD y e.firma.",
+            (await RevisarCsd())!.Mensaje);
+
+        var datos = DatosFiscales.Crear(
+            "XYZ010101AB1", "XYZ", "601", Crear.Capturada(), Claves.CodigoPostal("64000")).Valor;
+        Assert.True(_empresa.ActualizarDatosFiscales(datos, Claves.Regimen601).Valor);
+        Assert.Equal(
+            "El CSD es del RFC ABC010101AB1 y la empresa tiene el RFC XYZ010101AB1. Sube el que corresponde en "
+            + "Configuración › CSD y e.firma.",
+            (await RevisarCsd())!.Mensaje);
+    }
 }

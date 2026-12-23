@@ -7,9 +7,7 @@ namespace Zurqen.Nucleo.Contratos.Permisos;
 /// </summary>
 /// <remarks>
 /// Un permiso nuevo se agrega aquí y a <c>DeclaracionesDelNucleo</c>, sin migrar datos: las empresas solo guardan sus
-/// ajustes. En la API y en la base viaja por nombre, así que no se renombra. <see cref="VerFacturas"/>,
-/// <see cref="Timbrar"/> y <see cref="Cancelar"/> pasan a Facturación cuando ese módulo exista (S3), con el mismo
-/// nombre.
+/// ajustes. En la API y en la base viaja por nombre, así que no se renombra.
 /// </remarks>
 public enum PermisoDelNucleo
 {
@@ -21,7 +19,4 @@ public enum PermisoDelNucleo
     AdministrarModulos,
     VerBitacora,
     AdministrarSeries,
-    VerFacturas,
-    Timbrar,
-    Cancelar,
 }
