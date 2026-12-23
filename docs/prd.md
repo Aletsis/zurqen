@@ -75,7 +75,7 @@ Cada historia tiene un ID que el SRS usa para rastrear sus requisitos. El sprint
 | ID | Historia | Versión | Sprint |
 | --- | --- | --- | --- |
 | HU-NUC-01 | Como usuario quiero iniciar sesión de forma segura para proteger la información de la empresa | V1 | S1 |
-| HU-NUC-02 | Como dirección quiero dar acceso a cada persona según sus funciones (ventas, administración, dirección), sabiendo que una persona puede tener varias | V1 | S1 |
+| HU-NUC-02 | Como dirección quiero dar acceso a cada persona según sus funciones (ventas, administración, dirección y las que agregue mi empresa), sabiendo que una persona puede tener varias | V1 | S1 |
 | HU-NUC-03 | Como administración quiero registrar la empresa con su CSD y su e.firma para facturar y descargar del SAT | V1 | S2 |
 | HU-NUC-04 | Como dirección quiero registrar el nombre completo y el número de empleado de cada persona para identificarla sin confusiones | V1 | S1 |
 | HU-NUC-05 | Como persona sin correo de la empresa quiero entrar con mi nombre de usuario cuando ZURQEN está instalado en un servidor de la empresa | V1 | Colchón antes del S6 |
