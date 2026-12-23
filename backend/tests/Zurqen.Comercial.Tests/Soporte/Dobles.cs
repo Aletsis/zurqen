@@ -129,8 +129,15 @@ internal static class Crear
     public static ProductoCapturado Laptop(string descripcion = "Laptop", string? precio = "15999.90") =>
         new(descripcion, "LAP-01", "43211503", "H87", precio, "02", IvaPorDefecto.Tasa16);
 
-    public static Producto Producto(string descripcion = "Laptop", string? precio = "15999.90") =>
-        Comercial.Dominio.Productos.Producto.Crear(Laptop(descripcion, precio).Validar().Valor);
+    /// <summary>Los datos de <see cref="Laptop"/> al editarla: todos menos el precio.</summary>
+    public static CambiosDeProducto Cambios(string descripcion = "Laptop") =>
+        new(descripcion, "LAP-01", "43211503", "H87", "02", IvaPorDefecto.Tasa16);
+
+    public static Producto Producto(string descripcion = "Laptop", string? precio = "15999.90")
+    {
+        var (datos, valor) = Laptop(descripcion, precio).Validar().Valor;
+        return Comercial.Dominio.Productos.Producto.Crear(datos, valor);
+    }
 }
 
 internal sealed class ProductosEnMemoria : IProductosRepositorio

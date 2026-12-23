@@ -10,4 +10,5 @@ public enum PermisoComercial
     AdministrarClientes,
     VerProductos,
     AdministrarProductos,
+    CambiarPrecios,
 }

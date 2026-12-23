@@ -41,27 +41,35 @@ public sealed class Producto : EntidadDeEmpresa, IConBusqueda
     public IReadOnlyList<ImpuestoDeProducto> Impuestos => Iva is { } iva ? [iva.Traslado()] : [];
 
     /// <param name="datos">Ya revisados en los catálogos (<see cref="DatosDeProducto.RevisarEnCatalogos"/>).</param>
-    public static Producto Crear(DatosDeProducto datos)
+    public static Producto Crear(DatosDeProducto datos, PrecioDeProducto precio)
     {
-        var producto = new Producto();
+        var producto = new Producto { PrecioUnitario = precio.Valor };
         producto.Editar(datos);
         return producto;
     }
 
-    /// <summary>Regresa si cambió algo. Lo ya emitido conserva los datos con que se emitió.</summary>
+    /// <summary>Todo menos el precio. Regresa si cambió algo. Lo ya emitido conserva los datos con que se emitió.</summary>
     /// <param name="datos">Ya revisados en los catálogos (<see cref="DatosDeProducto.RevisarEnCatalogos"/>).</param>
     public bool Editar(DatosDeProducto datos)
     {
         var nuevos = (datos.Descripcion, datos.NumeroIdentificacion, datos.ClaveProdServ, datos.ClaveUnidad,
-            datos.PrecioUnitario, datos.ObjetoImp, datos.Iva);
-        if (nuevos == (Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, PrecioUnitario, ObjetoImp, Iva))
+            datos.ObjetoImp, datos.Iva);
+        if (nuevos == (Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, ObjetoImp, Iva))
         {
             return false;
         }
 
-        (Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, PrecioUnitario, ObjetoImp, Iva) = nuevos;
+        (Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, ObjetoImp, Iva) = nuevos;
         Busqueda = TextoDeBusqueda.Normalizar($"{NumeroIdentificacion} {Descripcion} {ClaveProdServ}");
         return true;
+    }
+
+    /// <summary>Regresa si cambió. Lo ya emitido conserva el precio con que se emitió.</summary>
+    public bool CambiarPrecio(PrecioDeProducto precio)
+    {
+        var cambia = PrecioUnitario != precio.Valor;
+        PrecioUnitario = precio.Valor;
+        return cambia;
     }
 
     public void Desactivar() => Activo = false;

@@ -11,6 +11,7 @@ public class DeclaracionesComercialesTests
     [InlineData("AdministrarClientes", "Administrar clientes")]
     [InlineData("VerProductos", "Ver productos y servicios")]
     [InlineData("AdministrarProductos", "Administrar productos y servicios")]
+    [InlineData("CambiarPrecios", "Cambiar precios")]
     public void Ventas_y_Administracion_tienen_los_permisos_de_Comercial_por_omision(string permiso, string nombre)
     {
         var declaracion = Assert.Single(DeclaracionesComerciales.Todas, d => d.Permiso.ToString() == permiso);

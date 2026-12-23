@@ -54,7 +54,7 @@ public sealed record ProductoEnBitacora(
             p.Activo);
 }
 
-/// <summary>Un producto o servicio como se captura, en el alta y al editarlo.</summary>
+/// <summary>Un producto o servicio como se captura en el alta.</summary>
 /// <param name="PrecioUnitario">En pesos, antes de impuestos, como texto: "1234.50" o "1,234.50".</param>
 /// <param name="Iva">Obligatorio si el objeto de impuesto es 02; con cualquier otro va null.</param>
 public sealed record ProductoCapturado(
@@ -66,10 +66,33 @@ public sealed record ProductoCapturado(
     string? ObjetoImp,
     IvaPorDefecto? Iva)
 {
-    internal Resultado<DatosDeProducto> Validar() =>
-        DatosDeProducto.Crear(
-            Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, PrecioUnitario, ObjetoImp, Iva);
+    internal Resultado<(DatosDeProducto Datos, PrecioDeProducto Precio)> Validar()
+    {
+        var datos = DatosDeProducto.Crear(
+            Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, ObjetoImp, Iva);
+        var precio = PrecioDeProducto.Crear(PrecioUnitario);
+        return ErrorDeValidacion.Unir(datos.Error, precio.Error) is { } error
+            ? error
+            : (datos.Valor, precio.Valor);
+    }
 }
+
+/// <summary>Lo que se cambia al editar un producto: todo menos el precio (<see cref="PrecioCapturado"/>).</summary>
+/// <param name="Iva">Obligatorio si el objeto de impuesto es 02; con cualquier otro va null.</param>
+public sealed record CambiosDeProducto(
+    string? Descripcion,
+    string? NumeroIdentificacion,
+    string? ClaveProdServ,
+    string? ClaveUnidad,
+    string? ObjetoImp,
+    IvaPorDefecto? Iva)
+{
+    internal Resultado<DatosDeProducto> Validar() =>
+        DatosDeProducto.Crear(Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, ObjetoImp, Iva);
+}
+
+/// <param name="PrecioUnitario">En pesos, antes de impuestos, como texto: "1234.50" o "1,234.50".</param>
+public sealed record PrecioCapturado(string? PrecioUnitario);
 
 internal static class ErroresDeProductos
 {

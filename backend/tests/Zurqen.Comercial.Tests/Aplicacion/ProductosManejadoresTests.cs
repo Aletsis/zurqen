@@ -26,9 +26,13 @@ public sealed class ProductosManejadoresTests
         new CrearProductoManejador(productos, catalogos, bitacora, otra ?? unidad, reloj)
             .ManejarAsync(new CrearProducto(datos), default);
 
-    private Task<Resultado<ProductoDto>> Editar(Guid id, ProductoCapturado datos, IUnidadDeTrabajo? otra = null) =>
+    private Task<Resultado<ProductoDto>> Editar(Guid id, CambiosDeProducto datos, IUnidadDeTrabajo? otra = null) =>
         new EditarProductoManejador(productos, catalogos, bitacora, otra ?? unidad, reloj)
             .ManejarAsync(new EditarProducto(id, datos), default);
+
+    private Task<Resultado<ProductoDto>> Precio(Guid id, string? precio, IUnidadDeTrabajo? otra = null) =>
+        new CambiarPrecioManejador(productos, bitacora, otra ?? unidad)
+            .ManejarAsync(new CambiarPrecio(id, precio), default);
 
     private Task<Resultado<SinContenido>> Baja(Guid id, IUnidadDeTrabajo? otra = null) =>
         new DesactivarProductoManejador(productos, bitacora, otra ?? unidad)
@@ -75,6 +79,8 @@ public sealed class ProductosManejadoresTests
         var error = Assert.IsType<ErrorDeValidacion>((await Alta(Crear.Laptop(precio: "gratis"))).Error);
 
         Assert.Equal(["precioUnitario"], error.Errores.Keys);
+        var todo = Assert.IsType<ErrorDeValidacion>((await Alta(Crear.Laptop("", "0"))).Error);
+        Assert.Equal(["descripcion", "precioUnitario"], todo.Errores.Keys.Order());
         Assert.Empty(catalogos.Fechas);
         Assert.Empty(productos.Guardados);
         NadaSeGuardo();
@@ -110,12 +116,12 @@ public sealed class ProductosManejadoresTests
     {
         var producto = Guardado();
 
-        var dto = (await Editar(producto.Id, Crear.Laptop(precio: "14,500"))).Valor;
+        var dto = (await Editar(producto.Id, Crear.Cambios("Tableta"))).Valor;
 
-        Assert.Equal((producto.Id, "14500.00"), (dto.Id, dto.PrecioUnitario));
+        Assert.Equal((producto.Id, "Tableta", "15999.90"), (dto.Id, dto.Descripcion, dto.PrecioUnitario));
         Assert.Equal(1, unidad.Guardados);
         Assert.Equal(
-            new RegistroPedido("producto.editado", "producto", producto.Id, EnBitacora(), EnBitacora("14500.00")),
+            new RegistroPedido("producto.editado", "producto", producto.Id, EnBitacora(), EnBitacora() with { Descripcion = "Tableta" }),
             Assert.Single(bitacora.Registros));
     }
 
@@ -124,7 +130,7 @@ public sealed class ProductosManejadoresTests
     {
         var producto = Guardado();
 
-        Assert.Equal(producto.Id, (await Editar(producto.Id, Crear.Laptop())).Valor.Id);
+        Assert.Equal(producto.Id, (await Editar(producto.Id, Crear.Cambios())).Valor.Id);
         NadaSeGuardo();
     }
 
@@ -133,11 +139,38 @@ public sealed class ProductosManejadoresTests
     {
         var producto = Guardado();
 
-        Assert.IsType<ErrorDeValidacion>((await Editar(producto.Id, Crear.Laptop(""))).Error);
+        Assert.IsType<ErrorDeValidacion>((await Editar(producto.Id, Crear.Cambios(""))).Error);
         Assert.IsType<ErrorDeValidacion>(
-            (await Editar(producto.Id, Crear.Laptop("Otra") with { ClaveUnidad = "ZZZ" })).Error);
+            (await Editar(producto.Id, Crear.Cambios("Otra") with { ClaveUnidad = "ZZZ" })).Error);
 
         Assert.Equal("Laptop", producto.Descripcion);
+        NadaSeGuardo();
+    }
+
+    [Fact]
+    public async Task Cambiar_el_precio_guarda_y_lo_registra_aparte()
+    {
+        var producto = Guardado();
+
+        var dto = (await Precio(producto.Id, "14,500")).Valor;
+
+        Assert.Equal((producto.Id, "Laptop", "14500.00"), (dto.Id, dto.Descripcion, dto.PrecioUnitario));
+        Assert.Equal(1, unidad.Guardados);
+        Assert.Equal(
+            new RegistroPedido("producto.precio-cambiado", "producto", producto.Id, EnBitacora(), EnBitacora("14500.00")),
+            Assert.Single(bitacora.Registros));
+    }
+
+    [Fact]
+    public async Task El_mismo_precio_o_uno_invalido_no_guarda_ni_registra()
+    {
+        var producto = Guardado();
+
+        Assert.Equal("15999.90", (await Precio(producto.Id, "15,999.9")).Valor.PrecioUnitario);
+        var error = Assert.IsType<ErrorDeValidacion>((await Precio(producto.Id, "0")).Error);
+
+        Assert.Equal(["precioUnitario"], error.Errores.Keys);
+        Assert.Equal(15999.90m, producto.PrecioUnitario);
         NadaSeGuardo();
     }
 
@@ -154,7 +187,8 @@ public sealed class ProductosManejadoresTests
             new RegistroPedido("producto.desactivado", "producto", producto.Id, EnBitacora(), EnBitacora(activo: false)),
             Assert.Single(bitacora.Registros));
         Assert.Equal(NoExiste, (await Baja(producto.Id)).Error);
-        Assert.Equal(NoExiste, (await Editar(producto.Id, Crear.Laptop())).Error);
+        Assert.Equal(NoExiste, (await Editar(producto.Id, Crear.Cambios())).Error);
+        Assert.Equal(NoExiste, (await Precio(producto.Id, "1")).Error);
         Assert.Empty((await Listar()).Valor.Elementos);
     }
 
@@ -165,7 +199,8 @@ public sealed class ProductosManejadoresTests
         var producto = Guardado();
 
         Assert.Equal(conflicto, (await Alta(Crear.Laptop(), QueFalla(conflicto))).Error);
-        Assert.Equal(conflicto, (await Editar(producto.Id, Crear.Laptop("Otra"), QueFalla(conflicto))).Error);
+        Assert.Equal(conflicto, (await Editar(producto.Id, Crear.Cambios("Otra"), QueFalla(conflicto))).Error);
+        Assert.Equal(conflicto, (await Precio(producto.Id, "1", QueFalla(conflicto))).Error);
         Assert.Equal(conflicto, (await Baja(producto.Id, QueFalla(conflicto))).Error);
     }
 

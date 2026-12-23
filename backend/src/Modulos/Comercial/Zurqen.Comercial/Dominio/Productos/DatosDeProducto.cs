@@ -4,7 +4,8 @@ using Zurqen.Compartido.Dominio.CatalogosSat;
 namespace Zurqen.Comercial.Dominio.Productos;
 
 /// <summary>
-/// Lo que se captura de un producto o servicio (RF-COM-03), con los límites del concepto en el CFDI 4.0.
+/// Lo que se captura de un producto o servicio (RF-COM-03), con los límites del concepto en el CFDI 4.0. El precio va aparte
+/// (<see cref="PrecioDeProducto"/>), porque lo cambia quien tiene otro permiso.
 /// <see cref="Crear"/> revisa la forma, y <see cref="RevisarEnCatalogos"/>, que las claves estén vigentes.
 /// </summary>
 public sealed record DatosDeProducto
@@ -13,8 +14,6 @@ public sealed record DatosDeProducto
     public const int LongitudMaximaDeNumeroIdentificacion = 100;
     public const int LongitudDeClaveProdServ = 8;
     public const int LongitudMaximaDeClaveUnidad = 3;
-    public const int EnterosDelPrecio = 12;
-    public const int DecimalesDelPrecio = 6;
 
     /// <summary>"Sí objeto de impuesto": el único con que se desglosan los impuestos de la V1.</summary>
     public const string ConImpuestos = "02";
@@ -24,7 +23,6 @@ public sealed record DatosDeProducto
         string? numeroIdentificacion,
         string claveProdServ,
         string claveUnidad,
-        decimal precioUnitario,
         string objetoImp,
         IvaPorDefecto? iva)
     {
@@ -32,7 +30,6 @@ public sealed record DatosDeProducto
         NumeroIdentificacion = numeroIdentificacion;
         ClaveProdServ = claveProdServ;
         ClaveUnidad = claveUnidad;
-        PrecioUnitario = precioUnitario;
         ObjetoImp = objetoImp;
         Iva = iva;
     }
@@ -46,21 +43,16 @@ public sealed record DatosDeProducto
 
     public string ClaveUnidad { get; }
 
-    /// <summary>En pesos, antes de impuestos. El SAT no admite conceptos en cero.</summary>
-    public decimal PrecioUnitario { get; }
-
     public string ObjetoImp { get; }
 
     /// <summary>Tiene valor solo si <see cref="ObjetoImp"/> es <see cref="ConImpuestos"/>.</summary>
     public IvaPorDefecto? Iva { get; }
 
-    /// <param name="precioUnitario">Como texto; admite comas de miles (<see cref="MontoEnTexto"/>).</param>
     public static Resultado<DatosDeProducto> Crear(
         string? descripcion,
         string? numeroIdentificacion,
         string? claveProdServ,
         string? claveUnidad,
-        string? precioUnitario,
         string? objetoImp,
         IvaPorDefecto? iva)
     {
@@ -68,7 +60,6 @@ public sealed record DatosDeProducto
         var numero = string.IsNullOrWhiteSpace(numeroIdentificacion) ? null : numeroIdentificacion.Trim();
         var prodServ = claveProdServ?.Trim() ?? string.Empty;
         var unidad = claveUnidad?.Trim().ToUpperInvariant() ?? string.Empty;
-        var precio = MontoEnTexto.Leer(precioUnitario, EnterosDelPrecio, DecimalesDelPrecio);
         var objeto = objetoImp?.Trim() ?? string.Empty;
 
         return ErrorDeValidacion.Unir(
@@ -82,15 +73,10 @@ public sealed record DatosDeProducto
                 ? ErrorDeValidacion.EnCampo(
                     "claveUnidad", "Elige la clave de unidad del SAT, por ejemplo H87 (pieza) o E48 (servicio).")
                 : null,
-            precio is > 0
-                ? null
-                : ErrorDeValidacion.EnCampo(
-                    "precioUnitario",
-                    "El precio debe ser mayor que cero, con hasta 12 enteros y 6 decimales, por ejemplo 1,234.50."),
             RevisarObjeto(objeto),
             RevisarIva(objeto, iva)) is { } error
             ? error
-            : new DatosDeProducto(texto, numero, prodServ, unidad, precio!.Value, objeto, iva);
+            : new DatosDeProducto(texto, numero, prodServ, unidad, objeto, iva);
     }
 
     /// <summary>

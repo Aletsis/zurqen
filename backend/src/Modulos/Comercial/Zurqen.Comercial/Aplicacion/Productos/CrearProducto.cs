@@ -20,18 +20,19 @@ public sealed class CrearProductoManejador(
 {
     public async Task<Resultado<ProductoDto>> ManejarAsync(CrearProducto comando, CancellationToken ct)
     {
-        var datos = comando.Datos.Validar();
-        if (datos.Error is { } invalidos)
+        var capturado = comando.Datos.Validar();
+        if (capturado.Error is { } invalidos)
         {
             return invalidos;
         }
 
-        if (await catalogos.RevisarAsync(datos.Valor, reloj, ct) is { } noVigentes)
+        var (datos, precio) = capturado.Valor;
+        if (await catalogos.RevisarAsync(datos, reloj, ct) is { } noVigentes)
         {
             return noVigentes;
         }
 
-        var nuevo = Producto.Crear(datos.Valor);
+        var nuevo = Producto.Crear(datos, precio);
         productos.Agregar(nuevo);
         bitacora.Registrar(
             AccionesComerciales.ProductoCreado,
