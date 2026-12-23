@@ -25,10 +25,9 @@ describe('Comercial', () => {
     vi.mocked(listarProductos).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
   })
 
-  it('con los dos permisos muestra Clientes y Productos en el submenú', async () => {
+  it('con los dos permisos muestra Clientes y Productos en la barra', async () => {
     renderEn('/comercial', conSesion({ permisos: ['VerClientes', 'VerProductos'] }))
     expect(await screen.findByRole('heading', { name: 'Clientes' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Catálogos' })).toBeInTheDocument()
     expect(screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
       ['Clientes', '/comercial/clientes'],
       ['Productos y servicios', '/comercial/productos'],

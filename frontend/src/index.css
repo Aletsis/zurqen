@@ -220,27 +220,13 @@ h1 {
   }
 }
 
-/* Submenú de un módulo con varias secciones: a un lado del contenido o, si no cabe, un selector arriba. */
-.con-submenu {
-  display: grid;
-  grid-template-columns: 13rem minmax(0, 1fr);
-  gap: 1.5rem;
-}
-
+/* Submenú de un módulo con varias secciones: una barra arriba del contenido, con un botón desplegable por grupo. */
 .submenu {
-  position: sticky;
-  top: 1.5rem;
-  align-self: start;
-  display: grid;
-  gap: 1rem;
-}
-
-.submenu h2 {
-  margin: 0 0 0.25rem;
-  padding: 0 0.75rem;
-  color: var(--text-muted);
-  font-size: 0.8rem;
-  font-weight: 600;
+  position: relative;
+  z-index: 5;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.5rem;
 }
 
 .submenu ul {
@@ -249,28 +235,76 @@ h1 {
   padding: 0;
 }
 
-.submenu .nav-link {
-  padding: 0.4rem 0.75rem;
+.submenu > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }
 
-/* Con .con-submenu delante para ganarle a .campo, que está más abajo. */
-.con-submenu .submenu-angosto {
-  display: none;
+.submenu > ul > li {
+  position: relative;
 }
 
-@media (max-width: 1100px) {
-  .con-submenu {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.25rem;
+.submenu button {
+  font: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.submenu button.active,
+.submenu button:hover,
+.submenu button[aria-expanded='true'] {
+  background: var(--accent-bg);
+}
+
+.submenu button.active {
+  font-weight: 600;
+}
+
+.submenu button::after {
+  content: '';
+  display: inline-block;
+  width: 0.4em;
+  height: 0.4em;
+  margin-left: 0.6em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-0.2em) rotate(45deg);
+}
+
+.submenu button[aria-expanded='true']::after {
+  transform: translateY(0.05em) rotate(225deg);
+}
+
+.submenu li ul {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  min-width: 100%;
+  width: max-content;
+  padding: 0.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
+}
+
+/* En el teléfono la lista ocupa todo el ancho, debajo de la barra: así no se sale de la pantalla. */
+@media (max-width: 768px) {
+  .submenu > ul > li {
+    position: static;
   }
 
-  .submenu {
-    display: none;
+  .submenu li ul {
+    right: 0;
+    width: auto;
   }
 
-  .con-submenu .submenu-angosto {
-    display: flex;
-    max-width: 24rem;
+  .submenu .nav-link {
+    font-size: 0.9rem;
+    padding: 0.5rem 0.6rem;
+    text-align: left;
   }
 }
 
@@ -701,9 +735,7 @@ h1 {
 
 /* El mensaje de una página, separado del botón que le sigue. */
 main > .aviso,
-main > .error,
-.con-submenu > div > .aviso,
-.con-submenu > div > .error {
+main > .error {
   margin-bottom: 0.75rem;
 }
 

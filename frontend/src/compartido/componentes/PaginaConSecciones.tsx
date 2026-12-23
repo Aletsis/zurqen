@@ -1,5 +1,5 @@
-import type { ComponentType } from 'react'
-import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { type ComponentType, useEffect, useId, useRef, useState } from 'react'
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useSesion } from '../sesion/contexto.ts'
 import { type Permiso, tieneAlguno } from '../sesion/permisos.ts'
 
@@ -14,47 +14,86 @@ export type Seccion = {
 /** Secciones del mismo tema, juntas en el submenú. */
 export type GrupoDeSecciones = { nombre: string; secciones: readonly Seccion[] }
 
+function Enlace({ ruta, seccion }: { ruta: string; seccion: Seccion }) {
+  return (
+    <li>
+      <NavLink to={`${ruta}/${seccion.ruta}`} className="nav-link">
+        {seccion.nombre}
+      </NavLink>
+    </li>
+  )
+}
+
 /**
- * El submenú de un módulo, siempre a la vista: una lista por grupos y, en una ventana angosta, un selector con lo mismo
- * (los estilos muestran solo uno de los dos).
+ * El submenú de un módulo, arriba de su contenido: un botón por grupo que despliega sus secciones. Con un solo grupo, sus
+ * secciones van directo en la barra; así no hay que abrir nada para llegar a ellas.
  */
 function Submenu({ ruta, nombre, grupos }: { ruta: string; nombre: string; grupos: readonly GrupoDeSecciones[] }) {
   const { pathname } = useLocation()
-  const navegar = useNavigate()
+  const [abierto, setAbierto] = useState<string | null>(null)
+  const barra = useRef<HTMLElement>(null)
+  const id = useId()
+
+  useEffect(() => {
+    if (abierto === null) return
+    const cerrarSiEsFuera = (e: Event) => {
+      if (!barra.current?.contains(e.target as Node)) setAbierto(null)
+    }
+    document.addEventListener('pointerdown', cerrarSiEsFuera)
+    document.addEventListener('focusin', cerrarSiEsFuera)
+    return () => {
+      document.removeEventListener('pointerdown', cerrarSiEsFuera)
+      document.removeEventListener('focusin', cerrarSiEsFuera)
+    }
+  }, [abierto])
+
+  if (grupos.length === 1) {
+    return (
+      <nav className="submenu" aria-label={nombre}>
+        <ul>
+          {grupos[0].secciones.map((s) => (
+            <Enlace key={s.ruta} ruta={ruta} seccion={s} />
+          ))}
+        </ul>
+      </nav>
+    )
+  }
 
   return (
-    <>
-      <nav className="submenu" aria-label={nombre}>
-        {grupos.map((g) => (
-          <section key={g.nombre} aria-label={g.nombre}>
-            <h2>{g.nombre}</h2>
-            <ul>
-              {g.secciones.map((s) => (
-                <li key={s.ruta}>
-                  <NavLink to={`${ruta}/${s.ruta}`} className="nav-link">
-                    {s.nombre}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </nav>
-      <label className="campo submenu-angosto">
-        Sección de {nombre}
-        <select value={pathname} onChange={(e) => void navegar(e.target.value)}>
-          {grupos.map((g) => (
-            <optgroup key={g.nombre} label={g.nombre}>
-              {g.secciones.map((s) => (
-                <option key={s.ruta} value={`${ruta}/${s.ruta}`}>
-                  {s.nombre}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
-    </>
+    <nav className="submenu" aria-label={nombre} ref={barra}>
+      <ul>
+        {grupos.map((g, i) => {
+          const desplegado = abierto === g.nombre
+          const actual = g.secciones.some((s) => pathname.startsWith(`${ruta}/${s.ruta}`))
+          return (
+            <li
+              key={g.nombre}
+              onKeyDown={(e) => {
+                if (e.key !== 'Escape' || !desplegado) return
+                setAbierto(null)
+                e.currentTarget.querySelector('button')?.focus()
+              }}
+            >
+              <button
+                type="button"
+                className={actual ? 'nav-link active' : 'nav-link'}
+                aria-expanded={desplegado}
+                aria-controls={`${id}-${i}`}
+                onClick={() => setAbierto(desplegado ? null : g.nombre)}
+              >
+                {g.nombre}
+              </button>
+              {/* Al elegir una sección se cierra, aunque sea la que ya se está viendo. */}
+              <ul id={`${id}-${i}`} aria-label={g.nombre} hidden={!desplegado} onClick={() => setAbierto(null)}>
+                {g.secciones.map((s) => (
+                  <Enlace key={s.ruta} ruta={ruta} seccion={s} />
+                ))}
+              </ul>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
   )
 }
 
@@ -98,9 +137,9 @@ export default function PaginaConSecciones(props: {
   if (secciones.length === 1) return rutas
 
   return (
-    <div className="con-submenu">
+    <>
       <Submenu ruta={ruta} nombre={nombre} grupos={visibles} />
-      <div>{rutas}</div>
-    </div>
+      {rutas}
+    </>
   )
 }

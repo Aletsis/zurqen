@@ -485,8 +485,9 @@ sucursales; funciones propias de cada empresa y un permiso aparte para cambiar p
 
 ### PR 11 · `feat/frontend-submenus` — RF-NUC-03, RF-NUC-10, RF-NUC-11
 
-- **Submenú siempre a la vista** en Configuración y Comercial, en lugar de las tarjetas. Junta las secciones por grupo y solo
-  muestra las que la persona puede abrir; con una sola, la abre sin submenú. En una ventana angosta es un selector.
+- **Submenú arriba del contenido** en Configuración y Comercial, en lugar de las tarjetas: un botón por grupo que despliega sus
+  secciones. Solo muestra las que la persona puede abrir. Con un solo grupo, como Comercial, sus secciones van directo en la
+  barra; con una sola sección, la abre sin submenú.
 - **Grupos de Configuración**, con las mismas rutas de antes:
   - Empresa: Datos fiscales y logotipo, Sucursales.
   - Facturación: CSD y e.firma, Series de folios.

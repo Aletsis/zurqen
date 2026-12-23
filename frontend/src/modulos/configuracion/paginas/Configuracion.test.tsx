@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../compartido/api/errores.ts'
@@ -78,13 +78,16 @@ describe('Configuracion', () => {
     const submenu = screen.getByRole('navigation', { name: 'Configuración' })
     expect(
       within(submenu)
-        .getAllByRole('region')
-        .map((g) => [
-          g.getAttribute('aria-label'),
-          ...within(g)
-            .getAllByRole('link')
-            .map((l) => `${l.textContent} ${l.getAttribute('href')}`),
-        ]),
+        .getAllByRole('button')
+        .map((g) => {
+          fireEvent.click(g)
+          return [
+            g.textContent,
+            ...within(submenu)
+              .getAllByRole('link')
+              .map((l) => `${l.textContent} ${l.getAttribute('href')}`),
+          ]
+        }),
     ).toEqual([
       ['Empresa', 'Datos fiscales y logotipo /configuracion/empresa', 'Sucursales /configuracion/sucursales'],
       ['Facturación', 'CSD y e.firma /configuracion/certificados', 'Series de folios /configuracion/series'],
@@ -103,10 +106,9 @@ describe('Configuracion', () => {
     renderEn('/configuracion', conSesion({ permisos: ['ConfigurarEmpresa'] }))
 
     expect(await screen.findByRole('heading', { name: 'Datos fiscales y logotipo' })).toBeInTheDocument()
-    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual([
-      'Datos fiscales y logotipo',
-      'Sucursales',
-      'Número de empleado obligatorio',
+    expect(screen.getAllByRole('button', { name: /^(Empresa|Facturación|Personas y accesos|Sistema)$/ }).map((b) => b.textContent)).toEqual([
+      'Empresa',
+      'Personas y accesos',
     ])
   })
 
