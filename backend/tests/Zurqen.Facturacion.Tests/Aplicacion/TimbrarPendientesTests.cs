@@ -31,6 +31,8 @@ public sealed class TimbrarPendientesTests
         public Task<FacturaEnTurno> ObtenerParaResolverAsync(Guid facturaId, CancellationToken ct) =>
             Task.FromResult(Facturas.Single(t => t.Factura.Id == facturaId));
 
+        public Task<CuentaDePac> ObtenerCuentaParaCambiarAsync(Guid id, CancellationToken ct) => throw new NotSupportedException();
+
         public Task<IReadOnlyList<CuentaDePac>> ListarCuentasTerminadasAsync(CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<CuentaDePac>>([.. Terminadas]);
 

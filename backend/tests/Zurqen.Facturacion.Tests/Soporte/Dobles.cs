@@ -208,15 +208,17 @@ internal sealed class FacturasEnMemoria : IFacturasRepositorio
 
     public IReadOnlyList<string>? PalabrasBuscadas { get; private set; }
 
+    public bool? SoloPorAtender { get; private set; }
+
     public Task<Factura?> ObtenerAsync(Guid id, CancellationToken ct) =>
         Task.FromResult(Guardadas.SingleOrDefault(f => f.Id == id));
 
     public Task<Factura?> ObtenerParaCambiarAsync(Guid id, CancellationToken ct) => ObtenerAsync(id, ct);
 
     public Task<IReadOnlyList<Factura>> ListarAsync(
-        IReadOnlyList<string> palabras, SolicitudDePagina pagina, CancellationToken ct)
+        IReadOnlyList<string> palabras, bool porAtender, SolicitudDePagina pagina, CancellationToken ct)
     {
-        PalabrasBuscadas = palabras;
+        (PalabrasBuscadas, SoloPorAtender) = (palabras, porAtender);
         return Task.FromResult<IReadOnlyList<Factura>>([.. Guardadas.Take(pagina.CantidadALeer)]);
     }
 

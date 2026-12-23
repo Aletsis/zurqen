@@ -16,6 +16,7 @@ using Zurqen.Facturacion.Infraestructura.Datos;
 using Zurqen.Facturacion.Infraestructura.Facturas;
 using Zurqen.Facturacion.Infraestructura.Pac;
 using Zurqen.Facturacion.Infraestructura.Timbrado;
+using Zurqen.Nucleo.Contratos.Modulos;
 using Zurqen.Nucleo.Contratos.Tareas;
 
 namespace Zurqen.Facturacion;
@@ -67,6 +68,11 @@ public sealed class ModuloFacturacion : IModulo
 
         // RF-FAC-03 y RF-FAC-04: solo el Worker la ejecuta.
         servicios.AddScoped<ITimbradoRepositorio, TimbradoRepositorioEf>();
+        servicios.AddScoped<IManejador<ReintentarTimbrado, FacturaDto>, ReintentarTimbradoManejador>();
+        servicios.AddScoped<IManejador<DescartarFactura, FacturaDto>, DescartarFacturaManejador>();
+        servicios.AddScoped<IAvisosDeTimbradoRepositorio, AvisosDeTimbradoRepositorioEf>();
+        servicios.AddScoped<IManejador<ObtenerAvisosDeTimbrado, AvisosDeTimbradoDto>, ObtenerAvisosDeTimbradoManejador>();
+        servicios.AddScoped<IRevisionAlDesactivar, FacturasPorTimbrarAlDesactivar>();
         servicios.AgregarTareaPorEmpresa<TimbrarPendientes>(Clave, TimeSpan.FromSeconds(5));
     }
 

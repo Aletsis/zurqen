@@ -50,6 +50,9 @@ public sealed class ConsultarFacturasTests
 
         Assert.True((await manejador.ManejarAsync(new ListarFacturas("Ferretería Ñu", null, null), default)).EsExito);
         Assert.Equal(["ferreteria", "nu"], e.Facturas.PalabrasBuscadas);
+        Assert.False(e.Facturas.SoloPorAtender);
+        await manejador.ManejarAsync(new ListarFacturas(null, null, null, true), default);
+        Assert.True(e.Facturas.SoloPorAtender);
         Assert.True((await manejador.ManejarAsync(new ListarFacturas(new string('a', 100), null, null), default)).EsExito);
         var error = Assert.IsType<ErrorDeValidacion>(
             (await manejador.ManejarAsync(new ListarFacturas(new string('a', 101), "malo", null), default)).Error);

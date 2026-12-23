@@ -234,6 +234,53 @@ public sealed class TimbradoTests
     }
 
     [Fact]
+    public async Task RF_FAC_11_por_atender_son_las_rechazadas_las_vencidas_y_las_de_una_cuenta_detenida()
+    {
+        var cuenta = await Cuenta();
+        await Emitida(cuenta, 1);
+        var rechazada = await Emitida(cuenta, 2);
+        var vencida = await Emitida(cuenta, 3);
+        var descartada = await Emitida(cuenta, 4);
+        await Cambiar(rechazada, f => f.Rechazar("1", "x"));
+        await Cambiar(vencida, f => f.Vencer());
+        await Cambiar(descartada, f =>
+        {
+            f.Rechazar("1", "x");
+            f.Descartar("x");
+        });
+
+        async Task<(IEnumerable<long?> Folios, int Cuantas, IReadOnlyList<string> Pausas, int EnEspera)> Leidas(Guid? de = null)
+        {
+            await using var db = Contexto(de);
+            var avisos = new AvisosDeTimbradoRepositorioEf(db);
+            var lista = await new FacturasRepositorioEf(db).ListarAsync(
+                [], true, Zurqen.Compartido.Aplicacion.SolicitudDePagina.Crear(null, null).Valor, default);
+            return (
+                lista.Select(f => f.Folio).Order(),
+                await avisos.ContarPorAtenderAsync(default),
+                await avisos.ListarPausasAsync(default),
+                await avisos.ContarEnEsperaAsync(default));
+        }
+
+        var normal = await Leidas();
+        Assert.Equal([2L, 3L], normal.Folios);
+        Assert.Equal((2, 0, 2), (normal.Cuantas, normal.Pausas.Count, normal.EnEspera));
+
+        await using (var db = Contexto())
+        {
+            (await new TimbradoRepositorioEf(db).ObtenerCuentaParaCambiarAsync(cuenta.Id, default)).Pausar("Sin timbres.", ahora);
+            await Guardar(db);
+        }
+
+        var detenida = await Leidas();
+        Assert.Equal([1L, 2L, 3L], detenida.Folios);
+        Assert.Equal(["Sin timbres."], detenida.Pausas);
+        Assert.Equal(3, detenida.Cuantas);
+        var ajena = await Leidas(Guid.CreateVersion7());
+        Assert.Equal((0, 0, 0), (ajena.Cuantas, ajena.Pausas.Count, ajena.EnEspera));
+    }
+
+    [Fact]
     public async Task RF_FAC_05_nada_de_una_factura_timbrada_se_cambia_ni_se_borra()
     {
         var id = await Emitida(await Cuenta(), 1);

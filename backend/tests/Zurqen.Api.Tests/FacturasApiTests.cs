@@ -453,6 +453,78 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
             timbrada.Timbre.Uuid, Assert.Single(registros.Elementos).Despues!.Value.GetProperty("uuid").GetGuid());
     }
 
+    private static Task<HttpResponseMessage> Descartar(HttpClient cliente, Guid id, string? motivo) =>
+        cliente.PostAsJsonAsync($"{Ruta}/{id}/descartar", new DescarteCapturado(motivo), Json);
+
+    private static Task<HttpResponseMessage> DesactivarFacturacion(HttpClient direccion) =>
+        direccion.PutAsJsonAsync("/api/v1/nucleo/modulos/facturacion", new EstadoDeModulo(false), Json);
+
+    private static async Task<AvisosDeTimbradoDto> Avisos(HttpClient cliente) =>
+        await Leer<AvisosDeTimbradoDto>(await cliente.GetAsync($"{Ruta}/avisos"));
+
+    [Fact]
+    public async Task RF_FAC_11_una_rechazada_se_corrige_se_timbra_con_su_folio_o_se_descarta()
+    {
+        var (direccion, empresaId, captura) = await ConFacturacion();
+        await SubirCsd(direccion);
+        await ConfigurarPac(direccion, "rechazar");
+        var una = await Leer<FacturaDto>(await Alta(direccion, captura), HttpStatusCode.Created);
+        var otra = await Leer<FacturaDto>(await Alta(direccion, captura), HttpStatusCode.Created);
+        await Timbrar(direccion, una.Id);
+        await Timbrar(direccion, otra.Id);
+        await Timbrado(empresaId);
+
+        Assert.Equal(2, (await Avisos(direccion)).PorAtender);
+        Assert.Equal(["F2", "F1"], (await Listar(direccion, "?porAtender=true")).Select(f => f.Folio));
+        var rechazada = await Leer<FacturaDto>(await direccion.GetAsync($"{Ruta}/{una.Id}"));
+        Assert.Equal(
+            (EstadoDeFactura.Rechazada, "CFDI40148", true),
+            (rechazada.Estado, rechazada.Seguimiento!.Codigo, rechazada.PuedeCorregirse));
+        Exigir(await direccion.PostAsync($"{Ruta}/{una.Id}/reintentar", null), HttpStatusCode.Conflict);
+
+        await ConfigurarPac(direccion);
+        Exigir(
+            await direccion.PutAsJsonAsync($"{Ruta}/{una.Id}", captura with { Observaciones = "Corregida" }, Json), HttpStatusCode.OK);
+        Exigir(await Timbrar(direccion, una.Id, "clave-2"), HttpStatusCode.OK);
+        await Timbrado(empresaId);
+        var timbrada = await Leer<FacturaDto>(await direccion.GetAsync($"{Ruta}/{una.Id}"));
+        Assert.Equal((EstadoDeFactura.Timbrada, "F1"), (timbrada.Estado, timbrada.Emision!.Folio));
+
+        Exigir(await Descartar(direccion, otra.Id, " "), HttpStatusCode.BadRequest);
+        var descartada = await Leer<FacturaDto>(await Descartar(direccion, otra.Id, "Ya no la quiso."));
+        Assert.Equal((EstadoDeFactura.Descartada, "Ya no la quiso."), (descartada.Estado, descartada.MotivoDeDescarte));
+        Assert.Equal(0, (await Avisos(direccion)).PorAtender);
+        Assert.Empty(await Listar(direccion, "?porAtender=true"));
+    }
+
+    [Fact]
+    public async Task RF_FAC_04_sin_timbres_se_detiene_y_al_reintentar_sigue_y_mientras_no_se_desactiva_el_modulo()
+    {
+        var (direccion, empresaId, captura) = await ConFacturacion();
+        await SubirCsd(direccion);
+        await ConfigurarPac(direccion, "sin-timbres");
+        var creada = await Leer<FacturaDto>(await Alta(direccion, captura), HttpStatusCode.Created);
+        await Timbrar(direccion, creada.Id);
+        await Timbrado(empresaId);
+
+        var avisos = await Avisos(direccion);
+        Assert.Equal((1, "La cuenta del PAC se quedó sin timbres."), (avisos.PorAtender, Assert.Single(avisos.Pausas)));
+        var detenida = await Leer<FacturaDto>(await direccion.GetAsync($"{Ruta}/{creada.Id}"));
+        Assert.Equal(avisos.Pausas[0], detenida.Seguimiento!.Pausa);
+        var problema = await Leer<ProblemDetails>(
+            await DesactivarFacturacion(direccion), HttpStatusCode.UnprocessableEntity);
+        Assert.Equal(
+            "Hay 1 factura que todavía espera respuesta del PAC. Desactiva Facturación cuando termine.", problema.Detail);
+
+        var reintentada = await Leer<FacturaDto>(await direccion.PostAsync($"{Ruta}/{creada.Id}/reintentar", null));
+        Assert.Null(reintentada.Seguimiento!.Pausa);
+        await ConfigurarPac(direccion);
+        await Timbrado(empresaId);
+        Assert.Equal(
+            EstadoDeFactura.Timbrada, (await Leer<FacturaDto>(await direccion.GetAsync($"{Ruta}/{creada.Id}"))).Estado);
+        Exigir(await DesactivarFacturacion(direccion), HttpStatusCode.OK);
+    }
+
     [Fact]
     public async Task RF_FAC_10_se_configura_el_PAC_y_sus_credenciales_no_vuelven_a_salir()
     {
@@ -511,6 +583,10 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
         Exigir(
             await lector.PostAsJsonAsync($"{Ruta}/calcular", new CalcularFactura(null, captura.Partidas), Json),
             HttpStatusCode.Forbidden);
+        // Ver los avisos sí; decidir sobre las facturas no.
+        Assert.Equal(0, (await Avisos(lector)).PorAtender);
+        Exigir(await Descartar(lector, creada.Id, "x"), HttpStatusCode.Forbidden);
+        Exigir(await lector.PostAsync($"{Ruta}/{creada.Id}/reintentar", null), HttpStatusCode.Forbidden);
         Exigir(await lector.PutAsJsonAsync($"{Ruta}/{creada.Id}", captura, Json), HttpStatusCode.Forbidden);
         Exigir(await lector.DeleteAsync($"{Ruta}/{creada.Id}"), HttpStatusCode.Forbidden);
         Exigir(await Timbrar(lector, creada.Id), HttpStatusCode.Forbidden);

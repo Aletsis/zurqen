@@ -7,7 +7,8 @@ namespace Zurqen.Facturacion.Aplicacion.Facturas;
 
 /// <summary>Facturas de la empresa activa, de la más reciente a la más antigua (RF-FAC-01).</summary>
 /// <param name="Buscar">Palabras que deben aparecer en los nombres o el RFC del cliente, sin importar acentos.</param>
-public sealed record ListarFacturas(string? Buscar, string? Cursor, int? Limite);
+/// <param name="PorAtender">Solo las rechazadas, las vencidas y las detenidas por la cuenta del PAC (RF-FAC-11).</param>
+public sealed record ListarFacturas(string? Buscar, string? Cursor, int? Limite, bool PorAtender = false);
 
 public sealed class ListarFacturasManejador(IFacturasRepositorio facturas)
     : IManejador<ListarFacturas, Pagina<FacturaDeListaDto>>
@@ -25,7 +26,7 @@ public sealed class ListarFacturasManejador(IFacturasRepositorio facturas)
             return error;
         }
 
-        var leidas = await facturas.ListarAsync(TextoDeBusqueda.Palabras(consulta.Buscar), pagina.Valor, ct);
+        var leidas = await facturas.ListarAsync(TextoDeBusqueda.Palabras(consulta.Buscar), consulta.PorAtender, pagina.Valor, ct);
         return Pagina.Crear(leidas, pagina.Valor, FacturaDeListaDto.De);
     }
 }

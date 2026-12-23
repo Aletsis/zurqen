@@ -22,6 +22,9 @@ public interface ITimbradoRepositorio
     /// <summary>La misma, bloqueada junto con su cuenta, para guardar lo que contestó el PAC.</summary>
     Task<FacturaEnTurno> ObtenerParaResolverAsync(Guid facturaId, CancellationToken ct);
 
+    /// <summary>La cuenta, en seguimiento y bloqueada en la transacción que ya está abierta.</summary>
+    Task<CuentaDePac> ObtenerCuentaParaCambiarAsync(Guid id, CancellationToken ct);
+
     /// <summary>
     /// Las cuentas anteriores que ya no tienen nada por timbrar y todavía guardan sus credenciales, bloqueadas.
     /// </summary>

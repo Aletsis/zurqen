@@ -36,6 +36,13 @@ public sealed class TimbradoRepositorioEf(FacturacionDbContext db) : ITimbradoRe
         return await LeerAsync(facturaId, ct);
     }
 
+    public async Task<CuentaDePac> ObtenerCuentaParaCambiarAsync(Guid id, CancellationToken ct)
+    {
+        await db.Transaccion.IniciarAsync(ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM facturacion.cuentas_de_pac WHERE id = {id} FOR UPDATE", ct);
+        return await db.CuentasDePac.SingleAsync(c => c.Id == id, ct);
+    }
+
     public async Task<IReadOnlyList<CuentaDePac>> ListarCuentasTerminadasAsync(CancellationToken ct)
     {
         await EmpezarAsync(ct);

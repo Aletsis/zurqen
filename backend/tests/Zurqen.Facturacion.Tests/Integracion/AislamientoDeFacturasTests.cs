@@ -63,7 +63,7 @@ public sealed class AislamientoDeFacturasTests
         await using var db = Contexto(empresaId);
         var cursor = despuesDe is { } id ? CursorDePagina.Codificar(id) : null;
         var leidas = await new FacturasRepositorioEf(db).ListarAsync(
-            TextoDeBusqueda.Palabras(buscar), SolicitudDePagina.Crear(cursor, limite).Valor, default);
+            TextoDeBusqueda.Palabras(buscar), false, SolicitudDePagina.Crear(cursor, limite).Valor, default);
         return [.. leidas.Select(f => f.NombreDelCliente)];
     }
 

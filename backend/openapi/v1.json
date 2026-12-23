@@ -4460,7 +4460,7 @@
           "Facturas"
         ],
         "summary": "Facturas de la empresa activa, de la más reciente a la más antigua.",
-        "description": "buscar: palabras de los nombres o del RFC del cliente, o el folio, sin importar acentos ni mayúsculas.",
+        "description": "buscar: palabras de los nombres o del RFC del cliente, o el folio, sin importar acentos ni mayúsculas. porAtender: solo las rechazadas, las vencidas y las detenidas por la cuenta del PAC.",
         "operationId": "ListarFacturas",
         "parameters": [
           {
@@ -4487,6 +4487,13 @@
                 "string"
               ],
               "format": "int32"
+            }
+          },
+          {
+            "name": "porAtender",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -4594,6 +4601,47 @@
         }
       }
     },
+    "/api/v1/facturacion/facturas/avisos": {
+      "get": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Cuántas facturas necesitan que alguien las atienda y por qué está detenido el timbrado, si lo está.",
+        "operationId": "ObtenerAvisosDeTimbrado",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvisosDeTimbradoDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/facturacion/facturas/{id}": {
       "get": {
         "tags": [
@@ -4659,8 +4707,8 @@
         "tags": [
           "Facturas"
         ],
-        "summary": "Reemplaza un borrador con lo capturado y con los datos de hoy de su cliente y sus productos.",
-        "description": "Con las mismas reglas que al crearla, salvo que conserva los precios que ya tenía y lo que se dio de baja después. Si cambia, queda en la bitácora con antes y después.",
+        "summary": "Reemplaza una factura sin timbrar con lo capturado y con los datos de hoy de su cliente y sus productos.",
+        "description": "Con las mismas reglas que al crearla, salvo que conserva los precios que ya tenía y lo que se dio de baja después. Además de un borrador, admite una rechazada o una vencida que el PAC no timbró: conserva su folio, su sucursal y su serie. Si cambia, queda en la bitácora con antes y después.",
         "operationId": "EditarFactura",
         "parameters": [
           {
@@ -4922,8 +4970,8 @@
         "tags": [
           "Facturas"
         ],
-        "summary": "Le da folio a un borrador, lo sella con el CSD de la empresa y lo deja por timbrar.",
-        "description": "Exige Idempotency-Key, de 1 a 100 caracteres: repetir la petición con la misma regresa la factura ya emitida, sin tomar otro folio. Si algo impide timbrarla, responde 422 con todos los motivos, que son los avisos del borrador. Desde aquí ya no se edita ni se elimina. Queda en la bitácora.",
+        "summary": "Le da folio a la factura, la sella con el CSD de la empresa y la deja por timbrar.",
+        "description": "Exige Idempotency-Key, de 1 a 100 caracteres: repetir la petición con la misma regresa la factura ya emitida, sin tomar otro folio. Si algo impide timbrarla, responde 422 con todos los motivos, que son los avisos del borrador. Una rechazada o vencida se sella otra vez con la fecha de hoy y conserva su folio. El Worker la manda al PAC: su estado se consulta después. Mientras tanto no se edita ni se elimina. Queda en la bitácora.",
         "operationId": "TimbrarFactura",
         "parameters": [
           {
@@ -5006,6 +5054,172 @@
           },
           "422": {
             "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/facturacion/facturas/{id}/reintentar": {
+      "post": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Le pregunta otra vez al PAC, sin esperar al próximo intento.",
+        "description": "Con el mismo XML: si el PAC ya la había timbrado, regresa ese timbre. Si el timbrado estaba detenido por la cuenta del PAC, lo reanuda. Queda en la bitácora.",
+        "operationId": "ReintentarTimbrado",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacturaDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/facturacion/facturas/{id}/descartar": {
+      "post": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Da por terminada una factura rechazada, o vencida sin timbre, que no se va a emitir.",
+        "description": "Conserva su folio y su motivo, y ya no se puede timbrar. Queda en la bitácora.",
+        "operationId": "DescartarFactura",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DescarteCapturado"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5239,6 +5453,29 @@
           "Pruebas",
           "Produccion"
         ]
+      },
+      "AvisosDeTimbradoDto": {
+        "required": [
+          "porAtender",
+          "pausas"
+        ],
+        "type": "object",
+        "properties": {
+          "porAtender": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pausas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "CalcularFactura": {
         "required": [
@@ -6047,6 +6284,20 @@
               {
                 "$ref": "#/components/schemas/DireccionDto"
               }
+            ]
+          }
+        }
+      },
+      "DescarteCapturado": {
+        "required": [
+          "motivo"
+        ],
+        "type": "object",
+        "properties": {
+          "motivo": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }

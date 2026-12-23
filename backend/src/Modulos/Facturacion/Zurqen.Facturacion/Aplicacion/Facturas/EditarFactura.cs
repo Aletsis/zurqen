@@ -6,8 +6,8 @@ using Zurqen.Nucleo.Contratos.Bitacora;
 namespace Zurqen.Facturacion.Aplicacion.Facturas;
 
 /// <summary>
-/// Reemplaza un borrador con lo capturado y con los datos de hoy de su cliente y sus productos (RF-FAC-01). Si nada cambia, no
-/// guarda ni registra.
+/// Reemplaza un borrador con lo capturado y con los datos de hoy de su cliente y sus productos (RF-FAC-01). También corrige una
+/// rechazada o vencida, que conserva su folio y por eso su sucursal y su serie (RF-FAC-11). Si nada cambia, no guarda ni registra.
 /// </summary>
 public sealed record EditarFactura(Guid Id, FacturaCapturada Datos);
 
@@ -26,9 +26,16 @@ public sealed class EditarFacturaManejador(
             return ErroresDeFacturas.NoExiste();
         }
 
-        if (factura.Emision is not null)
+        if (!factura.SePuedeCambiar)
         {
             return ErroresDeFacturas.NoSePuedeCambiar(factura);
+        }
+
+        if (factura.Emision is { } emision
+            && (comando.Datos.SucursalId, comando.Datos.SerieId) != (factura.SucursalId, factura.SerieId))
+        {
+            return ErrorDeValidacion.EnCampo(
+                "serieId", $"La factura ya tiene el folio {emision.FolioCompleto}: conserva su sucursal y su serie.");
         }
 
         var datos = await preparacion.PrepararAsync(comando.Datos, factura, ct);
