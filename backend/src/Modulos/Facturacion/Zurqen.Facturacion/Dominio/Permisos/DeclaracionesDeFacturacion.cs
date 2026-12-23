@@ -19,5 +19,7 @@ public static class DeclaracionesDeFacturacion
             PlantillasConPermiso.Administracion),
         new(Permiso.De(PermisoDeFacturacion.Cancelar), Grupo, "Cancelar facturas",
             "Solicitar ante el SAT la cancelación de facturas.", PlantillasConPermiso.Administracion),
+        new(Permiso.De(PermisoDeFacturacion.ConfigurarPac), Grupo, "Configurar PAC",
+            "Elegir con qué PAC se timbra y guardar sus credenciales.", PlantillasConPermiso.Ninguna),
     ];
 }

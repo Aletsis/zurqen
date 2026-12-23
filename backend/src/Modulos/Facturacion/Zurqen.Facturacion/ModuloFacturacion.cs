@@ -7,11 +7,13 @@ using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Facturacion.Aplicacion.Cfdi;
 using Zurqen.Facturacion.Aplicacion.Facturas;
+using Zurqen.Facturacion.Aplicacion.Pac;
 using Zurqen.Facturacion.Dominio.Permisos;
 using Zurqen.Facturacion.Endpoints;
 using Zurqen.Facturacion.Infraestructura.Cfdi;
 using Zurqen.Facturacion.Infraestructura.Datos;
 using Zurqen.Facturacion.Infraestructura.Facturas;
+using Zurqen.Facturacion.Infraestructura.Pac;
 
 namespace Zurqen.Facturacion;
 
@@ -48,7 +50,20 @@ public sealed class ModuloFacturacion : IModulo
         // RF-FAC-02: los archivos del SAT se leen una sola vez.
         servicios.AddSingleton<IReglasDelXml, ReglasDelXmlDelSat>();
         servicios.AddScoped<IManejador<EmitirFactura, FacturaDto>, EmitirFacturaManejador>();
+
+        // RF-FAC-10. ICifradorDeSecretos lo registra el host. Un PAC más es otro IProveedorTimbrado.
+        servicios.AddSingleton<IProveedorTimbrado, PacSimulado>();
+        servicios.AddSingleton<IProveedoresDePac, ProveedoresDePac>();
+        servicios.AddScoped<ICuentasDePacRepositorio, CuentasDePacRepositorioEf>();
+        servicios.AddScoped<CredencialesDelPac>();
+        servicios.AddScoped<IManejador<ObtenerPac, PacDto>, ObtenerPacManejador>();
+        servicios.AddScoped<IManejador<GuardarPac, CuentaDePacDto>, GuardarPacManejador>();
+        servicios.AddScoped<IManejador<ProbarPac, PruebaDePacDto>, ProbarPacManejador>();
     }
 
-    public void MapearEndpoints(IEndpointRouteBuilder rutas) => rutas.MapearFacturas();
+    public void MapearEndpoints(IEndpointRouteBuilder rutas)
+    {
+        rutas.MapearFacturas();
+        rutas.MapearPac();
+    }
 }

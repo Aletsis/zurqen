@@ -9,4 +9,8 @@ public static class AccionesDeFacturacion
     public const string FacturaEditada = "factura.editada";
     public const string FacturaEliminada = "factura.eliminada";
     public const string FacturaEmitida = "factura.emitida";
+
+    public const string EntidadCuentaDePac = "cuenta-de-pac";
+
+    public const string PacConfigurado = "pac.configurado";
 }

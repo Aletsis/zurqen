@@ -20,8 +20,10 @@ using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Facturacion.Aplicacion.Cfdi;
 using Zurqen.Facturacion.Aplicacion.Facturas;
+using Zurqen.Facturacion.Aplicacion.Pac;
 using Zurqen.Facturacion.Contratos.Permisos;
 using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Facturacion.Dominio.Pac;
 using Zurqen.Facturacion.Infraestructura.Datos;
 using Zurqen.Fiscal.Aplicacion.Catalogos;
 using Zurqen.Fiscal.Dominio.Catalogos;
@@ -394,6 +396,52 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
         var xml = await Xml(empresaId, creada.Id);
         Assert.Equal(codigoPostal, Atributo(xml, "LugarExpedicion"));
         Assert.Equal(emitida.Emision.Fecha.ToString("yyyy-MM-ddTHH:mm:ss"), Atributo(xml, "Fecha"));
+    }
+
+    private const string RutaDelPac = "/api/v1/facturacion/pac";
+
+    private static PacCapturado Simulado(string? contrasena = "secreta-123") =>
+        new()
+        {
+            Proveedor = "Simulado",
+            Ambiente = AmbienteDelPac.Pruebas,
+            Acceso = FormaDeAcceso.UsuarioYContrasena,
+            Usuario = "ana",
+            Secreto = contrasena,
+        };
+
+    [Fact]
+    public async Task RF_FAC_10_se_configura_el_PAC_y_sus_credenciales_no_vuelven_a_salir()
+    {
+        var (direccion, empresaId, _) = await ConFacturacion();
+        var antes = await Leer<PacDto>(await direccion.GetAsync(RutaDelPac));
+        Assert.Null(antes.Cuenta);
+        var proveedor = Assert.Single(antes.Proveedores);
+        Assert.Equal(("Simulado", "PAC simulado"), (proveedor.Clave, proveedor.Nombre));
+        Assert.Equal([AmbienteDelPac.Pruebas], proveedor.Ambientes);
+
+        var malas = await Leer<PruebaDePacDto>(
+            await direccion.PostAsJsonAsync($"{RutaDelPac}/probar", Simulado("credenciales-invalidas"), Json));
+        Assert.Equal("El PAC no reconoce las credenciales de la empresa.", malas.Problema);
+        var invalida = await Leer<ValidationProblemDetails>(
+            await direccion.PutAsJsonAsync(RutaDelPac, Simulado(""), Json), HttpStatusCode.BadRequest);
+        Assert.Equal(["secreto"], invalida.Errors.Keys);
+
+        Exigir(await direccion.PutAsJsonAsync(RutaDelPac, Simulado(), Json), HttpStatusCode.OK);
+
+        var guardado = await direccion.GetAsync(RutaDelPac);
+        Assert.Equal("ana", (await Leer<PacDto>(guardado)).Cuenta!.Usuario);
+        var bitacora = await (await direccion.GetAsync("/api/v1/nucleo/bitacora?accion=pac.configurado")).Content.ReadAsStringAsync();
+        Assert.Contains("\"credencialesNuevas\":true", bitacora);
+        Assert.DoesNotContain("secreta-123", bitacora + await guardado.Content.ReadAsStringAsync());
+        // Vacía, prueba la guardada: el Worker la podrá abrir igual.
+        Assert.Null((await Leer<PruebaDePacDto>(
+            await direccion.PostAsJsonAsync($"{RutaDelPac}/probar", Simulado(null), Json))).Problema);
+
+        var administracion = await Administracion(empresaId);
+        Exigir(await administracion.GetAsync(RutaDelPac), HttpStatusCode.Forbidden);
+        Exigir(await administracion.PutAsJsonAsync(RutaDelPac, Simulado(), Json), HttpStatusCode.Forbidden);
+        Exigir(await administracion.PostAsJsonAsync($"{RutaDelPac}/probar", Simulado(), Json), HttpStatusCode.Forbidden);
     }
 
     [Fact]

@@ -391,6 +391,75 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("Zurqen.Facturacion.Dominio.Pac.CuentaDePac", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Acceso")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("acceso");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activa");
+
+                    b.Property<string>("Ambiente")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("ambiente");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<string>("MotivoDePausa")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo_de_pausa");
+
+                    b.Property<DateTimeOffset?>("PausadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pausada_en");
+
+                    b.Property<string>("Proveedor")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("proveedor");
+
+                    b.Property<string>("Usuario")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("usuario");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cuentas_de_pac");
+
+                    b.HasIndex("EmpresaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cuentas_de_pac_empresa_id")
+                        .HasFilter("activa");
+
+                    b.ToTable("cuentas_de_pac", "facturacion", t =>
+                        {
+                            t.HasCheckConstraint("ck_cuentas_de_pac_activa_con_secreto", "NOT activa OR secreto_sobre IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_cuentas_de_pac_pausa", "num_nulls(motivo_de_pausa, pausada_en) IN (0, 2)");
+
+                            t.HasCheckConstraint("ck_cuentas_de_pac_usuario", "(usuario IS NOT NULL) = (acceso = 'UsuarioYContrasena')");
+                        });
+                });
+
             modelBuilder.Entity("Zurqen.Facturacion.Dominio.Cfdi.Comprobante", b =>
                 {
                     b.HasOne("Zurqen.Facturacion.Dominio.Facturas.Factura", null)
@@ -419,6 +488,35 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_partidas_de_factura_facturas_factura_id");
+                });
+
+            modelBuilder.Entity("Zurqen.Facturacion.Dominio.Pac.CuentaDePac", b =>
+                {
+                    b.OwnsOne("Zurqen.Compartido.Dominio.SecretoCifrado", "Secreto", b1 =>
+                        {
+                            b1.Property<Guid>("CuentaDePacId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<byte[]>("Sobre")
+                                .IsRequired()
+                                .HasColumnType("bytea")
+                                .HasColumnName("secreto_sobre");
+
+                            b1.Property<int>("VersionDeLlave")
+                                .HasColumnType("integer")
+                                .HasColumnName("secreto_version_de_llave");
+
+                            b1.HasKey("CuentaDePacId");
+
+                            b1.ToTable("cuentas_de_pac", "facturacion");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CuentaDePacId")
+                                .HasConstraintName("fk_cuentas_de_pac_cuentas_de_pac_id");
+                        });
+
+                    b.Navigation("Secreto");
                 });
 
             modelBuilder.Entity("Zurqen.Facturacion.Dominio.Facturas.Factura", b =>
