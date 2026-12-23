@@ -28,7 +28,7 @@ describe('módulos registrados', () => {
 
     expect(conPermisos).toEqual({
       '/comercial': ['VerClientes', 'AdministrarClientes', 'VerProductos', 'AdministrarProductos', 'CambiarPrecios'],
-      '/facturacion': ['VerFacturas'],
+      '/facturacion': ['VerFacturas', 'Timbrar'],
       '/configuracion': [
         'ConfigurarEmpresa',
         'ConfigurarCertificados',
@@ -46,7 +46,7 @@ describe('módulos registrados', () => {
     expect(modulos.map((m) => m.clave)).toEqual(['comercial', 'facturacion', 'impuestos', 'contabilidad', 'nucleo'])
   })
 
-  it('Comercial y Configuración tienen su página', () => {
-    expect(modulos.filter((m) => m.pagina).map((m) => m.ruta)).toEqual(['/comercial', '/configuracion'])
+  it('Comercial, Facturación y Configuración tienen su página', () => {
+    expect(modulos.filter((m) => m.pagina).map((m) => m.ruta)).toEqual(['/comercial', '/facturacion', '/configuracion'])
   })
 })

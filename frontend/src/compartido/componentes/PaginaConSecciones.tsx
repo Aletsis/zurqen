@@ -9,6 +9,8 @@ export type Seccion = {
   /** La ve quien tiene al menos uno. */
   permisos: readonly Permiso[]
   pagina: ComponentType
+  /** La página tiene sus propias rutas debajo de la suya, como "facturas/nueva". */
+  conSubrutas?: boolean
 }
 
 /** Secciones del mismo tema, juntas en el submenú. */
@@ -128,8 +130,8 @@ export default function PaginaConSecciones(props: {
 
   const rutas = (
     <Routes>
-      {secciones.map(({ ruta: propia, pagina: Pagina }) => (
-        <Route key={propia} path={propia} element={<Pagina />} />
+      {secciones.map(({ ruta: propia, pagina: Pagina, conSubrutas }) => (
+        <Route key={propia} path={conSubrutas ? `${propia}/*` : propia} element={<Pagina />} />
       ))}
       <Route path="*" element={<Navigate to={`${ruta}/${secciones[0].ruta}`} replace />} />
     </Routes>

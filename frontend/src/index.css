@@ -335,7 +335,8 @@ h1 {
 }
 
 .campo input,
-.campo select {
+.campo select,
+.campo textarea {
   font: inherit;
   font-weight: 400;
   padding: 0.5rem 0.75rem;
@@ -346,7 +347,8 @@ h1 {
 }
 
 .campo input[aria-invalid='true'],
-.campo select[aria-invalid='true'] {
+.campo select[aria-invalid='true'],
+.campo textarea[aria-invalid='true'] {
   border-color: var(--error);
 }
 
@@ -952,5 +954,123 @@ main > .error {
     background: var(--surface);
     /* Sin tapar la línea entre filas, que es del borde compartido. */
     background-clip: padding-box;
+  }
+}
+
+/* Un enlace con aspecto de botón, como «Nueva factura». */
+a.boton {
+  text-decoration: none;
+}
+
+/* Facturación › Facturas (S3, PR 2): la captura. */
+.factura {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.factura h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.factura .renglon {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem 1rem;
+  align-items: start;
+}
+
+.factura .renglon + .renglon {
+  margin-top: 0.75rem;
+}
+
+.partidas {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.partidas > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem 9rem 9rem auto;
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+/* A la altura de los campos, que llevan su etiqueta arriba. */
+.partidas > li > button {
+  margin-top: 1.65rem;
+}
+
+.partidas input {
+  width: 100%;
+}
+
+.partidas .importe {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.partidas .importe .ayuda {
+  display: block;
+  margin-bottom: 0.6rem;
+}
+
+.partidas [aria-busy='true'],
+.totales[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.totales {
+  margin: 1rem 0 0 auto;
+  width: min(100%, 22rem);
+}
+
+.totales div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.25rem 0;
+}
+
+.totales dt {
+  color: var(--text-muted);
+}
+
+.totales dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.totales div:last-child {
+  border-top: 1px solid var(--border);
+  font-weight: 700;
+}
+
+.totales div:last-child dt {
+  color: inherit;
+}
+
+.aviso ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+@media (max-width: 768px) {
+  .partidas > li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .partidas > li > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .partidas > li > button {
+    margin-top: 0;
+    align-self: end;
   }
 }
