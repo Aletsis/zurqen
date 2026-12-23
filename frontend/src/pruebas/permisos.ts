@@ -85,7 +85,7 @@ const funcion = (
   segundoFactor: { obligatorio: plantilla === 'Direccion' || segundoFactor, conCandado: plantilla === 'Direccion' },
 })
 
-/** Una función que la empresa creó sin plantilla (todavía no hay pantalla para crearlas). */
+/** Una función que la empresa agregó sin plantilla. */
 export const ALMACEN = { id: '01a27fb5-0000-7000-8000-000000000004', nombre: 'Almacén' }
 
 /**

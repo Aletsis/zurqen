@@ -445,6 +445,10 @@ h1 {
 
 .selector-de-funcion {
   max-width: 24rem;
+  margin-bottom: 0.75rem;
+}
+
+.acciones-de-funcion {
   margin-bottom: 1rem;
 }
 

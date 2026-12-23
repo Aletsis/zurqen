@@ -302,6 +302,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nucleo/permisos/funciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agrega una función propia de la empresa.
+         * @description Con plantilla (Ventas o Administracion) empieza con sus permisos; con null, sin ninguno. El nombre no se repite en la empresa, sin importar mayúsculas ni acentos (409). Queda en la bitácora. Regresa la matriz resultante.
+         */
+        post: operations["CrearFuncion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/nucleo/permisos/funciones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cambia el nombre de una función; quienes la tienen la conservan.
+         * @description Dirección no se renombra (422). Si cambia, queda en la bitácora. Regresa la matriz resultante.
+         */
+        put: operations["RenombrarFuncion"];
+        post?: never;
+        /**
+         * Elimina una función que nadie tiene.
+         * @description Responde 422 si es Dirección o si alguien la tiene, aunque esté desactivado. Queda en la bitácora con los permisos que tenía. Regresa la matriz resultante.
+         */
+        delete: operations["EliminarFuncion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/nucleo/modulos": {
         parameters: {
             query?: never;
@@ -860,7 +904,7 @@ export interface paths {
         put?: never;
         /**
          * Da de alta un producto o servicio en la empresa activa.
-         * @description El precio va en pesos, antes de impuestos, como texto y mayor que cero, con hasta seis decimales. La clave de producto o servicio, la de unidad, el objeto de impuesto y la tasa de IVA deben estar vigentes en los catálogos del SAT. Con el objeto de impuesto 02 el IVA es obligatorio, y con 01, 03 o 04 va null; los demás todavía no se admiten. Queda en la bitácora.
+         * @description El precio va en pesos, antes de impuestos, como texto y mayor que cero, con hasta seis decimales. La clave de producto o servicio, la de unidad, el objeto de impuesto y la tasa de IVA deben estar vigentes en los catálogos del SAT. Con el objeto de impuesto 02 el IVA es obligatorio, y con 01, 03 o 04 va null; los demás todavía no se admiten. Exige AdministrarProductos y CambiarPrecios. Queda en la bitácora.
          */
         post: operations["CrearProducto"];
         delete?: never;
@@ -878,7 +922,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Cambia los datos de un producto o servicio activo.
+         * Cambia los datos de un producto o servicio activo, salvo su precio.
          * @description Con las mismas reglas del alta. Los documentos que ya lo usaron no cambian. Si cambia, queda en la bitácora con antes y después.
          */
         put: operations["EditarProducto"];
@@ -903,6 +947,26 @@ export interface paths {
          * @description Deja de listarse. Queda en la bitácora.
          */
         post: operations["DesactivarProducto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comercial/productos/{id}/precio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cambia solo el precio de un producto o servicio activo.
+         * @description En pesos, antes de impuestos, como texto y mayor que cero, con hasta seis decimales. Los documentos que ya lo usaron no cambian. Si cambia, queda en la bitácora con antes y después.
+         */
+        put: operations["CambiarPrecioDeProducto"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -944,6 +1008,14 @@ export interface components {
             datosFiscales: null | components["schemas"]["DatosFiscalesCapturados"];
             correo: null | string;
             telefono: null | string;
+        };
+        CambiosDeProducto: {
+            descripcion: null | string;
+            numeroIdentificacion: null | string;
+            claveProdServ: null | string;
+            claveUnidad: null | string;
+            objetoImp: null | string;
+            iva: null | components["schemas"]["IvaPorDefecto"];
         };
         CambiosDeSerie: {
             prefijo: null | string;
@@ -1000,6 +1072,10 @@ export interface components {
             datosFiscales: null | components["schemas"]["DatosFiscalesCapturados"];
             correo: null | string;
             telefono: null | string;
+        };
+        CrearFuncion: {
+            nombre: null | string;
+            plantilla: null | components["schemas"]["Plantilla"];
         };
         CrearSerie: {
             /** Format: uuid */
@@ -1178,6 +1254,9 @@ export interface components {
             dependencias: string[];
             contratado: boolean;
         };
+        NombreDeFuncion: {
+            nombre: null | string;
+        };
         /** @enum {unknown} */
         OrigenDeRegistro: "Web" | "Consola";
         PaginaOfClaveSat: {
@@ -1209,7 +1288,7 @@ export interface components {
             siguienteCursor: null | string;
         };
         /** @enum {string} */
-        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar" | "VerCatalogosSat" | "VerClientes" | "AdministrarClientes" | "VerProductos" | "AdministrarProductos";
+        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar" | "VerCatalogosSat" | "VerClientes" | "AdministrarClientes" | "VerProductos" | "AdministrarProductos" | "CambiarPrecios";
         PermisoDeFuncionDto: {
             permiso: components["schemas"]["Permiso"];
             concedido: boolean;
@@ -1236,6 +1315,9 @@ export interface components {
         };
         /** @enum {unknown} */
         Plantilla: "Ventas" | "Administracion" | "Direccion" | null;
+        PrecioCapturado: {
+            precioUnitario: null | string;
+        };
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -2438,6 +2520,204 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CrearFuncion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrearFuncion"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatrizDePermisosDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RenombrarFuncion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NombreDeFuncion"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatrizDePermisosDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EliminarFuncion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatrizDePermisosDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4514,7 +4794,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProductoCapturado"];
+                "application/json": components["schemas"]["CambiosDeProducto"];
             };
         };
         responses: {
@@ -4582,6 +4862,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CambiarPrecioDeProducto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrecioCapturado"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductoDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
             /** @description Unauthorized */
             401: {
