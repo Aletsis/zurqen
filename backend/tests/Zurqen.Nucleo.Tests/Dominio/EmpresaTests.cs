@@ -29,6 +29,12 @@ public sealed class EmpresaTests
     }
 
     [Fact]
+    public void La_razon_social_va_en_el_CFDI_y_no_admite_la_barra() =>
+        Assert.Equal(
+            ["El SAT no admite el carácter | en las facturas. Quítalo."],
+            Errores(Empresa.Crear("ABC010101AB1", "ABC | SA", "601", "64000"))["razonSocial"]);
+
+    [Fact]
     public void Todos_los_datos_invalidos_se_informan_a_la_vez()
     {
         var errores = Errores(Empresa.Crear("ABC", " ", "6O1", "6400"));

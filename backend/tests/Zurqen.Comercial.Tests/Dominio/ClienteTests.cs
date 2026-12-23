@@ -107,6 +107,9 @@ public sealed class ClienteTests
         Assert.True(Fiscales(nombre: new string('A', 300)).EsExito);
         Assert.Equal(mensaje, ErrorUnico(Fiscales(nombre: new string('A', 301)).Error, "nombreFiscal"));
         Assert.Equal(mensaje, ErrorUnico(Fiscales(nombre: "  ").Error, "nombreFiscal"));
+        Assert.Equal(
+            "El SAT no admite el carácter | en las facturas. Quítalo.",
+            ErrorUnico(Fiscales(nombre: "ACEROS | NORTE").Error, "nombreFiscal"));
     }
 
     [Theory]
