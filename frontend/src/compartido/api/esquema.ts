@@ -1288,7 +1288,7 @@ export interface components {
             siguienteCursor: null | string;
         };
         /** @enum {string} */
-        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerFacturas" | "Timbrar" | "Cancelar" | "VerCatalogosSat" | "VerClientes" | "AdministrarClientes" | "VerProductos" | "AdministrarProductos" | "CambiarPrecios";
+        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerCatalogosSat" | "VerClientes" | "AdministrarClientes" | "VerProductos" | "AdministrarProductos" | "CambiarPrecios" | "VerFacturas" | "Timbrar" | "Cancelar";
         PermisoDeFuncionDto: {
             permiso: components["schemas"]["Permiso"];
             concedido: boolean;

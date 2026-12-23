@@ -53,7 +53,7 @@ public sealed class PermisosManejadoresTests
             .ManejarAsync(new ObtenerPermisos(), default)).Valor;
 
         Assert.Equal(
-            DeclaracionesDelNucleo.Todas.Select(d => new PermisoDelCatalogoDto(d.Permiso, d.Grupo, d.Nombre, d.Descripcion)),
+            PermisosDelNucleo.Declaraciones.Select(d => new PermisoDelCatalogoDto(d.Permiso, d.Grupo, d.Nombre, d.Descripcion)),
             matriz.Catalogo);
         Assert.Equal(
             [("Ventas", Plantilla.Ventas), ("Administración", Plantilla.Administracion), ("Dirección", Plantilla.Direccion), ("Almacén", (Plantilla?)null)],

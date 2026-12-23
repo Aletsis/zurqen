@@ -177,10 +177,7 @@ public sealed class AutorizacionApiTests(ZurqenApiFactory fabrica) : IClassFixtu
         Assert.Equal(HttpStatusCode.OK, (await administracion.GetAsync(Bitacora)).StatusCode);
         var sesion = await administracion.GetFromJsonAsync<SesionDto>(Sesion, Json);
         Assert.Equal(
-            [
-                PermisosDelNucleo.VerBitacora, PermisosDelNucleo.AdministrarSeries, PermisosDelNucleo.VerFacturas,
-                PermisosDelNucleo.Timbrar, PermisosDelNucleo.Cancelar, PermisosDelNucleo.VerCatalogosSat,
-            ],
+            [PermisosDelNucleo.VerBitacora, PermisosDelNucleo.AdministrarSeries, PermisosDelNucleo.VerCatalogosSat],
             sesion!.Permisos);
     }
 

@@ -29,7 +29,7 @@ public sealed class MatrizDePermisosTests
         new Permiso("VerClientes"), "Comercial", "Ver clientes", "Consultar clientes.",
         PlantillasConPermiso.Ventas | PlantillasConPermiso.Administracion);
 
-    private static readonly IReadOnlyList<DeclaracionDePermiso> DelNucleo = DeclaracionesDelNucleo.Todas;
+    private static readonly IReadOnlyList<DeclaracionDePermiso> Declaradas = PermisosDelNucleo.Declaraciones;
 
     private readonly IReadOnlyList<Funcion> deSistema = Funcion.DeSistema();
 
@@ -39,23 +39,23 @@ public sealed class MatrizDePermisosTests
 
     private Funcion Direccion => deSistema[2];
 
-    private MatrizDePermisos Matriz(params AjusteDePermiso[] ajustes) => MatrizDePermisos.De(DelNucleo, deSistema, ajustes);
+    private MatrizDePermisos Matriz(params AjusteDePermiso[] ajustes) => MatrizDePermisos.De(Declaradas, deSistema, ajustes);
 
     [Fact]
     public void Sin_ajustes_cada_funcion_tiene_los_permisos_de_su_plantilla_en_el_orden_del_catalogo()
     {
         var matriz = Matriz();
 
-        Assert.Equal(DelNucleo.Select(d => d.Permiso), matriz.PermisosDe(Direccion));
+        Assert.Equal(Declaradas.Select(d => d.Permiso), matriz.PermisosDe(Direccion));
         Assert.Equal(DeAdministracion, matriz.PermisosDe(Administracion));
         Assert.Empty(matriz.PermisosDe(Ventas));
-        Assert.Equal(DelNucleo.Select(d => d.Permiso), matriz.Permisos);
+        Assert.Equal(Declaradas.Select(d => d.Permiso), matriz.Permisos);
     }
 
     [Fact]
     public void Las_plantillas_toman_lo_que_declaro_el_modulo_de_cada_permiso()
     {
-        var matriz = MatrizDePermisos.De([.. DelNucleo, VerClientes], deSistema, []);
+        var matriz = MatrizDePermisos.De([.. Declaradas, VerClientes], deSistema, []);
 
         Assert.Equal([VerClientes.Permiso], matriz.PermisosDe(Ventas));
         Assert.Equal([.. DeAdministracion, VerClientes.Permiso], matriz.PermisosDe(Administracion));
@@ -67,7 +67,7 @@ public sealed class MatrizDePermisosTests
     public void Un_permiso_que_no_esta_disponible_no_se_concede_ni_aunque_haya_un_ajuste()
     {
         var matriz = MatrizDePermisos.De(
-            DelNucleo, deSistema, [AjusteDePermiso.Crear(Ventas.Id, VerClientes.Permiso, true)]);
+            Declaradas, deSistema, [AjusteDePermiso.Crear(Ventas.Id, VerClientes.Permiso, true)]);
 
         Assert.False(matriz.Existe(VerClientes.Permiso));
         Assert.False(matriz.Concede(Ventas, VerClientes.Permiso));
@@ -80,7 +80,7 @@ public sealed class MatrizDePermisosTests
     [Fact]
     public void Un_candado_que_no_esta_disponible_no_se_concede()
     {
-        var soloBitacora = DelNucleo.Where(d => d.Permiso == PermisosDelNucleo.VerBitacora).ToList();
+        var soloBitacora = Declaradas.Where(d => d.Permiso == PermisosDelNucleo.VerBitacora).ToList();
 
         var matriz = MatrizDePermisos.De(soloBitacora, deSistema, []);
 
@@ -93,10 +93,10 @@ public sealed class MatrizDePermisosTests
     {
         var almacen = Funcion.Crear("Almacén", null).Valor;
 
-        var matriz = MatrizDePermisos.De(DelNucleo, [almacen], []);
+        var matriz = MatrizDePermisos.De(Declaradas, [almacen], []);
 
         Assert.Empty(matriz.PermisosDe(almacen));
-        Assert.All(DelNucleo, d => Assert.False(matriz.Predeterminado(null, d.Permiso)));
+        Assert.All(Declaradas, d => Assert.False(matriz.Predeterminado(null, d.Permiso)));
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class MatrizDePermisosTests
     {
         var cobranza = Funcion.Crear("Cobranza", Plantilla.Administracion).Valor;
 
-        Assert.Equal(DeAdministracion, MatrizDePermisos.De(DelNucleo, [cobranza], []).PermisosDe(cobranza));
+        Assert.Equal(DeAdministracion, MatrizDePermisos.De(Declaradas, [cobranza], []).PermisosDe(cobranza));
         Assert.False(MatrizDePermisos.TieneCandado(cobranza, PermisosDelNucleo.ConfigurarEmpresa));
     }
 
@@ -186,7 +186,7 @@ public sealed class MatrizDePermisosTests
     [Fact]
     public void Lista_las_funciones_en_orden_y_las_busca_por_id()
     {
-        var matriz = MatrizDePermisos.De(DelNucleo, [Direccion, Ventas, Administracion], []);
+        var matriz = MatrizDePermisos.De(Declaradas, [Direccion, Ventas, Administracion], []);
 
         Assert.Equal([Ventas, Administracion, Direccion], matriz.Funciones);
         Assert.Same(Administracion, matriz.Buscar(Administracion.Id));
@@ -200,7 +200,7 @@ public sealed class MatrizDePermisosTests
 
         var detalle = matriz.Detalle(Direccion);
 
-        Assert.Equal(DelNucleo.Select(d => d.Permiso), detalle.Select(d => d.Permiso));
+        Assert.Equal(Declaradas.Select(d => d.Permiso), detalle.Select(d => d.Permiso));
         Assert.Equal(
             new PermisoDeFuncion(PermisosDelNucleo.Timbrar, false, true, false),
             detalle.Single(d => d.Permiso == PermisosDelNucleo.Timbrar));
@@ -241,7 +241,7 @@ public sealed class MatrizDePermisosTests
     public void Volver_a_la_plantilla_no_deja_ajustes()
     {
         Assert.Empty(Matriz().AjustesPara(Ventas, new HashSet<Permiso>()).Valor);
-        Assert.Empty(Matriz().AjustesPara(Direccion, DelNucleo.Select(d => d.Permiso).ToHashSet()).Valor);
+        Assert.Empty(Matriz().AjustesPara(Direccion, Declaradas.Select(d => d.Permiso).ToHashSet()).Valor);
     }
 
     [Theory]
@@ -252,7 +252,7 @@ public sealed class MatrizDePermisosTests
     [InlineData(PermisoDelNucleo.ConfigurarPermisos)]
     public void Quitar_un_candado_de_Direccion_es_un_error_de_regla(PermisoDelNucleo candado)
     {
-        var deseados = DelNucleo.Select(d => d.Permiso).Except([Permiso.De(candado)]).ToHashSet();
+        var deseados = Declaradas.Select(d => d.Permiso).Except([Permiso.De(candado)]).ToHashSet();
 
         var error = Assert.IsType<ErrorDeRegla>(Matriz().AjustesPara(Direccion, deseados).Error);
 
@@ -267,7 +267,7 @@ public sealed class MatrizDePermisosTests
     {
         var ajustes = Matriz().AjustesPara(Direccion, Candados.ToHashSet()).Valor;
 
-        Assert.Equal(DelNucleo.Count - Candados.Length, ajustes.Count);
+        Assert.Equal(Declaradas.Count - Candados.Length, ajustes.Count);
         Assert.All(ajustes, a => Assert.False(a.Concedido));
     }
 }

@@ -8,6 +8,7 @@ using Zurqen.Compartido.Aplicacion.Cifrado;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Facturacion;
 using Zurqen.Fiscal;
 using Zurqen.Nucleo;
 using Zurqen.Nucleo.Infraestructura.Datos;
@@ -68,7 +69,8 @@ public sealed class HostDelWorkerTests
             HostDelWorker.Modulos(),
             m => Assert.IsType<ModuloNucleo>(m),
             m => Assert.IsType<ModuloFiscal>(m),
-            m => Assert.IsType<ModuloComercial>(m));
+            m => Assert.IsType<ModuloComercial>(m),
+            m => Assert.IsType<ModuloFacturacion>(m));
     }
 
     [Fact]

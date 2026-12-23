@@ -178,11 +178,11 @@ internal sealed class AjustesEnMemoria : IAjustesDePermisoRepositorio
     public void Quitar(AjusteDePermiso ajuste) => Guardados.Remove(ajuste);
 }
 
-/// <summary>Los permisos del Núcleo, o los que indique la prueba (RF-NUC-13).</summary>
+/// <summary>Los de <see cref="PermisosDelNucleo.Declaraciones"/>, o los que indique la prueba (RF-NUC-13).</summary>
 internal sealed class PermisosDisponiblesFijos(IReadOnlyList<DeclaracionDePermiso>? disponibles = null)
     : IPermisosDisponibles
 {
-    public IReadOnlyList<DeclaracionDePermiso> Disponibles { get; set; } = disponibles ?? DeclaracionesDelNucleo.Todas;
+    public IReadOnlyList<DeclaracionDePermiso> Disponibles { get; set; } = disponibles ?? PermisosDelNucleo.Declaraciones;
 
     public Task<IReadOnlyList<DeclaracionDePermiso>> ObtenerAsync(CancellationToken ct) => Task.FromResult(Disponibles);
 }

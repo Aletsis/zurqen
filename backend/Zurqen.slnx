@@ -18,11 +18,16 @@
     <Project Path="src/Modulos/Comercial/Zurqen.Comercial/Zurqen.Comercial.csproj" />
     <Project Path="src/Modulos/Comercial/Zurqen.Comercial.Contratos/Zurqen.Comercial.Contratos.csproj" />
   </Folder>
+  <Folder Name="/src/Modulos/Facturacion/">
+    <Project Path="src/Modulos/Facturacion/Zurqen.Facturacion/Zurqen.Facturacion.csproj" />
+    <Project Path="src/Modulos/Facturacion/Zurqen.Facturacion.Contratos/Zurqen.Facturacion.Contratos.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Zurqen.Api.Tests/Zurqen.Api.Tests.csproj" />
     <Project Path="tests/Zurqen.Arquitectura.Tests/Zurqen.Arquitectura.Tests.csproj" />
     <Project Path="tests/Zurqen.Comercial.Tests/Zurqen.Comercial.Tests.csproj" />
     <Project Path="tests/Zurqen.Compartido.Tests/Zurqen.Compartido.Tests.csproj" />
+    <Project Path="tests/Zurqen.Facturacion.Tests/Zurqen.Facturacion.Tests.csproj" />
     <Project Path="tests/Zurqen.Fiscal.Tests/Zurqen.Fiscal.Tests.csproj" />
     <Project Path="tests/Zurqen.Nucleo.Tests/Zurqen.Nucleo.Tests.csproj" />
     <Project Path="tests/Zurqen.Worker.Tests/Zurqen.Worker.Tests.csproj" />

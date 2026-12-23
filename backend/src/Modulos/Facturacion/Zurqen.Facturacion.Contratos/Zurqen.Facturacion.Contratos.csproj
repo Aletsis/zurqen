@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Lo único de Facturación que otros módulos pueden referenciar: hoy, sus permisos. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Compartido\Zurqen.Compartido\Zurqen.Compartido.csproj" />
+  </ItemGroup>
+
+</Project>

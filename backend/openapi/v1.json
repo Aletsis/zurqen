@@ -5995,15 +5995,15 @@
           "ConfigurarPermisos",
           "VerBitacora",
           "AdministrarSeries",
-          "VerFacturas",
-          "Timbrar",
-          "Cancelar",
           "VerCatalogosSat",
           "VerClientes",
           "AdministrarClientes",
           "VerProductos",
           "AdministrarProductos",
-          "CambiarPrecios"
+          "CambiarPrecios",
+          "VerFacturas",
+          "Timbrar",
+          "Cancelar"
         ],
         "type": "string"
       },
