@@ -183,7 +183,10 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
         Assert.Equal((EstadoDeFactura.Borrador, "2320.00"), (creada.Estado, creada.Totales.Total));
         // Todo lo demás está en orden con las reglas reales de Fiscal: solo falta el CSD.
         Assert.Equal(["La empresa no tiene CSD. Súbelo en Configuración › CSD y e.firma."], creada.Avisos);
-        Assert.Equivalent(creada, await Leer<FacturaDto>(await direccion.GetAsync($"{Ruta}/{creada.Id}")), strict: true);
+        var leida = await Leer<FacturaDto>(await direccion.GetAsync($"{Ruta}/{creada.Id}"));
+        // PostgreSQL guarda microsegundos y el reloj de Linux da décimas de microsegundo.
+        Assert.Equal(creada.CreadaEn, leida.CreadaEn, TimeSpan.FromMicroseconds(1));
+        Assert.Equivalent(creada with { CreadaEn = leida.CreadaEn }, leida, strict: true);
         Assert.Equal([creada.Id], (await Listar(direccion, "?buscar=áceros")).Select(f => f.Id));
         Assert.Empty(await Listar(direccion, "?buscar=papel"));
 
