@@ -159,13 +159,12 @@ describe('Productos y servicios (RF-COM-03)', () => {
       'Precio sin IVA',
       'IVA',
       'Clave del SAT',
-      'Unidad',
       'Acciones',
     ])
     expect(within(fila('Laptop')).getByText('LAP-01')).toHaveClass('ayuda')
     expect(within(fila('Donativo')).getByRole('rowheader')).toHaveTextContent(/^Donativo$/)
-    expect(celdas('Laptop').slice(0, 4)).toEqual(['$15,999.90', '16 %', '43211503', 'H87'])
-    expect(celdas('Donativo').slice(0, 4)).toEqual(['$0.123456', 'No lleva', '84101600', 'C62'])
+    expect(celdas('Laptop').slice(0, 3)).toEqual(['$15,999.90', '16 %', '43211503Unidad H87'])
+    expect(celdas('Donativo').slice(0, 3)).toEqual(['$0.123456', 'No lleva', '84101600Unidad C62'])
     expect(listar).toHaveBeenCalledWith('', undefined, expect.anything())
     expect(screen.getByRole('region', { name: 'Productos y servicios de la empresa' })).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
