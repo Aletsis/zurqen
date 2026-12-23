@@ -126,7 +126,7 @@ Toda la facturación es en pesos mexicanos. Factura global, anticipos, facturas 
 
 | ID | Requisito | Prioridad | Origen | Sprint |
 | --- | --- | --- | --- | --- |
-| RF-FAC-01 | Crear CFDI de ingreso de contado (PUE) o a crédito (PPD), desde cero o desde una cotización; la factura guarda el documento del que viene y cada partida, una copia de los datos del producto | Debe | HU-FAC-02 | S3 |
+| RF-FAC-01 | Crear CFDI de ingreso de contado (PUE) o a crédito (PPD), desde cero o desde una cotización; la factura guarda el documento del que viene, una copia de los datos fiscales del cliente y, en cada partida, una de los datos del producto. Mientras es borrador no tiene folio, se puede editar o eliminar, y avisa lo que falta para timbrarla | Debe | HU-FAC-02 | S3 |
 | RF-FAC-02 | Generar el XML conforme al Anexo 20, validarlo contra el XSD del SAT y sellarlo con el CSD antes de enviarlo al PAC | Debe | HU-FAC-02 | S3 |
 | RF-FAC-03 | Timbrar con el PAC configurado y guardar UUID, sello del SAT, fecha de certificación y XML timbrado | Debe | HU-FAC-02 | S3 |
 | RF-FAC-04 | Reintentar el timbrado ante fallas de red sin generar dos CFDI para el mismo documento | Debe | HU-FAC-02 | S3 |

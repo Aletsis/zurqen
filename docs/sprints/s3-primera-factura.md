@@ -117,15 +117,19 @@ No hay colchón dentro del sprint, pero quedan libres del 11 de enero al 5 de fe
 
 ### PR 2 · `feat/facturacion-borradores` — RF-FAC-01
 
-- Módulo Facturación, activable, que depende de Comercial. Esquema `facturacion`; alta en los dos hosts y en `migraciones.sh`.
+- Módulo Facturación (`Zurqen.Facturacion`), activable, que depende de Comercial. Esquema `facturacion`; alta en los dos hosts y en `migraciones.sh`.
 - `VerFacturas`, `Timbrar` y `Cancelar` pasan del Núcleo a `PermisoDeFacturacion` con el mismo nombre, sin migrar datos.
-  `Timbrar` incluye crear y editar borradores.
+  `Timbrar` incluye crear, editar y eliminar borradores. Una empresa sin Facturación activa deja de ver esos tres permisos en sus
+  funciones; los ajustes que tenía se conservan y vuelven al activarla.
 - Tablas `facturas`, `partidas_de_factura` e `impuestos_de_partida`, con RLS, `FORCE`, permisos y prueba de aislamiento.
 - Copia al guardar: datos fiscales del cliente y de cada producto, con sus ids. Origen: módulo y documento, o desde cero.
+- Con las propuestas de este plan mientras Dirección responde: solo productos del catálogo, sin descuentos, otro precio exige
+  `CambiarPrecios` y un campo de observaciones (hasta 1,000 caracteres). Hasta 500 partidas, siempre en pesos.
+- Sin retenciones: ninguna se propone hasta que las confirme el despacho (D7). El público en general se rechaza (D8).
 - Avisos antes de timbrar: cliente sin datos fiscales o dado de baja, producto dado de baja, sucursal desactivada, sin CSD vigente.
   El domicilio completo no se exige, porque el CFDI solo lleva el código postal.
 - Pantalla: Facturación › Facturas, con búsqueda y estado; captura de cliente, sucursal, serie, método y forma de pago, uso y
-  partidas. Los totales los calcula el servidor.
+  partidas. Los totales los calcula el servidor al capturar. Quien solo tiene `VerFacturas` la consulta sin poder cambiarla.
 
 ### PR 3 · `feat/facturacion-xml-sellado` — RF-FAC-02
 
