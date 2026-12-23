@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
 
 namespace Zurqen.Facturacion.Infraestructura.Datos;
@@ -16,6 +17,8 @@ public sealed class FacturacionDbContext(
     public const string Esquema = "facturacion";
 
     public DbSet<Factura> Facturas => Set<Factura>();
+
+    public DbSet<Comprobante> Comprobantes => Set<Comprobante>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -16,9 +16,15 @@ internal sealed class FacturaConfiguracion : IEntityTypeConfiguration<Factura>
                 "ck_facturas_receptor_completo", "num_nulls(rfc, nombre_fiscal, regimen_fiscal, codigo_postal) IN (0, 4)");
             t.HasCheckConstraint("ck_facturas_origen_completo", "num_nulls(origen_modulo, origen_documento_id) IN (0, 2)");
             t.HasCheckConstraint("ck_facturas_total", "total = subtotal + total_trasladado - total_retenido");
+            // RF-FAC-02: solo un borrador no tiene folio, y lo de la emisión va todo o nada.
+            t.HasCheckConstraint(
+                "ck_facturas_emision_completa",
+                "num_nulls(prefijo_de_serie, folio, fecha_de_expedicion, lugar_de_expedicion, clave_de_emision) "
+                + "= CASE WHEN estado = 'Borrador' THEN 5 ELSE 0 END");
         });
         e.Ignore(x => x.Cliente);
         e.Ignore(x => x.Documento);
+        e.Ignore(x => x.Emision);
         e.Property(x => x.Estado).HasConversion<string>().HasMaxLength(20);
         e.Property(x => x.NombreDelCliente).HasMaxLength(300);
         e.Property(x => x.Rfc).HasConversion(r => r!.Valor, v => Rfc.Reconstituir(v)).HasMaxLength(Rfc.LongitudMaxima);
@@ -35,11 +41,19 @@ internal sealed class FacturaConfiguracion : IEntityTypeConfiguration<Factura>
         e.Property(x => x.TotalRetenido).HasPrecision(18, 2);
         e.Property(x => x.Total).HasPrecision(18, 2);
 
+        e.Property(x => x.PrefijoDeSerie).HasMaxLength(25);
+        // Es la hora del reloj en el lugar de expedición, como va en el CFDI: no es un instante en UTC.
+        e.Property(x => x.FechaDeExpedicion).HasColumnType("timestamp without time zone");
+        e.Property(x => x.LugarDeExpedicion).HasMaxLength(5).IsFixedLength();
+        e.Property(x => x.ClaveDeEmision).HasMaxLength(EmisionDeFactura.LongitudMaximaDeClave);
+
         e.HasMany(x => x.Partidas).WithOne().HasForeignKey(p => p.FacturaId).OnDelete(DeleteBehavior.Cascade);
         e.Navigation(x => x.Partidas).HasField("partidas").UsePropertyAccessMode(PropertyAccessMode.Field);
 
         // El listado: por empresa (RLS) y de la más reciente a la más antigua.
         e.HasIndex(x => new { x.EmpresaId, x.Id });
+        // Un folio no se repite, aunque fallara el foliador. Los borradores no tienen y no cuentan.
+        e.HasIndex(x => new { x.EmpresaId, x.SerieId, x.Folio }).IsUnique();
     }
 }
 
