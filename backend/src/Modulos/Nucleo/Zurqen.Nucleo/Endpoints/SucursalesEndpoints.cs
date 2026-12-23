@@ -38,8 +38,8 @@ internal static class SucursalesEndpoints
             .WithName("CrearSucursal")
             .WithSummary("Da de alta una sucursal en la empresa activa.")
             .WithDescription(
-                "La clave se guarda en mayúsculas y es única en la empresa (409). El código postal de expedición debe "
-                + "estar vigente en el catálogo del SAT (400). Queda en la bitácora.")
+                "La clave se guarda en mayúsculas y es única en la empresa (409). La dirección va completa y su "
+                + "código postal, el de expedición, debe estar vigente en el catálogo del SAT (400 en direccion.<campo>). Queda en la bitácora.")
             .Produces<SucursalDto>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -53,7 +53,7 @@ internal static class SucursalesEndpoints
                 CancellationToken ct) =>
             (await manejador.ManejarAsync(new EditarSucursal(id, datos), ct)).AHttp(TypedResults.Ok))
             .WithName("EditarSucursal")
-            .WithSummary("Cambia la clave, el nombre o el código postal de expedición de una sucursal.")
+            .WithSummary("Cambia la clave, el nombre o la dirección de una sucursal.")
             .WithDescription("Con las mismas reglas del alta. Si cambia, queda en la bitácora con antes y después.")
             .Produces<SucursalDto>()
             .ProducesValidationProblem()

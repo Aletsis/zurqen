@@ -2117,7 +2117,7 @@
           "Empresa"
         ],
         "summary": "Cambia los datos fiscales de la empresa activa.",
-        "description": "Como están en la constancia de situación fiscal. El régimen y el código postal deben estar vigentes en los catálogos del SAT y el régimen, aplicar al tipo de persona del RFC (400 por campo). 409 si otra empresa tiene ese RFC. Si cambia, queda en la bitácora con antes y después.",
+        "description": "Como están en la constancia de situación fiscal, con el domicilio completo. El régimen y el código postal deben estar vigentes en los catálogos del SAT y el régimen, aplicar al tipo de persona del RFC (400 por campo; los del domicilio, en domicilio.<campo>). 409 si otra empresa tiene ese RFC. Si cambia, queda en la bitácora con antes y después.",
         "operationId": "CambiarDatosFiscales",
         "requestBody": {
           "content": {
@@ -2452,7 +2452,7 @@
           "Sucursales"
         ],
         "summary": "Da de alta una sucursal en la empresa activa.",
-        "description": "La clave se guarda en mayúsculas y es única en la empresa (409). El código postal de expedición debe estar vigente en el catálogo del SAT (400). Queda en la bitácora.",
+        "description": "La clave se guarda en mayúsculas y es única en la empresa (409). La dirección va completa y su código postal, el de expedición, debe estar vigente en el catálogo del SAT (400 en direccion.<campo>). Queda en la bitácora.",
         "operationId": "CrearSucursal",
         "requestBody": {
           "content": {
@@ -2523,7 +2523,7 @@
         "tags": [
           "Sucursales"
         ],
-        "summary": "Cambia la clave, el nombre o el código postal de expedición de una sucursal.",
+        "summary": "Cambia la clave, el nombre o la dirección de una sucursal.",
         "description": "Con las mismas reglas del alta. Si cambia, queda en la bitácora con antes y después.",
         "operationId": "EditarSucursal",
         "parameters": [
@@ -4194,7 +4194,7 @@
           "rfc",
           "razonSocial",
           "regimenFiscal",
-          "codigoPostal"
+          "domicilio"
         ],
         "type": "object",
         "properties": {
@@ -4216,10 +4216,14 @@
               "string"
             ]
           },
-          "codigoPostal": {
-            "type": [
-              "null",
-              "string"
+          "domicilio": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DireccionCapturada"
+              }
             ]
           }
         }
@@ -4312,7 +4316,7 @@
         "required": [
           "clave",
           "nombre",
-          "codigoPostal"
+          "direccion"
         ],
         "type": "object",
         "properties": {
@@ -4328,10 +4332,14 @@
               "string"
             ]
           },
-          "codigoPostal": {
-            "type": [
-              "null",
-              "string"
+          "direccion": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DireccionCapturada"
+              }
             ]
           }
         }
@@ -4590,7 +4598,7 @@
         "required": [
           "clave",
           "nombre",
-          "codigoPostal"
+          "direccion"
         ],
         "type": "object",
         "properties": {
@@ -4606,10 +4614,14 @@
               "string"
             ]
           },
-          "codigoPostal": {
-            "type": [
-              "null",
-              "string"
+          "direccion": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DireccionCapturada"
+              }
             ]
           }
         }
@@ -5021,6 +5033,7 @@
           "razonSocial",
           "regimenFiscal",
           "codigoPostal",
+          "domicilio",
           "logotipo"
         ],
         "type": "object",
@@ -5036,6 +5049,16 @@
           },
           "codigoPostal": {
             "type": "string"
+          },
+          "domicilio": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DireccionDto"
+              }
+            ]
           },
           "logotipo": {
             "oneOf": [
@@ -6037,6 +6060,7 @@
           "clave",
           "nombre",
           "codigoPostal",
+          "direccion",
           "activa"
         ],
         "type": "object",
@@ -6053,6 +6077,16 @@
           },
           "codigoPostal": {
             "type": "string"
+          },
+          "direccion": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DireccionDto"
+              }
+            ]
           },
           "activa": {
             "type": "boolean"

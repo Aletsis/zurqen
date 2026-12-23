@@ -450,6 +450,23 @@ Decisiones al implementarlo:
 - **Pantalla**: `BuscadorDeCatalogo` (catálogos largos del SAT, también con teclado) y `enPesos` son compartidos.
 - RLS con `FORCE`, permisos a `zurqen_app` y prueba de aislamiento de la tabla nueva.
 
+## Ajustes después del recorrido de la demo (22 de diciembre de 2026)
+
+El recorrido de la demo dejó cinco hallazgos, que se hacen antes del S3 en tres PRs: direcciones completas de la empresa y sus
+sucursales; funciones propias de cada empresa y un permiso aparte para cambiar precios; y el rediseño de Configuración.
+
+### PR 9 · `feat/nucleo-direcciones-completas` — RF-NUC-06, RF-NUC-14
+
+- **Domicilio fiscal de la empresa y dirección de cada sucursal completos**, con el mismo objeto de valor `Direccion` que usan
+  los clientes. Los errores llegan como `domicilio.<campo>` y `direccion.<campo>`.
+- **Lo ya registrado conserva su código postal** y la pantalla dice que falta completarlo; al guardar los datos fiscales o editar
+  la sucursal, se pide. No impide facturar: el CFDI solo lleva el código postal.
+- **El comando `crear-empresa-inicial` sigue pidiendo solo el código postal**, y la "Matriz" nace con él: puede correr antes de
+  importar los catálogos del SAT. Dirección completa las dos direcciones en Configuración.
+- **En la base**, `CodigoPostal` sigue en su columna y el resto de la dirección va en columnas opcionales, todas o ninguna (lo
+  garantiza una restricción de cada tabla).
+- **Pantalla**: el formulario de sucursal ofrece «Usar el domicilio fiscal» si la empresa ya lo tiene completo.
+
 ## Lista de verificación de cada PR
 
 - [ ] Requisitos citados en el PR y en los nombres o comentarios de las pruebas.

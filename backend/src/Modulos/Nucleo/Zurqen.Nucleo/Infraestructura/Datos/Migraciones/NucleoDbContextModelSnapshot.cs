@@ -204,7 +204,10 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .IsUnique()
                         .HasDatabaseName("ix_empresas_rfc");
 
-                    b.ToTable("empresas", "nucleo");
+                    b.ToTable("empresas", "nucleo", t =>
+                        {
+                            t.HasCheckConstraint("ck_empresas_domicilio_completo", "num_nulls(domicilio_calle, domicilio_numero_exterior, domicilio_colonia, domicilio_municipio, domicilio_estado) IN (0, 5) AND (domicilio_calle IS NOT NULL OR domicilio_numero_interior IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Funciones.Funcion", b =>
@@ -491,7 +494,10 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .IsUnique()
                         .HasDatabaseName("ix_sucursales_empresa_id_clave");
 
-                    b.ToTable("sucursales", "nucleo");
+                    b.ToTable("sucursales", "nucleo", t =>
+                        {
+                            t.HasCheckConstraint("ck_sucursales_direccion_completa", "num_nulls(direccion_calle, direccion_numero_exterior, direccion_colonia, direccion_municipio, direccion_estado) IN (0, 5) AND (direccion_calle IS NOT NULL OR direccion_numero_interior IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Usuarios.FuncionDeMembresia", b =>
@@ -743,6 +749,56 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
 
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Empresas.Empresa", b =>
                 {
+                    b.OwnsOne("Zurqen.Compartido.Dominio.DireccionSinCodigoPostal", "RestoDelDomicilio", b1 =>
+                        {
+                            b1.Property<Guid>("EmpresaId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("Calle")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("domicilio_calle");
+
+                            b1.Property<string>("Colonia")
+                                .IsRequired()
+                                .HasMaxLength(120)
+                                .HasColumnType("character varying(120)")
+                                .HasColumnName("domicilio_colonia");
+
+                            b1.Property<string>("Estado")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("domicilio_estado");
+
+                            b1.Property<string>("Municipio")
+                                .IsRequired()
+                                .HasMaxLength(120)
+                                .HasColumnType("character varying(120)")
+                                .HasColumnName("domicilio_municipio");
+
+                            b1.Property<string>("NumeroExterior")
+                                .IsRequired()
+                                .HasMaxLength(55)
+                                .HasColumnType("character varying(55)")
+                                .HasColumnName("domicilio_numero_exterior");
+
+                            b1.Property<string>("NumeroInterior")
+                                .HasMaxLength(55)
+                                .HasColumnType("character varying(55)")
+                                .HasColumnName("domicilio_numero_interior");
+
+                            b1.HasKey("EmpresaId");
+
+                            b1.ToTable("empresas", "nucleo");
+
+                            b1.WithOwner()
+                                .HasForeignKey("EmpresaId")
+                                .HasConstraintName("fk_empresas_empresas_id");
+                        });
+
                     b.OwnsOne("Zurqen.Nucleo.Dominio.Empresas.Logotipo", "Logotipo", b1 =>
                         {
                             b1.Property<Guid>("EmpresaId")
@@ -775,6 +831,8 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         });
 
                     b.Navigation("Logotipo");
+
+                    b.Navigation("RestoDelDomicilio");
                 });
 
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Funciones.Funcion", b =>
@@ -834,6 +892,58 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_sucursales_empresas_empresa_id");
+
+                    b.OwnsOne("Zurqen.Compartido.Dominio.DireccionSinCodigoPostal", "RestoDeLaDireccion", b1 =>
+                        {
+                            b1.Property<Guid>("SucursalId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("Calle")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("direccion_calle");
+
+                            b1.Property<string>("Colonia")
+                                .IsRequired()
+                                .HasMaxLength(120)
+                                .HasColumnType("character varying(120)")
+                                .HasColumnName("direccion_colonia");
+
+                            b1.Property<string>("Estado")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("direccion_estado");
+
+                            b1.Property<string>("Municipio")
+                                .IsRequired()
+                                .HasMaxLength(120)
+                                .HasColumnType("character varying(120)")
+                                .HasColumnName("direccion_municipio");
+
+                            b1.Property<string>("NumeroExterior")
+                                .IsRequired()
+                                .HasMaxLength(55)
+                                .HasColumnType("character varying(55)")
+                                .HasColumnName("direccion_numero_exterior");
+
+                            b1.Property<string>("NumeroInterior")
+                                .HasMaxLength(55)
+                                .HasColumnType("character varying(55)")
+                                .HasColumnName("direccion_numero_interior");
+
+                            b1.HasKey("SucursalId");
+
+                            b1.ToTable("sucursales", "nucleo");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SucursalId")
+                                .HasConstraintName("fk_sucursales_sucursales_id");
+                        });
+
+                    b.Navigation("RestoDeLaDireccion");
                 });
 
             modelBuilder.Entity("Zurqen.Nucleo.Dominio.Usuarios.FuncionDeMembresia", b =>

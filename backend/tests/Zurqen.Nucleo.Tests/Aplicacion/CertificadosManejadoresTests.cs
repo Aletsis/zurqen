@@ -184,8 +184,9 @@ public sealed class CertificadosManejadoresTests
     public async Task Si_la_empresa_cambia_de_RFC_su_certificado_ya_no_corresponde()
     {
         await Subir(Csd());
-        var datos = DatosFiscales.Crear("XYZ010101AB1", "XYZ", "601", "64000").Valor;
-        Assert.True(_empresa.ActualizarDatosFiscales(datos, Claves.Regimen601, Claves.CodigoPostal("64000")).Valor);
+        var datos = DatosFiscales.Crear(
+            "XYZ010101AB1", "XYZ", "601", Crear.Capturada(), Claves.CodigoPostal("64000")).Valor;
+        Assert.True(_empresa.ActualizarDatosFiscales(datos, Claves.Regimen601).Valor);
 
         var csd = (await Obtener()).Csd!;
 

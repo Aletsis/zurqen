@@ -25,6 +25,15 @@ public sealed class Empresa : Entidad
     /// <summary>Código postal del domicilio fiscal; el de expedición es de cada sucursal (S2, D10).</summary>
     public string CodigoPostal { get; private set; }
 
+    /// <summary>Las columnas de <see cref="Domicilio"/>, menos <see cref="CodigoPostal"/>.</summary>
+    public DireccionSinCodigoPostal? RestoDelDomicilio { get; private set; }
+
+    /// <summary>
+    /// El domicilio fiscal completo. null en la empresa recién creada y en las de antes de pedirlo, que solo tienen el código
+    /// postal: al guardar los datos fiscales, se pide. El CFDI solo lleva el código postal.
+    /// </summary>
+    public Direccion? Domicilio => RestoDelDomicilio?.Con(CodigoPostal);
+
     /// <summary>Null mientras no se suba uno (RF-NUC-10).</summary>
     public Logotipo? Logotipo { get; private set; }
 
@@ -51,24 +60,22 @@ public sealed class Empresa : Entidad
     /// todavía. <see cref="ActualizarDatosFiscales"/> sí los revisa.
     /// </summary>
     public static Resultado<Empresa> Crear(string? rfc, string? razonSocial, string? regimenFiscal, string? codigoPostal) =>
-        DatosFiscales.Crear(rfc, razonSocial, regimenFiscal, codigoPostal)
+        DatosFiscales.SinDomicilio(rfc, razonSocial, regimenFiscal, codigoPostal)
             .Mapear(d => new Empresa(d.Rfc, d.RazonSocial, d.RegimenFiscal, d.CodigoPostal));
 
     /// <summary>
-    /// Cambia los datos fiscales (RF-NUC-06) si el régimen y el código postal están vigentes y son compatibles con el
-    /// RFC. Regresa si cambió algo.
+    /// Cambia los datos fiscales (RF-NUC-06) si el régimen está vigente y es compatible con el RFC. Regresa si cambió algo.
     /// </summary>
     /// <param name="regimen">La clave del régimen en el catálogo, o null si no está vigente.</param>
-    /// <param name="codigoPostal">La clave del código postal en el catálogo, o null si no está vigente.</param>
-    public Resultado<bool> ActualizarDatosFiscales(DatosFiscales datos, ClaveSat? regimen, ClaveSat? codigoPostal)
+    public Resultado<bool> ActualizarDatosFiscales(DatosFiscales datos, ClaveSat? regimen)
     {
-        if (datos.RevisarEnCatalogos(regimen, codigoPostal) is { } error)
+        if (datos.RevisarEnCatalogos(regimen) is { } error)
         {
             return error;
         }
 
-        if ((datos.Rfc, datos.RazonSocial, datos.RegimenFiscal, datos.CodigoPostal)
-            == (Rfc, RazonSocial, RegimenFiscal, CodigoPostal))
+        if ((datos.Rfc, datos.RazonSocial, datos.RegimenFiscal, datos.CodigoPostal, datos.Domicilio)
+            == (Rfc, RazonSocial, RegimenFiscal, CodigoPostal, Domicilio))
         {
             return false;
         }
@@ -77,6 +84,7 @@ public sealed class Empresa : Entidad
         RazonSocial = datos.RazonSocial;
         RegimenFiscal = datos.RegimenFiscal;
         CodigoPostal = datos.CodigoPostal;
+        RestoDelDomicilio = datos.Domicilio is { } domicilio ? DireccionSinCodigoPostal.De(domicilio) : null;
         return true;
     }
 

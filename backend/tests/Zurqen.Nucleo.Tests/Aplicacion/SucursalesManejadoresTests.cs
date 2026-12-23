@@ -23,12 +23,12 @@ public sealed class SucursalesManejadoresTests
     private Task<Resultado<SucursalDto>> Alta(
         string? clave, string? nombre, string? cp, IUnidadDeTrabajo? otra = null) =>
         new CrearSucursalManejador(sucursales, catalogos, bitacora, otra ?? unidad, reloj)
-            .ManejarAsync(new CrearSucursal(clave, nombre, cp), default);
+            .ManejarAsync(new CrearSucursal(clave, nombre, Crear.Capturada(cp)), default);
 
     private Task<Resultado<SucursalDto>> Editar(
         Guid id, string? clave, string? nombre, string? cp, IUnidadDeTrabajo? otra = null) =>
         new EditarSucursalManejador(sucursales, catalogos, bitacora, otra ?? unidad, reloj)
-            .ManejarAsync(new EditarSucursal(id, new CambiosDeSucursal(clave, nombre, cp)), default);
+            .ManejarAsync(new EditarSucursal(id, new CambiosDeSucursal(clave, nombre, Crear.Capturada(cp))), default);
 
     private Task<Resultado<SucursalDto>> Estado(Guid id, bool activa, IUnidadDeTrabajo? otra = null) =>
         new CambiarEstadoDeSucursalManejador(sucursales, bitacora, otra ?? unidad)
@@ -41,7 +41,17 @@ public sealed class SucursalesManejadoresTests
         return sucursal;
     }
 
-    private static SucursalDto Dto(Sucursal s) => new(s.Id, s.Clave, s.Nombre, s.CodigoPostal, s.Activa);
+    private static SucursalDto Dto(Sucursal s) =>
+        new(s.Id, s.Clave, s.Nombre, s.CodigoPostal, DireccionDto.De(s.Direccion!), s.Activa);
+
+    /// <summary>La sucursal como queda en la bitácora.</summary>
+    private static string Json(string clave, string nombre, string cp, bool activa) =>
+        $$"""{"clave":"{{clave}}","nombre":"{{nombre}}","codigoPostal":"{{cp}}",{{Direccion(cp)}},"activa":{{(activa ? "true" : "false")}}}""";
+
+    private static string Direccion(string cp) =>
+        $$"""
+        "direccion":{"calle":"Av. Ju\u00E1rez","numeroExterior":"12","numeroInterior":"4B","colonia":"Centro","codigoPostal":"{{cp}}","municipio":"Monterrey","estado":"Nuevo Le\u00F3n"}
+        """;
 
     private void NadaSeGuardo()
     {
@@ -63,10 +73,10 @@ public sealed class SucursalesManejadoresTests
         var dto = (await Alta(" norte ", " Norte ", "64000")).Valor;
 
         var guardada = Assert.Single(sucursales.Guardadas);
-        Assert.Equal(new SucursalDto(guardada.Id, "NORTE", "Norte", "64000", true), dto);
+        Assert.Equal(new SucursalDto(guardada.Id, "NORTE", "Norte", "64000", DireccionDto.De(Crear.Direccion("64000")), true), dto);
         Assert.Equal([new DateOnly(2026, 12, 31)], catalogos.Fechas);
         SeRegistro("sucursal.creada", guardada.Id, null,
-            """{"clave":"NORTE","nombre":"Norte","codigoPostal":"64000","activa":true}""");
+            Json("NORTE", "Norte", "64000", activa: true));
     }
 
     [Fact]
@@ -74,7 +84,7 @@ public sealed class SucursalesManejadoresTests
     {
         var error = Assert.IsType<ErrorDeValidacion>((await Alta(null, "Norte", "640")).Error);
 
-        Assert.Equal(["clave", "codigoPostal"], error.Errores.Keys);
+        Assert.Equal(["clave", "direccion.codigoPostal"], error.Errores.Keys);
         Assert.Empty(catalogos.Fechas);
         NadaSeGuardo();
     }
@@ -84,7 +94,7 @@ public sealed class SucursalesManejadoresTests
     {
         var error = Assert.IsType<ErrorDeValidacion>((await Alta("NORTE", "Norte", "99999")).Error);
 
-        Assert.Equal(["codigoPostal"], error.Errores.Keys);
+        Assert.Equal(["direccion.codigoPostal"], error.Errores.Keys);
         Assert.Empty(sucursales.Guardadas);
         NadaSeGuardo();
     }
@@ -118,11 +128,40 @@ public sealed class SucursalesManejadoresTests
 
         var dto = (await Editar(sucursal.Id, "centro", "Centro", "06600")).Valor;
 
-        Assert.Equal(new SucursalDto(sucursal.Id, "CENTRO", "Centro", "06600", true), dto);
+        Assert.Equal(new SucursalDto(sucursal.Id, "CENTRO", "Centro", "06600", DireccionDto.De(Crear.Direccion("06600")), true), dto);
         Assert.Equal([new DateOnly(2026, 12, 31)], catalogos.Fechas);
         SeRegistro("sucursal.editada", sucursal.Id,
-            """{"clave":"NORTE","nombre":"Sucursal Norte","codigoPostal":"64000","activa":true}""",
-            """{"clave":"CENTRO","nombre":"Centro","codigoPostal":"06600","activa":true}""");
+            Json("NORTE", "Sucursal Norte", "64000", activa: true),
+            Json("CENTRO", "Centro", "06600", activa: true));
+    }
+
+    [Fact]
+    public async Task Sin_direccion_se_pide_completa()
+    {
+        var alta = await new CrearSucursalManejador(sucursales, catalogos, bitacora, unidad, reloj)
+            .ManejarAsync(new CrearSucursal("NORTE", "Norte", null), default);
+        var edicion = await new EditarSucursalManejador(sucursales, catalogos, bitacora, unidad, reloj)
+            .ManejarAsync(new EditarSucursal(Guardada().Id, new CambiosDeSucursal("NORTE", "Norte", null)), default);
+
+        foreach (var error in new[] { alta.Error, edicion.Error })
+        {
+            Assert.All(Assert.IsType<ErrorDeValidacion>(error).Errores.Keys, c => Assert.StartsWith("direccion.", c));
+        }
+
+        NadaSeGuardo();
+    }
+
+    [Fact]
+    public async Task Completar_la_direccion_de_la_Matriz_registra_que_no_tenia()
+    {
+        var matriz = Sucursal.Matriz(Crear.Empresa());
+        sucursales.Agregar(matriz);
+
+        Assert.Equal(DireccionDto.De(Crear.Direccion()), (await Editar(matriz.Id, "MATRIZ", "Matriz", "64000")).Valor.Direccion);
+
+        SeRegistro("sucursal.editada", matriz.Id,
+            """{"clave":"MATRIZ","nombre":"Matriz","codigoPostal":"64000","activa":true}""",
+            Json("MATRIZ", "Matriz", "64000", activa: true));
     }
 
     [Fact]
@@ -154,7 +193,7 @@ public sealed class SucursalesManejadoresTests
         var inexistente = (await Editar(Guid.CreateVersion7(), "X", "X", "64000")).Error;
 
         Assert.Equal(["nombre"], malFormado.Errores.Keys);
-        Assert.Equal(["codigoPostal"], sinVigencia.Errores.Keys);
+        Assert.Equal(["direccion.codigoPostal"], sinVigencia.Errores.Keys);
         Assert.Equal(new ErrorDeConflicto("Ya hay otra sucursal con la clave SUR."), repetida);
         Assert.Equal(new ErrorNoEncontrado("La sucursal no existe."), inexistente);
         NadaSeGuardo();
@@ -184,8 +223,8 @@ public sealed class SucursalesManejadoresTests
         Assert.False(sucursal.Activa);
         Assert.True(sucursales.LeidaConBloqueo);
         SeRegistro("sucursal.desactivada", sucursal.Id,
-            """{"clave":"NORTE","nombre":"Sucursal Norte","codigoPostal":"64000","activa":true}""",
-            """{"clave":"NORTE","nombre":"Sucursal Norte","codigoPostal":"64000","activa":false}""");
+            Json("NORTE", "Sucursal Norte", "64000", activa: true),
+            Json("NORTE", "Sucursal Norte", "64000", activa: false));
     }
 
     [Fact]
@@ -209,8 +248,8 @@ public sealed class SucursalesManejadoresTests
         Assert.True((await Estado(sucursal.Id, activa: true)).Valor.Activa);
 
         SeRegistro("sucursal.activada", sucursal.Id,
-            """{"clave":"NORTE","nombre":"Sucursal Norte","codigoPostal":"64000","activa":false}""",
-            """{"clave":"NORTE","nombre":"Sucursal Norte","codigoPostal":"64000","activa":true}""");
+            Json("NORTE", "Sucursal Norte", "64000", activa: false),
+            Json("NORTE", "Sucursal Norte", "64000", activa: true));
     }
 
     [Fact]

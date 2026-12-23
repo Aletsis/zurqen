@@ -126,7 +126,7 @@ empresa guarda cuáles tiene activos. Así una migración nunca depende de qué 
 
 - Cada empresa nace con la sucursal "Matriz" y puede registrar más. La empresa sigue siendo el límite de aislamiento
   (RLS); la sucursal es un dato operativo dentro de ella.
-- La sucursal tiene nombre, clave y código postal de expedición: el lugar de expedición del CFDI y su hora local salen
+- La sucursal tiene nombre, clave y dirección completa, y su código postal es el de expedición: el lugar de expedición del CFDI y su hora local salen
   de la sucursal, no del domicilio fiscal de la empresa.
 - Las series de folios son de una sucursal. Después, los almacenes, las cajas del punto de venta y los empleados de
   RRHH también colgarán de una sucursal.
@@ -221,7 +221,7 @@ Toda tabla de negocio lleva `empresa_id`, llaves UUID v7, campos de auditoría (
 
 | Entidad | Módulo | Campos clave |
 | --- | --- | --- |
-| Empresa | Núcleo | RFC, nombre, régimen fiscal, CP del domicilio fiscal, logotipo, CSD y e.firma cifrados, PAC configurado |
+| Empresa | Núcleo | RFC, nombre, régimen fiscal, domicilio fiscal, logotipo, CSD y e.firma cifrados, PAC configurado |
 | Usuario, Función | Núcleo | Nombre, apellido paterno, apellido materno (opcional), correo y nombre de usuario (al menos uno de los dos; el nombre de usuario solo en instalación dedicada), con una o varias de las funciones que define cada empresa; toda empresa nace con Ventas, Administración y Dirección |
 | Sucursal | Núcleo | Clave, nombre, código postal de expedición, activa; toda empresa nace con "Matriz" |
 | Módulo de la empresa | Núcleo | Clave del módulo, activo, cuándo y quién lo activó o desactivó |

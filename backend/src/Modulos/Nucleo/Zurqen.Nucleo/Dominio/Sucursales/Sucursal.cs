@@ -1,5 +1,4 @@
 using Zurqen.Compartido.Dominio;
-using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Nucleo.Dominio.Empresas;
 
 namespace Zurqen.Nucleo.Dominio.Sucursales;
@@ -29,6 +28,15 @@ public sealed class Sucursal : EntidadDeEmpresa
     /// </summary>
     public string CodigoPostal { get; private set; }
 
+    /// <summary>Las columnas de <see cref="Direccion"/>, menos <see cref="CodigoPostal"/>.</summary>
+    public DireccionSinCodigoPostal? RestoDeLaDireccion { get; private set; }
+
+    /// <summary>
+    /// Dónde está. null en la "Matriz" recién creada y en las sucursales de antes de pedirla, que solo tienen el código
+    /// postal: al editarlas, se pide.
+    /// </summary>
+    public Direccion? Direccion => RestoDeLaDireccion?.Con(CodigoPostal);
+
     public bool Activa { get; private set; } = true;
 
     /// <summary>
@@ -37,29 +45,24 @@ public sealed class Sucursal : EntidadDeEmpresa
     /// </summary>
     public static Sucursal Matriz(Empresa empresa) => new(ClaveDeLaMatriz, "Matriz", empresa.CodigoPostal);
 
-    /// <param name="codigoPostal">La clave del código postal en el catálogo, o null si no está vigente.</param>
-    public static Resultado<Sucursal> Crear(DatosDeSucursal datos, ClaveSat? codigoPostal) =>
-        ReglasDeCodigoPostal.RevisarVigencia(datos.CodigoPostal, codigoPostal) is { } error
-            ? error
-            : new Sucursal(datos.Clave, datos.Nombre, datos.CodigoPostal);
+    public static Sucursal Crear(DatosDeSucursal datos) =>
+        new(datos.Clave, datos.Nombre, datos.Direccion.CodigoPostal)
+        {
+            RestoDeLaDireccion = DireccionSinCodigoPostal.De(datos.Direccion),
+        };
 
     /// <summary>Regresa si cambió algo.</summary>
-    /// <param name="codigoPostal">La clave del código postal en el catálogo, o null si no está vigente.</param>
-    public Resultado<bool> Editar(DatosDeSucursal datos, ClaveSat? codigoPostal)
+    public bool Editar(DatosDeSucursal datos)
     {
-        if (ReglasDeCodigoPostal.RevisarVigencia(datos.CodigoPostal, codigoPostal) is { } error)
-        {
-            return error;
-        }
-
-        if ((datos.Clave, datos.Nombre, datos.CodigoPostal) == (Clave, Nombre, CodigoPostal))
+        if ((datos.Clave, datos.Nombre, datos.Direccion) == (Clave, Nombre, Direccion))
         {
             return false;
         }
 
         Clave = datos.Clave;
         Nombre = datos.Nombre;
-        CodigoPostal = datos.CodigoPostal;
+        CodigoPostal = datos.Direccion.CodigoPostal;
+        RestoDeLaDireccion = DireccionSinCodigoPostal.De(datos.Direccion);
         return true;
     }
 

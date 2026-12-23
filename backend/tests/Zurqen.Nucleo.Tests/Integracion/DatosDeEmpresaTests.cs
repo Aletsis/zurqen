@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Empresas;
@@ -12,14 +13,13 @@ namespace Zurqen.Nucleo.Tests.Integracion;
 public sealed class DatosDeEmpresaTests
 {
     private static DatosFiscales Datos(string rfc) =>
-        DatosFiscales.Crear(rfc, "EMPRESA NUEVA", "601", "64000").Valor;
+        DatosFiscales.Crear(rfc, "EMPRESA NUEVA", "601", Crear.Capturada(), Claves.CodigoPostal("64000")).Valor;
 
     private static async Task<Resultado> Cambiar(Guid empresaId, string rfc)
     {
         await using var db = BaseDePruebas.Contexto(empresaId);
         var empresa = (await new EmpresasRepositorioEf(db).ObtenerParaCambiarAsync(empresaId, default))!;
-        Assert.True(empresa.ActualizarDatosFiscales(
-            Datos(rfc), Claves.Regimen601, Claves.CodigoPostal("64000")).Valor);
+        Assert.True(empresa.ActualizarDatosFiscales(Datos(rfc), Claves.Regimen601).Valor);
         return await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default);
     }
 
@@ -44,7 +44,29 @@ public sealed class DatosDeEmpresaTests
             Assert.Equal(rfc, guardada.Rfc.Valor);
             Assert.Equal(("EMPRESA NUEVA", "601", "64000"),
                 (guardada.RazonSocial, guardada.RegimenFiscal, guardada.CodigoPostal));
+            Assert.Equal(Crear.Direccion(), guardada.Domicilio);
             Assert.Equal(logotipo, guardada.Logotipo);
+        }
+    }
+
+    [Fact]
+    public async Task La_empresa_sin_domicilio_se_lee_solo_con_su_codigo_postal_y_la_base_no_admite_uno_a_medias()
+    {
+        var empresaId = await BaseDePruebas.CrearEmpresa();
+        await using var db = BaseDePruebas.Contexto(empresaId);
+
+        var guardada = await db.Empresas.AsNoTracking().SingleAsync();
+
+        Assert.Equal(("06600", null), (guardada.CodigoPostal, guardada.Domicilio));
+        FormattableString[] aMedias =
+        [
+            $"UPDATE nucleo.empresas SET domicilio_calle = 'x' WHERE id = {empresaId}",
+            $"UPDATE nucleo.empresas SET domicilio_numero_interior = 'x' WHERE id = {empresaId}",
+        ];
+        foreach (var sql in aMedias)
+        {
+            var ex = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync(sql));
+            Assert.Equal("ck_empresas_domicilio_completo", ex.ConstraintName);
         }
     }
 

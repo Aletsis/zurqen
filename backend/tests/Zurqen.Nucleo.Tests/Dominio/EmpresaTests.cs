@@ -13,7 +13,7 @@ public sealed class EmpresaTests
 
     private static DatosFiscales Datos(
         string rfc = "ABC010101AB1", string razon = "ABC", string regimen = "601", string cp = "64000") =>
-        DatosFiscales.Crear(rfc, razon, regimen, cp).Valor;
+        DatosFiscales.Crear(rfc, razon, regimen, Crear.Capturada(cp), Claves.CodigoPostal(cp)).Valor;
 
     [Fact]
     public void Una_empresa_valida_se_guarda_limpia()
@@ -24,6 +24,7 @@ public sealed class EmpresaTests
         Assert.Equal("ABC SA DE CV", empresa.RazonSocial);
         Assert.Equal("601", empresa.RegimenFiscal);
         Assert.Equal("64000", empresa.CodigoPostal);
+        Assert.Null(empresa.Domicilio);
         Assert.Null(empresa.Logotipo);
     }
 
@@ -79,34 +80,63 @@ public sealed class EmpresaTests
         var empresa = Crear.Empresa();
 
         var cambio = empresa.ActualizarDatosFiscales(
-            Datos("XYZW850630AB1", "ANA LÓPEZ PAZ", "612", "06600"), Claves.Regimen612, Claves.CodigoPostal("06600"));
+            Datos("XYZW850630AB1", "ANA LÓPEZ PAZ", "612", "06600"), Claves.Regimen612);
 
         Assert.True(cambio.Valor);
         Assert.Equal(
             ("XYZW850630AB1", "ANA LÓPEZ PAZ", "612", "06600"),
             (empresa.Rfc.Valor, empresa.RazonSocial, empresa.RegimenFiscal, empresa.CodigoPostal));
+        Assert.Equal(Crear.Direccion("06600"), empresa.Domicilio);
+    }
+
+    [Fact]
+    public void Completar_o_cambiar_solo_el_domicilio_es_un_cambio()
+    {
+        var empresa = Crear.Empresa();
+        var otraCalle = DatosFiscales.Crear(
+            "ABC010101AB1", "ABC SA DE CV", "601", Crear.Capturada() with { Calle = "Hidalgo" },
+            Claves.CodigoPostal("64000")).Valor;
+
+        Assert.True(empresa.ActualizarDatosFiscales(Datos(razon: "ABC SA DE CV"), Claves.Regimen601).Valor);
+        Assert.True(empresa.ActualizarDatosFiscales(otraCalle, Claves.Regimen601).Valor);
+
+        Assert.Equal("Hidalgo", empresa.Domicilio!.Calle);
+    }
+
+    [Fact]
+    public void Los_errores_del_domicilio_salen_con_los_demas_dentro_de_domicilio()
+    {
+        var sinNada = Errores(DatosFiscales.Crear("ABC", "ABC", "601", null, null));
+        var sinVigencia = Errores(DatosFiscales.Crear("ABC010101AB1", "ABC", "601", Crear.Capturada("99999"), null));
+
+        Assert.Equal(
+            ["rfc", "domicilio.calle", "domicilio.numeroExterior", "domicilio.colonia", "domicilio.codigoPostal",
+                "domicilio.municipio"],
+            sinNada.Keys);
+        Assert.Equal(
+            ["El código postal 99999 no está vigente en el catálogo del SAT."],
+            Assert.Single(sinVigencia, e => e.Key == "domicilio.codigoPostal").Value);
     }
 
     [Fact]
     public void Con_los_mismos_datos_no_hay_cambio()
     {
         var empresa = Crear.Empresa();
+        empresa.ActualizarDatosFiscales(Datos(razon: "ABC SA DE CV"), Claves.Regimen601);
 
-        var cambio = empresa.ActualizarDatosFiscales(
-            Datos(razon: "ABC SA DE CV"), Claves.Regimen601, Claves.CodigoPostal("64000"));
+        var cambio = empresa.ActualizarDatosFiscales(Datos(razon: "ABC SA DE CV"), Claves.Regimen601);
 
         Assert.False(cambio.Valor);
     }
 
     [Fact]
-    public void Claves_que_no_estan_vigentes_se_informan_a_la_vez_y_no_cambian_nada()
+    public void Un_regimen_que_no_esta_vigente_no_cambia_nada()
     {
         var empresa = Crear.Empresa();
 
-        var errores = Errores(empresa.ActualizarDatosFiscales(Datos(regimen: "609", cp: "99999"), null, null));
+        var errores = Errores(empresa.ActualizarDatosFiscales(Datos(regimen: "609"), null));
 
         Assert.Equal(["El régimen fiscal 609 no está vigente en el catálogo del SAT."], errores["regimenFiscal"]);
-        Assert.Equal(["El código postal 99999 no está vigente en el catálogo del SAT."], errores["codigoPostal"]);
         Assert.Equal(("ABC SA DE CV", "601"), (empresa.RazonSocial, empresa.RegimenFiscal));
     }
 
@@ -116,9 +146,9 @@ public sealed class EmpresaTests
         var empresa = Crear.Empresa();
 
         var fisicaConMoral = Errores(empresa.ActualizarDatosFiscales(
-            Datos("XYZW850630AB1"), Claves.Regimen601, Claves.CodigoPostal("64000")));
+            Datos("XYZW850630AB1"), Claves.Regimen601));
         var moralConFisica = Errores(empresa.ActualizarDatosFiscales(
-            Datos(regimen: "612"), Claves.Regimen612, Claves.CodigoPostal("64000")));
+            Datos(regimen: "612"), Claves.Regimen612));
 
         Assert.Equal(
             ["El régimen 601 (General de Ley Personas Morales) no aplica a una persona física, que es lo que indica el RFC."],
@@ -133,9 +163,9 @@ public sealed class EmpresaTests
     [Fact]
     public void Un_regimen_de_ambos_tipos_de_persona_sirve_a_los_dos()
     {
-        Assert.Null(Datos(regimen: "626").RevisarEnCatalogos(Claves.Regimen626, Claves.CodigoPostal("64000")));
+        Assert.Null(Datos(regimen: "626").RevisarEnCatalogos(Claves.Regimen626));
         Assert.Null(Datos("XYZW850630AB1", regimen: "626")
-            .RevisarEnCatalogos(Claves.Regimen626, Claves.CodigoPostal("64000")));
+            .RevisarEnCatalogos(Claves.Regimen626));
     }
 
     [Fact]

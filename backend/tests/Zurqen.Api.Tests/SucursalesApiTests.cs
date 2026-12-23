@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Dominio;
 using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Aplicacion.Sucursales;
 using Zurqen.Nucleo.Contratos.Sucursales;
@@ -23,9 +24,12 @@ public sealed class SucursalesApiTests(FabricaConCatalogos fabrica) : IClassFixt
         return (await respuesta.Content.ReadFromJsonAsync<T>(Json))!;
     }
 
+    private static DireccionCapturada Direccion(string cp = "64000") =>
+        new("Av. Juárez", "12", null, "Centro", cp, "Monterrey");
+
     private static Task<HttpResponseMessage> Crear(
         HttpClient cliente, string clave, string nombre = "Norte", string cp = "64000") =>
-        cliente.PostAsJsonAsync(Ruta, new CrearSucursal(clave, nombre, cp), Json);
+        cliente.PostAsJsonAsync(Ruta, new CrearSucursal(clave, nombre, Direccion(cp)), Json);
 
     private static async Task<IReadOnlyList<SucursalDto>> Listar(HttpClient cliente) =>
         (await Leer<Pagina<SucursalDto>>(await cliente.GetAsync(Ruta))).Elementos;
@@ -56,9 +60,11 @@ public sealed class SucursalesApiTests(FabricaConCatalogos fabrica) : IClassFixt
 
         var creada = await Leer<SucursalDto>(await Crear(direccion, "norte"), HttpStatusCode.Created);
         var editada = await Leer<SucursalDto>(await direccion.PutAsJsonAsync(
-            $"{Ruta}/{creada.Id}", new CambiosDeSucursal("SUR", "Sur", "64000"), Json));
+            $"{Ruta}/{creada.Id}", new CambiosDeSucursal("SUR", "Sur", Direccion()), Json));
 
-        Assert.Equal(new SucursalDto(creada.Id, "NORTE", "Norte", "64000", true), creada);
+        Assert.Equal(new SucursalDto(
+            creada.Id, "NORTE", "Norte", "64000",
+            new DireccionDto("Av. Juárez", "12", null, "Centro", "64000", "Monterrey", "De prueba"), true), creada);
         Assert.Equal(creada with { Clave = "SUR", Nombre = "Sur" }, editada);
         Assert.Equal(editada, (await Listar(direccion)).Single(s => s.Id == creada.Id));
         var registros = await Leer<Pagina<RegistroDeBitacoraDto>>(
@@ -78,10 +84,10 @@ public sealed class SucursalesApiTests(FabricaConCatalogos fabrica) : IClassFixt
             await Crear(direccion, "NORTE", cp: "99999"), HttpStatusCode.BadRequest);
         var repetida = await Leer<ProblemDetails>(await Crear(direccion, "matriz"), HttpStatusCode.Conflict);
         var deOtraEmpresa = await Leer<ProblemDetails>(
-            await direccion.PutAsJsonAsync($"{Ruta}/{ajena.Id}", new CambiosDeSucursal("X", "X", "64000"), Json),
+            await direccion.PutAsJsonAsync($"{Ruta}/{ajena.Id}", new CambiosDeSucursal("X", "X", Direccion()), Json),
             HttpStatusCode.NotFound);
 
-        Assert.Equal(["codigoPostal"], sinVigencia.Errors.Keys);
+        Assert.Equal(["direccion.codigoPostal"], sinVigencia.Errors.Keys);
         Assert.Equal("Ya hay otra sucursal con la clave MATRIZ.", repetida.Detail);
         Assert.Equal("La sucursal no existe.", deOtraEmpresa.Detail);
         Assert.Equal(ajena, Assert.Single(await Listar(otra)));
@@ -111,7 +117,7 @@ public sealed class SucursalesApiTests(FabricaConCatalogos fabrica) : IClassFixt
 
         Exigir(await Crear(cliente, "NORTE"), HttpStatusCode.Forbidden);
         Exigir(
-            await cliente.PutAsJsonAsync($"{Ruta}/{matriz.Id}", new CambiosDeSucursal("X", "X", "64000"), Json),
+            await cliente.PutAsJsonAsync($"{Ruta}/{matriz.Id}", new CambiosDeSucursal("X", "X", Direccion()), Json),
             HttpStatusCode.Forbidden);
         Exigir(await cliente.PostAsync($"{Ruta}/{matriz.Id}/desactivar", null), HttpStatusCode.Forbidden);
         Exigir(await cliente.PostAsync($"{Ruta}/{matriz.Id}/activar", null), HttpStatusCode.Forbidden);

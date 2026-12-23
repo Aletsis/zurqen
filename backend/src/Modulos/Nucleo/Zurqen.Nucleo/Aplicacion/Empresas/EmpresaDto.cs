@@ -5,14 +5,22 @@ using Zurqen.Nucleo.Dominio.Empresas;
 namespace Zurqen.Nucleo.Aplicacion.Empresas;
 
 /// <summary>Datos fiscales de la empresa activa (RF-NUC-06) y su logotipo, si tiene (RF-NUC-10).</summary>
+/// <param name="CodigoPostal">El de su domicilio fiscal, el único dato del domicilio que lleva el CFDI.</param>
+/// <param name="Domicilio">null si falta capturarlo; al guardar los datos fiscales se pide.</param>
 public sealed record EmpresaDto(
-    string Rfc, string RazonSocial, string RegimenFiscal, string CodigoPostal, LogotipoDto? Logotipo)
+    string Rfc,
+    string RazonSocial,
+    string RegimenFiscal,
+    string CodigoPostal,
+    DireccionDto? Domicilio,
+    LogotipoDto? Logotipo)
 {
     internal static EmpresaDto De(Empresa e) => new(
         e.Rfc.Valor,
         e.RazonSocial,
         e.RegimenFiscal,
         e.CodigoPostal,
+        e.Domicilio is { } d ? DireccionDto.De(d) : null,
         e.Logotipo is { } l ? new LogotipoDto(l.Version, l.TipoDeContenido, l.Bytes) : null);
 }
 
