@@ -98,6 +98,12 @@ function Formulario({ pac, onGuardado }: { pac: Pac; onGuardado: (cuenta: Cuenta
           </select>
         )}
       </Campo>
+      {elegido.sella && (
+        <p className="nota">
+          {elegido.nombre} pone el sello de tus facturas: completa el perfil fiscal de la empresa y sube su CSD en el portal de{' '}
+          {elegido.nombre}. Usa ahí una cuenta con el mismo RFC de la empresa y series que no uses para nada más.
+        </p>
+      )}
       <Campo etiqueta="Ambiente" error={errors.ambiente?.message}>
         {(c) => (
           <select {...c} {...register('ambiente')}>

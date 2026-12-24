@@ -89,7 +89,7 @@ const queEs = ({ estado, pac }: Factura): string => {
     case 'Borrador':
       return 'Borrador: sin folio ni validez fiscal.'
     case 'PorTimbrar':
-      return 'Por timbrar: ya tiene folio y sello, así que no se edita ni se elimina. Todavía no tiene validez fiscal.'
+      return 'Por timbrar: ya tiene folio, así que no se edita ni se elimina. Todavía no tiene validez fiscal.'
     case 'Timbrada':
       return pac?.ambiente === 'Produccion'
         ? 'Timbrada: es un comprobante fiscal y ya no cambia.'

@@ -706,7 +706,7 @@ describe('Facturación › Facturas: un borrador guardado (RF-FAC-01)', () => {
 
     expect(await screen.findByRole('table')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Factura F12 de Aceros$/)
-    expect(screen.getByText(/^Por timbrar: ya tiene folio y sello/)).toBeInTheDocument()
+    expect(screen.getByText(/^Por timbrar: ya tiene folio/)).toBeInTheDocument()
     expect(screen.getAllByRole('term').slice(0, 3).map((t) => t.textContent)).toEqual(['Folio', 'Fecha', 'Cliente'])
     expect(screen.getByText('F12')).toBeInTheDocument()
     expect(screen.getByText(/^31 dic 2026, 11:05/)).toBeInTheDocument()

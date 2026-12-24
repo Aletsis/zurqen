@@ -13,8 +13,8 @@ const guardar = vi.mocked(guardarPac)
 const probar = vi.mocked(probarPac)
 
 const PROVEEDORES: Pac['proveedores'] = [
-  { clave: 'Uno', nombre: 'PAC Uno', ambientes: ['Pruebas'], formasDeAcceso: ['Token', 'UsuarioYContrasena'] },
-  { clave: 'Dos', nombre: 'PAC Dos', ambientes: ['Pruebas', 'Produccion'], formasDeAcceso: ['UsuarioYContrasena'] },
+  { clave: 'Uno', nombre: 'PAC Uno', ambientes: ['Pruebas'], formasDeAcceso: ['Token', 'UsuarioYContrasena'], sella: false },
+  { clave: 'Dos', nombre: 'PAC Dos', ambientes: ['Pruebas', 'Produccion'], formasDeAcceso: ['UsuarioYContrasena'], sella: true },
 ]
 const CUENTA: CuentaDePac = {
   proveedor: 'Dos',
@@ -45,6 +45,18 @@ describe('Facturación › PAC (RF-FAC-10)', () => {
     obtener.mockReset().mockResolvedValue({ proveedores: PROVEEDORES, cuenta: null })
     guardar.mockReset().mockResolvedValue({ ...CUENTA, proveedor: 'Uno', ambiente: 'Pruebas', acceso: 'Token', usuario: null })
     probar.mockReset().mockResolvedValue(null)
+  })
+
+  it('si el PAC pone el sello, dice que el CSD se sube en su portal', async () => {
+    montar()
+    await screen.findByRole('form', { name: 'Cuenta del PAC' })
+    expect(screen.queryByText(/pone el sello/)).not.toBeInTheDocument()
+
+    escribir('PAC', 'Dos')
+    expect(screen.getByText(/pone el sello/)).toHaveTextContent(
+      'PAC Dos pone el sello de tus facturas: completa el perfil fiscal de la empresa y sube su CSD en el portal de PAC Dos. ' +
+        'Usa ahí una cuenta con el mismo RFC de la empresa y series que no uses para nada más.',
+    )
   })
 
   it('la primera vez propone el primero y guarda el token', async () => {
