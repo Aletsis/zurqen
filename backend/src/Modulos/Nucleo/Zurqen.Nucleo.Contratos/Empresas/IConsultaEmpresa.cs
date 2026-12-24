@@ -7,6 +7,10 @@ namespace Zurqen.Nucleo.Contratos.Empresas;
 /// <param name="RegimenFiscal">Su clave en <c>c_RegimenFiscal</c>.</param>
 public sealed record EmisorDeEmpresa(Rfc Rfc, string RazonSocial, string RegimenFiscal);
 
+/// <summary>La imagen del logotipo de la empresa activa (RF-NUC-10).</summary>
+/// <param name="Extension">La de su archivo, sin punto: png o jpg.</param>
+public sealed record LogotipoDeEmpresa(byte[] Contenido, string Extension);
+
 /// <summary>
 /// La empresa activa para los demás módulos. El lugar de expedición no está aquí: es el código postal de la sucursal
 /// (<see cref="Sucursales.IConsultaSucursales"/>).
@@ -14,4 +18,9 @@ public sealed record EmisorDeEmpresa(Rfc Rfc, string RazonSocial, string Regimen
 public interface IConsultaEmpresa
 {
     Task<EmisorDeEmpresa> ObtenerEmisorAsync(CancellationToken ct);
+
+    /// <summary>
+    /// El de hoy, o null si no tiene. Al cambiarlo se borra el anterior: un documento que lo lleve guarda su propia copia.
+    /// </summary>
+    Task<LogotipoDeEmpresa?> ObtenerLogotipoAsync(CancellationToken ct);
 }

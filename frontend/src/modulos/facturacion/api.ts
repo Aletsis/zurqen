@@ -44,6 +44,18 @@ export const obtenerAvisos = (signal?: AbortSignal): Promise<AvisosDeTimbrado> =
 export const obtenerFactura = (id: string, signal?: AbortSignal): Promise<Factura> =>
   exigir(api.GET('/api/v1/facturacion/facturas/{id}', { params: { path: { id } }, signal }))
 
+export type FormatoDeFactura = 'pdf' | 'xml'
+
+/** El XML o el PDF de una factura timbrada (RF-FAC-06); basta con VerFacturas. */
+export const obtenerArchivo = (id: string, formato: FormatoDeFactura): Promise<Blob> => {
+  const opciones = { params: { path: { id } }, parseAs: 'blob' } as const
+  return exigir(
+    formato === 'pdf'
+      ? api.GET('/api/v1/facturacion/facturas/{id}/pdf', opciones)
+      : api.GET('/api/v1/facturacion/facturas/{id}/xml', opciones),
+  )
+}
+
 /** Las sucursales y series que se pueden elegir; exige Timbrar, como todo lo que sigue. */
 export const obtenerOpciones = (signal?: AbortSignal): Promise<SucursalParaFacturar[]> =>
   exigir(api.GET('/api/v1/facturacion/facturas/opciones', { signal }))

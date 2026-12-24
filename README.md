@@ -124,7 +124,7 @@ Las llaves de Data Protection (cifran la cookie de sesión y los tokens de Ident
 El modo de instalación (RNF-SEG-06) va en `Zurqen:Instalacion`: `Dedicada` (un solo dueño y sus empresas, como la V1)
 o `Compartida` (SaaS). En desarrollo, si falta, es `Dedicada`.
 
-Los archivos de las empresas (hoy, el logotipo) van en la carpeta de `Zurqen:Archivos:Carpeta`, con una subcarpeta por
+Los archivos de las empresas (el logotipo, y el XML y el PDF de cada factura timbrada) van en la carpeta de `Zurqen:Archivos:Carpeta`, con una subcarpeta por
 empresa. En desarrollo es opcional: sin ella se usa `Zurqen/archivos` en la carpeta de datos del usuario
 (`~/Library/Application Support` en macOS, `~/.local/share` en Linux).
 

@@ -5,12 +5,14 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Facturacion.Aplicacion.Archivos;
 using Zurqen.Facturacion.Aplicacion.Cfdi;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Aplicacion.Pac;
 using Zurqen.Facturacion.Aplicacion.Timbrado;
 using Zurqen.Facturacion.Dominio.Permisos;
 using Zurqen.Facturacion.Endpoints;
+using Zurqen.Facturacion.Infraestructura.Archivos;
 using Zurqen.Facturacion.Infraestructura.Cfdi;
 using Zurqen.Facturacion.Infraestructura.Datos;
 using Zurqen.Facturacion.Infraestructura.Facturas;
@@ -57,6 +59,12 @@ public sealed class ModuloFacturacion : IModulo
         // RF-FAC-02: los archivos del SAT se leen una sola vez.
         servicios.AddSingleton<IReglasDelXml, ReglasDelXmlDelSat>();
         servicios.AddScoped<IManejador<EmitirFactura, FacturaDto>, EmitirFacturaManejador>();
+
+        // RF-FAC-06. IAlmacenArchivos lo registra el host.
+        servicios.AddSingleton<IPdfDeFactura, PdfDeFactura>();
+        servicios.AddScoped<ArchivosDeFactura>();
+        servicios.AddScoped<IManejador<DescargarXml, ArchivoDeFactura>, DescargarXmlManejador>();
+        servicios.AddScoped<IManejador<DescargarPdf, ArchivoDeFactura>, DescargarPdfManejador>();
 
         // RF-FAC-10. ICifradorDeSecretos lo registra el host. Un PAC más es otro IProveedorTimbrado.
         servicios.AddSingleton<IProveedorTimbrado, PacSimulado>();

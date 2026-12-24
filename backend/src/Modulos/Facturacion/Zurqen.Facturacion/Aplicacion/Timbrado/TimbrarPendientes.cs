@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Facturacion.Aplicacion.Archivos;
 using Zurqen.Facturacion.Aplicacion.Pac;
 using Zurqen.Facturacion.Dominio.Bitacora;
 using Zurqen.Facturacion.Dominio.Cfdi;
@@ -30,6 +31,7 @@ public sealed class TimbrarPendientes(
     ITimbradoRepositorio repositorio,
     IProveedoresDePac proveedores,
     CredencialesDelPac credenciales,
+    ArchivosDeFactura archivos,
     IBitacora bitacora,
     IUnidadDeTrabajo unidadDeTrabajo,
     TimeProvider reloj,
@@ -147,6 +149,26 @@ public sealed class TimbrarPendientes(
         }
 
         await GuardarAsync(ct);
+        if (factura.Estado == EstadoDeFactura.Timbrada)
+        {
+            await GuardarArchivosAsync(facturaId, ct);
+        }
+    }
+
+    /// <summary>
+    /// Ya con el timbre confirmado: sin disco o con un PDF que no sale, la factura sigue timbrada y sus archivos se hacen al
+    /// descargarla (RF-FAC-06).
+    /// </summary>
+    private async Task GuardarArchivosAsync(Guid facturaId, CancellationToken ct)
+    {
+        try
+        {
+            await archivos.GuardarAsync(facturaId, ct);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            registro.LogError(e, "No se guardaron el XML y el PDF de la factura {FacturaId}; se harán al descargarla.", facturaId);
+        }
     }
 
     private void GuardarTimbre(Factura factura, Comprobante comprobante, byte[] xml, TimbradoEnBitacora antes)

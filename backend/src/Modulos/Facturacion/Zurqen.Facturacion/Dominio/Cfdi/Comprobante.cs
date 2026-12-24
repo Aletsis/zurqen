@@ -8,13 +8,14 @@ namespace Zurqen.Facturacion.Dominio.Cfdi;
 /// </summary>
 public sealed class Comprobante : EntidadDeEmpresa
 {
-    private Comprobante(Guid facturaId, int numero, string? numeroDeCertificado, byte[] xml, byte[]? solicitud)
+    private Comprobante(Guid facturaId, int numero, string? numeroDeCertificado, byte[] xml, byte[]? solicitud, string? logotipo)
     {
         FacturaId = facturaId;
         Numero = numero;
         NumeroDeCertificado = numeroDeCertificado;
         Xml = xml;
         Solicitud = solicitud;
+        Logotipo = logotipo;
     }
 
     public Guid FacturaId { get; private set; }
@@ -31,9 +32,16 @@ public sealed class Comprobante : EntidadDeEmpresa
     /// <summary>Los datos que se le mandan a un PAC que sella; null si se le manda el XML.</summary>
     public byte[]? Solicitud { get; private set; }
 
-    public static Comprobante Crear(Guid facturaId, int numero, string numeroDeCertificado, byte[] xml) =>
-        new(facturaId, numero, numeroDeCertificado, xml, null);
+    /// <summary>
+    /// La clave en <c>IAlmacenArchivos</c> del logotipo que lleva su PDF: el que tenía la empresa al emitir. null si no tenía.
+    /// </summary>
+    public string? Logotipo { get; private set; }
 
-    public static Comprobante SinSello(Guid facturaId, int numero, byte[] xml, byte[] solicitud) =>
-        new(facturaId, numero, null, xml, solicitud);
+    public static Comprobante Crear(
+        Guid facturaId, int numero, string numeroDeCertificado, byte[] xml, string? logotipo = null) =>
+        new(facturaId, numero, numeroDeCertificado, xml, null, logotipo);
+
+    public static Comprobante SinSello(
+        Guid facturaId, int numero, byte[] xml, byte[] solicitud, string? logotipo = null) =>
+        new(facturaId, numero, null, xml, solicitud, logotipo);
 }

@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Endpoints;
+using Zurqen.Facturacion.Aplicacion.Archivos;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Aplicacion.Timbrado;
 using Zurqen.Facturacion.Contratos.Permisos;
@@ -55,6 +57,29 @@ internal static class FacturasEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        lectura.MapGet("/{id:guid}/xml", async (
+                Guid id, IManejador<DescargarXml, ArchivoDeFactura> manejador, HttpContext http, CancellationToken ct) =>
+            (await manejador.ManejarAsync(new DescargarXml(id), ct)).AHttp(a => Descarga(a, "application/xml", http)))
+            .WithName("DescargarXmlDeFactura")
+            .WithSummary("El CFDI timbrado, tal como lo regresó el PAC: es el documento legal.")
+            .Produces<Stream>(StatusCodes.Status200OK, "application/xml")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        lectura.MapGet("/{id:guid}/pdf", async (
+                Guid id, IManejador<DescargarPdf, ArchivoDeFactura> manejador, HttpContext http, CancellationToken ct) =>
+            (await manejador.ManejarAsync(new DescargarPdf(id), ct)).AHttp(a => Descarga(a, "application/pdf", http)))
+            .WithName("DescargarPdfDeFactura")
+            .WithSummary("La representación impresa del CFDI timbrado.")
+            .WithDescription("En el ambiente de pruebas, cada página dice SIN VALIDEZ FISCAL.")
+            .Produces<Stream>(StatusCodes.Status200OK, "application/pdf")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         captura.MapGet("/opciones", async (
                 IManejador<ObtenerOpcionesDeFactura, IReadOnlyList<SucursalParaFacturarDto>> manejador,
@@ -172,5 +197,13 @@ internal static class FacturasEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+    }
+
+    /// <summary>Son datos fiscales: el navegador no los guarda para quien use después el mismo equipo.</summary>
+    private static FileContentHttpResult Descarga(ArchivoDeFactura archivo, string tipo, HttpContext http)
+    {
+        http.Response.Headers.XContentTypeOptions = "nosniff";
+        http.Response.Headers.CacheControl = "private, no-store";
+        return TypedResults.File(archivo.Contenido, tipo, archivo.Nombre);
     }
 }

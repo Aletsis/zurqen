@@ -5,6 +5,7 @@ import { mensajeDeError } from '../../../compartido/api/errores.ts'
 import { type Factura, crearFactura, editarFactura, obtenerFactura, obtenerOpciones } from '../api.ts'
 import { FACTURAS } from '../consultas.ts'
 import { RUTA_FACTURAS } from '../textos.ts'
+import Descargas from './Descargas.tsx'
 import DetalleDeFactura from './DetalleDeFactura.tsx'
 import FormularioDeFactura from './FormularioDeFactura.tsx'
 import { ConfirmarDescarte, ConfirmarTimbrado, SeguimientoDelTimbrado } from './Timbrado.tsx'
@@ -168,6 +169,7 @@ function Abierta({ id, captura }: { id: string; captura: boolean }) {
           <SeguimientoDelTimbrado factura={data} captura={captura} onCambio={(f) => mostrar(f, null)} />
           {data.motivoDeDescarte && <p>Motivo: {data.motivoDeDescarte}</p>}
           <Avisos factura={data} />
+          {estado === 'Timbrada' && <Descargas factura={data} />}
           {captura && (estado === 'Borrador' || corregible) && (
             <div className="acciones">
               <button

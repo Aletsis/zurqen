@@ -9,6 +9,7 @@ import {
   eliminarFactura,
   guardarPac,
   listarFacturas,
+  obtenerArchivo,
   obtenerAvisos,
   obtenerFactura,
   obtenerOpciones,
@@ -49,6 +50,22 @@ describe('API de facturas (RF-FAC-01)', () => {
     const urls = fetch.mock.calls.map(([p]) => new URL((p as Request).url))
     expect(urls.map((u) => u.pathname)).toEqual([RUTA, RUTA])
     expect(urls.map((u) => u.search)).toEqual(['?buscar=aceros&porAtender=true&cursor=cur1', ''])
+  })
+
+  it.each(['pdf', 'xml'] as const)('descarga el %s sin cambiarle nada (RF-FAC-06)', async (formato) => {
+    const bytes = new Uint8Array([0x25, 0xff, 0x00])
+    fetch.mockImplementation(async () => new Response(bytes))
+
+    const archivo = await obtenerArchivo('x1', formato)
+
+    expect(new URL(peticion().url).pathname).toBe(`${RUTA}/x1/${formato}`)
+    expect(new Uint8Array(await archivo.arrayBuffer())).toEqual(bytes)
+  })
+
+  it('si no se puede descargar, dice por qué', async () => {
+    fetch.mockImplementation(async () => Response.json({ detail: 'La factura todavía no está timbrada.' }, { status: 409 }))
+
+    await expect(obtenerArchivo('x1', 'pdf')).rejects.toThrow('La factura todavía no está timbrada.')
   })
 
   it.each([

@@ -2,11 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Facturacion.Aplicacion.Archivos;
 using Zurqen.Facturacion.Aplicacion.Pac;
 using Zurqen.Facturacion.Aplicacion.Timbrado;
 using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Facturacion.Dominio.Pac;
+using Zurqen.Facturacion.Infraestructura.Archivos;
 using Zurqen.Facturacion.Infraestructura.Datos;
 using Zurqen.Facturacion.Infraestructura.Facturas;
 using Zurqen.Facturacion.Infraestructura.Pac;
@@ -24,6 +26,7 @@ public sealed class TimbradoTests
         ?? "Host=localhost;Database=zurqen_test;Username=zurqen_app;Password=zurqen_app_dev";
 
     private readonly Guid empresa = Guid.CreateVersion7();
+    private readonly ArchivosEnMemoria archivos = new();
     private readonly PacSimulado pac = new(TimeProvider.System);
     private readonly DateTimeOffset ahora = Crear.Ahora;
 
@@ -80,6 +83,8 @@ public sealed class TimbradoTests
             new TimbradoRepositorioEf(db),
             Proveedores.De("Development", false, con ?? pac),
             new CredencialesDelPac(new CifradorFalso(), Activa(empresa)),
+            new ArchivosDeFactura(
+                new FacturasRepositorioEf(db), archivos, new CatalogosFalsos(), new PdfDeFactura(NullLogger<PdfDeFactura>.Instance)),
             new BitacoraEnMemoria(),
             new UnidadDeTrabajoEf(db.Transaccion),
             new RelojFijo(en ?? ahora),
@@ -126,6 +131,43 @@ public sealed class TimbradoTests
         await Correr(ahora.AddSeconds(30));
 
         Assert.Equal((EstadoDeFactura.Timbrada, 2), ((await Leer(id)).Estado, (await Leer(id)).Intentos));
+    }
+
+    [Fact]
+    public async Task RF_FAC_06_al_timbrar_quedan_su_XML_y_su_PDF_y_otra_empresa_no_los_ve()
+    {
+        var cuenta = await Cuenta();
+        var factura = Crear.Factura();
+        factura.Emitir(Crear.Emision(), cuenta.Id, ahora);
+        var cfdi = XmlDelCfdi.Generar(factura, Crear.Emisor);
+        foreach (var (atributo, valor) in new[] { ("NoCertificado", "30001000000500003416"), ("Sello", "U0VMTE8=") })
+        {
+            cfdi.Root!.SetAttributeValue(atributo, valor);
+        }
+
+        await using (var db = Contexto())
+        {
+            db.Facturas.Add(factura);
+            db.Comprobantes.Add(Comprobante.Crear(
+                factura.Id, 1, "30001000000500003416", System.Text.Encoding.UTF8.GetBytes(cfdi.ToString()), "facturas/logotipos/a.png"));
+            await Guardar(db);
+            // Todavía no hay timbre.
+            Assert.Null(await new FacturasRepositorioEf(db).ObtenerTimbradaAsync(factura.Id, default));
+        }
+
+        await Correr();
+
+        await using var lectura = Contexto();
+        var timbre = await lectura.Timbres.SingleAsync();
+        var timbrada = (await new FacturasRepositorioEf(lectura).ObtenerTimbradaAsync(factura.Id, default))!;
+        Assert.Equal(
+            ("F12", new DateTime(2026, 12, 31, 23, 5, 9), timbre.Uuid, AmbienteDelPac.Pruebas, "facturas/logotipos/a.png"),
+            (timbrada.Folio, timbrada.Fecha, timbrada.Uuid, timbrada.Ambiente, timbrada.Logotipo));
+        Assert.Equal(timbre.Xml, archivos.Guardados[$"facturas/2026/12/{timbre.Uuid}.xml"]);
+        Assert.Equal("%PDF"u8.ToArray(), archivos.Guardados[$"facturas/2026/12/{timbre.Uuid}.pdf"][..4]);
+
+        await using var ajena = Contexto(Guid.CreateVersion7());
+        Assert.Null(await new FacturasRepositorioEf(ajena).ObtenerTimbradaAsync(factura.Id, default));
     }
 
     [Theory]

@@ -1,10 +1,13 @@
 using System.Text;
+using System.Xml.Linq;
 using Zurqen.Comercial.Contratos.Clientes;
 using Zurqen.Comercial.Contratos.Productos;
 using Zurqen.Compartido.Aplicacion.Cifrado;
+using Zurqen.Facturacion.Aplicacion.Pac;
 using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Facturacion.Dominio.Pac;
+using Zurqen.Facturacion.Infraestructura.Pac;
 using Zurqen.Fiscal.Contratos.Impuestos;
 using Zurqen.Fiscal.Dominio.Impuestos;
 
@@ -92,5 +95,18 @@ internal static class Crear
         var factura = Factura(cliente, productos);
         factura.Emitir(Emision(), Guid.CreateVersion7(), Ahora);
         return factura;
+    }
+
+    /// <summary>El CFDI de una factura emitida, con su sello y su timbre: lo que se guarda al timbrar.</summary>
+    public static byte[] Timbrado(Factura factura, EmisorDeFactura? emisor = null, Action<XElement>? cambio = null)
+    {
+        var cfdi = XmlDelCfdi.Generar(factura, emisor ?? Emisor);
+        cfdi.Root!.SetAttributeValue("NoCertificado", "30001000000500003416");
+        cfdi.Root.SetAttributeValue("Certificado", "Q0VS");
+        cfdi.Root.SetAttributeValue("Sello", "U0VMTE8gREVMIENTRA+/8=");
+        cambio?.Invoke(cfdi.Root);
+        var respuesta = new PacSimulado(new RelojFijo(Ahora)).TimbrarAsync(
+            new CfdiParaElPac(Encoding.UTF8.GetBytes(cfdi.ToString()), null), new AccesoAlPac(AmbienteDelPac.Pruebas, FormaDeAcceso.Token, null, "x"), default);
+        return Assert.IsType<RespuestaDelPac.Timbrado>(respuesta.Result).Xml;
     }
 }

@@ -13,6 +13,7 @@ internal sealed class ComprobanteConfiguracion : IEntityTypeConfiguration<Compro
         e.ToTable("comprobantes", t => t.HasCheckConstraint(
             "ck_comprobantes_quien_sella", "(numero_de_certificado IS NULL) = (solicitud IS NOT NULL)"));
         e.Property(x => x.NumeroDeCertificado).HasMaxLength(20).IsFixedLength();
+        e.Property(x => x.Logotipo).HasMaxLength(200);
         // Con uno, la factura ya no se puede borrar. Lleva varios si se corrigió.
         e.HasOne<Factura>().WithMany().HasForeignKey(x => x.FacturaId).OnDelete(DeleteBehavior.Restrict);
         e.HasIndex(x => new { x.FacturaId, x.Numero }).IsUnique();

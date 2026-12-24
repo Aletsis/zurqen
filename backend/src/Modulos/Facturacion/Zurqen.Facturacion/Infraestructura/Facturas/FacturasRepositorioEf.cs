@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Facturacion.Aplicacion.Archivos;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
@@ -29,6 +30,16 @@ public sealed class FacturasRepositorioEf(FacturacionDbContext db) : IFacturasRe
 
     public Task<TimbreDto?> ObtenerTimbreAsync(Guid facturaId, CancellationToken ct) =>
         db.Timbres.Where(t => t.FacturaId == facturaId).Select(t => new TimbreDto(t.Uuid, t.Fecha)).SingleOrDefaultAsync(ct);
+
+    public Task<FacturaTimbrada?> ObtenerTimbradaAsync(Guid facturaId, CancellationToken ct) =>
+        (from t in db.Timbres
+         where t.FacturaId == facturaId
+         join f in db.Facturas on t.FacturaId equals f.Id
+         join c in db.Comprobantes on t.ComprobanteId equals c.Id
+         join p in db.CuentasDePac on f.CuentaDePacId equals p.Id
+         select new FacturaTimbrada(
+             f.PrefijoDeSerie! + f.Folio, f.FechaDeExpedicion!.Value, t.Uuid, t.Xml, f.Observaciones, p.Ambiente, c.Logotipo))
+        .SingleOrDefaultAsync(ct);
 
     public void Agregar(Factura factura) => db.Facturas.Add(factura);
 
