@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Facturacion.Aplicacion.Cfdi;
+using Zurqen.Facturacion.Aplicacion.Pac;
 using Zurqen.Facturacion.Dominio.Bitacora;
 using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
@@ -16,7 +17,8 @@ using Zurqen.Nucleo.Contratos.Sucursales;
 namespace Zurqen.Facturacion.Aplicacion.Facturas;
 
 /// <summary>
-/// Le da folio a un borrador, lo sella y lo deja listo para el PAC (RF-FAC-02).
+/// Le da folio a un borrador, lo sella y lo deja listo para el PAC (RF-FAC-02). Una rechazada o vencida se sella otra vez con la
+/// fecha de hoy y conserva su folio (RF-FAC-11).
 /// </summary>
 /// <param name="Clave">
 /// La Idempotency-Key. Si la misma petición llega dos veces, la segunda responde con la factura ya emitida.
@@ -25,6 +27,7 @@ public sealed record EmitirFactura(Guid Id, string? Clave);
 
 public sealed class EmitirFacturaManejador(
     IFacturasRepositorio facturas,
+    ICuentasDePacRepositorio cuentas,
     PresentacionDeFactura presentacion,
     IConsultaEmpresa empresa,
     IConsultaSucursales sucursales,
@@ -33,7 +36,8 @@ public sealed class EmitirFacturaManejador(
     ISelladorConCsd sellador,
     IReglasDelXml reglas,
     IBitacora bitacora,
-    IUnidadDeTrabajo unidadDeTrabajo)
+    IUnidadDeTrabajo unidadDeTrabajo,
+    TimeProvider reloj)
     : IManejador<EmitirFactura, FacturaDto>
 {
     public async Task<Resultado<FacturaDto>> ManejarAsync(EmitirFactura comando, CancellationToken ct)
@@ -50,13 +54,18 @@ public sealed class EmitirFacturaManejador(
             return ErroresDeFacturas.NoExiste();
         }
 
-        if (factura.Emision is { } anterior)
+        var anterior = factura.Emision;
+        if (anterior?.Clave == clave)
         {
-            return anterior.Clave == clave
-                ? await presentacion.DtoAsync(factura, ct)
-                : ErroresDeFacturas.YaSeEmitio(anterior);
+            return await presentacion.DtoAsync(factura, ct);
         }
 
+        if (!factura.SePuedeCambiar)
+        {
+            return ErroresDeFacturas.NoSePuedeCambiar(factura);
+        }
+
+        var cuenta = await cuentas.ObtenerActivaParaEmitirAsync(ct);
         var avisos = await presentacion.AvisosAsync(factura, ct);
         if (avisos.Count > 0)
         {
@@ -69,14 +78,21 @@ public sealed class EmitirFacturaManejador(
         var fecha = await hora.AhoraAsync(lugar, ct)
             ?? throw new InvalidOperationException($"El código postal {lugar} no está en el catálogo, aunque las reglas lo admitieron.");
 
-        // Desde aquí, quien facture con la misma serie espera a que esta termine.
-        var folio = await foliador.TomarSiguienteAsync(factura.SerieId, TipoDocumento.Factura, ct);
-        if (folio.Error is { } sinFolio)
+        var (serie, folio) = (anterior?.Serie, anterior?.Folio ?? 0);
+        if (serie is null)
         {
-            return sinFolio;
+            // Desde aquí, quien facture con la misma serie espera a que esta termine.
+            var tomado = await foliador.TomarSiguienteAsync(factura.SerieId, TipoDocumento.Factura, ct);
+            if (tomado.Error is { } sinFolio)
+            {
+                return sinFolio;
+            }
+
+            (serie, folio) = (tomado.Valor.Prefijo, tomado.Valor.Folio);
         }
 
-        factura.Emitir(new EmisionDeFactura(folio.Valor.Prefijo, folio.Valor.Folio, fecha, lugar, clave));
+        // Los avisos ya dijeron si faltaba la cuenta.
+        factura.Emitir(new EmisionDeFactura(serie, folio, fecha, lugar, clave), cuenta!.Id, reloj.GetUtcNow());
         var cfdi = XmlDelCfdi.Generar(factura, new EmisorDeFactura(emisor.Rfc, emisor.RazonSocial, emisor.RegimenFiscal));
         var sello = await SellarAsync(cfdi, ct);
         if (sello.Error is { } sinSello)
@@ -92,7 +108,7 @@ public sealed class EmitirFacturaManejador(
                 $"El XML de la factura {factura.Id} no cumple con el XSD del SAT: {string.Join(' ', errores)}");
         }
 
-        facturas.Agregar(Comprobante.Crear(factura.Id, sello.Valor.NumeroDeCertificado, Bytes(cfdi)));
+        facturas.Agregar(Comprobante.Crear(factura.Id, factura.Sellados, sello.Valor.NumeroDeCertificado, Bytes(cfdi)));
         bitacora.Registrar(
             AccionesDeFacturacion.FacturaEmitida,
             AccionesDeFacturacion.EntidadFactura,

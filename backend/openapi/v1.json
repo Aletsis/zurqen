@@ -4460,7 +4460,7 @@
           "Facturas"
         ],
         "summary": "Facturas de la empresa activa, de la más reciente a la más antigua.",
-        "description": "buscar: palabras de los nombres o del RFC del cliente, o el folio, sin importar acentos ni mayúsculas.",
+        "description": "buscar: palabras de los nombres o del RFC del cliente, o el folio, sin importar acentos ni mayúsculas. porAtender: solo las rechazadas, las vencidas y las detenidas por la cuenta del PAC.",
         "operationId": "ListarFacturas",
         "parameters": [
           {
@@ -4487,6 +4487,13 @@
                 "string"
               ],
               "format": "int32"
+            }
+          },
+          {
+            "name": "porAtender",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -4594,6 +4601,47 @@
         }
       }
     },
+    "/api/v1/facturacion/facturas/avisos": {
+      "get": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Cuántas facturas necesitan que alguien las atienda y por qué está detenido el timbrado, si lo está.",
+        "operationId": "ObtenerAvisosDeTimbrado",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvisosDeTimbradoDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/facturacion/facturas/{id}": {
       "get": {
         "tags": [
@@ -4659,8 +4707,8 @@
         "tags": [
           "Facturas"
         ],
-        "summary": "Reemplaza un borrador con lo capturado y con los datos de hoy de su cliente y sus productos.",
-        "description": "Con las mismas reglas que al crearla, salvo que conserva los precios que ya tenía y lo que se dio de baja después. Si cambia, queda en la bitácora con antes y después.",
+        "summary": "Reemplaza una factura sin timbrar con lo capturado y con los datos de hoy de su cliente y sus productos.",
+        "description": "Con las mismas reglas que al crearla, salvo que conserva los precios que ya tenía y lo que se dio de baja después. Además de un borrador, admite una rechazada o una vencida que el PAC no timbró: conserva su folio, su sucursal y su serie. Si cambia, queda en la bitácora con antes y después.",
         "operationId": "EditarFactura",
         "parameters": [
           {
@@ -4922,8 +4970,8 @@
         "tags": [
           "Facturas"
         ],
-        "summary": "Le da folio a un borrador, lo sella con el CSD de la empresa y lo deja por timbrar.",
-        "description": "Exige Idempotency-Key, de 1 a 100 caracteres: repetir la petición con la misma regresa la factura ya emitida, sin tomar otro folio. Si algo impide timbrarla, responde 422 con todos los motivos, que son los avisos del borrador. Desde aquí ya no se edita ni se elimina. Queda en la bitácora.",
+        "summary": "Le da folio a la factura, la sella con el CSD de la empresa y la deja por timbrar.",
+        "description": "Exige Idempotency-Key, de 1 a 100 caracteres: repetir la petición con la misma regresa la factura ya emitida, sin tomar otro folio. Si algo impide timbrarla, responde 422 con todos los motivos, que son los avisos del borrador. Una rechazada o vencida se sella otra vez con la fecha de hoy y conserva su folio. El Worker la manda al PAC: su estado se consulta después. Mientras tanto no se edita ni se elimina. Queda en la bitácora.",
         "operationId": "TimbrarFactura",
         "parameters": [
           {
@@ -5016,6 +5064,346 @@
           }
         }
       }
+    },
+    "/api/v1/facturacion/facturas/{id}/reintentar": {
+      "post": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Le pregunta otra vez al PAC, sin esperar al próximo intento.",
+        "description": "Con el mismo XML: si el PAC ya la había timbrado, regresa ese timbre. Si el timbrado estaba detenido por la cuenta del PAC, lo reanuda. Queda en la bitácora.",
+        "operationId": "ReintentarTimbrado",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacturaDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/facturacion/facturas/{id}/descartar": {
+      "post": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Da por terminada una factura rechazada, o vencida sin timbre, que no se va a emitir.",
+        "description": "Conserva su folio y su motivo, y ya no se puede timbrar. Queda en la bitácora.",
+        "operationId": "DescartarFactura",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DescarteCapturado"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/facturacion/pac": {
+      "get": {
+        "tags": [
+          "PAC"
+        ],
+        "summary": "Los PAC que se pueden elegir y la cuenta con la que timbra la empresa.",
+        "description": "Nunca regresa el token ni la contraseña.",
+        "operationId": "ObtenerPac",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PacDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "PAC"
+        ],
+        "summary": "Guarda con qué PAC, en qué ambiente y con qué credenciales timbra la empresa.",
+        "description": "El token o la contraseña se guarda cifrado; vacío conserva el que ya estaba, si nada más cambia. No comprueba las credenciales. Lo que ya estaba por timbrar termina con el PAC que tenía. Si el timbrado estaba detenido por la cuenta, se reanuda. Queda en la bitácora, sin las credenciales.",
+        "operationId": "GuardarPac",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PacCapturado"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuentaDePacDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/facturacion/pac/probar": {
+      "post": {
+        "tags": [
+          "PAC"
+        ],
+        "summary": "Comprueba con el PAC las credenciales capturadas, sin guardarlas ni timbrar nada.",
+        "description": "Si no sirven, responde 200 con el motivo en problema. Vacías, prueba las guardadas.",
+        "operationId": "ProbarPac",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PacCapturado"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PruebaDePacDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5057,6 +5445,35 @@
         "properties": {
           "numeroDeEmpleadoObligatorio": {
             "type": "boolean"
+          }
+        }
+      },
+      "AmbienteDelPac": {
+        "enum": [
+          "Pruebas",
+          "Produccion"
+        ]
+      },
+      "AvisosDeTimbradoDto": {
+        "required": [
+          "porAtender",
+          "pausas"
+        ],
+        "type": "object",
+        "properties": {
+          "porAtender": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pausas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -5704,6 +6121,43 @@
           }
         }
       },
+      "CuentaDePacDto": {
+        "required": [
+          "proveedor",
+          "ambiente",
+          "acceso",
+          "usuario",
+          "pausa"
+        ],
+        "type": "object",
+        "properties": {
+          "proveedor": {
+            "type": "string"
+          },
+          "ambiente": {
+            "$ref": "#/components/schemas/AmbienteDelPac"
+          },
+          "acceso": {
+            "$ref": "#/components/schemas/FormaDeAcceso"
+          },
+          "usuario": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pausa": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PausaDelPacDto"
+              }
+            ]
+          }
+        }
+      },
       "DatosDeUsuario": {
         "required": [
           "nombre",
@@ -5830,6 +6284,20 @@
               {
                 "$ref": "#/components/schemas/DireccionDto"
               }
+            ]
+          }
+        }
+      },
+      "DescarteCapturado": {
+        "required": [
+          "motivo"
+        ],
+        "type": "object",
+        "properties": {
+          "motivo": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }
@@ -6140,7 +6608,11 @@
       "EstadoDeFactura": {
         "enum": [
           "Borrador",
-          "PorTimbrar"
+          "PorTimbrar",
+          "Timbrada",
+          "Rechazada",
+          "Vencida",
+          "Descartada"
         ]
       },
       "EstadoDeModulo": {
@@ -6325,6 +6797,11 @@
           "observaciones",
           "partidas",
           "totales",
+          "pac",
+          "timbre",
+          "seguimiento",
+          "motivoDeDescarte",
+          "puedeCorregirse",
           "avisos"
         ],
         "type": "object",
@@ -6383,6 +6860,45 @@
           "totales": {
             "$ref": "#/components/schemas/TotalesDto"
           },
+          "pac": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PacDeFacturaDto"
+              }
+            ]
+          },
+          "timbre": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TimbreDto"
+              }
+            ]
+          },
+          "seguimiento": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeguimientoDto"
+              }
+            ]
+          },
+          "motivoDeDescarte": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "puedeCorregirse": {
+            "type": "boolean"
+          },
           "avisos": {
             "type": "array",
             "items": {
@@ -6411,6 +6927,12 @@
             }
           }
         }
+      },
+      "FormaDeAcceso": {
+        "enum": [
+          "Token",
+          "UsuarioYContrasena"
+        ]
       },
       "FuncionAsignableDto": {
         "required": [
@@ -6706,8 +7228,92 @@
       "OrigenDeRegistro": {
         "enum": [
           "Web",
-          "Consola"
+          "Consola",
+          "Tarea"
         ]
+      },
+      "PacCapturado": {
+        "type": "object",
+        "properties": {
+          "proveedor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ambiente": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AmbienteDelPac"
+              }
+            ]
+          },
+          "acceso": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FormaDeAcceso"
+              }
+            ]
+          },
+          "usuario": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "secreto": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PacDeFacturaDto": {
+        "required": [
+          "nombre",
+          "ambiente"
+        ],
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string"
+          },
+          "ambiente": {
+            "$ref": "#/components/schemas/AmbienteDelPac"
+          }
+        }
+      },
+      "PacDto": {
+        "required": [
+          "proveedores",
+          "cuenta"
+        ],
+        "type": "object",
+        "properties": {
+          "proveedores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProveedorDePacDto"
+            }
+          },
+          "cuenta": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CuentaDePacDto"
+              }
+            ]
+          }
+        }
       },
       "PaginaOfClaveSat": {
         "required": [
@@ -6941,6 +7547,22 @@
           }
         }
       },
+      "PausaDelPacDto": {
+        "required": [
+          "motivo",
+          "desde"
+        ],
+        "type": "object",
+        "properties": {
+          "motivo": {
+            "type": "string"
+          },
+          "desde": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "Permiso": {
         "enum": [
           "ConfigurarEmpresa",
@@ -6959,7 +7581,8 @@
           "CambiarPrecios",
           "VerFacturas",
           "Timbrar",
-          "Cancelar"
+          "Cancelar",
+          "ConfigurarPac"
         ],
         "type": "string"
       },
@@ -7225,6 +7848,49 @@
           }
         }
       },
+      "ProveedorDePacDto": {
+        "required": [
+          "clave",
+          "nombre",
+          "ambientes",
+          "formasDeAcceso"
+        ],
+        "type": "object",
+        "properties": {
+          "clave": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "ambientes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AmbienteDelPac"
+            }
+          },
+          "formasDeAcceso": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormaDeAcceso"
+            }
+          }
+        }
+      },
+      "PruebaDePacDto": {
+        "required": [
+          "problema"
+        ],
+        "type": "object",
+        "properties": {
+          "problema": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "RegistroDeBitacoraDto": {
         "required": [
           "id",
@@ -7325,6 +7991,59 @@
           },
           "importe": {
             "type": "string"
+          }
+        }
+      },
+      "SeguimientoDto": {
+        "required": [
+          "codigo",
+          "mensaje",
+          "intentos",
+          "proximoIntentoEn",
+          "venceEn",
+          "pausa"
+        ],
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mensaje": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "intentos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "proximoIntentoEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "venceEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "pausa": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -7540,6 +8259,23 @@
             "items": {
               "$ref": "#/components/schemas/SerieParaFacturarDto"
             }
+          }
+        }
+      },
+      "TimbreDto": {
+        "required": [
+          "uuid",
+          "fecha"
+        ],
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -7810,6 +8546,9 @@
     },
     {
       "name": "Facturas"
+    },
+    {
+      "name": "PAC"
     }
   ]
 }

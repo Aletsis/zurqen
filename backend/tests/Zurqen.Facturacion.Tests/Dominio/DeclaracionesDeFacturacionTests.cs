@@ -20,4 +20,15 @@ public class DeclaracionesDeFacturacionTests
         Assert.NotEmpty(declaracion.Descripcion);
         Assert.Equal(PlantillasConPermiso.Administracion, declaracion.PorOmision);
     }
+
+    /// <summary>RF-FAC-10: Dirección tiene todos los permisos; nadie más lo tiene hasta que ella lo dé.</summary>
+    [Fact]
+    public void Configurar_el_PAC_es_de_entrada_solo_de_Direccion()
+    {
+        var declaracion = Assert.Single(DeclaracionesDeFacturacion.Todas, d => d.Permiso.ToString() == "ConfigurarPac");
+
+        Assert.Equal(("Configurar PAC", "Facturación"), (declaracion.Nombre, declaracion.Grupo));
+        Assert.Equal("Elegir con qué PAC se timbra y guardar sus credenciales.", declaracion.Descripcion);
+        Assert.Equal(PlantillasConPermiso.Ninguna, declaracion.PorOmision);
+    }
 }

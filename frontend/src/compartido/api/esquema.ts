@@ -982,7 +982,7 @@ export interface paths {
         };
         /**
          * Facturas de la empresa activa, de la más reciente a la más antigua.
-         * @description buscar: palabras de los nombres o del RFC del cliente, o el folio, sin importar acentos ni mayúsculas.
+         * @description buscar: palabras de los nombres o del RFC del cliente, o el folio, sin importar acentos ni mayúsculas. porAtender: solo las rechazadas, las vencidas y las detenidas por la cuenta del PAC.
          */
         get: operations["ListarFacturas"];
         put?: never;
@@ -991,6 +991,23 @@ export interface paths {
          * @description Copia los datos fiscales del cliente y los de cada producto: si después cambian, la factura no. El precio que se propone es el del catálogo; otro distinto exige CambiarPrecios. Lo que hoy impediría timbrarla va en avisos y no impide guardarla. No toma folio. Queda en la bitácora.
          */
         post: operations["CrearFactura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facturacion/facturas/avisos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cuántas facturas necesitan que alguien las atienda y por qué está detenido el timbrado, si lo está. */
+        get: operations["ObtenerAvisosDeTimbrado"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1007,8 +1024,8 @@ export interface paths {
         /** Una factura con sus partidas, sus totales y lo que hoy impediría timbrarla. */
         get: operations["ObtenerFactura"];
         /**
-         * Reemplaza un borrador con lo capturado y con los datos de hoy de su cliente y sus productos.
-         * @description Con las mismas reglas que al crearla, salvo que conserva los precios que ya tenía y lo que se dio de baja después. Si cambia, queda en la bitácora con antes y después.
+         * Reemplaza una factura sin timbrar con lo capturado y con los datos de hoy de su cliente y sus productos.
+         * @description Con las mismas reglas que al crearla, salvo que conserva los precios que ya tenía y lo que se dio de baja después. Además de un borrador, admite una rechazada o una vencida que el PAC no timbró: conserva su folio, su sucursal y su serie. Si cambia, queda en la bitácora con antes y después.
          */
         put: operations["EditarFactura"];
         post?: never;
@@ -1069,10 +1086,94 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Le da folio a un borrador, lo sella con el CSD de la empresa y lo deja por timbrar.
-         * @description Exige Idempotency-Key, de 1 a 100 caracteres: repetir la petición con la misma regresa la factura ya emitida, sin tomar otro folio. Si algo impide timbrarla, responde 422 con todos los motivos, que son los avisos del borrador. Desde aquí ya no se edita ni se elimina. Queda en la bitácora.
+         * Le da folio a la factura, la sella con el CSD de la empresa y la deja por timbrar.
+         * @description Exige Idempotency-Key, de 1 a 100 caracteres: repetir la petición con la misma regresa la factura ya emitida, sin tomar otro folio. Si algo impide timbrarla, responde 422 con todos los motivos, que son los avisos del borrador. Una rechazada o vencida se sella otra vez con la fecha de hoy y conserva su folio. El Worker la manda al PAC: su estado se consulta después. Mientras tanto no se edita ni se elimina. Queda en la bitácora.
          */
         post: operations["TimbrarFactura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facturacion/facturas/{id}/reintentar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Le pregunta otra vez al PAC, sin esperar al próximo intento.
+         * @description Con el mismo XML: si el PAC ya la había timbrado, regresa ese timbre. Si el timbrado estaba detenido por la cuenta del PAC, lo reanuda. Queda en la bitácora.
+         */
+        post: operations["ReintentarTimbrado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facturacion/facturas/{id}/descartar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Da por terminada una factura rechazada, o vencida sin timbre, que no se va a emitir.
+         * @description Conserva su folio y su motivo, y ya no se puede timbrar. Queda en la bitácora.
+         */
+        post: operations["DescartarFactura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facturacion/pac": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Los PAC que se pueden elegir y la cuenta con la que timbra la empresa.
+         * @description Nunca regresa el token ni la contraseña.
+         */
+        get: operations["ObtenerPac"];
+        /**
+         * Guarda con qué PAC, en qué ambiente y con qué credenciales timbra la empresa.
+         * @description El token o la contraseña se guarda cifrado; vacío conserva el que ya estaba, si nada más cambia. No comprueba las credenciales. Lo que ya estaba por timbrar termina con el PAC que tenía. Si el timbrado estaba detenido por la cuenta, se reanuda. Queda en la bitácora, sin las credenciales.
+         */
+        put: operations["GuardarPac"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facturacion/pac/probar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Comprueba con el PAC las credenciales capturadas, sin guardarlas ni timbrar nada.
+         * @description Si no sirven, responde 200 con el motivo en problema. Vacías, prueba las guardadas.
+         */
+        post: operations["ProbarPac"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1092,6 +1193,13 @@ export interface components {
         };
         AjustesDeEmpresaDto: {
             numeroDeEmpleadoObligatorio: boolean;
+        };
+        /** @enum {unknown} */
+        AmbienteDelPac: "Pruebas" | "Produccion";
+        AvisosDeTimbradoDto: {
+            /** Format: int32 */
+            porAtender: number | string;
+            pausas: string[];
         };
         CalcularFactura: {
             /** Format: uuid */
@@ -1214,6 +1322,13 @@ export interface components {
             numeroDeEmpleado: null | string;
             funciones: null | string[];
         };
+        CuentaDePacDto: {
+            proveedor: string;
+            ambiente: components["schemas"]["AmbienteDelPac"];
+            acceso: components["schemas"]["FormaDeAcceso"];
+            usuario: null | string;
+            pausa: null | components["schemas"]["PausaDelPacDto"];
+        };
         DatosDeUsuario: {
             nombre: null | string;
             apellidoPaterno: null | string;
@@ -1235,6 +1350,9 @@ export interface components {
             codigoPostal: string;
             usoCfdi: string;
             domicilio: null | components["schemas"]["DireccionDto"];
+        };
+        DescarteCapturado: {
+            motivo: null | string;
         };
         DireccionCapturada: {
             calle: null | string;
@@ -1302,7 +1420,7 @@ export interface components {
         /** @enum {unknown} */
         EstadoDeCertificado: "Vigente" | "PorVencer" | "Vencido" | "DeOtroRfc";
         /** @enum {unknown} */
-        EstadoDeFactura: "Borrador" | "PorTimbrar";
+        EstadoDeFactura: "Borrador" | "PorTimbrar" | "Timbrada" | "Rechazada" | "Vencida" | "Descartada";
         EstadoDeModulo: {
             activo: null | boolean;
         };
@@ -1356,12 +1474,19 @@ export interface components {
             observaciones: null | string;
             partidas: components["schemas"]["PartidaDto"][];
             totales: components["schemas"]["TotalesDto"];
+            pac: null | components["schemas"]["PacDeFacturaDto"];
+            timbre: null | components["schemas"]["TimbreDto"];
+            seguimiento: null | components["schemas"]["SeguimientoDto"];
+            motivoDeDescarte: null | string;
+            puedeCorregirse: boolean;
             avisos: string[];
         };
         FiltrosDeBitacoraDto: {
             personas: components["schemas"]["PersonaDeBitacoraDto"][];
             acciones: string[];
         };
+        /** @enum {unknown} */
+        FormaDeAcceso: "Token" | "UsuarioYContrasena";
         FuncionAsignableDto: {
             /** Format: uuid */
             id: string;
@@ -1435,7 +1560,22 @@ export interface components {
             nombre: null | string;
         };
         /** @enum {unknown} */
-        OrigenDeRegistro: "Web" | "Consola";
+        OrigenDeRegistro: "Web" | "Consola" | "Tarea";
+        PacCapturado: {
+            proveedor?: null | string;
+            ambiente?: null | components["schemas"]["AmbienteDelPac"];
+            acceso?: null | components["schemas"]["FormaDeAcceso"];
+            usuario?: null | string;
+            secreto?: null | string;
+        };
+        PacDeFacturaDto: {
+            nombre: string;
+            ambiente: components["schemas"]["AmbienteDelPac"];
+        };
+        PacDto: {
+            proveedores: components["schemas"]["ProveedorDePacDto"][];
+            cuenta: null | components["schemas"]["CuentaDePacDto"];
+        };
         PaginaOfClaveSat: {
             elementos: components["schemas"]["ClaveSat"][];
             siguienteCursor: null | string;
@@ -1483,8 +1623,13 @@ export interface components {
             valorUnitario: string;
             importe: string;
         };
+        PausaDelPacDto: {
+            motivo: string;
+            /** Format: date-time */
+            desde: string;
+        };
         /** @enum {string} */
-        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerCatalogosSat" | "VerClientes" | "AdministrarClientes" | "VerProductos" | "AdministrarProductos" | "CambiarPrecios" | "VerFacturas" | "Timbrar" | "Cancelar";
+        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerCatalogosSat" | "VerClientes" | "AdministrarClientes" | "VerProductos" | "AdministrarProductos" | "CambiarPrecios" | "VerFacturas" | "Timbrar" | "Cancelar" | "ConfigurarPac";
         PermisoDeFuncionDto: {
             permiso: components["schemas"]["Permiso"];
             concedido: boolean;
@@ -1542,6 +1687,15 @@ export interface components {
             objetoImp: string;
             iva: null | components["schemas"]["IvaPorDefecto"];
         };
+        ProveedorDePacDto: {
+            clave: string;
+            nombre: string;
+            ambientes: components["schemas"]["AmbienteDelPac"][];
+            formasDeAcceso: components["schemas"]["FormaDeAcceso"][];
+        };
+        PruebaDePacDto: {
+            problema: null | string;
+        };
         RegistroDeBitacoraDto: {
             /** Format: uuid */
             id: string;
@@ -1561,6 +1715,17 @@ export interface components {
         RetencionDto: {
             impuesto: string;
             importe: string;
+        };
+        SeguimientoDto: {
+            codigo: null | string;
+            mensaje: null | string;
+            /** Format: int32 */
+            intentos: number | string;
+            /** Format: date-time */
+            proximoIntentoEn: null | string;
+            /** Format: date-time */
+            venceEn: null | string;
+            pausa: null | string;
         };
         SegundoFactorDeFuncionDto: {
             obligatorio: boolean;
@@ -1616,6 +1781,12 @@ export interface components {
             id: string;
             nombre: string;
             series: components["schemas"]["SerieParaFacturarDto"][];
+        };
+        TimbreDto: {
+            /** Format: uuid */
+            uuid: string;
+            /** Format: date-time */
+            fecha: string;
         };
         /** @enum {unknown} */
         TipoDocumento: "Cotizacion" | "Factura" | "NotaCredito" | "Pago";
@@ -5185,6 +5356,7 @@ export interface operations {
                 buscar?: string;
                 cursor?: string;
                 limite?: number | string;
+                porAtender?: boolean;
             };
             header?: never;
             path?: never;
@@ -5259,6 +5431,44 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ObtenerAvisosDeTimbrado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvisosDeTimbradoDto"];
                 };
             };
             /** @description Unauthorized */
@@ -5615,6 +5825,284 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReintentarTimbrado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacturaDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DescartarFactura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DescarteCapturado"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacturaDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ObtenerPac: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PacDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GuardarPac: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PacCapturado"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuentaDePacDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ProbarPac: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PacCapturado"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PruebaDePacDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

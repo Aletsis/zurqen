@@ -1,4 +1,4 @@
-import type { Factura } from './api.ts'
+import type { CuentaDePac, Factura } from './api.ts'
 
 export const FACTURACION = {
   ruta: '/facturacion',
@@ -11,7 +11,24 @@ export const RUTA_FACTURAS = `${FACTURACION.ruta}/facturas`
 
 export const METODOS_DE_PAGO: Readonly<Record<string, string>> = { PUE: 'De contado (PUE)', PPD: 'A crédito (PPD)' }
 
-export const ESTADOS: Readonly<Record<Factura['estado'], string>> = { Borrador: 'Borrador', PorTimbrar: 'Por timbrar' }
+export const ESTADOS: Readonly<Record<Factura['estado'], string>> = {
+  Borrador: 'Borrador',
+  PorTimbrar: 'Por timbrar',
+  Timbrada: 'Timbrada',
+  Rechazada: 'Rechazada',
+  Vencida: 'Vencida',
+  Descartada: 'Descartada',
+}
+
+export const AMBIENTES: Readonly<Record<CuentaDePac['ambiente'], string>> = {
+  Pruebas: 'Pruebas, sin validez fiscal',
+  Produccion: 'Producción',
+}
+
+export const ACCESOS: Readonly<Record<CuentaDePac['acceso'], string>> = {
+  Token: 'Token',
+  UsuarioYContrasena: 'Usuario y contraseña',
+}
 
 const IMPUESTOS: Readonly<Record<string, string>> = { '001': 'ISR', '002': 'IVA', '003': 'IEPS' }
 
@@ -28,5 +45,8 @@ export const nombreDelTraslado = (impuesto: string, tasa: string | null): string
 
 export const enDia = (fecha: string): string => DIA.format(new Date(fecha))
 
-/** La hora del lugar de expedición, que llega sin zona horaria: se muestra tal cual, sin convertirla. */
+/** Un instante, en la hora de quien lo ve. */
+export const enDiaYHora = (instante: string): string => DIA_Y_HORA.format(new Date(instante))
+
+/** La hora del lugar de expedición o la del timbre, que llegan sin zona horaria: se muestran tal cual, sin convertirlas. */
 export const enHoraDeExpedicion = (fecha: string): string => DIA_Y_HORA.format(new Date(fecha))

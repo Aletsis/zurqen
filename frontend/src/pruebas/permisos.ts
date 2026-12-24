@@ -46,6 +46,7 @@ export const CATALOGO: MatrizDePermisos['catalogo'] = [
   { permiso: 'VerFacturas', grupo: 'Facturación', nombre: 'Ver facturas', descripcion: 'Consultar facturas.' },
   { permiso: 'Timbrar', grupo: 'Facturación', nombre: 'Timbrar facturas', descripcion: 'Enviar al PAC.' },
   { permiso: 'Cancelar', grupo: 'Facturación', nombre: 'Cancelar facturas', descripcion: 'Cancelar ante el SAT.' },
+  { permiso: 'ConfigurarPac', grupo: 'Facturación', nombre: 'Configurar PAC', descripcion: 'Con qué se timbra.' },
 ]
 
 export const FUNCIONES: Readonly<Record<Plantilla, { id: string; nombre: string }>> = {

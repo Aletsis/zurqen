@@ -340,7 +340,7 @@ Cada sprint cita las historias (HU) y los requisitos (RF) que entrega. El S0 (ba
 | S1 | 15–17 dic | Acceso seguro | Reestructura a módulos, usuarios con varias funciones, segundo factor, bitácora, secretos fuera del repositorio, CI (RF-NUC-01 a 05) |
 | S2 | 18–22 dic | Datos para facturar | Módulos activables, sucursales, empresa con CSD y e.firma cifrados, logotipo, series por sucursal, catálogos del SAT, clientes y productos (RF-NUC-06 a 10, RF-NUC-13 y 14, RF-FIS-01, RF-COM-01 a 03) |
 | S3 | 22 dic–8 ene | Primera factura timbrada | Motor de impuestos, CFDI de ingreso PUE y PPD, sellado, timbrado en el sandbox del PAC, PDF (RF-FIS-02 a 04, RF-FAC-01 a 06), con [origen y copia de cada partida](#crecimiento-del-catálogo-las-ventas-y-los-almacenes) |
-| — | 11 ene–5 feb | Colchón | Atrasos del S1 al S3: timbrar en el sandbox del PAC, si su cuenta llegó tarde, y activar las retenciones que confirme el despacho |
+| — | 11 ene–5 feb | Colchón | Atrasos del S1 al S3: timbrar en el ambiente de pruebas de los PAC, si sus cuentas llegaron tarde, y activar las retenciones que confirme el despacho. Motor de notificaciones para todos los módulos (RF-NUC-17) |
 | S4 | 8–19 feb | Crédito y cotización | Cobros con complemento de pagos, cotización en PDF que se convierte en factura (RF-FAC-07, RF-COM-04 a 06), con las [reglas de las partidas](#crecimiento-del-catálogo-las-ventas-y-los-almacenes) |
 | S5 | 22 feb–5 mar | Cancelación, gastos y pagos | Cancelación con motivo, descarga del SAT de facturas de proveedores, registro de impuestos pagados, alertas (RF-FAC-08 y 09, RF-IMP-06 a 08) |
 | — | 8–12 mar | Colchón | Nombre de usuario en instalaciones dedicadas (RF-NUC-12); atrasos del S3 al S5; confirmar con el despacho los ejemplos de ISR RESICO e IVA y preparar el servidor propio |
@@ -367,7 +367,7 @@ El calendario supone un desarrollador de tiempo completo sin otras tareas; cualq
 | --- | --- | --- |
 | Una sola persona desarrolla | Sin respaldo ante ausencias; nadie revisa el código | Pruebas automatizadas, CI obligatorio, documentación en el repositorio, autorrevisión con lista |
 | Reglas fiscales mal interpretadas (retenciones, RESICO) | Facturas o estimados incorrectos | Confirmar con el despacho antes de S3 y S6; ejemplos numéricos como pruebas |
-| Elegir PAC tarde | Se atrasa S3 | Cuenta de pruebas antes del 4 de enero; mientras, un PAC simulado. El colchón antes del S4 absorbe el atraso |
+| Las cuentas de pruebas de los PAC llegan tarde | Se atrasa S3 | SW Sapien y Facturama ya elegidos; cuentas antes del 4 de enero y, mientras, un PAC simulado. El colchón antes del S4 absorbe el atraso |
 | Más alcance en la V1 por la plataforma modular | Sin holgura antes del S3 | Solo la base (activación, permisos por módulo, sucursales); módulos de terceros, planes por módulo y límites por sucursal quedan fuera de la V1 |
 | Servidor propio expuesto a internet | Robo de CSD, e.firma o datos | Solo HTTPS, base sin acceso externo, segundo factor, llaves cifradas, respaldos fuera del servidor |
 | Cambios del SAT (Anexo 20, descarga masiva) | Rechazos de timbrado o descarga | Integraciones detrás de interfaces; revisar avisos del SAT cada mes |

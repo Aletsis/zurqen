@@ -27,9 +27,15 @@ const FECHA = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle:
 
 export const formatearFecha = (iso: string) => FECHA.format(new Date(iso))
 
-/** Quién hizo la acción: la persona, la consola del servidor o alguien que ya no se ve en la empresa. */
+const SIN_PERSONA: Readonly<Record<RegistroDeBitacora['origen'], string>> = {
+  Web: 'Sin persona',
+  Consola: 'Consola del servidor',
+  Tarea: 'Tarea automática de ZURQEN',
+}
+
+/** Quién hizo la acción: la persona, la consola del servidor, una tarea o alguien que ya no se ve en la empresa. */
 export function quien(r: RegistroDeBitacora): string {
-  if (r.usuario === null) return r.origen === 'Consola' ? 'Consola del servidor' : 'Sin persona'
+  if (r.usuario === null) return SIN_PERSONA[r.origen]
   if (r.usuario.nombre === null) return 'Persona que ya no está en la empresa'
   return `${r.usuario.nombre} (${r.usuario.correo})`
 }

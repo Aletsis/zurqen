@@ -7,19 +7,27 @@ using Zurqen.Compartido.Composicion;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Facturacion.Aplicacion.Cfdi;
 using Zurqen.Facturacion.Aplicacion.Facturas;
+using Zurqen.Facturacion.Aplicacion.Pac;
+using Zurqen.Facturacion.Aplicacion.Timbrado;
 using Zurqen.Facturacion.Dominio.Permisos;
 using Zurqen.Facturacion.Endpoints;
 using Zurqen.Facturacion.Infraestructura.Cfdi;
 using Zurqen.Facturacion.Infraestructura.Datos;
 using Zurqen.Facturacion.Infraestructura.Facturas;
+using Zurqen.Facturacion.Infraestructura.Pac;
+using Zurqen.Facturacion.Infraestructura.Timbrado;
+using Zurqen.Nucleo.Contratos.Modulos;
+using Zurqen.Nucleo.Contratos.Tareas;
 
 namespace Zurqen.Facturacion;
 
 /// <summary>Facturación: los CFDI de la empresa. Es el único módulo que los crea; los que venden le mandan sus ventas.</summary>
 public sealed class ModuloFacturacion : IModulo
 {
+    private const string Clave = "facturacion";
+
     public ManifiestoDeModulo Manifiesto { get; } = new(
-        "facturacion",
+        Clave,
         "Facturación",
         "Facturas CFDI 4.0 a los clientes y con los productos de Comercial, con los impuestos ya calculados.",
         EsBase: false,
@@ -48,7 +56,29 @@ public sealed class ModuloFacturacion : IModulo
         // RF-FAC-02: los archivos del SAT se leen una sola vez.
         servicios.AddSingleton<IReglasDelXml, ReglasDelXmlDelSat>();
         servicios.AddScoped<IManejador<EmitirFactura, FacturaDto>, EmitirFacturaManejador>();
+
+        // RF-FAC-10. ICifradorDeSecretos lo registra el host. Un PAC más es otro IProveedorTimbrado.
+        servicios.AddSingleton<IProveedorTimbrado, PacSimulado>();
+        servicios.AddSingleton<IProveedoresDePac, ProveedoresDePac>();
+        servicios.AddScoped<ICuentasDePacRepositorio, CuentasDePacRepositorioEf>();
+        servicios.AddScoped<CredencialesDelPac>();
+        servicios.AddScoped<IManejador<ObtenerPac, PacDto>, ObtenerPacManejador>();
+        servicios.AddScoped<IManejador<GuardarPac, CuentaDePacDto>, GuardarPacManejador>();
+        servicios.AddScoped<IManejador<ProbarPac, PruebaDePacDto>, ProbarPacManejador>();
+
+        // RF-FAC-03 y RF-FAC-04: solo el Worker la ejecuta.
+        servicios.AddScoped<ITimbradoRepositorio, TimbradoRepositorioEf>();
+        servicios.AddScoped<IManejador<ReintentarTimbrado, FacturaDto>, ReintentarTimbradoManejador>();
+        servicios.AddScoped<IManejador<DescartarFactura, FacturaDto>, DescartarFacturaManejador>();
+        servicios.AddScoped<IAvisosDeTimbradoRepositorio, AvisosDeTimbradoRepositorioEf>();
+        servicios.AddScoped<IManejador<ObtenerAvisosDeTimbrado, AvisosDeTimbradoDto>, ObtenerAvisosDeTimbradoManejador>();
+        servicios.AddScoped<IRevisionAlDesactivar, FacturasPorTimbrarAlDesactivar>();
+        servicios.AgregarTareaPorEmpresa<TimbrarPendientes>(Clave, TimeSpan.FromSeconds(5));
     }
 
-    public void MapearEndpoints(IEndpointRouteBuilder rutas) => rutas.MapearFacturas();
+    public void MapearEndpoints(IEndpointRouteBuilder rutas)
+    {
+        rutas.MapearFacturas();
+        rutas.MapearPac();
+    }
 }

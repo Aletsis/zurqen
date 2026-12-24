@@ -3,6 +3,7 @@ using Zurqen.Compartido.Composicion;
 using Zurqen.Facturacion;
 using Zurqen.Fiscal;
 using Zurqen.Nucleo;
+using Zurqen.Nucleo.Infraestructura.Tareas;
 
 namespace Zurqen.Worker;
 
@@ -20,6 +21,7 @@ public static class HostDelWorker
         builder.AgregarAlmacenDeArchivos();
         builder.AgregarLlaveMaestra();
         builder.Services.AgregarModulos(builder.Configuration, Modulos());
+        builder.EjecutarTareas();
 
         return builder.Build();
     }

@@ -1,16 +1,26 @@
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type DatosDeFactura,
+  type DatosDePac,
   calcularFactura,
   crearFactura,
+  descartarFactura,
   editarFactura,
   eliminarFactura,
+  guardarPac,
   listarFacturas,
+  obtenerAvisos,
   obtenerFactura,
   obtenerOpciones,
+  obtenerPac,
+  probarPac,
+  reintentarTimbrado,
+  timbrarFactura,
 } from './api.ts'
 
 const RUTA = '/api/v1/facturacion/facturas'
+const RUTA_DEL_PAC = '/api/v1/facturacion/pac'
+const pac: DatosDePac = { proveedor: 'Simulado', ambiente: 'Pruebas', acceso: 'Token', usuario: null, secreto: 'x' }
 const partidas = [{ productoId: 'p1', cantidad: '1', valorUnitario: '10' }]
 const datos: DatosDeFactura = {
   sucursalId: 's1',
@@ -32,18 +42,20 @@ describe('API de facturas (RF-FAC-01)', () => {
   })
   afterEach(() => void vi.restoreAllMocks())
 
-  it('lista con la búsqueda y el cursor, y sin búsqueda no la manda', async () => {
-    await listarFacturas('aceros', 'cur1')
-    await listarFacturas('')
+  it('lista con la búsqueda, el filtro y el cursor, y lo vacío no lo manda', async () => {
+    await listarFacturas('aceros', true, 'cur1')
+    await listarFacturas('', false)
 
     const urls = fetch.mock.calls.map(([p]) => new URL((p as Request).url))
     expect(urls.map((u) => u.pathname)).toEqual([RUTA, RUTA])
-    expect(urls.map((u) => u.search)).toEqual(['?buscar=aceros&cursor=cur1', ''])
+    expect(urls.map((u) => u.search)).toEqual(['?buscar=aceros&porAtender=true&cursor=cur1', ''])
   })
 
   it.each([
     ['lee una', () => obtenerFactura('x1'), `${RUTA}/x1`],
     ['lee las sucursales y series', () => obtenerOpciones(), `${RUTA}/opciones`],
+    ['lee los avisos', () => obtenerAvisos(), `${RUTA}/avisos`],
+    ['lee el PAC', () => obtenerPac(), RUTA_DEL_PAC],
   ])('%s', async (_, llamar, ruta) => {
     await expect(llamar()).resolves.toEqual({ id: 'x1' })
 
@@ -54,11 +66,33 @@ describe('API de facturas (RF-FAC-01)', () => {
     ['crea', () => crearFactura(datos), 'POST', RUTA, datos],
     ['edita', () => editarFactura('x1', datos), 'PUT', `${RUTA}/x1`, datos],
     ['calcula', () => calcularFactura('x1', partidas), 'POST', `${RUTA}/calcular`, { facturaId: 'x1', partidas }],
+    ['descarta', () => descartarFactura('x1', 'Ya no.'), 'POST', `${RUTA}/x1/descartar`, { motivo: 'Ya no.' }],
+    ['guarda el PAC', () => guardarPac(pac), 'PUT', RUTA_DEL_PAC, pac],
   ])('%s con los datos en el cuerpo', async (_, llamar, metodo, ruta, cuerpo) => {
     await expect(llamar()).resolves.toEqual({ id: 'x1' })
 
     expect([peticion().method, new URL(peticion().url).pathname]).toEqual([metodo, ruta])
     await expect(peticion().json()).resolves.toEqual(cuerpo)
+  })
+
+  it('timbra con su clave de idempotencia y reintenta (RF-FAC-02, RF-FAC-04)', async () => {
+    await timbrarFactura('x1', 'clave-1')
+    await reintentarTimbrado('x1')
+
+    const [timbrar, reintentar] = fetch.mock.calls.map(([p]) => p as Request)
+    expect([timbrar.method, new URL(timbrar.url).pathname]).toEqual(['POST', `${RUTA}/x1/timbrar`])
+    expect(timbrar.headers.get('Idempotency-Key')).toBe('clave-1')
+    expect([reintentar.method, new URL(reintentar.url).pathname]).toEqual(['POST', `${RUTA}/x1/reintentar`])
+  })
+
+  it('probar el PAC regresa el problema, o null si sirve', async () => {
+    fetch.mockImplementation(async () => Response.json({ problema: 'Contraseña incorrecta.' }))
+    await expect(probarPac(pac)).resolves.toBe('Contraseña incorrecta.')
+    expect([peticion().method, new URL(peticion().url).pathname]).toEqual(['POST', `${RUTA_DEL_PAC}/probar`])
+    await expect(peticion().json()).resolves.toEqual(pac)
+
+    fetch.mockImplementation(async () => Response.json({ problema: null }))
+    await expect(probarPac(pac)).resolves.toBeNull()
   })
 
   it('elimina, y si no existe lanza el mensaje del servidor', async () => {

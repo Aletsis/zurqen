@@ -8,9 +8,28 @@ import Campo from '../../../compartido/formularios/Campo.tsx'
 import { useRetrasado } from '../../../compartido/formularios/useRetrasado.ts'
 import { enPesos } from '../../../compartido/montos/monto.ts'
 import { type FacturaDeLista, eliminarFactura, listarFacturas } from '../api.ts'
+import { FACTURAS, useAvisosDeTimbrado } from '../consultas.ts'
 import { ESTADOS, METODOS_DE_PAGO, RUTA_FACTURAS, enDia } from '../textos.ts'
 
-const CONSULTA = 'facturas'
+/** RF-FAC-11: arriba del listado, qué hay que atender y el filtro para verlo. */
+function PorAtender({ solo, onCambio }: { solo: boolean; onCambio: (solo: boolean) => void }) {
+  const avisos = useAvisosDeTimbrado()
+  if (!avisos || (avisos.porAtender === 0 && !solo)) return null
+  return (
+    <section className="aviso atencion" aria-label="Por atender">
+      {avisos.pausas.map((p) => (
+        <p key={p}>El timbrado está detenido: {p}</p>
+      ))}
+      <p>
+        {avisos.porAtender === 1 ? '1 factura necesita' : `${avisos.porAtender} facturas necesitan`} atención: rechazadas,
+        vencidas o detenidas por la cuenta del PAC.
+      </p>
+      <button type="button" className="boton-secundario" onClick={() => onCambio(!solo)}>
+        {solo ? 'Ver todas' : 'Ver solo esas'}
+      </button>
+    </section>
+  )
+}
 
 /** Pide confirmación: un borrador eliminado no se recupera. */
 function ConfirmarEliminacion(props: { factura: FacturaDeLista; onEliminada: () => void; onCancelar: () => void }) {
@@ -65,11 +84,12 @@ export default function ListaDeFacturas({ captura }: { captura: boolean }) {
   const consultas = useQueryClient()
   const [texto, setTexto] = useState('')
   const buscar = useRetrasado(texto.trim())
+  const [soloPorAtender, setSoloPorAtender] = useState(false)
   const [porEliminar, setPorEliminar] = useState<FacturaDeLista | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const { data, error, hasNextPage, isFetchingNextPage, isPlaceholderData, fetchNextPage } = useInfiniteQuery({
-    queryKey: [CONSULTA, buscar],
-    queryFn: ({ pageParam, signal }) => listarFacturas(buscar, pageParam, signal),
+    queryKey: [...FACTURAS, 'lista', buscar, soloPorAtender],
+    queryFn: ({ pageParam, signal }) => listarFacturas(buscar, soloPorAtender, pageParam, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (pagina) => pagina.siguienteCursor,
     // Mientras llega la búsqueda nueva se sigue viendo la anterior.
@@ -101,14 +121,14 @@ export default function ListaDeFacturas({ captura }: { captura: boolean }) {
     <>
       <h1>Facturas</h1>
       <p className="subtitle">
-        Por ahora se guardan como borrador, sin folio ni validez fiscal: aquí todavía no se pueden timbrar. Cada cambio queda
-        en la bitácora.
+        Se guardan como borrador y toman su folio al timbrarlas. Cada cambio queda en la bitácora.
       </p>
       {aviso && (
         <p className="aviso" role="status">
           {aviso}
         </p>
       )}
+      <PorAtender solo={soloPorAtender} onCambio={setSoloPorAtender} />
       <div className="barra-de-listado">
         <Campo etiqueta="Buscar por folio, cliente o RFC">
           {(control) => (
@@ -135,7 +155,7 @@ export default function ListaDeFacturas({ captura }: { captura: boolean }) {
           onEliminada={() => {
             setPorEliminar(null)
             setAviso(`Se eliminó el borrador de ${porEliminar.cliente}.`)
-            void consultas.invalidateQueries({ queryKey: [CONSULTA] })
+            void consultas.invalidateQueries({ queryKey: FACTURAS })
           }}
         />
       )}
@@ -150,7 +170,13 @@ export default function ListaDeFacturas({ captura }: { captura: boolean }) {
           etiqueta="Facturas de la empresa"
           columnas={captura ? [...COLUMNAS, acciones] : COLUMNAS}
           filas={data.pages.flatMap((p) => p.elementos)}
-          vacia={buscar === '' ? 'Todavía no hay facturas.' : `Nada coincide con «${buscar}».`}
+          vacia={
+            buscar !== ''
+              ? `Nada coincide con «${buscar}».`
+              : soloPorAtender
+                ? 'Ninguna factura necesita atención.'
+                : 'Todavía no hay facturas.'
+          }
           actualizando={isPlaceholderData}
           hayMas={hasNextPage}
           cargandoMas={isFetchingNextPage}

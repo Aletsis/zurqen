@@ -35,6 +35,17 @@ describe('Navegacion', () => {
     expect(screen.getAllByText('V2')).toHaveLength(1)
   })
 
+  it('pone el contador junto al nombre del módulo que lo tiene', () => {
+    render(
+      <MemoryRouter>
+        <Navegacion modulos={[modulos[0], { ...modulos[1], contador: () => <b>3</b> }]} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('link', { name: 'Ventas' })).toHaveTextContent(/^Ventas$/)
+    expect(screen.getByText('3').closest('a')).toHaveAttribute('href', '/libros')
+  })
+
   it('pone el pie al final del menú', () => {
     render(
       <MemoryRouter>

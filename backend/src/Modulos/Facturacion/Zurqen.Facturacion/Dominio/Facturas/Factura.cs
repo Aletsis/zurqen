@@ -21,7 +21,7 @@ public sealed record DatosDeFactura(
 /// Una factura de ingreso en pesos (RF-FAC-01). Guarda su propia copia de los datos del cliente y de los productos, y los
 /// importes que calculó el motor: de ella salen el XML y el PDF, nunca de los catálogos vivos. El folio se toma al emitirla.
 /// </summary>
-public sealed class Factura : EntidadDeEmpresa, IConBusqueda
+public sealed partial class Factura : EntidadDeEmpresa, IConBusqueda
 {
     private readonly List<PartidaDeFactura> partidas = [];
 
@@ -139,21 +139,17 @@ public sealed class Factura : EntidadDeEmpresa, IConBusqueda
     }
 
     /// <summary>
-    /// Deja de ser borrador (RF-FAC-02): toma su folio y su fecha, y desde aquí ya no se edita ni se elimina.
+    /// Reemplaza todo, también las partidas, con lo que se capturó y los datos de hoy del cliente y los productos. Si ya tiene
+    /// folio, la serie y la sucursal no cambian: el folio es de ellas (RF-FAC-11).
     /// </summary>
-    public void Emitir(EmisionDeFactura emision)
-    {
-        ExigirBorrador();
-        (PrefijoDeSerie, Folio, FechaDeExpedicion) = (emision.Serie, emision.Folio, emision.Fecha);
-        (LugarDeExpedicion, ClaveDeEmision) = (emision.LugarDeExpedicion, emision.Clave);
-        Estado = EstadoDeFactura.PorTimbrar;
-        Busqueda = $"{Busqueda} {TextoDeBusqueda.Normalizar(emision.FolioCompleto)}";
-    }
-
-    /// <summary>Reemplaza todo, también las partidas, con lo que se capturó y los datos de hoy del cliente y los productos.</summary>
     public void Editar(DatosDeFactura datos)
     {
-        ExigirBorrador();
+        ExigirQueSePuedaCambiar();
+        if (Emision is not null && (SucursalId, SerieId) != (datos.SucursalId, datos.SerieId))
+        {
+            throw new InvalidOperationException("Una factura que ya tiene folio no cambia de sucursal ni de serie.");
+        }
+
         SucursalId = datos.SucursalId;
         SerieId = datos.SerieId;
         var receptor = datos.Cliente.Receptor;
@@ -168,15 +164,6 @@ public sealed class Factura : EntidadDeEmpresa, IConBusqueda
             (datos.Documento.Subtotal, datos.Documento.TotalTrasladado, datos.Documento.TotalRetenido, datos.Documento.Total);
         partidas.Clear();
         partidas.AddRange(datos.Partidas.Select((p, orden) => new PartidaDeFactura(orden, p)));
-        Busqueda = TextoDeBusqueda.Normalizar($"{NombreDelCliente} {NombreFiscal} {Rfc}");
-    }
-
-    /// <summary>Los casos de uso lo revisan antes, para explicarlo; esto evita que uno lo olvide.</summary>
-    private void ExigirBorrador()
-    {
-        if (Estado != EstadoDeFactura.Borrador)
-        {
-            throw new InvalidOperationException("Una factura emitida no se cambia.");
-        }
+        ActualizarBusqueda();
     }
 }

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { ApiError, mensajeDeError } from '../../../compartido/api/errores.ts'
 import type { ClaveSat } from '../../../compartido/catalogos/api.ts'
@@ -82,6 +82,9 @@ function valoresDe(factura: Factura | undefined, opciones: readonly SucursalPara
 
 const capturar = ({ productoId, cantidad, valorUnitario }: ValoresDePartida) => ({ productoId, cantidad, valorUnitario })
 
+/** Lo que se manda al guardar, para saber si algo cambió. */
+const huella = (v: Valores) => JSON.stringify([CAMPOS.map((c) => v[c]), v.partidas.map(capturar)])
+
 const estaCompleta = (p: ValoresDePartida) => p.productoId !== '' && p.cantidad.trim() !== '' && p.valorUnitario.trim() !== ''
 
 /** Los importes de las partidas completas, que calcula el servidor cuando se deja de escribir. */
@@ -114,8 +117,10 @@ export default function FormularioDeFactura(props: {
   opciones: readonly SucursalParaFacturar[]
   /** Si falla, el error se muestra en el formulario. */
   onGuardar: (datos: DatosDeFactura) => Promise<void>
+  /** Avisa cuando hay algo escrito sin guardar: lo que se timbra es lo guardado. */
+  onCambio?: (sinGuardar: boolean) => void
 }) {
-  const { factura, opciones, onGuardar } = props
+  const { factura, opciones, onGuardar, onCambio } = props
   const { estado } = useSesion()
   const cambiaPrecios = estado.tipo === 'con-sesion' && tieneAlguno(estado.sesion, ['CambiarPrecios'])
   const [error, setError] = useState<string | null>(null)
@@ -123,7 +128,13 @@ export default function FormularioDeFactura(props: {
   const { control, register, setValue } = form
   const { errors, isSubmitting } = form.formState
   const { fields, append, remove } = useFieldArray({ control, name: 'partidas' })
-  const { sucursalId, metodoPago, cliente, partidas } = useWatch({ control }) as Valores
+  const actuales = useWatch({ control }) as Valores
+  const { sucursalId, metodoPago, cliente, partidas } = actuales
+  const [guardados, setGuardados] = useState(() => huella(form.getValues()))
+  const sinGuardar = huella(actuales) !== guardados
+  useEffect(() => onCambio?.(sinGuardar), [onCambio, sinGuardar])
+  // El folio es de su serie: ya emitida, no cambia de sucursal ni de serie (RF-FAC-11).
+  const conFolio = Boolean(factura?.emision)
   const calculo = useCalculo(factura?.id ?? null, partidas)
   const erroresDelCalculo = calculo.error instanceof ApiError ? calculo.error.errores : {}
   const hayErroresPorCampo = Object.keys(erroresDelCalculo).some((campo) => campo.startsWith('partidas.'))
@@ -139,6 +150,7 @@ export default function FormularioDeFactura(props: {
     setError(null)
     try {
       await onGuardar({ ...datos, partidas: valores.partidas.map(capturar) })
+      setGuardados(huella(valores))
     } catch (e) {
       const deLasPartidas = valores.partidas.flatMap((_p, i) =>
         (['productoId', 'cantidad', 'valorUnitario'] as const).map((campo) => `partidas.${i}.${campo}` as const),
@@ -212,7 +224,11 @@ export default function FormularioDeFactura(props: {
           />
         </div>
         <div className="renglon">
-          <Campo etiqueta="Sucursal" error={errors.sucursalId?.message}>
+          <Campo
+            etiqueta="Sucursal"
+            error={errors.sucursalId?.message}
+            ayuda={conFolio && 'Ya tiene folio: conserva su sucursal y su serie.'}
+          >
             {(c) => (
               <select
                 {...c}
@@ -222,7 +238,8 @@ export default function FormularioDeFactura(props: {
                 required
               >
                 {conLaGuardada(opciones, factura?.sucursal).map((s) => (
-                  <option key={s.id} value={s.id}>
+                  // Un select deshabilitado no se envía: se deja solo la opción que ya tiene.
+                  <option key={s.id} value={s.id} disabled={conFolio && s.id !== factura?.sucursal.id}>
                     {s.nombre}
                   </option>
                 ))}
@@ -235,7 +252,9 @@ export default function FormularioDeFactura(props: {
             ayuda={
               series.length === 0
                 ? 'Esta sucursal no tiene series de facturas. Agrégalas en Configuración › Series de folios.'
-                : 'El folio se toma al timbrar.'
+                : factura?.emision
+                  ? `Conserva su folio: ${factura.emision.folio}.`
+                  : 'El folio se toma al timbrar.'
             }
           >
             {(c) => (
@@ -244,9 +263,11 @@ export default function FormularioDeFactura(props: {
                 name="serieId"
                 render={({ field }) => (
                   <select {...c} {...field} required>
-                    <option value="">Elige una serie</option>
+                    <option value="" disabled={conFolio}>
+                      Elige una serie
+                    </option>
                     {series.map((s) => (
-                      <option key={s.id} value={s.id}>
+                      <option key={s.id} value={s.id} disabled={conFolio && s.id !== factura?.serie.id}>
                         {s.nombre}
                       </option>
                     ))}
@@ -395,7 +416,7 @@ export default function FormularioDeFactura(props: {
       )}
       <div className="acciones">
         <button type="submit" className="boton" disabled={isSubmitting}>
-          {isSubmitting ? 'Guardando…' : 'Guardar borrador'}
+          {isSubmitting ? 'Guardando…' : conFolio ? 'Guardar correcciones' : 'Guardar borrador'}
         </button>
       </div>
     </form>

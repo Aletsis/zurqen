@@ -92,10 +92,11 @@ Cada requisito se verifica con una prueba automatizada o una demo con criterio e
 | RF-NUC-10 | Guardar el logotipo de la empresa para usarlo en cotizaciones y facturas | Debe | HU-COM-03 | S2 |
 | RF-NUC-11 | Registrar de cada persona su nombre, apellido paterno y apellido materno (opcional) y, en cada empresa a la que pertenece, su número de empleado, único dentro de la empresa. Cada empresa decide si el número de empleado es obligatorio; si lo es, se exige al dar de alta o editar a una persona, sin impedir la entrada a quien aún no lo tiene | Debe | HU-NUC-04 | S1 |
 | RF-NUC-12 | En una instalación dedicada (RNF-SEG-06), dar a cada persona un nombre de usuario único en toda la instalación con el que puede entrar; ahí el correo es opcional, pero cada persona tiene correo o nombre de usuario. En una instalación compartida (SaaS) se entra solo con correo, que es obligatorio. Cambiar el nombre de usuario exige "Administrar usuarios" y queda en la bitácora | Debe | HU-NUC-05 | Colchón antes del S6 |
-| RF-NUC-13 | Activar y desactivar módulos por empresa. Núcleo y Fiscal siempre están activos; los demás nacen desactivados. Activar exige que sus dependencias estén activas y desactivar se niega mientras otro módulo activo dependa de él. Con un módulo desactivado, sus pantallas no aparecen, sus permisos no se muestran ni aplican, la API rechaza sus rutas con 403 y sus tareas ignoran a la empresa; sus datos se conservan y vuelven a verse al reactivarlo. Lo hace quien tiene "Administrar módulos" (candado de Dirección) y queda en la bitácora. Solo se activan módulos contratados (RF-NUC-16) | Debe | HU-NUC-06 | S2 |
+| RF-NUC-13 | Activar y desactivar módulos por empresa. Núcleo y Fiscal siempre están activos; los demás nacen desactivados. Activar exige que sus dependencias estén activas y desactivar se niega mientras otro módulo activo dependa de él o el propio módulo tenga trabajo pendiente (por ejemplo, facturas por timbrar). Con un módulo desactivado, sus pantallas no aparecen, sus permisos no se muestran ni aplican, la API rechaza sus rutas con 403 y sus tareas ignoran a la empresa; sus datos se conservan y vuelven a verse al reactivarlo. Lo hace quien tiene "Administrar módulos" (candado de Dirección) y queda en la bitácora. Solo se activan módulos contratados (RF-NUC-16) | Debe | HU-NUC-06 | S2 |
 | RF-NUC-14 | Registrar sucursales con clave, nombre y dirección completa, cuyo código postal es el de expedición y se valida contra el catálogo del SAT; toda empresa nace con la sucursal "Matriz", que no se puede desactivar mientras sea la única activa. El lugar de expedición del CFDI y su hora local salen de la sucursal de la serie | Debe | HU-NUC-07 | S2 |
 | RF-NUC-15 | Limitar a una persona a ciertas sucursales de la empresa, en uno de dos modos que se elige por persona: solo no puede crear ni cambiar nada de las demás sucursales (las sigue viendo), o además no ve sus datos. Sin límite, la persona trabaja en todas | Podría | HU-NUC-08 | Posterior |
 | RF-NUC-16 | En una instalación compartida, permitir activar solo los módulos que la empresa tiene contratados: los de su paquete más los adicionales que agregó, cada uno con su costo. En una dedicada todos los módulos están disponibles | Podría | HU-NUC-09 | Al vender como SaaS |
+| RF-NUC-17 | Notificar lo que pasa en cualquier módulo (por ejemplo, una factura rechazada o un certificado por vencer) por los canales que cada empresa configure: en la plataforma, por correo o por WhatsApp. Se elige qué se notifica, a quién y por qué canal | Debería | HU-NUC-10 | Colchón antes del S4 |
 
 ### 3.2 Fiscal
 
@@ -128,13 +129,15 @@ Toda la facturación es en pesos mexicanos. Factura global, anticipos, facturas 
 | --- | --- | --- | --- | --- |
 | RF-FAC-01 | Crear CFDI de ingreso de contado (PUE) o a crédito (PPD), desde cero o desde una cotización; la factura guarda el documento del que viene, una copia de los datos fiscales del cliente y, en cada partida, una de los datos del producto. Mientras es borrador no tiene folio, se puede editar o eliminar, y avisa lo que falta para timbrarla | Debe | HU-FAC-02 | S3 |
 | RF-FAC-02 | Generar el XML conforme al Anexo 20, validarlo contra el XSD del SAT y sellarlo con el CSD antes de enviarlo al PAC. Al emitirse toma su folio y la hora local del lugar de expedición, y desde ahí no se edita ni se elimina; repetir la misma petición no toma otro folio | Debe | HU-FAC-02 | S3 |
-| RF-FAC-03 | Timbrar con el PAC configurado y guardar UUID, sello del SAT, fecha de certificación y XML timbrado | Debe | HU-FAC-02 | S3 |
-| RF-FAC-04 | Reintentar el timbrado ante fallas de red sin generar dos CFDI para el mismo documento | Debe | HU-FAC-02 | S3 |
+| RF-FAC-03 | Timbrar con el PAC y el ambiente que la empresa tenía configurados al emitir y guardar UUID, sello del SAT, fecha de certificación y XML timbrado, comprobando que sea el mismo CFDI que se mandó | Debe | HU-FAC-02 | S3 |
+| RF-FAC-04 | Reintentar el timbrado ante fallas de red sin generar dos CFDI para el mismo documento, durante 72 horas. Después la factura queda vencida, y solo se vuelve a emitir, con fecha nueva y el mismo folio, cuando el PAC confirma que no se había timbrado | Debe | HU-FAC-02 | S3 |
 | RF-FAC-05 | Impedir modificar un CFDI timbrado | Debe | HU-FAC-02 | S3 |
 | RF-FAC-06 | Generar el PDF del CFDI y permitir descargar XML y PDF | Debe | HU-FAC-02 | S3 |
 | RF-FAC-07 | Registrar cobros totales o parciales de facturas PPD, emitir el complemento de pagos 2.0 con parcialidad, saldo anterior y saldo insoluto, y mantener el saldo por cobrar de cada factura | Debe | HU-FAC-03 | S4 |
 | RF-FAC-08 | Cancelar un CFDI con motivo 01, 02, 03 o 04, exigir el UUID sustituto en el motivo 01 y dar seguimiento al estatus hasta que el SAT lo confirme | Debe | HU-FAC-05 | S5 |
 | RF-FAC-09 | Descargar del SAT, con la e.firma y de forma periódica, los CFDI recibidos, sin duplicar UUID, y registrarlos como gastos | Debe | HU-FAC-04 | S5 |
+| RF-FAC-10 | Configurar por empresa el PAC, su ambiente (pruebas o producción, si el servidor la habilita) y sus credenciales, que se guardan cifradas y no se vuelven a mostrar, y probar la conexión sin timbrar. Exige "Configurar PAC". Si la cuenta se queda sin timbres o sus credenciales dejan de servir, el timbrado de la empresa se detiene sin perder facturas y se avisa | Debe | HU-FAC-02 | S3 |
+| RF-FAC-11 | Corregir una factura rechazada por el PAC conservando su folio, serie y sucursal, o descartarla con un motivo, también con su folio. Avisar en el menú y en el listado cuántas facturas necesitan atención | Debe | HU-FAC-02 | S3 |
 
 ### 3.5 Impuestos (V1)
 
@@ -171,7 +174,7 @@ Toda integración va detrás de una interfaz propia, para cambiar de proveedor, 
 
 | Sistema | Uso | Interfaz en ZURQEN | Si falla |
 | --- | --- | --- | --- |
-| PAC (por elegir antes de S3) | Timbrado, cancelación y consulta de estatus | `IProveedorTimbrado` | El CFDI queda pendiente de timbrar y se reintenta; nunca se duplica |
+| PAC: SW Sapien o Facturama, según la empresa | Timbrado, cancelación y consulta de estatus | `IProveedorTimbrado` | El CFDI queda pendiente de timbrar y se reintenta; nunca se duplica |
 | SAT: descarga masiva | Obtener CFDI recibidos con la e.firma | `IDescargaMasivaSat` | Se reintenta en la siguiente ejecución y se avisa si falla dos veces seguidas |
 | SAT: estatus de CFDI | Confirmar cancelaciones | `IConsultaEstatusSat` | Se muestra el último estatus conocido con su fecha |
 | Autenticación | Usuarios, contraseñas y segundo factor | ASP.NET Core Identity con cookie de sesión (decidido en el S1, D3: más simple de operar en servidor propio que un proveedor OIDC aparte) | Sin sesión no hay acceso |
@@ -186,7 +189,7 @@ Las metas de esta tabla son propuestas técnicas para validar con el negocio; co
 | --- | --- | --- | --- |
 | RNF-SEG-01 | Exposición a internet | Solo HTTPS (TLS 1.2 o superior) con certificado válido; únicamente el puerto 443 abierto; base de datos sin acceso desde fuera | Debe |
 | RNF-SEG-02 | Aislamiento entre empresas | Toda tabla de negocio con RLS y prueba de aislamiento en CI | Debe |
-| RNF-SEG-03 | Resguardo de CSD y e.firma | Cifrados con la llave maestra; nunca se envían al navegador ni aparecen en registros | Debe |
+| RNF-SEG-03 | Resguardo de CSD, e.firma y credenciales del PAC | Cifrados con la llave maestra; nunca se envían al navegador ni aparecen en registros | Debe |
 | RNF-SEG-04 | Protección de acceso | Bloqueo temporal tras 5 intentos fallidos (de contraseña o de código del segundo factor); cierre de sesión por inactividad a los 60 minutos | Debe |
 | RNF-SEG-05 | Dependencias | Cero vulnerabilidades altas o críticas conocidas al liberar | Debe |
 | RNF-SEG-06 | Modo de instalación | Dedicada (un solo dueño y sus empresas) o compartida (SaaS). Lo define solo la configuración del servidor (`Zurqen:Instalacion`), nunca la petición; fuera de desarrollo es obligatorio y la API y el Worker no arrancan sin él. La base guarda el modo con que se instaló y el servidor no arranca si la configuración dice otro; cambiarlo es un comando del Worker, que no pasa a compartida mientras haya personas activas sin correo | Debe |

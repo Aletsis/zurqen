@@ -8,6 +8,7 @@ using Zurqen.Nucleo.Aplicacion.Bitacora;
 using Zurqen.Nucleo.Dominio.Bitacora;
 using Zurqen.Nucleo.Infraestructura.Bitacora;
 using Zurqen.Nucleo.Infraestructura.Datos;
+using Zurqen.Nucleo.Infraestructura.Tareas;
 using Zurqen.Nucleo.Tests.Soporte;
 
 namespace Zurqen.Nucleo.Tests.Integracion;
@@ -23,8 +24,8 @@ public sealed class BitacoraTests
     private static HttpContextAccessor ConPeticion(IPAddress? ip = null) =>
         new() { HttpContext = new DefaultHttpContext { Connection = { RemoteIpAddress = ip ?? Ip } } };
 
-    private static BitacoraEf Bitacora(NucleoDbContext db, Guid? empresaId, Guid? usuarioId, IHttpContextAccessor? http = null) =>
-        new(db, BaseDePruebas.Usuario(usuarioId), BaseDePruebas.Empresa(empresaId), http ?? ConPeticion());
+    private static BitacoraEf Bitacora(NucleoDbContext db, Guid? empresaId, Guid? usuarioId, IHttpContextAccessor? http = null, TareaActual? tarea = null) =>
+        new(db, BaseDePruebas.Usuario(usuarioId), BaseDePruebas.Empresa(empresaId), http ?? ConPeticion(), tarea ?? new TareaActual());
 
     /// <summary>Registra y guarda en su propio contexto; regresa el registro leído de la base.</summary>
     private static async Task<RegistroDeBitacora> Registrar(
@@ -63,6 +64,21 @@ public sealed class BitacoraTests
         Assert.InRange(registro.CreadoEn, antes, DateTimeOffset.UtcNow);
         Assert.False(JsonDocument.Parse(registro.Antes!).RootElement.GetProperty("activo").GetBoolean());
         Assert.True(JsonDocument.Parse(registro.Despues!).RootElement.GetProperty("activo").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Lo_que_hace_una_tarea_del_Worker_se_distingue_de_un_comando()
+    {
+        var empresa = await BaseDePruebas.CrearEmpresa();
+        var tarea = new TareaActual();
+        tarea.Iniciar();
+        await using var db = BaseDePruebas.Contexto(empresa);
+
+        Bitacora(db, empresa, null, new HttpContextAccessor(), tarea).Registrar("prueba.accion", "prueba", empresa);
+        await db.SaveChangesAsync();
+
+        var registro = await db.Bitacora.AsNoTracking().SingleAsync();
+        Assert.Equal((OrigenDeRegistro.Tarea, (Guid?)null), (registro.Origen, registro.UsuarioId));
     }
 
     [Fact]
