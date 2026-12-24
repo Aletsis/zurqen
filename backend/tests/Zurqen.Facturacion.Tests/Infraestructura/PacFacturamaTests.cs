@@ -19,6 +19,9 @@ public sealed class PacFacturamaTests
     private const string Alta = "POST /3/cfdis";
     private const string Listado = "GET /cfdi";
     private const string Perfil = "GET /taxentity";
+    private const string Sucursales = "GET /api/BranchOffice";
+    private const string Series = "GET /api/serie/s1";
+    private const string AltaDeSerie = "POST /api/serie/s1";
 
     private readonly FacturamaDeMentira servidor = new();
     private readonly PacFacturama pac;
@@ -69,10 +72,10 @@ public sealed class PacFacturamaTests
     {
         var timbrado = Assert.IsType<RespuestaDelPac.Timbrado>(await Timbrar());
 
-        Assert.Equal([Perfil, Listado, Alta, "GET /cfdi/xml/issued/id-1"], servidor.Rutas);
+        Assert.Equal([Perfil, Listado, Sucursales, Series, Alta, "GET /cfdi/xml/issued/id-1"], servidor.Rutas);
         Assert.Equal(servidor.Xmls["id-1"], timbrado.Xml);
         Assert.True(TimbreFiscal.LeerSelladoPorElPac(timbrado.Xml, cfdi.Xml).EsExito);
-        Assert.Equal(Encoding.UTF8.GetString(cfdi.Solicitud!), servidor.Peticiones[2].Cuerpo);
+        Assert.Equal(Encoding.UTF8.GetString(cfdi.Solicitud!), servidor.Peticiones[4].Cuerpo);
         Assert.Equal(
             "https://apisandbox.facturama.mx/cfdi?type=issued&status=all&serie=F&folioStart=12&folioEnd=12&page=0",
             servidor.Peticiones[1].Url);
@@ -81,11 +84,90 @@ public sealed class PacFacturamaTests
     }
 
     [Fact]
+    public async Task La_serie_que_falta_se_agrega_en_la_sucursal_del_codigo_postal()
+    {
+        servidor.Sucursales[1].Series.Clear();
+        servidor.Sucursales.Add(("22000", ["G"]));
+
+        Assert.IsType<RespuestaDelPac.Timbrado>(await Timbrar());
+
+        Assert.Equal(
+            [Perfil, Listado, Sucursales, Series, "GET /api/serie/s2", AltaDeSerie, Alta, "GET /cfdi/xml/issued/id-1"], servidor.Rutas);
+        Assert.Equal("""{"IdBranchOffice":"s1","Name":"F","Description":"ZURQEN","Folio":12}""", servidor.Peticiones[5].Cuerpo);
+    }
+
+    [Fact]
+    public async Task Con_dos_sucursales_del_mismo_codigo_postal_basta_que_una_tenga_la_serie()
+    {
+        servidor.Sucursales[1].Series.Clear();
+        servidor.Sucursales.Add(("22000", ["f"]));
+        servidor.EnLugar = (r, _) => r == Alta ? FacturamaDeMentira.Contesta(HttpStatusCode.BadGateway) : null;
+
+        await Timbrar();
+
+        Assert.DoesNotContain(AltaDeSerie, servidor.Rutas);
+        Assert.Equal(1, Altas);
+    }
+
+    [Fact]
+    public async Task Si_no_acepta_la_serie_se_dice_lo_que_conteste_a_la_factura()
+    {
+        servidor.Sucursales[1].Series.Clear();
+        Contesta(AltaDeSerie, HttpStatusCode.BadRequest, """{"Message":"Ya Existe esa Serie en esta sucursal"}""");
+
+        Assert.Equal(
+            new RespuestaDelPac.Rechazado("Facturama", "El atributo 'Serie' debe existir en la sucursal"), await Timbrar());
+    }
+
+    [Fact]
+    public async Task Sin_lugar_de_expedicion_con_ese_codigo_postal_se_rechaza_sin_mandarla()
+    {
+        servidor.Sucursales.RemoveAt(1);
+
+        Assert.Equal(
+            new RespuestaDelPac.Rechazado(
+                "Lugar de expedición",
+                "Facturama no tiene un lugar de expedición con el código postal 22000. "
+                + "Agrégalo en el perfil fiscal de su portal y timbra otra vez."),
+            await Timbrar());
+        Assert.Equal([Perfil, Listado, Sucursales], servidor.Rutas);
+    }
+
+    [Theory]
+    [InlineData(Sucursales)]
+    [InlineData(Series)]
+    [InlineData(AltaDeSerie)]
+    public async Task Si_no_se_puede_preparar_la_serie_no_se_manda(string ruta)
+    {
+        servidor.Sucursales[1].Series.Clear();
+        Contesta(ruta, HttpStatusCode.InternalServerError);
+        Assert.Equal(
+            new RespuestaDelPac.SinRespuesta("Facturama contestó algo que no se esperaba (HTTP 500)."), await Timbrar());
+
+        if (ruta != AltaDeSerie)
+        {
+            Contesta(ruta, HttpStatusCode.OK, "{}");
+            Assert.Equal(new RespuestaDelPac.SinRespuesta("Facturama no contestó."), await Timbrar());
+        }
+
+        Assert.Equal(0, Altas);
+    }
+
+    [Fact]
+    public async Task Si_contesta_que_ya_la_tenia_se_usa_ese_timbre()
+    {
+        servidor.Xmls["ya"] = [4];
+        Contesta(Alta, HttpStatusCode.AlreadyReported, """{"Id":"ya"}""");
+
+        Assert.Equal([4], Assert.IsType<RespuestaDelPac.Timbrado>(await Timbrar()).Xml);
+    }
+
+    [Fact]
     public async Task En_produccion_usa_el_otro_servidor()
     {
         await pac.TimbrarAsync(cfdi, Acceso(AmbienteDelPac.Produccion), default);
 
-        Assert.Equal(4, servidor.Peticiones.Count);
+        Assert.Equal(6, servidor.Peticiones.Count);
         Assert.All(servidor.Peticiones, p => Assert.StartsWith("https://api.facturama.mx/", p.Url));
     }
 
@@ -138,7 +220,7 @@ public sealed class PacFacturamaTests
 
         Assert.Equal(new RespuestaDelPac.Rechazado("Facturama", motivo), await Timbrar());
         // Antes de decir que no está timbrada, lo comprueba.
-        Assert.Equal([Perfil, Listado, Alta, Listado], servidor.Rutas);
+        Assert.Equal([Perfil, Listado, Sucursales, Series, Alta, Listado], servidor.Rutas);
     }
 
     [Fact]
@@ -195,7 +277,8 @@ public sealed class PacFacturamaTests
     [MemberData(nameof(DeLaCuenta))]
     public async Task Sin_acceso_se_detiene_la_cuenta_en_cualquier_paso(HttpStatusCode codigo, string motivo)
     {
-        foreach (var ruta in new[] { Perfil, Listado, Alta })
+        servidor.Sucursales[1].Series.Clear();
+        foreach (var ruta in new[] { Perfil, Listado, Sucursales, Series, AltaDeSerie, Alta })
         {
             Contesta(ruta, codigo);
             Assert.Equal(new RespuestaDelPac.CuentaConProblema(motivo), await Timbrar());

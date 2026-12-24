@@ -14,8 +14,8 @@ namespace Zurqen.Facturacion.Infraestructura.Pac.Facturama;
 
 /// <summary>
 /// Facturama, con su "API Web" (S3, PR 4c): recibe los datos en JSON y sella con el CSD que la empresa subió en su portal.
-/// Su documentación no dice qué contesta a una factura repetida, así que no se depende de eso: antes de mandarla se busca, y si no se
-/// puede confirmar que no está, no se manda (RF-FAC-04).
+/// A una factura con el mismo folio y fecha contesta 208 con la que ya tenía, pero eso no está en su documentación, así que no se
+/// depende de ello: antes de mandarla se busca, y si no se puede confirmar que no está, no se manda (RF-FAC-04).
 /// </summary>
 public sealed partial class PacFacturama(IHttpClientFactory clientes) : IProveedorQueSella
 {
@@ -57,11 +57,16 @@ public sealed partial class PacFacturama(IHttpClientFactory clientes) : IProveed
                     return anterior;
                 }
 
+                if (await PrepararSerieAsync(factura, acceso, ct) is { } sinSerie)
+                {
+                    return sinSerie;
+                }
+
                 using var respuesta = await PedirAsync(acceso, HttpMethod.Post, "3/cfdis", ct, cfdi.Solicitud!);
                 var cuerpo = await respuesta.Content.ReadAsStringAsync(ct);
                 return respuesta.StatusCode switch
                 {
-                    HttpStatusCode.OK or HttpStatusCode.Created => await DescargarAsync(Texto(Leer(cuerpo), "Id"), acceso, ct),
+                    HttpStatusCode.OK or HttpStatusCode.Created or HttpStatusCode.AlreadyReported => await DescargarAsync(Texto(Leer(cuerpo), "Id"), acceso, ct),
                     HttpStatusCode.BadRequest => await RechazadaAsync(factura, cuerpo, acceso, ct),
                     var codigo => Inesperada(codigo),
                 };
@@ -119,6 +124,59 @@ public sealed partial class PacFacturama(IHttpClientFactory clientes) : IProveed
                 $"El régimen fiscal en Facturama no es {emisor.RegimenFiscal}, el de la empresa. Corrígelo en su portal."),
             _ => null,
         };
+    }
+
+    /// <summary>
+    /// Facturama solo acepta series dadas de alta en una de sus sucursales, que reconoce por su código postal. Si a la sucursal le
+    /// falta la serie, se agrega; la sucursal la agrega la persona, porque lleva su dirección.
+    /// </summary>
+    /// <returns>Por qué no se puede timbrar, o null.</returns>
+    private async Task<RespuestaDelPac?> PrepararSerieAsync(FacturaBuscada factura, AccesoAlPac acceso, CancellationToken ct)
+    {
+        using var sucursales = await PedirAsync(acceso, HttpMethod.Get, "api/BranchOffice", ct);
+        if (sucursales.StatusCode != HttpStatusCode.OK)
+        {
+            return Inesperada(sucursales.StatusCode);
+        }
+
+        var ids = Lista(await sucursales.Content.ReadAsStringAsync(ct))
+            .Where(s => s.TryGetProperty("Address", out var direccion) && Texto(direccion, "ZipCode") == factura.LugarDeExpedicion)
+            .Select(s => Texto(s, "Id"))
+            .ToList();
+        if (ids.Count == 0)
+        {
+            return new RespuestaDelPac.Rechazado(
+                "Lugar de expedición",
+                $"Facturama no tiene un lugar de expedición con el código postal {factura.LugarDeExpedicion}. "
+                + "Agrégalo en el perfil fiscal de su portal y timbra otra vez.");
+        }
+
+        foreach (var id in ids)
+        {
+            using var series = await PedirAsync(acceso, HttpMethod.Get, $"api/serie/{Uri.EscapeDataString(id)}", ct);
+            if (series.StatusCode != HttpStatusCode.OK)
+            {
+                return Inesperada(series.StatusCode);
+            }
+
+            if (Lista(await series.Content.ReadAsStringAsync(ct)).Any(s => Iguales(Texto(s, "Name"), factura.Serie)))
+            {
+                return null;
+            }
+        }
+
+        var serie = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            IdBranchOffice = ids[0],
+            Name = factura.Serie,
+            Description = "ZURQEN",
+            Folio = int.Parse(factura.Folio, CultureInfo.InvariantCulture),
+        });
+        using var alta = await PedirAsync(acceso, HttpMethod.Post, $"api/serie/{Uri.EscapeDataString(ids[0])}", ct, serie);
+        // Un 400 es que otra factura la acaba de agregar o que no la acepta: Facturama lo dirá al mandar la factura.
+        return alta.StatusCode is HttpStatusCode.OK or HttpStatusCode.Created or HttpStatusCode.BadRequest
+            ? null
+            : Inesperada(alta.StatusCode);
     }
 
     /// <summary>
@@ -288,6 +346,9 @@ public sealed partial class PacFacturama(IHttpClientFactory clientes) : IProveed
         return documento.RootElement.Clone();
     }
 
+    private static IEnumerable<JsonElement> Lista(string json) =>
+        Leer(json) is { ValueKind: JsonValueKind.Array } lista ? lista.EnumerateArray() : throw new JsonException("No es una lista.");
+
     private static string Texto(JsonElement de, string campo) =>
         de.ValueKind == JsonValueKind.Object && de.TryGetProperty(campo, out var valor) && valor.ValueKind != JsonValueKind.Null
             ? valor.ToString().Trim()
@@ -296,7 +357,8 @@ public sealed partial class PacFacturama(IHttpClientFactory clientes) : IProveed
     private static bool Iguales(string uno, string otro) => string.Equals(uno, otro, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Con qué se reconoce la factura en su listado.</summary>
-    private sealed record FacturaBuscada(EmisorDeFactura Emisor, string Serie, string Folio, string Receptor, string Fecha, decimal Total)
+    private sealed record FacturaBuscada(
+        EmisorDeFactura Emisor, string LugarDeExpedicion, string Serie, string Folio, string Receptor, string Fecha, decimal Total)
     {
         public static FacturaBuscada De(byte[] xml)
         {
@@ -308,6 +370,7 @@ public sealed partial class PacFacturama(IHttpClientFactory clientes) : IProveed
             return new FacturaBuscada(
                 new EmisorDeFactura(
                     Zurqen.Compartido.Dominio.Rfc.Crear(Dato(emisor, "Rfc")).Valor, Dato(emisor, "Nombre"), Dato(emisor, "RegimenFiscal")),
+                Dato(cfdi, "LugarExpedicion"),
                 Dato(cfdi, "Serie"),
                 Dato(cfdi, "Folio"),
                 Dato(cfdi.Element(espacio + "Receptor")!, "Rfc"),

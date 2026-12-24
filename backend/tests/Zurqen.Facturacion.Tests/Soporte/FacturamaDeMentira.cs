@@ -8,7 +8,8 @@ using Zurqen.Facturacion.Dominio.Cfdi;
 namespace Zurqen.Facturacion.Tests.Soporte;
 
 /// <summary>
-/// El servidor de Facturama según su documentación y sus SDK: perfil fiscal, alta, listado y descarga del XML. Guarda lo que timbra.
+/// El servidor de Facturama, como contesta su ambiente de pruebas (diciembre de 2026): perfil fiscal, sucursales, series, alta, listado
+/// y descarga del XML. Guarda lo que timbra.
 /// </summary>
 internal sealed class FacturamaDeMentira : HttpMessageHandler, IHttpClientFactory
 {
@@ -24,6 +25,9 @@ internal sealed class FacturamaDeMentira : HttpMessageHandler, IHttpClientFactor
     public Dictionary<string, byte[]> Xmls { get; } = [];
 
     public object Perfil { get; set; } = new { Rfc = "ABC010101AB1", FiscalRegime = "601", TaxName = "ABC" };
+
+    /// <summary>Código postal y series de cada sucursal.</summary>
+    public List<(string Cp, List<string> Series)> Sucursales { get; } = [("99999", ["F"]), ("22000", ["F"])];
 
     /// <summary>Contesta en lugar del servidor si no regresa null. Recibe "GET /cfdi" y cuántas veces se ha pedido.</summary>
     public Func<string, int, HttpResponseMessage?> EnLugar { get; set; } = (_, _) => null;
@@ -62,6 +66,11 @@ internal sealed class FacturamaDeMentira : HttpMessageHandler, IHttpClientFactor
         {
             "GET /taxentity" => Json(Perfil),
             "GET /cfdi" => Json(Facturas.Skip(10 * int.Parse(p.RequestUri.Query.Split("page=")[1])).Take(10)),
+            "GET /api/BranchOffice" => Json(Sucursales.Select((s, i) => new { Id = $"s{i}", Address = new { ZipCode = s.Cp } })),
+            _ when ruta.StartsWith("GET /api/serie/s", StringComparison.Ordinal) =>
+                Json(Sucursales[ruta[^1] - '0'].Series.Select(s => new { Folio = 0, Name = s })),
+            _ when ruta.StartsWith("POST /api/serie/s", StringComparison.Ordinal) =>
+                AgregarSerie(Sucursales[ruta[^1] - '0'].Series, JsonDocument.Parse(Peticiones[^1].Cuerpo!).RootElement),
             "POST /3/cfdis" => Timbrar(JsonDocument.Parse(Peticiones[^1].Cuerpo!).RootElement),
             _ when Xmls.TryGetValue(p.RequestUri.AbsolutePath.Replace("/cfdi/xml/issued/", ""), out var xml) =>
                 Json(new { ContentEncoding = "base64", ContentType = "xml", Content = Convert.ToBase64String(xml) }),
@@ -69,8 +78,20 @@ internal sealed class FacturamaDeMentira : HttpMessageHandler, IHttpClientFactor
         };
     }
 
+    private static HttpResponseMessage AgregarSerie(List<string> series, JsonElement serie)
+    {
+        series.Add(serie.GetProperty("Name").GetString()!);
+        return Contesta(HttpStatusCode.Created, serie.ToString());
+    }
+
     private HttpResponseMessage Timbrar(JsonElement solicitud)
     {
+        if (!Sucursales.Any(s => s.Cp == solicitud.GetProperty("ExpeditionPlace").GetString()
+            && s.Series.Contains(solicitud.GetProperty("Serie").GetString()!)))
+        {
+            return Contesta(HttpStatusCode.BadRequest, """{"Message":"El atributo 'Serie' debe existir en la sucursal"}""");
+        }
+
         var id = $"id-{Xmls.Count + 1}";
         Guardar(id, Esperado!.Xml);
         Facturas.Add(new()
