@@ -100,8 +100,9 @@ function Formulario({ pac, onGuardado }: { pac: Pac; onGuardado: (cuenta: Cuenta
       </Campo>
       {elegido.sella && (
         <p className="nota">
-          {elegido.nombre} pone el sello de tus facturas: completa el perfil fiscal de la empresa y sube su CSD en el portal de{' '}
-          {elegido.nombre}. Usa ahí una cuenta con el mismo RFC de la empresa y series que no uses para nada más.
+          {elegido.nombre} pone el sello de tus facturas: usa una cuenta con el mismo RFC de la empresa y, en su portal, completa
+          el perfil fiscal, sube el CSD y agrega el código postal de cada sucursal como lugar de expedición. ZURQEN agrega ahí tus
+          series: no las uses para nada más.
         </p>
       )}
       <Campo etiqueta="Ambiente" error={errors.ambiente?.message}>

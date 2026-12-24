@@ -54,8 +54,9 @@ describe('Facturación › PAC (RF-FAC-10)', () => {
 
     escribir('PAC', 'Dos')
     expect(screen.getByText(/pone el sello/)).toHaveTextContent(
-      'PAC Dos pone el sello de tus facturas: completa el perfil fiscal de la empresa y sube su CSD en el portal de PAC Dos. ' +
-        'Usa ahí una cuenta con el mismo RFC de la empresa y series que no uses para nada más.',
+      'PAC Dos pone el sello de tus facturas: usa una cuenta con el mismo RFC de la empresa y, en su portal, completa ' +
+        'el perfil fiscal, sube el CSD y agrega el código postal de cada sucursal como lugar de expedición. ZURQEN agrega ' +
+        'ahí tus series: no las uses para nada más.',
     )
   })
 
