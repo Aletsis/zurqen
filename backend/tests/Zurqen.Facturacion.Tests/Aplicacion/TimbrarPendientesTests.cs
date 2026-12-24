@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Facturacion.Aplicacion.Archivos;
 using Zurqen.Facturacion.Aplicacion.Pac;
 using Zurqen.Facturacion.Aplicacion.Timbrado;
 using Zurqen.Facturacion.Dominio.Cfdi;
@@ -43,6 +44,8 @@ public sealed class TimbrarPendientesTests
     private readonly PacFalso pac = new();
     private readonly PacSimulado simulado = new(TimeProvider.System);
     private readonly BitacoraEnMemoria bitacora = new();
+    private readonly FacturasEnMemoria facturas = new();
+    private readonly ArchivosEnMemoria archivos = new();
     private readonly CuentaDePac cuenta = Crear.Cuenta("secreto", "Falso");
     private readonly EmpresaActual empresa = new();
     private DateTimeOffset ahora = Crear.Ahora;
@@ -79,10 +82,50 @@ public sealed class TimbrarPendientesTests
             repositorio,
             Proveedores.De("Development", false, simulado, pac),
             new CredencialesDelPac(new CifradorFalso(), empresa),
+            new ArchivosDeFactura(facturas, archivos, new CatalogosFalsos(), new PdfFalso()),
             bitacora,
             unidad,
             reloj ?? new RelojFijo(ahora),
             NullLogger<TimbrarPendientes>.Instance).EjecutarAsync(default);
+
+    [Fact]
+    public async Task RF_FAC_06_al_timbrar_se_guardan_sus_archivos_y_si_no_se_puede_sigue_timbrada()
+    {
+        var (una, otra) = (EnTurno("AA=="), EnTurno("BB=="));
+        foreach (var factura in new[] { una, otra })
+        {
+            facturas.Timbradas[factura.Id] = new FacturaTimbrada(
+                "F12", Crear.Ahora.DateTime, factura.Id, Crear.Timbrado(factura), null, AmbienteDelPac.Pruebas, null);
+        }
+
+        archivos.Falla = true;
+        pac.AlTimbrar = xml =>
+        {
+            // La primera no se pudo guardar; con la segunda ya hay espacio.
+            archivos.Falla = una.Estado != EstadoDeFactura.Timbrada;
+            return TimbreDe(xml);
+        };
+
+        await Correr();
+
+        Assert.All([una, otra], f => Assert.Equal((EstadoDeFactura.Timbrada, 1), (f.Estado, f.Intentos)));
+        Assert.Equal(2, repositorio.Timbres.Count);
+        Assert.Equal(
+            [$"facturas/2027/01/{otra.Id}.pdf", $"facturas/2027/01/{otra.Id}.xml"], archivos.Guardados.Keys.Order());
+    }
+
+    [Fact]
+    public async Task RF_FAC_06_sin_timbre_no_se_guarda_ningun_archivo()
+    {
+        var factura = EnTurno();
+        facturas.Timbradas[factura.Id] = new FacturaTimbrada(
+            "F12", Crear.Ahora.DateTime, factura.Id, Crear.Timbrado(factura), null, AmbienteDelPac.Pruebas, null);
+        Contesta(new RespuestaDelPac.Rechazado("1", "x"));
+
+        await Correr();
+
+        Assert.Empty(archivos.Guardados);
+    }
 
     private void Contesta(RespuestaDelPac respuesta) =>
         (pac.AlTimbrar, pac.AlBuscar) = (_ => Task.FromResult(respuesta), _ => Task.FromResult(respuesta));

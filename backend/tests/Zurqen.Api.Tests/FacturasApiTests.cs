@@ -453,6 +453,44 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
             timbrada.Timbre.Uuid, Assert.Single(registros.Elementos).Despues!.Value.GetProperty("uuid").GetGuid());
     }
 
+    [Fact]
+    public async Task RF_FAC_06_se_descargan_el_XML_y_el_PDF_solo_de_una_timbrada_y_de_la_propia_empresa()
+    {
+        var (direccion, empresaId, captura) = await ConFacturacion();
+        await SubirCsd(direccion);
+        await ConfigurarPac(direccion);
+        var creada = await Leer<FacturaDto>(await Alta(direccion, captura), HttpStatusCode.Created);
+        Exigir(await direccion.GetAsync($"{Ruta}/{creada.Id}/xml"), HttpStatusCode.Conflict);
+        Exigir(await direccion.GetAsync($"{Ruta}/{creada.Id}/pdf"), HttpStatusCode.Conflict);
+        await Timbrar(direccion, creada.Id);
+        await Timbrado(empresaId);
+        var uuid = (await Leer<FacturaDto>(await direccion.GetAsync($"{Ruta}/{creada.Id}"))).Timbre!.Uuid;
+
+        // Basta con ver facturas.
+        var consulta = await Administracion(empresaId, Permiso.De(PermisoDeFacturacion.Timbrar));
+        var xml = await consulta.GetAsync($"{Ruta}/{creada.Id}/xml");
+        var pdf = await consulta.GetAsync($"{Ruta}/{creada.Id}/pdf");
+
+        foreach (var (respuesta, extension) in new[] { (xml, "xml"), (pdf, "pdf") })
+        {
+            Exigir(respuesta, HttpStatusCode.OK);
+            Assert.Equal($"application/{extension}", respuesta.Content.Headers.ContentType!.MediaType);
+            Assert.Equal(
+                $"F1_{uuid.ToString().ToUpperInvariant()}.{extension}", respuesta.Content.Headers.ContentDisposition!.FileName);
+            Assert.True(respuesta.Headers.CacheControl!.NoStore && respuesta.Headers.CacheControl.Private);
+            Assert.Equal(["nosniff"], respuesta.Headers.GetValues("X-Content-Type-Options"));
+        }
+
+        Assert.Contains(
+            uuid.ToString().ToUpperInvariant(),
+            XDocument.Parse(await xml.Content.ReadAsStringAsync()).ToString(), StringComparison.Ordinal);
+        Assert.Equal("%PDF"u8.ToArray(), (await pdf.Content.ReadAsByteArrayAsync())[..4]);
+
+        var (ajena, _, _) = await ConFacturacion();
+        Exigir(await ajena.GetAsync($"{Ruta}/{creada.Id}/xml"), HttpStatusCode.NotFound);
+        Exigir(await ajena.GetAsync($"{Ruta}/{creada.Id}/pdf"), HttpStatusCode.NotFound);
+    }
+
     private static Task<HttpResponseMessage> Descartar(HttpClient cliente, Guid id, string? motivo) =>
         cliente.PostAsJsonAsync($"{Ruta}/{id}/descartar", new DescarteCapturado(motivo), Json);
 

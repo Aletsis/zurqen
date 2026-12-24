@@ -1,4 +1,5 @@
 using Zurqen.Compartido.Aplicacion;
+using Zurqen.Facturacion.Aplicacion.Archivos;
 using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
 
@@ -26,6 +27,9 @@ public interface IFacturasRepositorio
 
     /// <summary>El timbre de una factura Timbrada, sin su XML.</summary>
     Task<TimbreDto?> ObtenerTimbreAsync(Guid facturaId, CancellationToken ct);
+
+    /// <summary>Lo que hace falta para entregarla, con su XML; null si no existe o no está timbrada.</summary>
+    Task<FacturaTimbrada?> ObtenerTimbradaAsync(Guid facturaId, CancellationToken ct);
 
     void Agregar(Factura factura);
 

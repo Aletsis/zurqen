@@ -2,7 +2,10 @@ using Zurqen.Comercial.Contratos.Clientes;
 using Zurqen.Comercial.Contratos.Permisos;
 using Zurqen.Comercial.Contratos.Productos;
 using Zurqen.Compartido.Aplicacion;
+using Zurqen.Compartido.Aplicacion.CatalogosSat;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Dominio.CatalogosSat;
+using Zurqen.Facturacion.Aplicacion.Archivos;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
@@ -235,6 +238,11 @@ internal sealed class FacturasEnMemoria : IFacturasRepositorio
 
     public Task<TimbreDto?> ObtenerTimbreAsync(Guid facturaId, CancellationToken ct) => Task.FromResult(Timbre);
 
+    public Dictionary<Guid, FacturaTimbrada> Timbradas { get; } = [];
+
+    public Task<FacturaTimbrada?> ObtenerTimbradaAsync(Guid facturaId, CancellationToken ct) =>
+        Task.FromResult(Timbradas.GetValueOrDefault(facturaId));
+
     public void Agregar(Factura factura) => Guardadas.Add(factura);
 
     public void Agregar(Comprobante comprobante) => Comprobantes.Add(comprobante);
@@ -285,6 +293,35 @@ internal sealed class ArchivosEnMemoria : IAlmacenArchivos
     public Task<byte[]?> LeerAsync(string clave, CancellationToken ct) => Task.FromResult(Guardados.GetValueOrDefault(clave));
 
     public Task BorrarAsync(string clave, CancellationToken ct) => throw new NotSupportedException("RNF-CUM-01.");
+}
+
+/// <summary>Los catálogos de la factura de las pruebas; anota en qué fecha se consultan.</summary>
+internal sealed class CatalogosFalsos : ICatalogosSat
+{
+    public HashSet<DateOnly> Fechas { get; } = [];
+
+    public Task<ClaveSat?> ObtenerVigenteAsync(CatalogoSat catalogo, string clave, DateOnly fecha, CancellationToken ct)
+    {
+        Fechas.Add(fecha);
+        return Task.FromResult(clave == "G03"
+            ? null
+            : new ClaveSat(clave, $"{catalogo} {clave}", fecha, null, new Dictionary<string, string>()));
+    }
+
+    public Task<IReadOnlyList<ClaveSat>> ListarVigentesAsync(
+        CatalogoSat catalogo, string clave, DateOnly fecha, CancellationToken ct) => throw new NotSupportedException();
+}
+
+/// <summary>Un "PDF" que solo recuerda qué se le pidió.</summary>
+internal sealed class PdfFalso : IPdfDeFactura
+{
+    public List<FacturaPorImprimir> Pedidos { get; } = [];
+
+    public byte[] Generar(FacturaPorImprimir factura)
+    {
+        Pedidos.Add(factura);
+        return [(byte)Pedidos.Count];
+    }
 }
 
 internal sealed class RelojFijo(DateTimeOffset ahora) : TimeProvider
