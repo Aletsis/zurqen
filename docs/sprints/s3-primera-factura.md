@@ -211,6 +211,11 @@ Se adelantó al 4b: la cuenta de Facturama llegó primero.
 - XML y PDF por `IAlmacenArchivos`; se descargan con `VerFacturas`. El XML también se guarda en la base, para que perder un
   archivo no sea perder el documento legal.
 - Pruebas: el QR se lee y lleva los datos de la factura; una con muchas partidas ocupa varias páginas.
+- Al emitir se guarda una copia del logotipo, con su huella como nombre: cambiarlo después no altera las facturas anteriores, y
+  las que comparten logotipo comparten el archivo. Un logotipo dañado se omite, porque la factura vale igual sin él.
+- El Worker guarda los dos archivos después de confirmar el timbre. Si falla, solo lo registra: la factura sigue timbrada. Al
+  descargar, el XML sale siempre de la base y el PDF que falte se genera otra vez.
+- El total del QR va como viene en el XML.
 
 ## Por comprobar
 
@@ -227,7 +232,11 @@ El sitio del SAT no respondió el 22 de diciembre. Con la matriz de validaciones
 
 Sigue **sin confirmar en una fuente oficial**:
 
-- [ ] Contenido obligatorio de la representación impresa y parámetros del QR.
+- [ ] Contenido obligatorio de la representación impresa y parámetros del QR. La dirección y el orden de los parámetros salen de
+  [un tercero](https://cryptosys.net/firmasat/qrcode-for-cfdi.html), que se contradice en el formato del total. Faltan también el
+  tamaño mínimo del QR y el orden de la cadena original del timbre. Se comprueba al leer el QR de una factura real en el S6.
+- [ ] Qué licencia de QuestPDF toca en una instalación dedicada: sus
+  [términos](https://questpdf.com/license/) cuentan los ingresos de quien recibe el beneficio principal, que puede ser el cliente.
 - [x] Que .NET ejecute el XSLT del SAT sin cambios: sí. El sitio del SAT respondió el 23 de diciembre y la copia quedó en el repositorio.
 - [ ] El huso de la frontera de Chihuahua. `c_CodigoPostal` trae -7 en verano y -6 en invierno, al revés de la hora de Ciudad Juárez;
   ZURQEN los intercambia. Falta ver en el sandbox si el PAC valida con el dato del catálogo, y qué pasa con Ojinaga, que usa la

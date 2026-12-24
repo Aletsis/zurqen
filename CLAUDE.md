@@ -112,7 +112,7 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   bitácora ni en registros, y el comando que los lleva no es un `record` (su `ToString` los escribiría).
 - El CSD y la e.firma viven en `nucleo.certificados`: uno activo por tipo, y solo cambia la columna `activo`. La e.firma es solo para
   servicios del SAT, nunca para sellar. Quien los use revisa antes su vigencia y que sean del RFC de la empresa.
-- Lo demás que el Núcleo publica en sus Contratos: `IConsultaEmpresa` (RFC, razón social y régimen del emisor), `IConsultaSeries`,
+- Lo demás que el Núcleo publica en sus Contratos: `IConsultaEmpresa` (RFC, razón social, régimen y logotipo del emisor), `IConsultaSeries`,
   `IConsultaCertificados` (por qué no se puede sellar, nunca el certificado ni su llave) e `IPermisosDeLaSesion`, para cuando un permiso depende de los
   datos y no solo del endpoint.
 - Facturas (RF-FAC-01): la factura guarda una copia de su cliente y de cada producto, con sus ids; un cambio posterior en Comercial
@@ -129,6 +129,9 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   `Borrador`, `PorTimbrar`, `Timbrada`, `Rechazada`, `Vencida` (72 h) y `Descartada`. Solo se corrige, se vuelve a emitir (con su mismo folio) o se
   descarta lo que se sabe que no está timbrado (`puedeCorregirse`). `facturacion.timbres` solo admite `INSERT`/`SELECT`, y un trigger rechaza
   cambiar una factura timbrada.
+- PDF y XML (RF-FAC-06, `ArchivosDeFactura`): el PDF se arma solo con el XML timbrado (`CfdiImpreso`) y la copia del logotipo que se guarda al
+  emitir, nunca con los datos actuales de la empresa o del cliente. Se guardan después de confirmar el timbre y una falla ahí no lo afecta: el
+  XML se descarga siempre de la base y el PDF que falte se genera otra vez.
 - PAC (RF-FAC-10): uno por empresa en `facturacion.cuentas_de_pac`; la factura guarda con qué cuenta se emitió y termina con ella aunque la
   empresa cambie de PAC. Otro PAC es otra implementación de `IProveedorTimbrado`, registrada en el módulo. `Zurqen:Pac:Produccion` habilita ese
   ambiente en el servidor (apagado hasta el S6). El PAC simulado solo existe en Development.
@@ -164,7 +167,7 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
     una partida equivale a un solo producto: con variantes llevará un desglose.
   - Solo Facturación crea CFDI; los módulos que venden le mandan sus ventas con un evento de `Zurqen.Facturacion.Contratos`.
   - No agregues a `comercial.productos` existencias, costos, series, lotes ni suministros: serán de los artículos de Almacenes.
-- Montos que llegan como texto: `MontoEnTexto` (`Zurqen.Compartido`) los lee y los escribe. Búsquedas de un listado: la entidad
+- Montos que llegan como texto: `MontoEnTexto` (`Zurqen.Compartido`) los lee y los escribe; con letra, `ImporteConLetra`. Búsquedas de un listado: la entidad
   implementa `IConBusqueda` y el repositorio usa `ConPalabras`.
 - Una clave de `ICatalogosSat` puede tener varias filas vigentes (`c_TasaOCuota`): léelas con `ListarVigentesAsync`.
 - Listados con `SolicitudDePagina` / `Pagina<T>` (cursor opaco sobre el id); los documentos, con `PaginarDesdeLaMasReciente`.

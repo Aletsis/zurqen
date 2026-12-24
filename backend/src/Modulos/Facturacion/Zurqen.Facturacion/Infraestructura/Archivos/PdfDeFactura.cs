@@ -226,7 +226,7 @@ public sealed partial class PdfDeFactura(ILogger<PdfDeFactura> registro) : IPdfD
     private static void Sellos(IContainer lugar, CfdiImpreso cfdi) => lugar.Row(fila =>
     {
         fila.Spacing(10);
-        // El SAT pide al menos 2.75 cm por lado.
+        // Al menos 2.75 cm por lado, según terceros; falta verlo en una fuente del SAT (S3, Por comprobar).
         fila.ConstantItem(3.5f, Unit.Centimetre).Image(CodigoQr(cfdi.Verificacion)).UseOriginalImage();
         fila.RelativeItem().DefaultTextStyle(t => t.FontSize(6)).Column(c =>
         {
