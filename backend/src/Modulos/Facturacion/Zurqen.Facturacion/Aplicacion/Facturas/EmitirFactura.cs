@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Xml.Linq;
 using Zurqen.Compartido.Aplicacion;
@@ -36,6 +37,7 @@ public sealed class EmitirFacturaManejador(
     IFoliador foliador,
     ISelladorConCsd sellador,
     IReglasDelXml reglas,
+    IAlmacenArchivos archivos,
     IBitacora bitacora,
     IUnidadDeTrabajo unidadDeTrabajo,
     TimeProvider reloj)
@@ -79,6 +81,8 @@ public sealed class EmitirFacturaManejador(
         var fecha = await hora.AhoraAsync(lugar, ct)
             ?? throw new InvalidOperationException($"El código postal {lugar} no está en el catálogo, aunque las reglas lo admitieron.");
 
+        // Antes del folio, que nadie más puede tomar mientras tanto.
+        var logotipo = await CopiarLogotipoAsync(ct);
         var (serie, folio) = (anterior?.Serie, anterior?.Folio ?? 0);
         if (serie is null)
         {
@@ -96,8 +100,8 @@ public sealed class EmitirFacturaManejador(
         factura.Emitir(new EmisionDeFactura(serie, folio, fecha, lugar, clave), cuenta!.Id, reloj.GetUtcNow());
         var cfdi = XmlDelCfdi.Generar(factura, new EmisorDeFactura(emisor.Rfc, emisor.RazonSocial, emisor.RegimenFiscal));
         var comprobante = proveedores.Buscar(cuenta.Proveedor, cuenta.Ambiente) is IProveedorQueSella proveedor
-            ? Comprobante.SinSello(factura.Id, factura.Sellados, Bytes(cfdi), proveedor.Solicitud(cfdi))
-            : await SelladoAsync(factura, cfdi, ct);
+            ? Comprobante.SinSello(factura.Id, factura.Sellados, Bytes(cfdi), proveedor.Solicitud(cfdi), logotipo)
+            : await SelladoAsync(factura, cfdi, logotipo, ct);
         if (comprobante.Error is { } sinSello)
         {
             return sinSello;
@@ -123,7 +127,8 @@ public sealed class EmitirFacturaManejador(
     }
 
     /// <summary>Le agrega el certificado y el sello. El número del certificado va antes, porque también se firma.</summary>
-    private async Task<Resultado<Comprobante>> SelladoAsync(Factura factura, XDocument cfdi, CancellationToken ct)
+    private async Task<Resultado<Comprobante>> SelladoAsync(
+        Factura factura, XDocument cfdi, string? logotipo, CancellationToken ct)
     {
         var comprobante = cfdi.Root!;
         var sello = await sellador.SellarAsync(
@@ -140,7 +145,23 @@ public sealed class EmitirFacturaManejador(
 
         comprobante.SetAttributeValue("Certificado", sello.Valor.Certificado);
         comprobante.SetAttributeValue("Sello", sello.Valor.Sello);
-        return Comprobante.Crear(factura.Id, factura.Sellados, sello.Valor.NumeroDeCertificado, Bytes(cfdi));
+        return Comprobante.Crear(factura.Id, factura.Sellados, sello.Valor.NumeroDeCertificado, Bytes(cfdi), logotipo);
+    }
+
+    /// <summary>
+    /// Guarda el logotipo de hoy para el PDF (S3, D11): el Núcleo borra el anterior cuando cambia. Su nombre sale del contenido,
+    /// así que todas las facturas con el mismo logotipo comparten un archivo, y si no se llega a emitir no estorba.
+    /// </summary>
+    private async Task<string?> CopiarLogotipoAsync(CancellationToken ct)
+    {
+        if (await empresa.ObtenerLogotipoAsync(ct) is not { } logotipo)
+        {
+            return null;
+        }
+
+        var clave = $"facturas/logotipos/{Convert.ToHexStringLower(SHA256.HashData(logotipo.Contenido))}.{logotipo.Extension}";
+        await archivos.GuardarAsync(clave, logotipo.Contenido, ct);
+        return clave;
     }
 
     /// <summary>Una copia para el XSD, que exige los tres datos que pondrá el PAC.</summary>

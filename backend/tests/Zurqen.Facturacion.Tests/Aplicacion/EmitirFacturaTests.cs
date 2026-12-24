@@ -5,6 +5,7 @@ using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Dominio.Bitacora;
 using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Facturacion.Tests.Soporte;
+using Zurqen.Nucleo.Contratos.Empresas;
 
 namespace Zurqen.Facturacion.Tests.Aplicacion;
 
@@ -57,6 +58,52 @@ public sealed class EmitirFacturaTests
         Assert.Equal((EstadoDeFactura.Borrador, null, null), (antes.Estado, antes.Folio, antes.FechaDeExpedicion));
         Assert.Equal((EstadoDeFactura.PorTimbrar, "F1", e.Hora), (despues.Estado, despues.Folio, despues.FechaDeExpedicion));
         Assert.NotEqual(antes with { Estado = despues.Estado }, despues);
+    }
+
+    [Fact]
+    public async Task RF_FAC_06_guarda_una_copia_del_logotipo_de_ese_dia()
+    {
+        var sinLogotipo = await Borrador();
+        await e.EmitirAsync(sinLogotipo);
+        Assert.Null(e.Facturas.Comprobantes[0].Logotipo);
+        Assert.Empty(e.Archivos.Guardados);
+
+        foreach (var (contenido, extension) in new[] { ("uno", "png"), ("uno", "png"), ("dos", "jpg") })
+        {
+            e.Logotipo = new LogotipoDeEmpresa(Encoding.UTF8.GetBytes(contenido), extension);
+            await e.EmitirAsync((await e.CrearAsync(e.Captura())).Valor.Id, Guid.NewGuid().ToString());
+        }
+
+        var claves = e.Facturas.Comprobantes.Skip(1).Select(c => c.Logotipo!).ToList();
+        Assert.Equal(claves[0], claves[1]);
+        Assert.Matches(@"\Afacturas/logotipos/[0-9a-f]{64}\.png\z", claves[0]);
+        Assert.EndsWith(".jpg", claves[2]);
+        Assert.Equal("uno", Encoding.UTF8.GetString(e.Archivos.Guardados[claves[0]]));
+        Assert.Equal("dos", Encoding.UTF8.GetString(e.Archivos.Guardados[claves[2]]));
+    }
+
+    [Fact]
+    public async Task RF_FAC_06_con_un_PAC_que_sella_tambien_se_guarda_el_logotipo()
+    {
+        e.Cuentas.Guardadas.Clear();
+        e.Cuentas.Agregar(Crear.Cuenta(proveedor: "Facturama"));
+        e.Logotipo = new LogotipoDeEmpresa([1], "png");
+
+        await e.EmitirAsync(await Borrador());
+
+        Assert.Equal(Assert.Single(e.Archivos.Guardados).Key, e.Facturas.Comprobantes[0].Logotipo);
+    }
+
+    [Fact]
+    public async Task Si_no_se_puede_guardar_el_logotipo_no_se_emite_ni_se_toma_folio()
+    {
+        var id = await Borrador();
+        (e.Logotipo, e.Archivos.Falla) = (new LogotipoDeEmpresa([1], "png"), true);
+
+        await Assert.ThrowsAsync<IOException>(() => e.EmitirAsync(id));
+
+        Assert.Equal(0, e.FoliosTomados);
+        SigueEnBorrador();
     }
 
     private static string Atributo(XDocument xml, string nombre) => xml.Root!.Attribute(nombre)!.Value;

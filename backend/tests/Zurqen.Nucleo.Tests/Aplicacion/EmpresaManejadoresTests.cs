@@ -237,6 +237,21 @@ public sealed class EmpresaManejadoresTests
 
         Assert.Equal(
             new EmisorDeEmpresa(empresa.Rfc, "ABC SA DE CV", "601"),
-            await new ConsultaEmpresa(empresas, BaseDePruebas.Empresa(empresa.Id)).ObtenerEmisorAsync(default));
+            await new ConsultaEmpresa(empresas, BaseDePruebas.Empresa(empresa.Id), archivos).ObtenerEmisorAsync(default));
+    }
+
+    [Fact]
+    public async Task Los_demas_modulos_leen_el_logotipo_de_hoy_si_lo_hay()
+    {
+        var consulta = new ConsultaEmpresa(empresas, contexto, archivos);
+        Assert.Null(await consulta.ObtenerLogotipoAsync(default));
+
+        await Subir(Imagenes.Jpeg, new UnidadDeTrabajoFalsa());
+        var logotipo = (await consulta.ObtenerLogotipoAsync(default))!;
+        Assert.Equal("jpg", logotipo.Extension);
+        Assert.Equal(Imagenes.Jpeg, logotipo.Contenido);
+
+        archivos.Guardados.Clear();
+        Assert.Null(await consulta.ObtenerLogotipoAsync(default));
     }
 }

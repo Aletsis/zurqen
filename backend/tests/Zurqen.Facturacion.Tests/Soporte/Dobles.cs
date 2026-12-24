@@ -103,6 +103,10 @@ internal sealed class Escenario
 
     public BitacoraEnMemoria Bitacora { get; } = new();
 
+    public LogotipoDeEmpresa? Logotipo { get; set; }
+
+    public ArchivosEnMemoria Archivos { get; } = new();
+
     public UnidadDeTrabajoFalsa Unidad { get; set; } = new();
 
     /// <summary>Una laptop de contado para el cliente, como se captura.</summary>
@@ -127,7 +131,7 @@ internal sealed class Escenario
 
     public Task<Resultado<FacturaDto>> EmitirAsync(Guid id, string? clave = "clave-1") =>
         new EmitirFacturaManejador(
-            Facturas, Cuentas, Pacs, Presentacion, this, this, this, this, this, ReglasDelXml, Bitacora, Unidad, new RelojFijo(Ahora))
+            Facturas, Cuentas, Pacs, Presentacion, this, this, this, this, this, ReglasDelXml, Archivos, Bitacora, Unidad, new RelojFijo(Ahora))
             .ManejarAsync(new EmitirFactura(id, clave), default);
 
     public Task<Resultado<SinContenido>> EliminarAsync(Guid id) =>
@@ -144,6 +148,8 @@ internal sealed class Escenario
 
     Task<EmisorDeEmpresa> IConsultaEmpresa.ObtenerEmisorAsync(CancellationToken ct) =>
         Task.FromResult(new EmisorDeEmpresa(Rfc.Crear("ABC010101AB1").Valor, "ABC", "601"));
+
+    Task<LogotipoDeEmpresa?> IConsultaEmpresa.ObtenerLogotipoAsync(CancellationToken ct) => Task.FromResult(Logotipo);
 
     Task<SucursalDeEmpresa?> IConsultaSucursales.ObtenerAsync(Guid id, CancellationToken ct) =>
         Task.FromResult(Sucursales.SingleOrDefault(s => s.Id == id));
@@ -256,6 +262,29 @@ internal sealed class UnidadDeTrabajoFalsa(Resultado? resultado = null) : IUnida
         Guardados++;
         return Task.FromResult(resultado ?? Resultado.Exito());
     }
+}
+
+internal sealed class ArchivosEnMemoria : IAlmacenArchivos
+{
+    public Dictionary<string, byte[]> Guardados { get; } = [];
+
+    /// <summary>El disco no deja escribir.</summary>
+    public bool Falla { get; set; }
+
+    public Task GuardarAsync(string clave, ReadOnlyMemory<byte> contenido, CancellationToken ct)
+    {
+        if (Falla)
+        {
+            throw new IOException("Sin espacio.");
+        }
+
+        Guardados[clave] = contenido.ToArray();
+        return Task.CompletedTask;
+    }
+
+    public Task<byte[]?> LeerAsync(string clave, CancellationToken ct) => Task.FromResult(Guardados.GetValueOrDefault(clave));
+
+    public Task BorrarAsync(string clave, CancellationToken ct) => throw new NotSupportedException("RNF-CUM-01.");
 }
 
 internal sealed class RelojFijo(DateTimeOffset ahora) : TimeProvider

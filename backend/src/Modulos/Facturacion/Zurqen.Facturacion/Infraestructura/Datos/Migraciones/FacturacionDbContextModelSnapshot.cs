@@ -42,6 +42,11 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("factura_id");
 
+                    b.Property<string>("Logotipo")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("logotipo");
+
                     b.Property<int>("Numero")
                         .HasColumnType("integer")
                         .HasColumnName("numero");
