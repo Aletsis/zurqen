@@ -19,24 +19,43 @@ public sealed record TimbreFiscal(
     /// <summary>Lee el timbre y comprueba que lo demás no haya cambiado.</summary>
     /// <param name="recibido">Lo que regresó el PAC.</param>
     /// <param name="enviado">El XML sellado que se le mandó.</param>
-    public static Resultado<TimbreFiscal> Leer(byte[] recibido, byte[] enviado)
+    public static Resultado<TimbreFiscal> Leer(byte[] recibido, byte[] enviado) =>
+        Leer(recibido, enviado, (cfdi, original) => XNode.DeepEquals(cfdi, original)
+            ? null
+            : "El PAC regresó un CFDI distinto del que se le mandó.");
+
+    /// <summary>
+    /// Lo mismo cuando el PAC arma y sella el CFDI (S3, D1): lo escribe a su manera, así que se compara lo que dice y no cómo.
+    /// </summary>
+    /// <param name="recibido">Lo que regresó el PAC.</param>
+    /// <param name="esperado">El CFDI sin sello que generó ZURQEN.</param>
+    public static Resultado<TimbreFiscal> LeerSelladoPorElPac(byte[] recibido, byte[] esperado) =>
+        Leer(recibido, esperado, (cfdi, original) => ComparacionDeCfdi.Diferencias(cfdi, original) is { Count: > 0 } diferencias
+            ? $"El CFDI que timbró el PAC no coincide con la factura en: {string.Join(", ", diferencias)}."
+            : null);
+
+    /// <param name="problema">Qué tiene de distinto, ya sin el timbre; null si es el mismo.</param>
+    private static Resultado<TimbreFiscal> Leer(byte[] recibido, byte[] enviado, Func<XElement, XElement, string?> problema)
     {
         try
         {
-            var cfdi = Abrir(recibido);
-            var complemento = cfdi.Root!.Element(Cfdi + "Complemento");
+            var cfdi = Abrir(recibido).Root!;
+            var complemento = cfdi.Element(Cfdi + "Complemento");
             var timbre = complemento?.Element(XNamespace.Get(EspacioDeNombres) + "TimbreFiscalDigital");
             if (timbre is null)
             {
                 return new ErrorDeRegla("El PAC regresó un CFDI sin timbre.");
             }
 
-            var original = Abrir(enviado);
             complemento!.Remove();
-            if (timbre.Attribute("SelloCFD")?.Value != original.Root!.Attribute("Sello")?.Value
-                || !XNode.DeepEquals(cfdi.Root, original.Root))
+            if (timbre.Attribute("SelloCFD")?.Value != cfdi.Attribute("Sello")?.Value)
             {
-                return new ErrorDeRegla("El PAC regresó un CFDI distinto del que se le mandó.");
+                return new ErrorDeRegla("El PAC regresó un timbre que no es de ese CFDI.");
+            }
+
+            if (problema(cfdi, Abrir(enviado).Root!) is { } motivo)
+            {
+                return new ErrorDeRegla(motivo);
             }
 
             return new TimbreFiscal(

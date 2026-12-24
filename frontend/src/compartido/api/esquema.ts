@@ -1692,6 +1692,7 @@ export interface components {
             nombre: string;
             ambientes: components["schemas"]["AmbienteDelPac"][];
             formasDeAcceso: components["schemas"]["FormaDeAcceso"][];
+            sella: boolean;
         };
         PruebaDePacDto: {
             problema: null | string;

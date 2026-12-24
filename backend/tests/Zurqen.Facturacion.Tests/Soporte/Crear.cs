@@ -2,6 +2,7 @@ using System.Text;
 using Zurqen.Comercial.Contratos.Clientes;
 using Zurqen.Comercial.Contratos.Productos;
 using Zurqen.Compartido.Aplicacion.Cifrado;
+using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Facturacion.Dominio.Pac;
 using Zurqen.Fiscal.Contratos.Impuestos;
@@ -63,6 +64,8 @@ internal static class Crear
 
     public static EmisionDeFactura Emision(long folio = 12, string clave = "clave-1") =>
         new("F", folio, new DateTime(2026, 12, 31, 23, 5, 9), "22000", clave);
+
+    public static EmisorDeFactura Emisor => new(Zurqen.Compartido.Dominio.Rfc.Crear("ABC010101AB1").Valor, "ABC", "601");
 
     public static readonly Guid Empresa = Guid.CreateVersion7();
 

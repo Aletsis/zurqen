@@ -1,3 +1,5 @@
+using System.Xml.Linq;
+using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Pac;
 
 namespace Zurqen.Facturacion.Aplicacion.Pac;
@@ -42,6 +44,11 @@ public abstract record RespuestaDelPac
     public sealed record CuentaConProblema(string Motivo) : RespuestaDelPac;
 }
 
+/// <summary>Lo que se guardó al emitir, tal cual se le manda al PAC (S3, D2).</summary>
+/// <param name="Xml">El CFDI en UTF-8; sin sello si lo pone el PAC.</param>
+/// <param name="Solicitud">Lo que se le manda a un <see cref="IProveedorQueSella"/>; null en los demás, que reciben el XML.</param>
+public sealed record CfdiParaElPac(byte[] Xml, byte[]? Solicitud);
+
 /// <summary>
 /// Un PAC (RF-FAC-03). Para agregar otro basta registrar su implementación. Una falla de red es <c>SinRespuesta</c>, no una
 /// excepción; ni las credenciales ni el XML van a los registros.
@@ -57,14 +64,25 @@ public interface IProveedorTimbrado
 
     IReadOnlyList<FormaDeAcceso> FormasDeAcceso { get; }
 
-    /// <summary>Manda el XML sellado. Repetirlo con los mismos bytes nunca genera otro CFDI: regresa el timbre que ya tenía.</summary>
-    Task<RespuestaDelPac> TimbrarAsync(byte[] xml, AccesoAlPac acceso, CancellationToken ct);
+    /// <summary>Timbra lo guardado. Repetirlo con los mismos bytes nunca genera otro CFDI: regresa el timbre que ya tenía.</summary>
+    Task<RespuestaDelPac> TimbrarAsync(CfdiParaElPac cfdi, AccesoAlPac acceso, CancellationToken ct);
 
-    /// <summary>Pregunta si ese XML ya se timbró, sin timbrarlo.</summary>
-    Task<RespuestaDelPac> BuscarAsync(byte[] xml, AccesoAlPac acceso, CancellationToken ct);
+    /// <summary>Pregunta si ese CFDI ya se timbró, sin timbrarlo.</summary>
+    Task<RespuestaDelPac> BuscarAsync(CfdiParaElPac cfdi, AccesoAlPac acceso, CancellationToken ct);
 
     /// <summary>Comprueba las credenciales sin timbrar nada; null si sirven, o por qué no.</summary>
-    Task<string?> ProbarAsync(AccesoAlPac acceso, CancellationToken ct);
+    /// <param name="emisor">La empresa: hay PAC que solo timbran con el RFC de su cuenta.</param>
+    Task<string?> ProbarAsync(AccesoAlPac acceso, EmisorDeFactura emisor, CancellationToken ct);
+}
+
+/// <summary>
+/// Un PAC que recibe los datos y pone él el sello, con el CSD que la empresa subió en su portal (S3, D1): la empresa no necesita
+/// su CSD en ZURQEN.
+/// </summary>
+public interface IProveedorQueSella : IProveedorTimbrado
+{
+    /// <summary>Lo que se le mandará, desde el CFDI sin sello. Se guarda al emitir.</summary>
+    byte[] Solicitud(XDocument cfdi);
 }
 
 /// <summary>Los PAC y ambientes que ofrece este servidor.</summary>

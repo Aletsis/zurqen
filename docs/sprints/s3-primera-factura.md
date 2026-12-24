@@ -98,7 +98,7 @@ stateDiagram-v2
 | 7 | jue 31 dic | XML 4.0 y validación con el XSD | 3 |
 | 8 | lun 4 ene | Cadena original, sello y emisión con folio | 3 |
 | 9 | mar 5 ene | Tareas del Worker, `IProveedorTimbrado`, configuración del PAC y PAC simulado (se adelantó al 23 de diciembre) | 4a |
-| 10 | mié 6 ene | SW Sapien y Facturama, con sus cuentas de pruebas | 4b y 4c |
+| 10 | mié 6 ene | Facturama (se adelantó al 23 de diciembre) y SW Sapien, con sus cuentas de pruebas | 4c y 4b |
 | 11 | jue 7 ene | PDF y descargas | 5 |
 | 12 | vie 8 ene | Recorrido completo, demo y retrospectiva | — |
 
@@ -178,19 +178,31 @@ Todo el timbrado menos los PAC reales, con decisiones del 23 de diciembre.
 - **PAC simulado**: solo existe en desarrollo y en las pruebas.
 - Pruebas: se corta la conexión después de que el PAC timbró y queda un solo UUID; dos Workers a la vez; más de 72 horas.
 
+### PR 4c · `feat/facturacion-facturama`
+
+Se adelantó al 4b: la cuenta de Facturama llegó primero.
+
+- Manda los datos en JSON; el sello lo pone Facturama con el CSD que la persona subió en su portal, así que con este PAC no hace falta
+  el CSD en ZURQEN. Antes de cada intento revisa que la cuenta sea del RFC y del régimen de la empresa.
+- Guarda el JSON exacto que mandó, junto al CFDI sin sello, y compara el XML que regresa con la factura: folio, fecha, lugar de
+  expedición, RFC, partidas, impuestos y total. Si algo no coincide, no guarda el timbre y dice en qué.
+- **Siempre** busca la factura (serie, folio, RFC y total) antes de mandarla, no solo si se perdió la respuesta: lo que
+  contesta a una repetida no está en su documentación. Si no lo puede confirmar, no la manda. Tampoco da por rechazada una sin buscarla otra vez.
+- Si el folio ya lo tiene otra factura en esa cuenta, se rechaza: conviene usar ahí series que no se usen para nada más.
+- Facturama solo acepta series dadas de alta en una sucursal suya, que reconoce por su código postal. ZURQEN agrega la serie que falte
+  (decidido el 23 de diciembre); el lugar de expedición lo agrega la persona en el portal, y si falta, la factura se rechaza y lo dice.
+- Confirmado el 23 de diciembre en su ambiente de pruebas, timbrando desde ZURQEN:
+  - a una repetida (mismo folio y fecha) contesta 208 con la factura y el UUID que ya tenía;
+  - lo recién timbrado aparece de inmediato en el listado, y los intentos rechazados quedan como `invalid`, sin UUID;
+  - respeta la fecha, y los importes con más de dos decimales cuadran con los nuestros;
+  - el exento, la tasa cero, el objeto 01, «ISR» e «IVA RET» salen como se esperaba.
+- Falta confirmar qué contesta a una cuenta sin folios. Las pruebas de CI usan un servidor simulado que contesta como el real.
+
 ### PR 4b · SW Sapien
 
 - Acceso con token sin vencimiento o con usuario y contraseña. Repetir el mismo XML regresa el timbre original.
 - Los rechazos se muestran en español con su código y, si se conoce, el dato por corregir.
 - Las pruebas contra su ambiente corren aparte y no bloquean los PRs.
-
-### PR 4c · Facturama
-
-- Manda los datos en JSON; el sello lo pone Facturama con el CSD que la persona subió en su portal, así que con este PAC no hace falta
-  el CSD en ZURQEN.
-- Guarda el JSON exacto que mandó y compara el XML que regresa con la factura: RFC, folio, partidas, impuestos y total.
-- Si se pierde la respuesta, busca la factura (serie, folio, RFC y total) antes de volver a mandarla; si no lo puede confirmar, no la
-  manda otra vez.
 
 ### PR 5 · `feat/facturacion-pdf` — RF-FAC-06
 

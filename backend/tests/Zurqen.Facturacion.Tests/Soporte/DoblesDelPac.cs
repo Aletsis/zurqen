@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Zurqen.Compartido.Aplicacion.Cifrado;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Facturacion.Aplicacion.Pac;
+using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Pac;
 using Zurqen.Facturacion.Infraestructura.Pac;
 
@@ -45,21 +46,27 @@ internal sealed class PacFalso(string clave = "Falso") : IProveedorTimbrado
 
     public List<AccesoAlPac> Accesos { get; } = [];
 
-    public Task<RespuestaDelPac> TimbrarAsync(byte[] xml, AccesoAlPac acceso, CancellationToken ct)
+    public EmisorDeFactura? Emisor { get; private set; }
+
+    public CancellationToken Cancelacion { get; private set; }
+
+    public Task<RespuestaDelPac> TimbrarAsync(CfdiParaElPac cfdi, AccesoAlPac acceso, CancellationToken ct)
     {
         Accesos.Add(acceso);
-        return AlTimbrar(xml);
+        Cancelacion = ct;
+        return AlTimbrar(cfdi.Xml);
     }
 
-    public Task<RespuestaDelPac> BuscarAsync(byte[] xml, AccesoAlPac acceso, CancellationToken ct)
+    public Task<RespuestaDelPac> BuscarAsync(CfdiParaElPac cfdi, AccesoAlPac acceso, CancellationToken ct)
     {
         Accesos.Add(acceso);
-        return AlBuscar(xml);
+        return AlBuscar(cfdi.Xml);
     }
 
-    public Task<string?> ProbarAsync(AccesoAlPac acceso, CancellationToken ct)
+    public Task<string?> ProbarAsync(AccesoAlPac acceso, EmisorDeFactura emisor, CancellationToken ct)
     {
         Accesos.Add(acceso);
+        Emisor = emisor;
         return Task.FromResult(ProblemaAlProbar);
     }
 }

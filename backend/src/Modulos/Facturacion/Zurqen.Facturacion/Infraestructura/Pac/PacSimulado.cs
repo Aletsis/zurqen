@@ -40,8 +40,9 @@ public sealed class PacSimulado(TimeProvider reloj) : IProveedorTimbrado
 
     public IReadOnlyList<FormaDeAcceso> FormasDeAcceso => [FormaDeAcceso.UsuarioYContrasena, FormaDeAcceso.Token];
 
-    public Task<RespuestaDelPac> TimbrarAsync(byte[] xml, AccesoAlPac acceso, CancellationToken ct)
+    public Task<RespuestaDelPac> TimbrarAsync(CfdiParaElPac cfdi, AccesoAlPac acceso, CancellationToken ct)
     {
+        var xml = cfdi.Xml;
         var huella = Huella(xml);
         if (timbrados.TryGetValue(huella, out var anterior))
         {
@@ -61,14 +62,14 @@ public sealed class PacSimulado(TimeProvider reloj) : IProveedorTimbrado
             });
     }
 
-    public Task<RespuestaDelPac> BuscarAsync(byte[] xml, AccesoAlPac acceso, CancellationToken ct) =>
+    public Task<RespuestaDelPac> BuscarAsync(CfdiParaElPac cfdi, AccesoAlPac acceso, CancellationToken ct) =>
         Task.FromResult<RespuestaDelPac>(
             ProblemaDeLaCuenta(acceso) is { } problema ? new RespuestaDelPac.CuentaConProblema(problema)
             : acceso.Secreto == NoContesta ? new RespuestaDelPac.SinRespuesta("El PAC simulado no contestó.")
-            : timbrados.TryGetValue(Huella(xml), out var timbrado) ? new RespuestaDelPac.Timbrado(timbrado)
+            : timbrados.TryGetValue(Huella(cfdi.Xml), out var timbrado) ? new RespuestaDelPac.Timbrado(timbrado)
             : new RespuestaDelPac.NoEncontrado());
 
-    public Task<string?> ProbarAsync(AccesoAlPac acceso, CancellationToken ct) =>
+    public Task<string?> ProbarAsync(AccesoAlPac acceso, EmisorDeFactura emisor, CancellationToken ct) =>
         Task.FromResult(ProblemaDeLaCuenta(acceso)
             ?? (acceso.Secreto == NoContesta ? "El PAC simulado no contestó." : null));
 

@@ -17,7 +17,7 @@ using Zurqen.Nucleo.Contratos.Sucursales;
 namespace Zurqen.Facturacion.Aplicacion.Facturas;
 
 /// <summary>
-/// Le da folio a un borrador, lo sella y lo deja listo para el PAC (RF-FAC-02). Una rechazada o vencida se sella otra vez con la
+/// Le da folio a un borrador, lo sella (salvo que el sello lo ponga el PAC) y lo deja listo para él (RF-FAC-02). Una rechazada o vencida se sella otra vez con la
 /// fecha de hoy y conserva su folio (RF-FAC-11).
 /// </summary>
 /// <param name="Clave">
@@ -28,6 +28,7 @@ public sealed record EmitirFactura(Guid Id, string? Clave);
 public sealed class EmitirFacturaManejador(
     IFacturasRepositorio facturas,
     ICuentasDePacRepositorio cuentas,
+    IProveedoresDePac proveedores,
     PresentacionDeFactura presentacion,
     IConsultaEmpresa empresa,
     IConsultaSucursales sucursales,
@@ -94,21 +95,23 @@ public sealed class EmitirFacturaManejador(
         // Los avisos ya dijeron si faltaba la cuenta.
         factura.Emitir(new EmisionDeFactura(serie, folio, fecha, lugar, clave), cuenta!.Id, reloj.GetUtcNow());
         var cfdi = XmlDelCfdi.Generar(factura, new EmisorDeFactura(emisor.Rfc, emisor.RazonSocial, emisor.RegimenFiscal));
-        var sello = await SellarAsync(cfdi, ct);
-        if (sello.Error is { } sinSello)
+        var comprobante = proveedores.Buscar(cuenta.Proveedor, cuenta.Ambiente) is IProveedorQueSella proveedor
+            ? Comprobante.SinSello(factura.Id, factura.Sellados, Bytes(cfdi), proveedor.Solicitud(cfdi))
+            : await SelladoAsync(factura, cfdi, ct);
+        if (comprobante.Error is { } sinSello)
         {
             return sinSello;
         }
 
         // Lo que se capturó ya se revisó: si el XSD lo rechaza, la falla es nuestra. Sin guardar, no se consume el folio.
-        var errores = reglas.Errores(cfdi);
+        var errores = reglas.Errores(comprobante.Valor.Solicitud is null ? cfdi : ConSelloDeRelleno(cfdi));
         if (errores.Count > 0)
         {
             throw new InvalidOperationException(
                 $"El XML de la factura {factura.Id} no cumple con el XSD del SAT: {string.Join(' ', errores)}");
         }
 
-        facturas.Agregar(Comprobante.Crear(factura.Id, factura.Sellados, sello.Valor.NumeroDeCertificado, Bytes(cfdi)));
+        facturas.Agregar(comprobante.Valor);
         bitacora.Registrar(
             AccionesDeFacturacion.FacturaEmitida,
             AccionesDeFacturacion.EntidadFactura,
@@ -120,7 +123,7 @@ public sealed class EmitirFacturaManejador(
     }
 
     /// <summary>Le agrega el certificado y el sello. El número del certificado va antes, porque también se firma.</summary>
-    private async Task<Resultado<SelloDeCsd>> SellarAsync(XDocument cfdi, CancellationToken ct)
+    private async Task<Resultado<Comprobante>> SelladoAsync(Factura factura, XDocument cfdi, CancellationToken ct)
     {
         var comprobante = cfdi.Root!;
         var sello = await sellador.SellarAsync(
@@ -130,13 +133,24 @@ public sealed class EmitirFacturaManejador(
                 return reglas.CadenaOriginal(cfdi);
             },
             ct);
-        if (sello.EsExito)
+        if (sello.Error is { } error)
         {
-            comprobante.SetAttributeValue("Certificado", sello.Valor.Certificado);
-            comprobante.SetAttributeValue("Sello", sello.Valor.Sello);
+            return error;
         }
 
-        return sello;
+        comprobante.SetAttributeValue("Certificado", sello.Valor.Certificado);
+        comprobante.SetAttributeValue("Sello", sello.Valor.Sello);
+        return Comprobante.Crear(factura.Id, factura.Sellados, sello.Valor.NumeroDeCertificado, Bytes(cfdi));
+    }
+
+    /// <summary>Una copia para el XSD, que exige los tres datos que pondrá el PAC.</summary>
+    private static XDocument ConSelloDeRelleno(XDocument cfdi)
+    {
+        var copia = new XDocument(cfdi);
+        copia.Root!.SetAttributeValue("NoCertificado", new string('0', 20));
+        copia.Root.SetAttributeValue("Certificado", "AA==");
+        copia.Root.SetAttributeValue("Sello", "AA==");
+        return copia;
     }
 
     /// <summary>En UTF-8 sin marca de orden de bytes ni espacios de más.</summary>

@@ -47,11 +47,14 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasColumnName("numero");
 
                     b.Property<string>("NumeroDeCertificado")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character(20)")
                         .HasColumnName("numero_de_certificado")
                         .IsFixedLength();
+
+                    b.Property<byte[]>("Solicitud")
+                        .HasColumnType("bytea")
+                        .HasColumnName("solicitud");
 
                     b.Property<byte[]>("Xml")
                         .IsRequired()
@@ -65,7 +68,10 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .IsUnique()
                         .HasDatabaseName("ix_comprobantes_factura_id_numero");
 
-                    b.ToTable("comprobantes", "facturacion");
+                    b.ToTable("comprobantes", "facturacion", t =>
+                        {
+                            t.HasCheckConstraint("ck_comprobantes_quien_sella", "(numero_de_certificado IS NULL) = (solicitud IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Zurqen.Facturacion.Dominio.Cfdi.Timbre", b =>

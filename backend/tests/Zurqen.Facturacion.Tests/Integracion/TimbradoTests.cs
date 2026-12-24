@@ -10,6 +10,7 @@ using Zurqen.Facturacion.Dominio.Pac;
 using Zurqen.Facturacion.Infraestructura.Datos;
 using Zurqen.Facturacion.Infraestructura.Facturas;
 using Zurqen.Facturacion.Infraestructura.Pac;
+using Zurqen.Facturacion.Infraestructura.Pac.Facturama;
 using Zurqen.Facturacion.Infraestructura.Timbrado;
 using Zurqen.Facturacion.Tests.Soporte;
 
@@ -72,12 +73,12 @@ public sealed class TimbradoTests
         return (await new FacturasRepositorioEf(db).ObtenerAsync(id, default))!;
     }
 
-    private async Task Correr(DateTimeOffset? en = null)
+    private async Task Correr(DateTimeOffset? en = null, IProveedorTimbrado? con = null)
     {
         await using var db = Contexto();
         await new TimbrarPendientes(
             new TimbradoRepositorioEf(db),
-            Proveedores.De("Development", false, pac),
+            Proveedores.De("Development", false, con ?? pac),
             new CredencialesDelPac(new CifradorFalso(), Activa(empresa)),
             new BitacoraEnMemoria(),
             new UnidadDeTrabajoEf(db.Transaccion),
@@ -143,6 +144,78 @@ public sealed class TimbradoTests
         Assert.Equal((estado, null), (factura.Estado, factura.IntentoEnCursoHasta));
         await using var db = Contexto();
         Assert.Equal(detenidas, await db.CuentasDePac.CountAsync(c => c.PausadaEn != null));
+    }
+
+    [Fact]
+    public async Task Con_un_PAC_que_sella_se_manda_la_solicitud_guardada_una_sola_vez()
+    {
+        var servidor = new FacturamaDeMentira { PierdeLaRespuesta = true };
+        var facturama = new PacFacturama(servidor);
+        var cuenta = Crear.Cuenta(proveedor: "Facturama", empresaId: empresa);
+        var factura = Crear.Factura();
+        factura.Emitir(Crear.Emision(), cuenta.Id, ahora);
+        var cfdi = XmlDelCfdi.Generar(factura, Crear.Emisor);
+        servidor.Esperado = new CfdiParaElPac(System.Text.Encoding.UTF8.GetBytes(cfdi.ToString()), facturama.Solicitud(cfdi));
+        await using (var db = Contexto())
+        {
+            db.CuentasDePac.Add(cuenta);
+            db.Facturas.Add(factura);
+            db.Comprobantes.Add(Comprobante.SinSello(factura.Id, 1, servidor.Esperado.Xml, servidor.Esperado.Solicitud!));
+            await Guardar(db);
+        }
+
+        await Correr(con: facturama);
+        Assert.Equal((EstadoDeFactura.PorTimbrar, "Facturama no contestó."), ((await Leer(factura.Id)).Estado, (await Leer(factura.Id)).MensajeDelPac));
+        await Correr(ahora.AddSeconds(30), facturama);
+
+        Assert.Equal(EstadoDeFactura.Timbrada, (await Leer(factura.Id)).Estado);
+        Assert.Single(servidor.Peticiones, p => p.Metodo == "POST");
+        await using var lectura = Contexto();
+        Assert.Equal(servidor.Xmls["id-1"], (await lectura.Timbres.SingleAsync()).Xml);
+    }
+
+    [Fact]
+    public async Task Un_CFDI_que_el_PAC_sello_con_otros_datos_no_se_guarda_y_se_dice_en_que_cambia()
+    {
+        var servidor = new FacturamaDeMentira { AlSellar = c => c.SetAttributeValue("Total", "1.00") };
+        var facturama = new PacFacturama(servidor);
+        var cuenta = Crear.Cuenta(proveedor: "Facturama", empresaId: empresa);
+        var factura = Crear.Factura();
+        factura.Emitir(Crear.Emision(), cuenta.Id, ahora);
+        var cfdi = XmlDelCfdi.Generar(factura, Crear.Emisor);
+        servidor.Esperado = new CfdiParaElPac(System.Text.Encoding.UTF8.GetBytes(cfdi.ToString()), facturama.Solicitud(cfdi));
+        await using (var db = Contexto())
+        {
+            db.CuentasDePac.Add(cuenta);
+            db.Facturas.Add(factura);
+            db.Comprobantes.Add(Comprobante.SinSello(factura.Id, 1, servidor.Esperado.Xml, servidor.Esperado.Solicitud!));
+            await Guardar(db);
+        }
+
+        await Correr(con: facturama);
+
+        var leida = await Leer(factura.Id);
+        Assert.Equal(
+            (EstadoDeFactura.PorTimbrar, "El CFDI que timbró el PAC no coincide con la factura en: total."),
+            (leida.Estado, leida.MensajeDelPac));
+    }
+
+    [Theory]
+    [InlineData("numero_de_certificado, solicitud", "NULL, NULL")]
+    [InlineData("numero_de_certificado, solicitud", "'30001000000500003416', '\\x01'")]
+    public async Task Un_comprobante_lo_sella_ZURQEN_o_lleva_su_solicitud(string columnas, string valores)
+    {
+        var id = await Emitida(await Cuenta(), 1);
+        await using var db = Contexto();
+
+#pragma warning disable EF1002 // Textos fijos de esta prueba, no datos de fuera.
+        var error = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync($$"""
+            INSERT INTO facturacion.comprobantes (id, empresa_id, creado_en, factura_id, numero, xml, {{columnas}})
+            VALUES (gen_random_uuid(), {0}, now(), {1}, 9, '\\x01', {{valores}})
+            """, empresa, id));
+#pragma warning restore EF1002
+
+        Assert.Equal("ck_comprobantes_quien_sella", error.ConstraintName);
     }
 
     [Fact]

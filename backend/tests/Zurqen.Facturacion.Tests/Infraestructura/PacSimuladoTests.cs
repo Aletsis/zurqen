@@ -14,9 +14,9 @@ public sealed class PacSimuladoTests
 
     private static AccesoAlPac Con(string secreto) => new(AmbienteDelPac.Pruebas, FormaDeAcceso.Token, null, secreto);
 
-    private Task<RespuestaDelPac> Timbrar(string secreto) => pac.TimbrarAsync(xml, Con(secreto), default);
+    private Task<RespuestaDelPac> Timbrar(string secreto) => pac.TimbrarAsync(new CfdiParaElPac(xml, null), Con(secreto), default);
 
-    private Task<RespuestaDelPac> Buscar(string secreto = "x") => pac.BuscarAsync(xml, Con(secreto), default);
+    private Task<RespuestaDelPac> Buscar(string secreto = "x") => pac.BuscarAsync(new CfdiParaElPac(xml, null), Con(secreto), default);
 
     [Fact]
     public async Task Timbra_y_al_repetir_regresa_el_mismo_timbre()
@@ -35,7 +35,7 @@ public sealed class PacSimuladoTests
             ("AAA010101AAA", "U0lNVUxBRE8=", "00000000000000000000"),
             (timbre.RfcDelPac, timbre.SelloDelSat, timbre.NumeroDeCertificadoDelSat));
         // Otro proceso le daría el mismo UUID.
-        var enOtro = await new PacSimulado(TimeProvider.System).TimbrarAsync(xml, Con("x"), default);
+        var enOtro = await new PacSimulado(TimeProvider.System).TimbrarAsync(new CfdiParaElPac(xml, null), Con("x"), default);
         Assert.Equal(timbre.Uuid, TimbreFiscal.Leer(Assert.IsType<RespuestaDelPac.Timbrado>(enOtro).Xml, xml).Valor.Uuid);
     }
 
@@ -75,7 +75,7 @@ public sealed class PacSimuladoTests
     [InlineData(PacSimulado.SinTimbres, "La cuenta del PAC se quedó sin timbres.")]
     [InlineData(PacSimulado.CredencialesMalas, "El PAC no reconoce las credenciales de la empresa.")]
     public async Task Probar_la_conexion_dice_si_las_credenciales_sirven(string secreto, string? problema) =>
-        Assert.Equal(problema, await pac.ProbarAsync(Con(secreto), default));
+        Assert.Equal(problema, await pac.ProbarAsync(Con(secreto), Crear.Emisor, default));
 
     [Fact]
     public void Solo_ofrece_pruebas_y_los_dos_accesos()

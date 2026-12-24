@@ -7853,7 +7853,8 @@
           "clave",
           "nombre",
           "ambientes",
-          "formasDeAcceso"
+          "formasDeAcceso",
+          "sella"
         ],
         "type": "object",
         "properties": {
@@ -7874,6 +7875,9 @@
             "items": {
               "$ref": "#/components/schemas/FormaDeAcceso"
             }
+          },
+          "sella": {
+            "type": "boolean"
           }
         }
       },

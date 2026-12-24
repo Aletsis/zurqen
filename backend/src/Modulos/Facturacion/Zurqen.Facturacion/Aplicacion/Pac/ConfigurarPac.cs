@@ -1,8 +1,10 @@
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Facturacion.Dominio.Bitacora;
+using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Pac;
 using Zurqen.Nucleo.Contratos.Bitacora;
+using Zurqen.Nucleo.Contratos.Empresas;
 
 namespace Zurqen.Facturacion.Aplicacion.Pac;
 
@@ -13,7 +15,10 @@ public sealed class ObtenerPacManejador(ICuentasDePacRepositorio cuentas, IProve
 {
     public async Task<Resultado<PacDto>> ManejarAsync(ObtenerPac consulta, CancellationToken ct) =>
         new PacDto(
-            [.. proveedores.Todos.Select(p => new ProveedorDePacDto(p.Clave, p.Nombre, proveedores.AmbientesDe(p), p.FormasDeAcceso))],
+            [
+                .. proveedores.Todos.Select(p => new ProveedorDePacDto(
+                    p.Clave, p.Nombre, proveedores.AmbientesDe(p), p.FormasDeAcceso, p is IProveedorQueSella)),
+            ],
             await cuentas.ObtenerActivaAsync(ct) is { } cuenta ? CuentaDePacDto.De(cuenta) : null);
 }
 
@@ -93,7 +98,7 @@ public sealed class ProbarPac(PacCapturado datos)
 public sealed record PruebaDePacDto(string? Problema);
 
 public sealed class ProbarPacManejador(
-    ICuentasDePacRepositorio cuentas, IProveedoresDePac proveedores, CredencialesDelPac credenciales)
+    ICuentasDePacRepositorio cuentas, IProveedoresDePac proveedores, CredencialesDelPac credenciales, IConsultaEmpresa empresa)
     : IManejador<ProbarPac, PruebaDePacDto>
 {
     public async Task<Resultado<PruebaDePacDto>> ManejarAsync(ProbarPac comando, CancellationToken ct)
@@ -109,8 +114,14 @@ public sealed class ProbarPacManejador(
         var acceso = datos.Secreto is { } secreto
             ? new AccesoAlPac(datos.Ambiente, datos.Acceso, datos.Usuario, secreto)
             : credenciales.Abrir(activa!);
-        return new PruebaDePacDto(
-            acceso is null ? MensajesDePac.CredencialesIlegibles : await datos.Proveedor.ProbarAsync(acceso, ct));
+        if (acceso is null)
+        {
+            return new PruebaDePacDto(MensajesDePac.CredencialesIlegibles);
+        }
+
+        var emisor = await empresa.ObtenerEmisorAsync(ct);
+        return new PruebaDePacDto(await datos.Proveedor.ProbarAsync(
+            acceso, new EmisorDeFactura(emisor.Rfc, emisor.RazonSocial, emisor.RegimenFiscal), ct));
     }
 }
 

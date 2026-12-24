@@ -531,9 +531,11 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
         var (direccion, empresaId, _) = await ConFacturacion();
         var antes = await Leer<PacDto>(await direccion.GetAsync(RutaDelPac));
         Assert.Null(antes.Cuenta);
-        var proveedor = Assert.Single(antes.Proveedores);
-        Assert.Equal(("Simulado", "PAC simulado"), (proveedor.Clave, proveedor.Nombre));
-        Assert.Equal([AmbienteDelPac.Pruebas], proveedor.Ambientes);
+        Assert.Equal(
+            [("Simulado", "PAC simulado", false), ("Facturama", "Facturama", true)],
+            antes.Proveedores.Select(p => (p.Clave, p.Nombre, p.Sella)));
+        // Facturama también timbra en producción, pero este servidor no lo habilita.
+        Assert.All(antes.Proveedores, p => Assert.Equal([AmbienteDelPac.Pruebas], p.Ambientes));
 
         var malas = await Leer<PruebaDePacDto>(
             await direccion.PostAsJsonAsync($"{RutaDelPac}/probar", Simulado("credenciales-invalidas"), Json));

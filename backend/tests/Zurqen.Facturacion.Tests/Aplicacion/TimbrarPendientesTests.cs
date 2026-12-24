@@ -58,23 +58,58 @@ public sealed class TimbrarPendientesTests
         return factura;
     }
 
-    private Task Correr() =>
+    /// <summary>El temporizador suena cuando la prueba lo dice.</summary>
+    private sealed class RelojConAlarma : TimeProvider
+    {
+        public TimeSpan? Plazo { get; private set; }
+
+        public Action Sonar { get; private set; } = () => { };
+
+        public override DateTimeOffset GetUtcNow() => Crear.Ahora;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            (Plazo, Sonar) = (dueTime, () => callback(state));
+            return System.CreateTimer(_ => { }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private Task Correr(TimeProvider? reloj = null) =>
         new TimbrarPendientes(
             repositorio,
             Proveedores.De("Development", false, simulado, pac),
             new CredencialesDelPac(new CifradorFalso(), empresa),
             bitacora,
             unidad,
-            new RelojFijo(ahora),
+            reloj ?? new RelojFijo(ahora),
             NullLogger<TimbrarPendientes>.Instance).EjecutarAsync(default);
 
     private void Contesta(RespuestaDelPac respuesta) =>
         (pac.AlTimbrar, pac.AlBuscar) = (_ => Task.FromResult(respuesta), _ => Task.FromResult(respuesta));
 
     private Task<RespuestaDelPac> TimbreDe(byte[] xml) =>
-        simulado.TimbrarAsync(xml, new AccesoAlPac(AmbienteDelPac.Pruebas, FormaDeAcceso.Token, null, "x"), default);
+        simulado.TimbrarAsync(new CfdiParaElPac(xml, null), new AccesoAlPac(AmbienteDelPac.Pruebas, FormaDeAcceso.Token, null, "x"), default);
 
     private IEnumerable<string> Acciones => bitacora.Registros.Select(r => r.Accion);
+
+    [Fact]
+    public async Task Al_minuto_se_deja_de_esperar_al_PAC_y_no_se_sabe_si_timbro()
+    {
+        var factura = EnTurno();
+        var reloj = new RelojConAlarma();
+        pac.AlTimbrar = async _ =>
+        {
+            reloj.Sonar();
+            await Task.Delay(Timeout.Infinite, pac.Cancelacion).WaitAsync(TimeSpan.FromSeconds(5));
+            throw new InvalidOperationException("Nunca llega aquí.");
+        };
+
+        await Correr(reloj);
+
+        Assert.Equal(TimeSpan.FromMinutes(1), reloj.Plazo);
+        Assert.True(pac.Cancelacion.IsCancellationRequested);
+        Assert.Equal((EstadoDeFactura.PorTimbrar, "PAC Falso no contestó."), (factura.Estado, factura.MensajeDelPac));
+    }
 
     [Fact]
     public async Task Timbra_todo_lo_pendiente_con_el_XML_guardado_y_guarda_el_timbre()
@@ -340,7 +375,7 @@ public sealed class TimbrarPendientesTests
         EnTurno();
         unidad = new UnidadDeTrabajoFalsa(new ErrorDeConflicto("El registro ya existe."));
 
-        var falla = await Assert.ThrowsAsync<InvalidOperationException>(Correr);
+        var falla = await Assert.ThrowsAsync<InvalidOperationException>(() => Correr());
 
         Assert.Equal("No se pudo guardar el timbrado: El registro ya existe.", falla.Message);
         Assert.Empty(pac.Accesos);

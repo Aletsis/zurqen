@@ -2,6 +2,7 @@ using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Facturacion.Aplicacion.Pac;
 using Zurqen.Facturacion.Dominio.Pac;
+using Zurqen.Facturacion.Infraestructura.Pac.Facturama;
 using Zurqen.Facturacion.Tests.Soporte;
 
 namespace Zurqen.Facturacion.Tests.Aplicacion;
@@ -42,7 +43,7 @@ public sealed class ConfigurarPacTests
         new GuardarPacManejador(cuentas, proveedores, credenciales, bitacora, unidad).ManejarAsync(new GuardarPac(datos), default);
 
     private Task<Resultado<PruebaDePacDto>> Probar(PacCapturado datos) =>
-        new ProbarPacManejador(cuentas, proveedores, credenciales).ManejarAsync(new ProbarPac(datos), default);
+        new ProbarPacManejador(cuentas, proveedores, credenciales, new Escenario()).ManejarAsync(new ProbarPac(datos), default);
 
     private async Task<PacDto> Obtener() =>
         (await new ObtenerPacManejador(cuentas, proveedores).ManejarAsync(new ObtenerPac(), default)).Valor;
@@ -71,6 +72,9 @@ public sealed class ConfigurarPacTests
         Assert.Equal([("Uno", "PAC Uno"), ("Otro", "PAC Otro")], pac.Proveedores.Select(p => (p.Clave, p.Nombre)));
         Assert.All(pac.Proveedores, p => Assert.Equal([AmbienteDelPac.Pruebas], p.Ambientes));
         Assert.Equal([FormaDeAcceso.UsuarioYContrasena], pac.Proveedores[1].FormasDeAcceso);
+        Assert.All(pac.Proveedores, p => Assert.False(p.Sella));
+        var queSella = Proveedores.De("Production", false, new PacFacturama(new FacturamaDeMentira()));
+        Assert.True((await new ObtenerPacManejador(cuentas, queSella).ManejarAsync(new ObtenerPac(), default)).Valor.Proveedores[0].Sella);
     }
 
     [Fact]
@@ -193,6 +197,7 @@ public sealed class ConfigurarPacTests
         Assert.Equal(
             (AmbienteDelPac.Pruebas, FormaDeAcceso.UsuarioYContrasena, "ana", " con espacios "),
             (acceso.Ambiente, acceso.Forma, acceso.Usuario, acceso.Secreto));
+        Assert.Equal(Crear.Emisor, otro.Emisor);
         Assert.Empty(cuentas.Guardadas);
         otro.ProblemaAlProbar = "Contraseña incorrecta.";
         Assert.Equal("Contraseña incorrecta.", (await Probar(Usuario())).Valor.Problema);

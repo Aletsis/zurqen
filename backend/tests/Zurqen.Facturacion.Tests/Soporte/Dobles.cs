@@ -7,6 +7,7 @@ using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Facturacion.Infraestructura.Pac;
+using Zurqen.Facturacion.Infraestructura.Pac.Facturama;
 using Zurqen.Fiscal.Contratos.Cfdi;
 using Zurqen.Fiscal.Dominio.Impuestos;
 using Zurqen.Nucleo.Contratos.Bitacora;
@@ -98,7 +99,7 @@ internal sealed class Escenario
     public CuentasDePacEnMemoria Cuentas { get; } = new();
 
     public ProveedoresDePac Pacs { get; } =
-        Proveedores.De("Development", false, new PacSimulado(TimeProvider.System), new PacFalso());
+        Proveedores.De("Development", false, new PacSimulado(TimeProvider.System), new PacFalso(), new PacFacturama(new FacturamaDeMentira()));
 
     public BitacoraEnMemoria Bitacora { get; } = new();
 
@@ -126,7 +127,7 @@ internal sealed class Escenario
 
     public Task<Resultado<FacturaDto>> EmitirAsync(Guid id, string? clave = "clave-1") =>
         new EmitirFacturaManejador(
-            Facturas, Cuentas, Presentacion, this, this, this, this, this, ReglasDelXml, Bitacora, Unidad, new RelojFijo(Ahora))
+            Facturas, Cuentas, Pacs, Presentacion, this, this, this, this, this, ReglasDelXml, Bitacora, Unidad, new RelojFijo(Ahora))
             .ManejarAsync(new EmitirFactura(id, clave), default);
 
     public Task<Resultado<SinContenido>> EliminarAsync(Guid id) =>

@@ -73,14 +73,14 @@ public sealed class TimbrarPendientes(
 
         // Con qué se preguntó: al volver, la base puede tener otra cosa.
         var (vencida, reserva, secreto) = (factura.Estado == EstadoDeFactura.Vencida, factura.IntentoEnCursoHasta, cuenta.Secreto);
-        var respuesta = await PreguntarAsync(cuenta, comprobante.Xml, vencida, factura.Id, ct);
+        var respuesta = await PreguntarAsync(cuenta, new CfdiParaElPac(comprobante.Xml, comprobante.Solicitud), vencida, factura.Id, ct);
         await ResolverAsync(factura.Id, reserva, secreto, respuesta, ct);
         return respuesta is not RespuestaDelPac.SinRespuesta;
     }
 
     /// <summary>A la vencida solo se le busca su timbre: el SAT ya no acepta su fecha.</summary>
     private async Task<RespuestaDelPac> PreguntarAsync(
-        CuentaDePac cuenta, byte[] xml, bool vencida, Guid facturaId, CancellationToken ct)
+        CuentaDePac cuenta, CfdiParaElPac cfdi, bool vencida, Guid facturaId, CancellationToken ct)
     {
         if (proveedores.Buscar(cuenta.Proveedor, cuenta.Ambiente) is not { } proveedor)
         {
@@ -93,13 +93,13 @@ public sealed class TimbrarPendientes(
             return new RespuestaDelPac.CuentaConProblema(MensajesDePac.CredencialesIlegibles);
         }
 
-        using var espera = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        espera.CancelAfter(EsperaMaxima);
+        using var limite = new CancellationTokenSource(EsperaMaxima, reloj);
+        using var espera = CancellationTokenSource.CreateLinkedTokenSource(ct, limite.Token);
         try
         {
             return vencida
-                ? await proveedor.BuscarAsync(xml, acceso, espera.Token)
-                : await proveedor.TimbrarAsync(xml, acceso, espera.Token);
+                ? await proveedor.BuscarAsync(cfdi, acceso, espera.Token)
+                : await proveedor.TimbrarAsync(cfdi, acceso, espera.Token);
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
@@ -151,7 +151,9 @@ public sealed class TimbrarPendientes(
 
     private void GuardarTimbre(Factura factura, Comprobante comprobante, byte[] xml, TimbradoEnBitacora antes)
     {
-        var timbre = TimbreFiscal.Leer(xml, comprobante.Xml);
+        var timbre = comprobante.Solicitud is null
+            ? TimbreFiscal.Leer(xml, comprobante.Xml)
+            : TimbreFiscal.LeerSelladoPorElPac(xml, comprobante.Xml);
         if (timbre.Error is { } error)
         {
             registro.LogError("El timbre de la factura {FacturaId} no se aceptó: {Motivo}", factura.Id, error.Mensaje);
