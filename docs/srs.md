@@ -174,7 +174,7 @@ Toda integración va detrás de una interfaz propia, para cambiar de proveedor, 
 
 | Sistema | Uso | Interfaz en ZURQEN | Si falla |
 | --- | --- | --- | --- |
-| PAC: SW Sapien o Facturama, según la empresa | Timbrado, cancelación y consulta de estatus | `IProveedorTimbrado` | El CFDI queda pendiente de timbrar y se reintenta; nunca se duplica |
+| PAC: SW Sapien (recibe el XML sellado) o Facturama (recibe los datos y sella), según la empresa | Timbrado, cancelación y consulta de estatus | `IProveedorTimbrado` | El CFDI queda pendiente de timbrar y se reintenta; nunca se duplica |
 | SAT: descarga masiva | Obtener CFDI recibidos con la e.firma | `IDescargaMasivaSat` | Se reintenta en la siguiente ejecución y se avisa si falla dos veces seguidas |
 | SAT: estatus de CFDI | Confirmar cancelaciones | `IConsultaEstatusSat` | Se muestra el último estatus conocido con su fecha |
 | Autenticación | Usuarios, contraseñas y segundo factor | ASP.NET Core Identity con cookie de sesión (decidido en el S1, D3: más simple de operar en servidor propio que un proveedor OIDC aparte) | Sin sesión no hay acceso |
