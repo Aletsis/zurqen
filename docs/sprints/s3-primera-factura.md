@@ -186,15 +186,17 @@ Se adelantó al 4b: la cuenta de Facturama llegó primero.
   el CSD en ZURQEN. Antes de cada intento revisa que la cuenta sea del RFC y del régimen de la empresa.
 - Guarda el JSON exacto que mandó, junto al CFDI sin sello, y compara el XML que regresa con la factura: folio, fecha, lugar de
   expedición, RFC, partidas, impuestos y total. Si algo no coincide, no guarda el timbre y dice en qué.
-- **Siempre** busca la factura (serie, folio, RFC y total) antes de mandarla, no solo si se perdió la respuesta: su documentación no
-  dice qué contesta a una repetida. Si no lo puede confirmar, no la manda. Tampoco da por rechazada una sin buscarla otra vez.
+- **Siempre** busca la factura (serie, folio, RFC y total) antes de mandarla, no solo si se perdió la respuesta: lo que
+  contesta a una repetida no está en su documentación. Si no lo puede confirmar, no la manda. Tampoco da por rechazada una sin buscarla otra vez.
 - Si el folio ya lo tiene otra factura en esa cuenta, se rechaza: conviene usar ahí series que no se usen para nada más.
-- Las pruebas de CI usan un servidor simulado según su documentación y sus SDK. Falta confirmar en su ambiente de pruebas:
-  - qué contesta a una factura repetida y a una cuenta sin folios;
-  - si una factura recién timbrada aparece de inmediato en el listado;
-  - si respeta la fecha que se le manda y redondea los impuestos igual que nosotros;
-  - si el lugar de expedición tiene que estar dado de alta como sucursal;
-  - si «IVA RET» es el nombre del IVA retenido.
+- Facturama solo acepta series dadas de alta en una sucursal suya, que reconoce por su código postal. ZURQEN agrega la serie que falte
+  (decidido el 23 de diciembre); el lugar de expedición lo agrega la persona en el portal, y si falta, la factura se rechaza y lo dice.
+- Confirmado el 23 de diciembre en su ambiente de pruebas, timbrando desde ZURQEN:
+  - a una repetida (mismo folio y fecha) contesta 208 con la factura y el UUID que ya tenía;
+  - lo recién timbrado aparece de inmediato en el listado, y los intentos rechazados quedan como `invalid`, sin UUID;
+  - respeta la fecha, y los importes con más de dos decimales cuadran con los nuestros;
+  - el exento, la tasa cero, el objeto 01, «ISR» e «IVA RET» salen como se esperaba.
+- Falta confirmar qué contesta a una cuenta sin folios. Las pruebas de CI usan un servidor simulado que contesta como el real.
 
 ### PR 4b · SW Sapien
 

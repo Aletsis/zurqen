@@ -134,7 +134,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   ambiente en el servidor (apagado hasta el S6). El PAC simulado solo existe en Development.
 - PAC que sella (`IProveedorQueSella`, hoy Facturama): la empresa sube su CSD en el portal del PAC, así que no se le pide en ZURQEN.
   `Comprobante` guarda el CFDI sin sello y la `Solicitud` exacta que se manda; lo que regresa se compara por contenido
-  (`ComparacionDeCfdi`). Facturama siempre se busca antes de mandar, y sin poder confirmar no se manda. Sus pruebas usan
+  (`ComparacionDeCfdi`). Facturama siempre se busca antes de mandar, y sin poder confirmar no se manda; también agrega ahí
+  la serie que falte. Sus pruebas usan
   `FacturamaDeMentira`, nunca la red.
 - Tareas del Worker: `ITareaPorEmpresa`, registrada con `AgregarTareaPorEmpresa<T>(modulo, cada)` (`Zurqen.Nucleo.Contratos`). Corre en cada
   empresa con el módulo activo, bajo RLS, y dos Workers pueden correrla a la vez. Un módulo con trabajo a medias implementa
