@@ -340,8 +340,10 @@ public sealed class TimbradoTests
         await Emitida(await Cuenta(), 1);
         await using var db = Contexto();
 
+#pragma warning disable EF1002 // «cambio» es un texto fijo de esta prueba, no un dato de fuera.
         var error = await Assert.ThrowsAsync<PostgresException>(() =>
             db.Database.ExecuteSqlRawAsync($"UPDATE facturacion.facturas SET {cambio}"));
+#pragma warning restore EF1002
 
         Assert.Equal(restriccion, error.ConstraintName);
     }

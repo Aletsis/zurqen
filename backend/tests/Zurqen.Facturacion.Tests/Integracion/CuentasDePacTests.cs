@@ -105,8 +105,10 @@ public sealed class CuentasDePacTests
         await Guardar(empresaA, (r, _) => r.Agregar(Cuenta()));
         await using var db = Contexto(empresaA);
 
+#pragma warning disable EF1002 // «cambio» es un texto fijo de esta prueba, no un dato de fuera.
         var error = await Assert.ThrowsAsync<PostgresException>(() =>
             db.Database.ExecuteSqlRawAsync($"UPDATE facturacion.cuentas_de_pac SET {cambio}"));
+#pragma warning restore EF1002
 
         Assert.Equal(restriccion, error.ConstraintName);
     }
