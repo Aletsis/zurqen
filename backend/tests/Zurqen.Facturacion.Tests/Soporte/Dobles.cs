@@ -7,6 +7,7 @@ using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Facturacion.Infraestructura.Pac;
+using Zurqen.Facturacion.Infraestructura.Pac.Facturama;
 using Zurqen.Fiscal.Contratos.Cfdi;
 using Zurqen.Fiscal.Dominio.Impuestos;
 using Zurqen.Nucleo.Contratos.Bitacora;
@@ -98,7 +99,7 @@ internal sealed class Escenario
     public CuentasDePacEnMemoria Cuentas { get; } = new();
 
     public ProveedoresDePac Pacs { get; } =
-        Proveedores.De("Development", false, new PacSimulado(TimeProvider.System), new PacFalso());
+        Proveedores.De("Development", false, new PacSimulado(TimeProvider.System), new PacFalso(), new PacFacturama(new FacturamaDeMentira()));
 
     public BitacoraEnMemoria Bitacora { get; } = new();
 

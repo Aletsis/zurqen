@@ -203,4 +203,37 @@ public sealed class EmitirFacturaTests
             "La factura no existe.",
             Assert.IsType<ErrorNoEncontrado>((await e.EmitirAsync(Guid.CreateVersion7())).Error).Mensaje);
     }
+
+    [Fact]
+    public async Task Si_el_sello_lo_pone_el_PAC_no_hace_falta_CSD_y_se_guarda_lo_que_se_le_mandara()
+    {
+        var id = await Borrador();
+        e.Cuentas.Guardadas[0].Desactivar();
+        e.Cuentas.Agregar(Crear.Cuenta(proveedor: "Facturama"));
+        e.ErrorDelCsd = new ErrorDeRegla("La empresa no tiene CSD.");
+        e.ErrorDelSello = e.ErrorDelCsd;
+
+        var dto = (await e.EmitirAsync(id)).Valor;
+
+        Assert.Equal((EstadoDeFactura.PorTimbrar, "Facturama"), (dto.Estado, dto.Pac!.Nombre));
+        var comprobante = Assert.Single(e.Facturas.Comprobantes);
+        Assert.Equal((id, 1, null), (comprobante.FacturaId, comprobante.Numero, comprobante.NumeroDeCertificado));
+        var cfdi = XDocument.Parse(Encoding.UTF8.GetString(comprobante.Xml)).Root!;
+        Assert.All(["Sello", "Certificado", "NoCertificado"], a => Assert.Null(cfdi.Attribute(a)));
+        Assert.Contains("\"Folio\":\"1\",\"Date\":\"2026-12-21T20:59:59\"", Encoding.UTF8.GetString(comprobante.Solicitud!));
+        Assert.Null(e.Cadena);
+    }
+
+    [Fact]
+    public async Task Aunque_el_sello_lo_ponga_el_PAC_el_XSD_se_revisa()
+    {
+        var id = await Borrador();
+        e.Cuentas.Guardadas[0].Desactivar();
+        e.Cuentas.Agregar(Crear.Cuenta(proveedor: "Facturama"));
+        e.ReglasDelXml.Rechazo = ["Sobra algo."];
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => e.EmitirAsync(id));
+
+        SigueEnBorrador();
+    }
 }

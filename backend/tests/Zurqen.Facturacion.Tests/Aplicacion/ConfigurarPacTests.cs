@@ -2,6 +2,7 @@ using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Facturacion.Aplicacion.Pac;
 using Zurqen.Facturacion.Dominio.Pac;
+using Zurqen.Facturacion.Infraestructura.Pac.Facturama;
 using Zurqen.Facturacion.Tests.Soporte;
 
 namespace Zurqen.Facturacion.Tests.Aplicacion;
@@ -72,6 +73,8 @@ public sealed class ConfigurarPacTests
         Assert.All(pac.Proveedores, p => Assert.Equal([AmbienteDelPac.Pruebas], p.Ambientes));
         Assert.Equal([FormaDeAcceso.UsuarioYContrasena], pac.Proveedores[1].FormasDeAcceso);
         Assert.All(pac.Proveedores, p => Assert.False(p.Sella));
+        var queSella = Proveedores.De("Production", false, new PacFacturama(new FacturamaDeMentira()));
+        Assert.True((await new ObtenerPacManejador(cuentas, queSella).ManejarAsync(new ObtenerPac(), default)).Valor.Proveedores[0].Sella);
     }
 
     [Fact]
