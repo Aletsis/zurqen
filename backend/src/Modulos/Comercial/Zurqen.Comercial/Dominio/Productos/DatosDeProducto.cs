@@ -105,19 +105,13 @@ public sealed record DatosDeProducto
     private static ErrorDeValidacion? RevisarDescripcion(string descripcion) =>
         descripcion.Length is 0 or > LongitudMaximaDeDescripcion
             ? ErrorDeValidacion.EnCampo("descripcion", "La descripción es obligatoria y admite hasta 1000 caracteres.")
-            : SinBarra("descripcion", descripcion);
+            : ReglasDeTextoDelCfdi.Revisar("descripcion", descripcion);
 
     private static ErrorDeValidacion? RevisarNumero(string? numero) =>
         numero?.Length > LongitudMaximaDeNumeroIdentificacion
             ? ErrorDeValidacion.EnCampo(
                 "numeroIdentificacion", "El número de identificación admite hasta 100 caracteres.")
-            : SinBarra("numeroIdentificacion", numero);
-
-    /// <summary>El SAT separa con | los datos de la cadena original, y no lo admite dentro de ellos.</summary>
-    private static ErrorDeValidacion? SinBarra(string campo, string? texto) =>
-        texto?.Contains('|') == true
-            ? ErrorDeValidacion.EnCampo(campo, "El SAT no admite el carácter | en las facturas. Quítalo.")
-            : null;
+            : ReglasDeTextoDelCfdi.Revisar("numeroIdentificacion", numero);
 
     private static ErrorDeValidacion? RevisarObjeto(string objeto) =>
         objeto switch

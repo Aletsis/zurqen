@@ -57,4 +57,14 @@ internal static class Crear
 
     public static Factura Factura(ClienteDeEmpresa? cliente = null, params ProductoDeEmpresa[] productos) =>
         Facturacion.Dominio.Facturas.Factura.Crear(Datos(cliente, productos));
+
+    public static EmisionDeFactura Emision(long folio = 12, string clave = "clave-1") =>
+        new("F", folio, new DateTime(2026, 12, 31, 23, 5, 9), "22000", clave);
+
+    public static Factura Emitida(ClienteDeEmpresa? cliente = null, params ProductoDeEmpresa[] productos)
+    {
+        var factura = Factura(cliente, productos);
+        factura.Emitir(Emision());
+        return factura;
+    }
 }

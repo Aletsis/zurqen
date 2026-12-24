@@ -21,7 +21,7 @@ public sealed class ConsultarFacturasTests
     [Fact]
     public async Task Lista_lo_necesario_para_reconocer_cada_factura()
     {
-        var factura = Crear.Factura();
+        var factura = Crear.Emitida();
         var sinDatos = Crear.Factura(new ClienteDeEmpresa(Guid.CreateVersion7(), "Prospecto", null, null, true));
         e.Facturas.Guardadas.AddRange([factura, sinDatos]);
         var manejador = new ListarFacturasManejador(e.Facturas);
@@ -32,9 +32,9 @@ public sealed class ConsultarFacturasTests
         Assert.Equal(
             [
                 new FacturaDeListaDto(
-                    factura.Id, EstadoDeFactura.Borrador, factura.CreadoEn, "Aceros", "XYZ010101AB1", "PUE", "1160.00"),
+                    factura.Id, EstadoDeFactura.PorTimbrar, "F12", factura.CreadoEn, "Aceros", "XYZ010101AB1", "PUE", "1160.00"),
                 new FacturaDeListaDto(
-                    sinDatos.Id, EstadoDeFactura.Borrador, sinDatos.CreadoEn, "Prospecto", null, "PUE", "1160.00"),
+                    sinDatos.Id, EstadoDeFactura.Borrador, null, sinDatos.CreadoEn, "Prospecto", null, "PUE", "1160.00"),
             ],
             pagina.Elementos);
         Assert.Null(pagina.SiguienteCursor);

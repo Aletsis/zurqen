@@ -83,7 +83,7 @@ public sealed record DatosFiscales
         var errorDelNombre = nombre.Length is 0 or > LongitudMaximaDeNombre
             ? ErrorDeValidacion.EnCampo(
                 "nombreFiscal", "El nombre fiscal es obligatorio y admite hasta 300 caracteres.")
-            : null;
+            : ReglasDeTextoDelCfdi.Revisar("nombreFiscal", nombre);
 
         return ErrorDeValidacion.Unir(
             errorDelRfc,

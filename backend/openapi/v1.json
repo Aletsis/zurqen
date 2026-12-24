@@ -4460,7 +4460,7 @@
           "Facturas"
         ],
         "summary": "Facturas de la empresa activa, de la más reciente a la más antigua.",
-        "description": "buscar: palabras de los nombres o del RFC del cliente, sin importar acentos ni mayúsculas.",
+        "description": "buscar: palabras de los nombres o del RFC del cliente, o el folio, sin importar acentos ni mayúsculas.",
         "operationId": "ListarFacturas",
         "parameters": [
           {
@@ -4733,6 +4733,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       },
@@ -4780,6 +4790,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4886,6 +4906,106 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/facturacion/facturas/{id}/timbrar": {
+      "post": {
+        "tags": [
+          "Facturas"
+        ],
+        "summary": "Le da folio a un borrador, lo sella con el CSD de la empresa y lo deja por timbrar.",
+        "description": "Exige Idempotency-Key, de 1 a 100 caracteres: repetir la petición con la misma regresa la factura ya emitida, sin tomar otro folio. Si algo impide timbrarla, responde 422 con todos los motivos, que son los avisos del borrador. Desde aquí ya no se edita ni se elimina. Queda en la bitácora.",
+        "operationId": "TimbrarFactura",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5924,6 +6044,22 @@
           }
         }
       },
+      "EmisionDto": {
+        "required": [
+          "folio",
+          "fecha"
+        ],
+        "type": "object",
+        "properties": {
+          "folio": {
+            "type": "string"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "EmpresaDeSesionDto": {
         "required": [
           "id",
@@ -6003,7 +6139,8 @@
       },
       "EstadoDeFactura": {
         "enum": [
-          "Borrador"
+          "Borrador",
+          "PorTimbrar"
         ]
       },
       "EstadoDeModulo": {
@@ -6130,6 +6267,7 @@
         "required": [
           "id",
           "estado",
+          "folio",
           "creadaEn",
           "cliente",
           "rfc",
@@ -6144,6 +6282,12 @@
           },
           "estado": {
             "$ref": "#/components/schemas/EstadoDeFactura"
+          },
+          "folio": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "creadaEn": {
             "type": "string",
@@ -6170,6 +6314,7 @@
         "required": [
           "id",
           "estado",
+          "emision",
           "creadaEn",
           "sucursal",
           "serie",
@@ -6190,6 +6335,16 @@
           },
           "estado": {
             "$ref": "#/components/schemas/EstadoDeFactura"
+          },
+          "emision": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EmisionDto"
+              }
+            ]
           },
           "creadaEn": {
             "type": "string",

@@ -3,6 +3,7 @@ using Npgsql;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Infraestructura;
+using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Facturacion.Infraestructura.Datos;
 using Zurqen.Facturacion.Infraestructura.Facturas;
@@ -24,6 +25,8 @@ public sealed class AislamientoDeFacturasTests
     private readonly Guid empresaB = Guid.CreateVersion7();
 
     public static TheoryData<string> Tablas => ["facturas", "partidas_de_factura", "impuestos_de_partida"];
+
+    public static TheoryData<string> TodasLasTablas => ["facturas", "partidas_de_factura", "impuestos_de_partida", "comprobantes"];
 
     private static FacturacionDbContext Contexto(Guid? empresaId)
     {
@@ -132,7 +135,7 @@ public sealed class AislamientoDeFacturasTests
     }
 
     [Theory]
-    [MemberData(nameof(Tablas))]
+    [MemberData(nameof(TodasLasTablas))]
     public async Task RLS_tambien_aplica_al_dueno_de_la_tabla(string tabla) =>
         Assert.Equal(1, await Ejecutar(null, $"""
             SELECT count(*) FROM pg_class
@@ -212,6 +215,76 @@ public sealed class AislamientoDeFacturasTests
     }
 
     [Fact]
+    public async Task RF_FAC_02_la_emision_y_su_XML_se_leen_como_se_guardaron_y_solo_en_su_empresa()
+    {
+        var (factura, xml) = await Emitida(empresaA);
+
+        var leida = (await Leer(empresaA, factura.Id))!;
+        Assert.Equal((EstadoDeFactura.PorTimbrar, factura.Emision), (leida.Estado, leida.Emision));
+        Assert.Equal(["Aceros"], await Listar(empresaA, "f12"));
+        await using (var db = Contexto(empresaA))
+        {
+            var comprobante = await db.Comprobantes.SingleAsync();
+            Assert.Equal(
+                (factura.Id, "30001000000500003416", empresaA),
+                (comprobante.FacturaId, comprobante.NumeroDeCertificado, comprobante.EmpresaId));
+            Assert.Equal(xml, comprobante.Xml);
+        }
+
+        Assert.Equal(0, await Ejecutar(empresaB, "SELECT count(*) FROM facturacion.comprobantes"));
+        Assert.Equal(0, await Ejecutar(null, "SELECT count(*) FROM facturacion.comprobantes"));
+        await using var ajeno = Contexto(empresaB);
+        var comprobanteAjeno = Comprobante.Crear(factura.Id, "30001000000500003416", xml);
+        comprobanteAjeno.AsignarEmpresa(empresaA);
+        ajeno.Comprobantes.Add(comprobanteAjeno);
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => ajeno.SaveChangesAsync());
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, Assert.IsType<PostgresException>(error.InnerException).SqlState);
+    }
+
+    [Theory]
+    [InlineData("UPDATE facturacion.comprobantes SET xml = '' RETURNING 1")]
+    [InlineData("DELETE FROM facturacion.comprobantes RETURNING 1")]
+    public async Task Lo_sellado_no_se_cambia_ni_se_borra(string sql)
+    {
+        await Emitida(empresaA);
+
+        var error = await Assert.ThrowsAsync<PostgresException>(() => Ejecutar(empresaA, sql));
+
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
+    }
+
+    [Fact]
+    public async Task Una_factura_con_su_XML_no_se_borra_y_un_folio_no_se_repite_en_su_serie()
+    {
+        var (factura, _) = await Emitida(empresaA);
+        var borrador = await Guardada(empresaA);
+
+        var borrado = await Assert.ThrowsAsync<PostgresException>(() => Ejecutar(
+            empresaA, $"DELETE FROM facturacion.facturas WHERE id = '{factura.Id}' RETURNING 1"));
+        var repetido = await Assert.ThrowsAsync<PostgresException>(() => Ejecutar(empresaA, $"""
+            UPDATE facturacion.facturas SET estado = 'PorTimbrar', serie_id = '{factura.SerieId}', prefijo_de_serie = 'F',
+                folio = 12, fecha_de_expedicion = now(), lugar_de_expedicion = '64000', clave_de_emision = 'otra'
+            WHERE id = '{borrador.Id}' RETURNING 1
+            """));
+
+        Assert.Equal("fk_comprobantes_facturas_factura_id", borrado.ConstraintName);
+        Assert.Equal("ix_facturas_empresa_id_serie_id_folio", repetido.ConstraintName);
+    }
+
+    private static async Task<(Factura Factura, byte[] Xml)> Emitida(Guid empresaId)
+    {
+        var factura = await Guardada(empresaId);
+        byte[] xml = [.. "<ñ/>"u8];
+        await using var db = Contexto(empresaId);
+        var repositorio = new FacturasRepositorioEf(db);
+        var guardada = (await repositorio.ObtenerParaCambiarAsync(factura.Id, default))!;
+        guardada.Emitir(Crear.Emision());
+        repositorio.Agregar(Comprobante.Crear(factura.Id, "30001000000500003416", xml));
+        await Guardar(db);
+        return (guardada, xml);
+    }
+
+    [Fact]
     public async Task Lista_de_la_mas_reciente_a_la_mas_antigua_y_busca_por_cliente()
     {
         var facturas = new List<Factura>();
@@ -234,6 +307,8 @@ public sealed class AislamientoDeFacturasTests
     [InlineData("rfc = NULL", "ck_facturas_receptor_completo")]
     [InlineData("origen_modulo = 'comercial'", "ck_facturas_origen_completo")]
     [InlineData("total = total + 0.01", "ck_facturas_total")]
+    [InlineData("folio = 1", "ck_facturas_emision_completa")]
+    [InlineData("estado = 'PorTimbrar'", "ck_facturas_emision_completa")]
     public async Task La_base_rechaza_una_factura_incompleta_o_que_no_suma(string cambio, string restriccion)
     {
         await Guardada(empresaA);

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Endpoints;
@@ -26,7 +27,7 @@ internal static class FacturasEndpoints
             (await manejador.ManejarAsync(new ListarFacturas(buscar, cursor, limite), ct)).AHttp(TypedResults.Ok))
             .WithName("ListarFacturas")
             .WithSummary("Facturas de la empresa activa, de la más reciente a la más antigua.")
-            .WithDescription("buscar: palabras de los nombres o del RFC del cliente, sin importar acentos ni mayúsculas.")
+            .WithDescription("buscar: palabras de los nombres o del RFC del cliente, o el folio, sin importar acentos ni mayúsculas.")
             .Produces<Pagina<FacturaDeListaDto>>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -92,7 +93,8 @@ internal static class FacturasEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         captura.MapDelete("/{id:guid}", async (
                 Guid id, IManejador<EliminarFactura, SinContenido> manejador, CancellationToken ct) =>
@@ -103,6 +105,27 @@ internal static class FacturasEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        captura.MapPost("/{id:guid}/timbrar", async (
+                Guid id,
+                [FromHeader(Name = "Idempotency-Key")] string? clave,
+                IManejador<EmitirFactura, FacturaDto> manejador,
+                CancellationToken ct) =>
+            (await manejador.ManejarAsync(new EmitirFactura(id, clave), ct)).AHttp(TypedResults.Ok))
+            .WithName("TimbrarFactura")
+            .WithSummary("Le da folio a un borrador, lo sella con el CSD de la empresa y lo deja por timbrar.")
+            .WithDescription(
+                "Exige Idempotency-Key, de 1 a 100 caracteres: repetir la petición con la misma regresa la factura ya emitida, sin "
+                + "tomar otro folio. Si algo impide timbrarla, responde 422 con todos los motivos, que son los avisos del "
+                + "borrador. Desde aquí ya no se edita ni se elimina. Queda en la bitácora.")
+            .Produces<FacturaDto>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
     }
 }

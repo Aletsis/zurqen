@@ -129,7 +129,7 @@ empresa. En desarrollo es opcional: sin ella se usa `Zurqen/archivos` en la carp
 (`~/Library/Application Support` en macOS, `~/.local/share` en Linux).
 
 La llave maestra cifra el CSD, la e.firma y sus contraseñas (RNF-SEG-03). En desarrollo se guarda una vez; sin ella todo
-funciona menos subir certificados. Si la cambias, vuelve a subir los que ya tenías:
+funciona menos subir certificados y timbrar. Si la cambias, vuelve a subir los que ya tenías:
 
 ```bash
 dotnet user-secrets set Zurqen:LlaveMaestra:Valor "$(openssl rand -base64 32)" --project backend/src/Zurqen.Api

@@ -37,7 +37,7 @@ public sealed class LlavePrivadaCifrada
     }
 
     /// <summary>La llave abierta, que hay que liberar, o null si la contraseña no es la suya.</summary>
-    public RSA? Abrir(string contrasena)
+    public RSA? Abrir(ReadOnlySpan<char> contrasena)
     {
         var rsa = RSA.Create();
         try

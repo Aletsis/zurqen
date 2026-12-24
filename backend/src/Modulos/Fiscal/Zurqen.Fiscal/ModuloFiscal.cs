@@ -46,6 +46,7 @@ public sealed class ModuloFiscal : IModulo
         // RF-FIS-02 a 04: el motor de cálculo y las reglas del CFDI, para Comercial y Facturación.
         servicios.AddSingleton<ICalculadoraDeImpuestos, CalculadoraDeImpuestos>();
         servicios.AddScoped<IReglasDelCfdi, ReglasDelCfdi>();
+        servicios.AddScoped<IHoraDeExpedicion, HoraDeExpedicion>();
 
         servicios.AddSingleton(new ConexionDeCatalogos(configuracion.GetConnectionString(ConexionDeCatalogos.Nombre)));
         servicios.AddScoped<IAlmacenDeCatalogos, AlmacenDeCatalogosEf>();

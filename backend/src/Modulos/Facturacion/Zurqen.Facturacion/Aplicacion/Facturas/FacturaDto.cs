@@ -6,14 +6,30 @@ using Zurqen.Fiscal.Contratos.Impuestos;
 namespace Zurqen.Facturacion.Aplicacion.Facturas;
 
 /// <summary>Una factura en el listado.</summary>
+/// <param name="Folio">Con el prefijo de su serie, "F12"; null si es borrador.</param>
 /// <param name="Cliente">Como lo conoce la empresa.</param>
 /// <param name="Rfc">null si el cliente no tenía datos fiscales al guardarla.</param>
 /// <param name="Total">En pesos, como texto: "1234.50".</param>
 public sealed record FacturaDeListaDto(
-    Guid Id, EstadoDeFactura Estado, DateTimeOffset CreadaEn, string Cliente, string? Rfc, string MetodoPago, string Total)
+    Guid Id,
+    EstadoDeFactura Estado,
+    string? Folio,
+    DateTimeOffset CreadaEn,
+    string Cliente,
+    string? Rfc,
+    string MetodoPago,
+    string Total)
 {
     internal static FacturaDeListaDto De(Factura f) =>
-        new(f.Id, f.Estado, f.CreadoEn, f.NombreDelCliente, f.Rfc?.Valor, f.MetodoPago, MontoEnTexto.Escribir(f.Total));
+        new(
+            f.Id,
+            f.Estado,
+            f.Emision?.FolioCompleto,
+            f.CreadoEn,
+            f.NombreDelCliente,
+            f.Rfc?.Valor,
+            f.MetodoPago,
+            MontoEnTexto.Escribir(f.Total));
 }
 
 /// <summary>La sucursal o la serie elegida, aunque ya esté desactivada.</summary>
@@ -71,10 +87,18 @@ public sealed record TotalesDto(
             MontoEnTexto.Escribir(d.Total));
 }
 
-/// <param name="Avisos">Lo que hoy impediría timbrarla, en palabras de quien factura; vacía si está lista.</param>
+/// <param name="Folio">Con el prefijo de su serie, "F12".</param>
+/// <param name="Fecha">La hora local del lugar de expedición, sin zona horaria, como va en el CFDI.</param>
+public sealed record EmisionDto(string Folio, DateTime Fecha);
+
+/// <param name="Emision">null si es borrador.</param>
+/// <param name="Avisos">
+/// Lo que hoy impediría timbrar el borrador, en palabras de quien factura; vacía si está listo o ya se emitió.
+/// </param>
 public sealed record FacturaDto(
     Guid Id,
     EstadoDeFactura Estado,
+    EmisionDto? Emision,
     DateTimeOffset CreadaEn,
     ElegidaDto Sucursal,
     ElegidaDto Serie,
@@ -124,6 +148,8 @@ public sealed record PartidaEnBitacora(
 /// <summary>La factura en la bitácora (RF-NUC-05), con todo lo que se guarda de ella.</summary>
 public sealed record FacturaEnBitacora(
     EstadoDeFactura Estado,
+    string? Folio,
+    DateTime? FechaDeExpedicion,
     Guid SucursalId,
     Guid SerieId,
     Guid ClienteId,
@@ -143,6 +169,8 @@ public sealed record FacturaEnBitacora(
     internal static FacturaEnBitacora De(Factura f) =>
         new(
             f.Estado,
+            f.Emision?.FolioCompleto,
+            f.Emision?.Fecha,
             f.SucursalId,
             f.SerieId,
             f.ClienteId,
@@ -162,6 +190,7 @@ public sealed record FacturaEnBitacora(
     /// <summary>Compara también las partidas, una por una: así se sabe si una edición cambió algo.</summary>
     public bool Equals(FacturaEnBitacora? otra) =>
         otra is not null
+        && (Folio, FechaDeExpedicion) == (otra.Folio, otra.FechaDeExpedicion)
         && (Estado, SucursalId, SerieId, ClienteId, Cliente, Rfc) == (otra.Estado, otra.SucursalId, otra.SerieId, otra.ClienteId, otra.Cliente, otra.Rfc)
         && (NombreFiscal, RegimenFiscal, CodigoPostal) == (otra.NombreFiscal, otra.RegimenFiscal, otra.CodigoPostal)
         && (UsoCfdi, MetodoPago, FormaPago, Observaciones) == (otra.UsoCfdi, otra.MetodoPago, otra.FormaPago, otra.Observaciones)
@@ -188,4 +217,7 @@ public sealed record FacturaEnBitacora(
 internal static class ErroresDeFacturas
 {
     public static ErrorNoEncontrado NoExiste() => new("La factura no existe.");
+
+    public static ErrorDeConflicto YaSeEmitio(EmisionDeFactura emision) =>
+        new($"La factura ya se emitió con el folio {emision.FolioCompleto} y no se puede cambiar.");
 }

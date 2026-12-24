@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { enDia, nombreDelImpuesto, nombreDelTraslado } from './textos.ts'
+import { enDia, enHoraDeExpedicion, nombreDelImpuesto, nombreDelTraslado } from './textos.ts'
 
 describe('textos de Facturación', () => {
   it('nombran cada impuesto con su tasa', () => {
@@ -13,5 +13,9 @@ describe('textos de Facturación', () => {
 
   it('las fechas son las de México', () => {
     expect(enDia('2026-12-23T05:30:00Z')).toBe('22 dic 2026')
+  })
+
+  it('la hora de expedición se muestra como va en el CFDI', () => {
+    expect(enHoraDeExpedicion('2026-12-31T23:05:09')).toMatch(/^31 dic 2026, 11:05\sp\.\s?m\.$/)
   })
 })

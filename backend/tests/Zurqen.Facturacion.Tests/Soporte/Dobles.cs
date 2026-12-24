@@ -4,6 +4,7 @@ using Zurqen.Comercial.Contratos.Productos;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Facturacion.Aplicacion.Facturas;
+using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Fiscal.Contratos.Cfdi;
 using Zurqen.Fiscal.Dominio.Impuestos;
@@ -22,7 +23,7 @@ namespace Zurqen.Facturacion.Tests.Soporte;
 /// </summary>
 internal sealed class Escenario
     : IConsultaEmpresa, IConsultaSucursales, IConsultaSeries, IConsultaCertificados, IConsultaClientes, IConsultaProductos,
-        IPermisosDeLaSesion, IReglasDelCfdi
+        IPermisosDeLaSesion, IReglasDelCfdi, IHoraDeExpedicion, IFoliador, ISelladorConCsd
 {
     /// <summary>Todavía 21 de diciembre en México.</summary>
     private static readonly DateTimeOffset Ahora = new(2026, 12, 22, 3, 0, 0, TimeSpan.Zero);
@@ -39,7 +40,7 @@ internal sealed class Escenario
         Productos = [Laptop];
         Partidas = new PreparacionDePartidas(this, new CalculadoraDeImpuestos(), this);
         Preparacion = new PreparacionDeFactura(this, this, this, Partidas);
-        Presentacion = new PresentacionDeFactura(this, this, this, this, this, this, this, new RelojFijo(Ahora));
+        Presentacion = new PresentacionDeFactura(this, this, this, this, this, this, this, this, new RelojFijo(Ahora));
     }
 
     public SucursalDeEmpresa Matriz { get; }
@@ -65,6 +66,22 @@ internal sealed class Escenario
     public ErrorDeValidacion? ErrorDeLasReglas { get; set; }
 
     public DatosDelCfdi? Revisado { get; private set; }
+
+    /// <summary>null: el código postal no está en el catálogo.</summary>
+    public DateTime? Hora { get; set; } = new(2026, 12, 21, 20, 59, 59);
+
+    public string? HoraPedidaDe { get; private set; }
+
+    public Error? ErrorDelFolio { get; set; }
+
+    public long FoliosTomados { get; private set; }
+
+    public ErrorDeRegla? ErrorDelSello { get; set; }
+
+    /// <summary>Lo que se firmó.</summary>
+    public string? Cadena { get; private set; }
+
+    public ReglasFalsasDelXml ReglasDelXml { get; } = new();
 
     public PreparacionDePartidas Partidas { get; }
 
@@ -97,6 +114,14 @@ internal sealed class Escenario
     public Task<Resultado<FacturaDto>> EditarAsync(Guid id, FacturaCapturada datos) =>
         new EditarFacturaManejador(Facturas, Preparacion, Presentacion, Bitacora, Unidad)
             .ManejarAsync(new EditarFactura(id, datos), default);
+
+    public Task<Resultado<FacturaDto>> EmitirAsync(Guid id, string? clave = "clave-1") =>
+        new EmitirFacturaManejador(
+            Facturas, Presentacion, this, this, this, this, this, ReglasDelXml, Bitacora, Unidad)
+            .ManejarAsync(new EmitirFactura(id, clave), default);
+
+    public Task<Resultado<SinContenido>> EliminarAsync(Guid id) =>
+        new EliminarFacturaManejador(Facturas, Bitacora, Unidad).ManejarAsync(new EliminarFactura(id), default);
 
     public Task<Resultado<FacturaDto>> ObtenerAsync(Guid id) =>
         new ObtenerFacturaManejador(Facturas, Presentacion).ManejarAsync(new ObtenerFactura(id), default);
@@ -142,6 +167,30 @@ internal sealed class Escenario
         Revisado = datos;
         return Task.FromResult(ErrorDeLasReglas);
     }
+
+    Task<DateTime?> IHoraDeExpedicion.AhoraAsync(string codigoPostal, CancellationToken ct)
+    {
+        HoraPedidaDe = codigoPostal;
+        return Task.FromResult(Hora);
+    }
+
+    Task<Resultado<FolioTomado>> IFoliador.TomarSiguienteAsync(Guid serieId, TipoDocumento tipoDocumento, CancellationToken ct)
+    {
+        Assert.Equal((Serie.Id, TipoDocumento.Factura), (serieId, tipoDocumento));
+        return Task.FromResult<Resultado<FolioTomado>>(
+            ErrorDelFolio is { } error ? error : new FolioTomado(serieId, Matriz.Id, "F", ++FoliosTomados));
+    }
+
+    Task<Resultado<SelloDeCsd>> ISelladorConCsd.SellarAsync(Func<string, string> cadenaOriginal, CancellationToken ct)
+    {
+        if (ErrorDelSello is { } error)
+        {
+            return Task.FromResult<Resultado<SelloDeCsd>>(error);
+        }
+
+        Cadena = cadenaOriginal("30001000000500003416");
+        return Task.FromResult<Resultado<SelloDeCsd>>(new SelloDeCsd("30001000000500003416", "Q0VS", "U0VMTE8="));
+    }
 }
 
 internal sealed class FacturasEnMemoria : IFacturasRepositorio
@@ -162,7 +211,11 @@ internal sealed class FacturasEnMemoria : IFacturasRepositorio
         return Task.FromResult<IReadOnlyList<Factura>>([.. Guardadas.Take(pagina.CantidadALeer)]);
     }
 
+    public List<Comprobante> Comprobantes { get; } = [];
+
     public void Agregar(Factura factura) => Guardadas.Add(factura);
+
+    public void Agregar(Comprobante comprobante) => Comprobantes.Add(comprobante);
 
     public void Eliminar(Factura factura) => Guardadas.Remove(factura);
 }

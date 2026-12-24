@@ -5,6 +5,10 @@
 *.ico binary
 *.icns binary
 
+# Copias exactas de los archivos del SAT (S3, D12): sin tocar sus finales de línea.
+backend/src/**/Cfdi/Sat/*.xsd -text -diff linguist-vendored
+backend/src/**/Cfdi/Sat/*.xslt -text -diff linguist-vendored
+
 # Archivos generados: se versionan, pero se ocultan en los diffs de GitHub.
 backend/openapi/*.json linguist-generated=true
 frontend/src/compartido/api/esquema.ts linguist-generated=true

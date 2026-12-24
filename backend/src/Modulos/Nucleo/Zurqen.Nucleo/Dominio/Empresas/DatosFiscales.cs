@@ -76,7 +76,7 @@ public sealed record DatosFiscales
         var errorDeRazon = razon.Length is 0 or > LongitudMaximaDeRazonSocial
             ? ErrorDeValidacion.EnCampo(
                 "razonSocial", "La razón social es obligatoria y admite hasta 300 caracteres.")
-            : null;
+            : ReglasDeTextoDelCfdi.Revisar("razonSocial", razon);
 
         return ErrorDeValidacion.Unir(
             errorDelRfc,
