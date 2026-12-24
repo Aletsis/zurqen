@@ -127,6 +127,24 @@ public sealed class TimbradoTests
         Assert.Equal((EstadoDeFactura.Timbrada, 2), ((await Leer(id)).Estado, (await Leer(id)).Intentos));
     }
 
+    [Theory]
+    [InlineData(PacSimulado.Rechaza, EstadoDeFactura.Rechazada, 0)]
+    [InlineData(PacSimulado.NoContesta, EstadoDeFactura.PorTimbrar, 0)]
+    [InlineData(PacSimulado.SinTimbres, EstadoDeFactura.PorTimbrar, 1)]
+    public async Task La_respuesta_se_usa_aunque_el_reloj_sea_mas_fino_que_PostgreSQL(
+        string secreto, EstadoDeFactura estado, int detenidas)
+    {
+        var id = await Emitida(await Cuenta(secreto), 1);
+
+        // El reloj de Linux da décimas de microsegundo y PostgreSQL guarda microsegundos.
+        await Correr(ahora.AddTicks(7));
+
+        var factura = await Leer(id);
+        Assert.Equal((estado, null), (factura.Estado, factura.IntentoEnCursoHasta));
+        await using var db = Contexto();
+        Assert.Equal(detenidas, await db.CuentasDePac.CountAsync(c => c.PausadaEn != null));
+    }
+
     [Fact]
     public async Task Solo_se_toma_lo_que_esta_en_turno()
     {

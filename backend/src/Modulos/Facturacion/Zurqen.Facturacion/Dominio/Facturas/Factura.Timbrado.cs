@@ -69,12 +69,16 @@ public sealed partial class Factura
         ActualizarBusqueda();
     }
 
-    /// <summary>La reserva para mandarla al PAC.</summary>
+    /// <summary>
+    /// La reserva para mandarla al PAC. Va en microsegundos exactos, que es lo que guarda PostgreSQL: al volver del PAC se compara
+    /// con la guardada, y el reloj de Linux es más fino.
+    /// </summary>
     public void IniciarIntento(DateTimeOffset ahora)
     {
         ExigirQueEspereAlPac();
         Intentos++;
-        IntentoEnCursoHasta = ahora + Reintentos.Reserva;
+        var hasta = ahora + Reintentos.Reserva;
+        IntentoEnCursoHasta = hasta.AddTicks(-(hasta.Ticks % TimeSpan.TicksPerMicrosecond));
     }
 
     /// <summary>Tiene timbre, y desde aquí nada cambia.</summary>
