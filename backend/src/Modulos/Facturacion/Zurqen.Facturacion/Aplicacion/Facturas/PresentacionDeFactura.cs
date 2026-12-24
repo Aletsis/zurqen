@@ -88,8 +88,7 @@ public sealed class PresentacionDeFactura(
             // La que ya tiene folio no puede cambiar de sucursal ni de serie: se termina con las suyas.
             sucursal.Activa || conFolio ? null : $"La sucursal {sucursal.Nombre} está desactivada. Elige otra.",
             serie.Activa || conFolio ? null : $"La serie {serie.Prefijo} está desactivada. Elige otra.",
-            (await certificados.RevisarCsdAsync(ct))?.Mensaje,
-            await DelPacAsync(ct),
+            .. await DelPacAsync(ct),
             .. await DeLosProductosAsync(factura, ct),
             .. await DeLasReglasAsync(factura, sucursal, ct),
         ];
@@ -97,14 +96,22 @@ public sealed class PresentacionDeFactura(
     }
 
     /// <summary>Una cuenta en pausa no impide emitir: la factura espera a que se arregle.</summary>
-    private async Task<string?> DelPacAsync(CancellationToken ct) =>
-        await cuentas.ObtenerActivaAsync(ct) switch
-        {
-            null => "Falta configurar el PAC con el que se timbra. Hazlo en Facturación › PAC.",
-            var cuenta when proveedores.Buscar(cuenta.Proveedor, cuenta.Ambiente) is null =>
-                $"{NombreDelPac(cuenta)} ya no está disponible en este servidor. Elige otro en Facturación › PAC.",
-            _ => null,
-        };
+    private async Task<IEnumerable<string?>> DelPacAsync(CancellationToken ct)
+    {
+        var cuenta = await cuentas.ObtenerActivaAsync(ct);
+        var proveedor = cuenta is null ? null : proveedores.Buscar(cuenta.Proveedor, cuenta.Ambiente);
+        return
+        [
+            // Si el sello lo pone el PAC, usa el CSD que la empresa subió en su portal.
+            proveedor is IProveedorQueSella ? null : (await certificados.RevisarCsdAsync(ct))?.Mensaje,
+            (cuenta, proveedor) switch
+            {
+                (null, _) => "Falta configurar el PAC con el que se timbra. Hazlo en Facturación › PAC.",
+                (_, null) => $"{NombreDelPac(cuenta)} ya no está disponible en este servidor. Elige otro en Facturación › PAC.",
+                _ => null,
+            },
+        ];
+    }
 
     private static string GuardaOtraVez(Factura factura) => factura.Emision is null
         ? "Guarda otra vez el borrador para usar los datos nuevos."

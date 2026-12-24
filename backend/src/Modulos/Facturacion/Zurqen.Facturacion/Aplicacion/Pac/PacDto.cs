@@ -3,8 +3,9 @@ using Zurqen.Facturacion.Dominio.Pac;
 namespace Zurqen.Facturacion.Aplicacion.Pac;
 
 /// <summary>Un PAC que se puede elegir en este servidor.</summary>
+/// <param name="Sella">Si el sello lo pone él: el CSD se sube en su portal, no en ZURQEN.</param>
 public sealed record ProveedorDePacDto(
-    string Clave, string Nombre, IReadOnlyList<AmbienteDelPac> Ambientes, IReadOnlyList<FormaDeAcceso> FormasDeAcceso);
+    string Clave, string Nombre, IReadOnlyList<AmbienteDelPac> Ambientes, IReadOnlyList<FormaDeAcceso> FormasDeAcceso, bool Sella);
 
 /// <summary>Por qué no se le manda nada al PAC.</summary>
 public sealed record PausaDelPacDto(string Motivo, DateTimeOffset Desde);

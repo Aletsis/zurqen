@@ -9,7 +9,9 @@ internal sealed class ComprobanteConfiguracion : IEntityTypeConfiguration<Compro
 {
     public void Configure(EntityTypeBuilder<Comprobante> e)
     {
-        e.ToTable("comprobantes");
+        // O lo selló ZURQEN, o lleva lo que se le manda a un PAC que sella.
+        e.ToTable("comprobantes", t => t.HasCheckConstraint(
+            "ck_comprobantes_quien_sella", "(numero_de_certificado IS NULL) = (solicitud IS NOT NULL)"));
         e.Property(x => x.NumeroDeCertificado).HasMaxLength(20).IsFixedLength();
         // Con uno, la factura ya no se puede borrar. Lleva varios si se corrigió.
         e.HasOne<Factura>().WithMany().HasForeignKey(x => x.FacturaId).OnDelete(DeleteBehavior.Restrict);

@@ -126,7 +126,7 @@ internal sealed class Escenario
 
     public Task<Resultado<FacturaDto>> EmitirAsync(Guid id, string? clave = "clave-1") =>
         new EmitirFacturaManejador(
-            Facturas, Cuentas, Presentacion, this, this, this, this, this, ReglasDelXml, Bitacora, Unidad, new RelojFijo(Ahora))
+            Facturas, Cuentas, Pacs, Presentacion, this, this, this, this, this, ReglasDelXml, Bitacora, Unidad, new RelojFijo(Ahora))
             .ManejarAsync(new EmitirFactura(id, clave), default);
 
     public Task<Resultado<SinContenido>> EliminarAsync(Guid id) =>

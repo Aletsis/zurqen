@@ -42,7 +42,7 @@ public sealed class ConfigurarPacTests
         new GuardarPacManejador(cuentas, proveedores, credenciales, bitacora, unidad).ManejarAsync(new GuardarPac(datos), default);
 
     private Task<Resultado<PruebaDePacDto>> Probar(PacCapturado datos) =>
-        new ProbarPacManejador(cuentas, proveedores, credenciales).ManejarAsync(new ProbarPac(datos), default);
+        new ProbarPacManejador(cuentas, proveedores, credenciales, new Escenario()).ManejarAsync(new ProbarPac(datos), default);
 
     private async Task<PacDto> Obtener() =>
         (await new ObtenerPacManejador(cuentas, proveedores).ManejarAsync(new ObtenerPac(), default)).Valor;
@@ -71,6 +71,7 @@ public sealed class ConfigurarPacTests
         Assert.Equal([("Uno", "PAC Uno"), ("Otro", "PAC Otro")], pac.Proveedores.Select(p => (p.Clave, p.Nombre)));
         Assert.All(pac.Proveedores, p => Assert.Equal([AmbienteDelPac.Pruebas], p.Ambientes));
         Assert.Equal([FormaDeAcceso.UsuarioYContrasena], pac.Proveedores[1].FormasDeAcceso);
+        Assert.All(pac.Proveedores, p => Assert.False(p.Sella));
     }
 
     [Fact]
@@ -193,6 +194,7 @@ public sealed class ConfigurarPacTests
         Assert.Equal(
             (AmbienteDelPac.Pruebas, FormaDeAcceso.UsuarioYContrasena, "ana", " con espacios "),
             (acceso.Ambiente, acceso.Forma, acceso.Usuario, acceso.Secreto));
+        Assert.Equal(Crear.Emisor, otro.Emisor);
         Assert.Empty(cuentas.Guardadas);
         otro.ProblemaAlProbar = "Contraseña incorrecta.";
         Assert.Equal("Contraseña incorrecta.", (await Probar(Usuario())).Valor.Problema);
