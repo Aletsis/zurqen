@@ -21,9 +21,12 @@ public sealed class EliminarFacturaManejador(
             return ErroresDeFacturas.NoExiste();
         }
 
-        if (factura.Emision is { } emision)
+        if (factura.Emision is not null)
         {
-            return ErroresDeFacturas.YaSeEmitio(emision);
+            return factura.SePuedeCorregir
+                ? new ErrorDeConflicto(
+                    $"La factura ya tiene el folio {factura.Emision.FolioCompleto} y no se elimina. Si no se va a timbrar, descártala.")
+                : ErroresDeFacturas.NoSePuedeCambiar(factura);
         }
 
         facturas.Eliminar(factura);

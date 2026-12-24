@@ -16,6 +16,7 @@ import {
   editarFactura,
   eliminarFactura,
   listarFacturas,
+  obtenerAvisos,
   obtenerFactura,
   obtenerOpciones,
 } from '../api.ts'
@@ -29,6 +30,13 @@ vi.mock('../api.ts', () => ({
   crearFactura: vi.fn(),
   editarFactura: vi.fn(),
   eliminarFactura: vi.fn(),
+  obtenerAvisos: vi.fn(),
+  obtenerPac: vi.fn(),
+  guardarPac: vi.fn(),
+  probarPac: vi.fn(),
+  timbrarFactura: vi.fn(),
+  reintentarTimbrado: vi.fn(),
+  descartarFactura: vi.fn(),
 }))
 vi.mock('../../comercial/api.ts', () => ({ listarClientes: vi.fn(), listarProductos: vi.fn() }))
 vi.mock('../../../compartido/catalogos/api.ts', () => ({ listarClavesSat: vi.fn() }))
@@ -84,6 +92,11 @@ const FACTURA: Factura = {
     },
   ],
   totales: TOTALES,
+  pac: { nombre: 'PAC simulado', ambiente: 'Pruebas' },
+  timbre: null,
+  seguimiento: null,
+  motivoDeDescarte: null,
+  puedeCorregirse: false,
   avisos: [],
 }
 
@@ -181,6 +194,7 @@ beforeEach(() => {
     })),
   )
   vi.mocked(obtenerOpciones).mockReset().mockResolvedValue(OPCIONES)
+  vi.mocked(obtenerAvisos).mockReset().mockResolvedValue({ porAtender: 0, pausas: [] })
   listar.mockReset().mockResolvedValue({ elementos: [DE_LISTA], siguienteCursor: null })
   obtener.mockReset().mockResolvedValue(FACTURA)
   calcular.mockReset().mockResolvedValue({ importes: ['1000.00', '50.00'], totales: TOTALES })
@@ -239,15 +253,43 @@ describe('Facturación › Facturas: el listado (RF-FAC-01)', () => {
     listar.mockResolvedValue({ elementos: [DE_LISTA], siguienteCursor: 'cur1' })
     montar()
     fireEvent.click(await screen.findByRole('button', { name: 'Cargar más' }))
-    await waitFor(() => expect(listar).toHaveBeenLastCalledWith('', 'cur1', expect.anything()))
+    await waitFor(() => expect(listar).toHaveBeenLastCalledWith('', false, 'cur1', expect.anything()))
 
     listar.mockResolvedValue({ elementos: [], siguienteCursor: null })
     escribir('Buscar por folio, cliente o RFC', '  papel ')
 
     expect(await screen.findByText('Nada coincide con «papel».')).toBeInTheDocument()
-    expect(listar).toHaveBeenLastCalledWith('papel', undefined, expect.anything())
+    expect(listar).toHaveBeenLastCalledWith('papel', false, undefined, expect.anything())
     escribir('Buscar por folio, cliente o RFC', '')
     await waitFor(() => expect(screen.queryByText(/Nada coincide/)).not.toBeInTheDocument())
+  })
+
+  it('dice qué hay que atender y lo filtra (RF-FAC-11)', async () => {
+    vi.mocked(obtenerAvisos).mockResolvedValue({ porAtender: 2, pausas: ['Sin timbres.'] })
+    montar()
+
+    const avisos = await screen.findByRole('region', { name: 'Por atender' })
+    expect(avisos).toHaveTextContent('El timbrado está detenido: Sin timbres.')
+    expect(avisos).toHaveTextContent('2 facturas necesitan atención: rechazadas, vencidas o detenidas por la cuenta del PAC.')
+    listar.mockResolvedValue({ elementos: [], siguienteCursor: null })
+    fireEvent.click(boton('Ver solo esas'))
+
+    expect(await screen.findByText('Ninguna factura necesita atención.')).toBeInTheDocument()
+    expect(listar).toHaveBeenLastCalledWith('', true, undefined, expect.anything())
+    fireEvent.click(boton('Ver todas'))
+    await waitFor(() => expect(boton('Ver solo esas')).toBeInTheDocument())
+  })
+
+  it('con una sola lo dice en singular, y sin pendientes no estorba', async () => {
+    vi.mocked(obtenerAvisos).mockResolvedValue({ porAtender: 1, pausas: [] })
+    const { unmount } = montar()
+    expect(await screen.findByText(/^1 factura necesita atención/)).toBeInTheDocument()
+    unmount()
+
+    vi.mocked(obtenerAvisos).mockResolvedValue({ porAtender: 0, pausas: [] })
+    montar()
+    await screen.findByRole('table')
+    expect(screen.queryByRole('region', { name: 'Por atender' })).not.toBeInTheDocument()
   })
 
   it('sin facturas y si falla, lo dice', async () => {

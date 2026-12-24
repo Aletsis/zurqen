@@ -3,6 +3,7 @@ using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Facturacion.Dominio.Pac;
 
 namespace Zurqen.Facturacion.Infraestructura.Datos;
 
@@ -19,6 +20,10 @@ public sealed class FacturacionDbContext(
     public DbSet<Factura> Facturas => Set<Factura>();
 
     public DbSet<Comprobante> Comprobantes => Set<Comprobante>();
+
+    public DbSet<Timbre> Timbres => Set<Timbre>();
+
+    public DbSet<CuentaDePac> CuentasDePac => Set<CuentaDePac>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -69,6 +69,7 @@ describe('FuncionesYPermisos (RF-NUC-03)', () => {
       'nombre-VerFacturas',
       'nombre-Timbrar',
       'nombre-Cancelar',
+      'nombre-ConfigurarPac',
     ])
     expect(casilla('Timbrar facturas')).toHaveAccessibleDescription('Enviar al PAC.')
     expect(casilla('Timbrar facturas').checked).toBe(false)

@@ -24,10 +24,12 @@ const COLUMNAS: readonly Columna<Partida>[] = [
 
 /** Una factura ya emitida, o un borrador para quien no lo captura. */
 export default function DetalleDeFactura({ factura }: { factura: Factura }) {
-  const { cliente, emision } = factura
+  const { cliente, emision, timbre } = factura
   const datos: [string, string | null][] = [
     ['Folio', emision && emision.folio],
     ['Fecha', emision && enHoraDeExpedicion(emision.fecha)],
+    ['Folio fiscal', timbre && timbre.uuid.toUpperCase()],
+    ['Timbrada', timbre && enHoraDeExpedicion(timbre.fecha)],
     ['Cliente', cliente.nombre],
     ['RFC', cliente.rfc ?? 'Sin datos fiscales'],
     ['Nombre fiscal', cliente.nombreFiscal],

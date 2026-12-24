@@ -5,6 +5,7 @@ using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Facturacion.Infraestructura.Datos;
+using Zurqen.Facturacion.Infraestructura.Timbrado;
 
 namespace Zurqen.Facturacion.Infraestructura.Facturas;
 
@@ -23,8 +24,11 @@ public sealed class FacturasRepositorioEf(FacturacionDbContext db) : IFacturasRe
     }
 
     public async Task<IReadOnlyList<Factura>> ListarAsync(
-        IReadOnlyList<string> palabras, SolicitudDePagina pagina, CancellationToken ct) =>
-        await db.Facturas.AsNoTracking().ConPalabras(palabras).PaginarDesdeLaMasReciente(pagina).ToListAsync(ct);
+        IReadOnlyList<string> palabras, bool porAtender, SolicitudDePagina pagina, CancellationToken ct) =>
+        await (porAtender ? db.PorAtender() : db.Facturas.AsNoTracking()).ConPalabras(palabras).PaginarDesdeLaMasReciente(pagina).ToListAsync(ct);
+
+    public Task<TimbreDto?> ObtenerTimbreAsync(Guid facturaId, CancellationToken ct) =>
+        db.Timbres.Where(t => t.FacturaId == facturaId).Select(t => new TimbreDto(t.Uuid, t.Fecha)).SingleOrDefaultAsync(ct);
 
     public void Agregar(Factura factura) => db.Facturas.Add(factura);
 

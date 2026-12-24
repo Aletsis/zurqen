@@ -28,7 +28,7 @@ describe('módulos registrados', () => {
 
     expect(conPermisos).toEqual({
       '/comercial': ['VerClientes', 'AdministrarClientes', 'VerProductos', 'AdministrarProductos', 'CambiarPrecios'],
-      '/facturacion': ['VerFacturas', 'Timbrar'],
+      '/facturacion': ['VerFacturas', 'Timbrar', 'ConfigurarPac'],
       '/configuracion': [
         'ConfigurarEmpresa',
         'ConfigurarCertificados',

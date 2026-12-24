@@ -41,6 +41,7 @@ describe('bitácora (RF-NUC-05)', () => {
   it('dice quién hizo la acción', () => {
     expect(quien(registro())).toBe('Ana López (ana@empresa.mx)')
     expect(quien(registro({ usuario: null, origen: 'Consola' }))).toBe('Consola del servidor')
+    expect(quien(registro({ usuario: null, origen: 'Tarea' }))).toBe('Tarea automática de ZURQEN')
     expect(quien(registro({ usuario: null }))).toBe('Sin persona')
     expect(quien(registro({ usuario: { id: 'u9', nombre: null, correo: null } }))).toBe(
       'Persona que ya no está en la empresa',

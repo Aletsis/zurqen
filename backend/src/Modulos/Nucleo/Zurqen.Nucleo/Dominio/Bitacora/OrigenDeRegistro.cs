@@ -8,4 +8,7 @@ public enum OrigenDeRegistro
 
     /// <summary>Un comando de consola del Worker, ejecutado en el servidor (sin persona ni IP).</summary>
     Consola,
+
+    /// <summary>Una tarea que el Worker repite sola, como timbrar lo pendiente (sin persona ni IP).</summary>
+    Tarea,
 }

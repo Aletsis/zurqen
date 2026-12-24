@@ -1,6 +1,9 @@
+using System.Text;
 using Zurqen.Comercial.Contratos.Clientes;
 using Zurqen.Comercial.Contratos.Productos;
+using Zurqen.Compartido.Aplicacion.Cifrado;
 using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Facturacion.Dominio.Pac;
 using Zurqen.Fiscal.Contratos.Impuestos;
 using Zurqen.Fiscal.Dominio.Impuestos;
 
@@ -61,10 +64,30 @@ internal static class Crear
     public static EmisionDeFactura Emision(long folio = 12, string clave = "clave-1") =>
         new("F", folio, new DateTime(2026, 12, 31, 23, 5, 9), "22000", clave);
 
+    public static readonly Guid Empresa = Guid.CreateVersion7();
+
+    /// <summary>La hora en que se emiten las de las pruebas.</summary>
+    public static readonly DateTimeOffset Ahora = new(2027, 1, 5, 16, 0, 0, TimeSpan.Zero);
+
+    /// <summary>Lo mínimo para el PAC simulado y para leer su timbre.</summary>
+    public static byte[] Xml(string sello = "AA==") =>
+        Encoding.UTF8.GetBytes($"""<c:Comprobante xmlns:c="http://www.sat.gob.mx/cfd/4" Sello="{sello}"><c:Emisor/></c:Comprobante>""");
+
+    public static CuentaDePac Cuenta(string secreto = "x", string proveedor = "Simulado", ICifradorDeSecretos? cifrador = null, Guid? empresaId = null)
+    {
+        var cuenta = CuentaDePac.Crear(proveedor, AmbienteDelPac.Pruebas);
+        cuenta.CambiarAcceso(
+            FormaDeAcceso.Token,
+            null,
+            (cifrador ?? new CifradorFalso()).Cifrar(
+                Encoding.UTF8.GetBytes(secreto), CuentaDePac.ContextoDelSecreto(empresaId ?? Empresa, cuenta.Id)));
+        return cuenta;
+    }
+
     public static Factura Emitida(ClienteDeEmpresa? cliente = null, params ProductoDeEmpresa[] productos)
     {
         var factura = Factura(cliente, productos);
-        factura.Emitir(Emision());
+        factura.Emitir(Emision(), Guid.CreateVersion7(), Ahora);
         return factura;
     }
 }

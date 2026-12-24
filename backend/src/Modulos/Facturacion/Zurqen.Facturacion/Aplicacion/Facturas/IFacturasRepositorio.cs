@@ -20,7 +20,12 @@ public interface IFacturasRepositorio
     /// Lee hasta <see cref="SolicitudDePagina.CantidadALeer"/> facturas, sin sus partidas, que contienen cada una de las
     /// <paramref name="palabras"/> en su folio o en los nombres o el RFC de su cliente, de la más reciente a la más antigua.
     /// </summary>
-    Task<IReadOnlyList<Factura>> ListarAsync(IReadOnlyList<string> palabras, SolicitudDePagina pagina, CancellationToken ct);
+    /// <param name="porAtender">Solo las rechazadas, las vencidas y las detenidas por la cuenta del PAC.</param>
+    Task<IReadOnlyList<Factura>> ListarAsync(
+        IReadOnlyList<string> palabras, bool porAtender, SolicitudDePagina pagina, CancellationToken ct);
+
+    /// <summary>El timbre de una factura Timbrada, sin su XML.</summary>
+    Task<TimbreDto?> ObtenerTimbreAsync(Guid facturaId, CancellationToken ct);
 
     void Agregar(Factura factura);
 

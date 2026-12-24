@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Facturacion.Dominio.Pac;
 
 namespace Zurqen.Facturacion.Infraestructura.Datos.Configuraciones;
 
@@ -21,10 +22,20 @@ internal sealed class FacturaConfiguracion : IEntityTypeConfiguration<Factura>
                 "ck_facturas_emision_completa",
                 "num_nulls(prefijo_de_serie, folio, fecha_de_expedicion, lugar_de_expedicion, clave_de_emision) "
                 + "= CASE WHEN estado = 'Borrador' THEN 5 ELSE 0 END");
+            // Lo que espera al PAC está en un estado que lo espera, y lo ya resuelto no.
+            t.HasCheckConstraint(
+                "ck_facturas_en_turno",
+                "CASE WHEN proximo_intento_en IS NULL THEN intento_en_curso_hasta IS NULL "
+                + "ELSE estado IN ('PorTimbrar', 'Vencida') AND cuenta_de_pac_id IS NOT NULL AND vence_en IS NOT NULL END");
+            t.HasCheckConstraint(
+                "ck_facturas_descarte", "(motivo_de_descarte IS NOT NULL) = (estado = 'Descartada')");
         });
         e.Ignore(x => x.Cliente);
         e.Ignore(x => x.Documento);
         e.Ignore(x => x.Emision);
+        e.Ignore(x => x.EsperaAlPac);
+        e.Ignore(x => x.SePuedeCambiar);
+        e.Ignore(x => x.SePuedeCorregir);
         e.Property(x => x.Estado).HasConversion<string>().HasMaxLength(20);
         e.Property(x => x.NombreDelCliente).HasMaxLength(300);
         e.Property(x => x.Rfc).HasConversion(r => r!.Valor, v => Rfc.Reconstituir(v)).HasMaxLength(Rfc.LongitudMaxima);
@@ -46,12 +57,20 @@ internal sealed class FacturaConfiguracion : IEntityTypeConfiguration<Factura>
         e.Property(x => x.FechaDeExpedicion).HasColumnType("timestamp without time zone");
         e.Property(x => x.LugarDeExpedicion).HasMaxLength(5).IsFixedLength();
         e.Property(x => x.ClaveDeEmision).HasMaxLength(EmisionDeFactura.LongitudMaximaDeClave);
+        e.Property(x => x.CodigoDelPac).HasMaxLength(Factura.LongitudMaximaDelCodigo);
+        e.Property(x => x.MensajeDelPac).HasMaxLength(Factura.LongitudMaximaDelMensaje);
+        e.Property(x => x.MotivoDeDescarte).HasMaxLength(Factura.LongitudMaximaDelDescarte);
+        e.HasOne<CuentaDePac>().WithMany().HasForeignKey(x => x.CuentaDePacId).OnDelete(DeleteBehavior.Restrict);
 
         e.HasMany(x => x.Partidas).WithOne().HasForeignKey(p => p.FacturaId).OnDelete(DeleteBehavior.Cascade);
         e.Navigation(x => x.Partidas).HasField("partidas").UsePropertyAccessMode(PropertyAccessMode.Field);
 
         // El listado: por empresa (RLS) y de la más reciente a la más antigua.
         e.HasIndex(x => new { x.EmpresaId, x.Id });
+        // Lo que el Worker tiene por preguntarle al PAC.
+        e.HasIndex(x => new { x.EmpresaId, x.ProximoIntentoEn }).HasFilter("proximo_intento_en IS NOT NULL");
+        // Las que necesitan atención, que cuenta el menú.
+        e.HasIndex(x => new { x.EmpresaId, x.Estado }).HasFilter("estado IN ('Rechazada', 'Vencida')");
         // Un folio no se repite, aunque fallara el foliador. Los borradores no tienen y no cuentan.
         e.HasIndex(x => new { x.EmpresaId, x.SerieId, x.Folio }).IsUnique();
     }

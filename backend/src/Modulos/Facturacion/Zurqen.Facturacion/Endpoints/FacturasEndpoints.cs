@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Endpoints;
 using Zurqen.Facturacion.Aplicacion.Facturas;
+using Zurqen.Facturacion.Aplicacion.Timbrado;
 using Zurqen.Facturacion.Contratos.Permisos;
 
 namespace Zurqen.Facturacion.Endpoints;
@@ -22,14 +23,26 @@ internal static class FacturasEndpoints
                 string? buscar,
                 string? cursor,
                 int? limite,
+                bool? porAtender,
                 IManejador<ListarFacturas, Pagina<FacturaDeListaDto>> manejador,
                 CancellationToken ct) =>
-            (await manejador.ManejarAsync(new ListarFacturas(buscar, cursor, limite), ct)).AHttp(TypedResults.Ok))
+            (await manejador.ManejarAsync(new ListarFacturas(buscar, cursor, limite, porAtender == true), ct)).AHttp(TypedResults.Ok))
             .WithName("ListarFacturas")
             .WithSummary("Facturas de la empresa activa, de la más reciente a la más antigua.")
-            .WithDescription("buscar: palabras de los nombres o del RFC del cliente, o el folio, sin importar acentos ni mayúsculas.")
+            .WithDescription(
+                "buscar: palabras de los nombres o del RFC del cliente, o el folio, sin importar acentos ni mayúsculas. "
+                + "porAtender: solo las rechazadas, las vencidas y las detenidas por la cuenta del PAC.")
             .Produces<Pagina<FacturaDeListaDto>>()
             .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        lectura.MapGet("/avisos", async (
+                IManejador<ObtenerAvisosDeTimbrado, AvisosDeTimbradoDto> manejador, CancellationToken ct) =>
+            (await manejador.ManejarAsync(new ObtenerAvisosDeTimbrado(), ct)).AHttp(TypedResults.Ok))
+            .WithName("ObtenerAvisosDeTimbrado")
+            .WithSummary("Cuántas facturas necesitan que alguien las atienda y por qué está detenido el timbrado, si lo está.")
+            .Produces<AvisosDeTimbradoDto>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
@@ -85,10 +98,11 @@ internal static class FacturasEndpoints
                 Guid id, FacturaCapturada datos, IManejador<EditarFactura, FacturaDto> manejador, CancellationToken ct) =>
             (await manejador.ManejarAsync(new EditarFactura(id, datos), ct)).AHttp(TypedResults.Ok))
             .WithName("EditarFactura")
-            .WithSummary("Reemplaza un borrador con lo capturado y con los datos de hoy de su cliente y sus productos.")
+            .WithSummary("Reemplaza una factura sin timbrar con lo capturado y con los datos de hoy de su cliente y sus productos.")
             .WithDescription(
                 "Con las mismas reglas que al crearla, salvo que conserva los precios que ya tenía y lo que se dio de baja "
-                + "después. Si cambia, queda en la bitácora con antes y después.")
+                + "después. Además de un borrador, admite una rechazada o una vencida que el PAC no timbró: conserva su folio, "
+                + "su sucursal y su serie. Si cambia, queda en la bitácora con antes y después.")
             .Produces<FacturaDto>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -115,11 +129,12 @@ internal static class FacturasEndpoints
                 CancellationToken ct) =>
             (await manejador.ManejarAsync(new EmitirFactura(id, clave), ct)).AHttp(TypedResults.Ok))
             .WithName("TimbrarFactura")
-            .WithSummary("Le da folio a un borrador, lo sella con el CSD de la empresa y lo deja por timbrar.")
+            .WithSummary("Le da folio a la factura, la sella con el CSD de la empresa y la deja por timbrar.")
             .WithDescription(
                 "Exige Idempotency-Key, de 1 a 100 caracteres: repetir la petición con la misma regresa la factura ya emitida, sin "
                 + "tomar otro folio. Si algo impide timbrarla, responde 422 con todos los motivos, que son los avisos del "
-                + "borrador. Desde aquí ya no se edita ni se elimina. Queda en la bitácora.")
+                + "borrador. Una rechazada o vencida se sella otra vez con la fecha de hoy y conserva su folio. El Worker la manda "
+                + "al PAC: su estado se consulta después. Mientras tanto no se edita ni se elimina. Queda en la bitácora.")
             .Produces<FacturaDto>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -127,5 +142,35 @@ internal static class FacturasEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        captura.MapPost("/{id:guid}/reintentar", async (
+                Guid id, IManejador<ReintentarTimbrado, FacturaDto> manejador, CancellationToken ct) =>
+            (await manejador.ManejarAsync(new ReintentarTimbrado(id), ct)).AHttp(TypedResults.Ok))
+            .WithName("ReintentarTimbrado")
+            .WithSummary("Le pregunta otra vez al PAC, sin esperar al próximo intento.")
+            .WithDescription(
+                "Con el mismo XML: si el PAC ya la había timbrado, regresa ese timbre. Si el timbrado estaba detenido por la cuenta "
+                + "del PAC, lo reanuda. Queda en la bitácora.")
+            .Produces<FacturaDto>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        captura.MapPost("/{id:guid}/descartar", async (
+                Guid id,
+                DescarteCapturado datos,
+                IManejador<DescartarFactura, FacturaDto> manejador,
+                CancellationToken ct) =>
+            (await manejador.ManejarAsync(new DescartarFactura(id, datos.Motivo), ct)).AHttp(TypedResults.Ok))
+            .WithName("DescartarFactura")
+            .WithSummary("Da por terminada una factura rechazada, o vencida sin timbre, que no se va a emitir.")
+            .WithDescription("Conserva su folio y su motivo, y ya no se puede timbrar. Queda en la bitácora.")
+            .Produces<FacturaDto>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 }

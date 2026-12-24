@@ -62,6 +62,26 @@ public sealed class EmitirFacturaTests
     private static string Atributo(XDocument xml, string nombre) => xml.Root!.Attribute(nombre)!.Value;
 
     [Fact]
+    public async Task RF_FAC_11_una_rechazada_se_sella_otra_vez_con_su_folio_y_el_PAC_de_hoy()
+    {
+        var id = await Borrador();
+        await e.EmitirAsync(id);
+        var factura = e.Facturas.Guardadas[0];
+        factura.Rechazar("1", "x");
+        e.Cuentas.Guardadas[0].Desactivar();
+        e.Cuentas.Agregar(Crear.Cuenta());
+        e.Hora = new DateTime(2026, 12, 22, 9, 0, 0);
+
+        var dto = (await e.EmitirAsync(id, "clave-2")).Valor;
+
+        Assert.Equal((EstadoDeFactura.PorTimbrar, new EmisionDto("F1", e.Hora.Value)), (dto.Estado, dto.Emision));
+        Assert.Equal((1, e.Cuentas.Guardadas[1].Id), (e.FoliosTomados, factura.CuentaDePacId));
+        Assert.Equal([1, 2], e.Facturas.Comprobantes.Select(c => c.Numero));
+        Assert.Contains("2026-12-22T09:00:00", Encoding.UTF8.GetString(e.Facturas.Comprobantes[1].Xml));
+        Assert.Equal(EstadoDeFactura.Rechazada, Assert.IsType<FacturaEnBitacora>(e.Bitacora.Registros[2].Antes).Estado);
+    }
+
+    [Fact]
     public async Task Repetir_la_peticion_regresa_la_misma_factura_sin_tomar_otro_folio()
     {
         var id = await Borrador();

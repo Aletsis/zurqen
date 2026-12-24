@@ -4,6 +4,7 @@ using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Modulos;
 using Zurqen.Nucleo.Infraestructura.Datos;
 using Zurqen.Nucleo.Infraestructura.Modulos;
+using Zurqen.Nucleo.Infraestructura.Tareas;
 using Zurqen.Nucleo.Tests.Soporte;
 
 namespace Zurqen.Nucleo.Tests.Integracion;
@@ -139,6 +140,27 @@ public sealed class ModulosDeEmpresaTests
         Assert.Equal(
             "El registro ya existe.",
             (await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(CancellationToken.None)).Error!.Mensaje);
+    }
+
+    [Fact]
+    public async Task S3_D4_sin_empresa_activa_solo_se_saben_los_ids_de_las_que_tienen_el_modulo_activo()
+    {
+        var con = await EmpresaConComercial();
+        var inactiva = await EmpresaConComercial();
+        await using (var db = BaseDePruebas.Contexto(inactiva.EmpresaId))
+        {
+            (await db.ModulosDeEmpresa.SingleAsync()).Desactivar(Ahora, null);
+            await db.SaveChangesAsync();
+        }
+
+        await using var sinEmpresa = BaseDePruebas.Contexto(null);
+        var empresas = await new EmpresasConModuloEf(sinEmpresa).ListarAsync("comercial", CancellationToken.None);
+
+        Assert.Contains(con.EmpresaId, empresas);
+        Assert.DoesNotContain(inactiva.EmpresaId, empresas);
+        Assert.Empty(await new EmpresasConModuloEf(sinEmpresa).ListarAsync("no-existe", CancellationToken.None));
+        // La tabla sigue sin verse.
+        Assert.Equal(0, await sinEmpresa.ModulosDeEmpresa.CountAsync());
     }
 
     [Fact]

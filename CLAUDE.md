@@ -68,7 +68,7 @@ Estado actual (S3): existen el Núcleo (`backend/src/Modulos/Nucleo/`, esquema `
 `Zurqen.Nucleo.Contratos`, y Fiscal (`backend/src/Modulos/Fiscal/`, esquema `fiscal`, `FiscalDbContext`, catálogos del
 SAT) con `Zurqen.Fiscal.Contratos`, Comercial (`backend/src/Modulos/Comercial/`, esquema `comercial`,
 `ComercialDbContext`, clientes y productos) con `Zurqen.Comercial.Contratos`, y Facturación (`backend/src/Modulos/Facturacion/`,
-esquema `facturacion`, `FacturacionDbContext`, facturas y su XML sellado) con `Zurqen.Facturacion.Contratos`. Los demás módulos consultan los catálogos por
+esquema `facturacion`, `FacturacionDbContext`, facturas, su XML sellado y su timbre) con `Zurqen.Facturacion.Contratos`. Los demás módulos consultan los catálogos por
 `ICatalogosSat` (`Zurqen.Compartido`, D2 del S2), nunca por las tablas de Fiscal.
 
 Plataforma modular (decidida el 17 de diciembre de 2026; se construye en el S2, PRs 1 y 4, ver
@@ -123,6 +123,18 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   copia guardada (`XmlDelCfdi`), lo sella con `ISelladorConCsd` (`Zurqen.Nucleo.Contratos`; la llave no sale del Núcleo), lo valida con el
   XSD y lo guarda en `facturacion.comprobantes`, donde `zurqen_app` solo inserta y lee. Emitida ya no se edita ni se elimina. Al PAC se le mandan
   esos bytes, nunca un XML generado otra vez.
+- Timbrado (RF-FAC-03 a 05 y 11): la API nunca llama al PAC (solo «Probar conexión»); lo hace la tarea `TimbrarPendientes`. Primero
+  aparta la factura y confirma, luego llama al PAC sin transacción abierta y después guarda. Quien toca una factura apartada revisa que siga
+  siendo su turno. Una respuesta que no se entiende es `SinRespuesta`, nunca un rechazo: así jamás se timbra dos veces. Estados:
+  `Borrador`, `PorTimbrar`, `Timbrada`, `Rechazada`, `Vencida` (72 h) y `Descartada`. Solo se corrige, se vuelve a emitir (con su mismo folio) o se
+  descarta lo que se sabe que no está timbrado (`puedeCorregirse`). `facturacion.timbres` solo admite `INSERT`/`SELECT`, y un trigger rechaza
+  cambiar una factura timbrada.
+- PAC (RF-FAC-10): uno por empresa en `facturacion.cuentas_de_pac`; la factura guarda con qué cuenta se emitió y termina con ella aunque la
+  empresa cambie de PAC. Otro PAC es otra implementación de `IProveedorTimbrado`, registrada en el módulo. `Zurqen:Pac:Produccion` habilita ese
+  ambiente en el servidor (apagado hasta el S6). El PAC simulado solo existe en Development.
+- Tareas del Worker: `ITareaPorEmpresa`, registrada con `AgregarTareaPorEmpresa<T>(modulo, cada)` (`Zurqen.Nucleo.Contratos`). Corre en cada
+  empresa con el módulo activo, bajo RLS, y dos Workers pueden correrla a la vez. Un módulo con trabajo a medias implementa
+  `IRevisionAlDesactivar` para que no lo desactiven mientras tanto.
 - La fecha del CFDI sale de `IHoraDeExpedicion` (`Zurqen.Fiscal.Contratos`), con el huso de `c_CodigoPostal`; se guarda como
   `timestamp without time zone`.
 - Los XSD y XSLT del SAT son copias exactas en `Zurqen.Facturacion/Infraestructura/Cfdi/Sat` (ver su `LEEME.md`): nada se lee del SAT al
@@ -170,6 +182,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Excepción (S2 · PR 2, D3): los catálogos del SAT (`fiscal.claves_de_catalogo` y `fiscal.importaciones_de_catalogo`) son
   globales, sin `empresa_id` ni RLS. `zurqen_app` solo tiene `SELECT`; los escribe el comando `importar-catalogos` con
   el rol `zurqen_catalogos` (`ConnectionStrings:CatalogosSat`), que puede insertar y actualizar, pero no borrar.
+- Excepción (S3, D4): `nucleo.empresas_con_modulo(clave)` es `SECURITY DEFINER` y regresa solo los ids de las empresas que tienen activo un
+  módulo, para que el Worker sepa cuáles recorrer. Lo demás lo lee ya con cada empresa activa. No copies este patrón.
 - `nucleo.membresias` también deja leer las membresías propias en otras empresas: al listar las de la empresa activa,
   filtra por `empresa_id`.
 - `EmpresaRlsInterceptor` fija `app.empresa_id` en cada conexión; sin empresa activa no se ve ninguna fila.
@@ -237,7 +251,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   `BuscadorConSugerencias`. Para elegir varias opciones ya cargadas, `SelectorMultiple`. Montos a la vista con `enPesos`. Listados
   por cursor con `TablaConCursor`, búsquedas con `useRetrasado` y un módulo con varias pantallas con `PaginaConSecciones`: declara
   sus secciones por grupo, con sus permisos, y el submenú sale de ahí (`conSubrutas` si una sección tiene rutas propias, como
-  `/facturacion/facturas/nueva`).
+  `/facturacion/facturas/nueva`). Un módulo pone cuánto espera atención en el menú con `contador` (`DefinicionDeModulo`). Una consulta que se repite sola
+  (`refetchInterval`) lleva un límite: cada petición renueva la sesión, que debe cerrarse a los 60 minutos sin uso (RNF-SEG-04).
 - Pruebas: dominio con pruebas unitarias; persistencia y RLS contra PostgreSQL real (sin bases en memoria);
   CFDI validado contra el XSD del SAT y el sandbox del PAC. Frontend con Vitest y Testing Library, junto al
   archivo que prueban (`*.test.ts(x)`).

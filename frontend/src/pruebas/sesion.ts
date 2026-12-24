@@ -18,6 +18,7 @@ export const sesionDePrueba = (cambios: Partial<Sesion> = {}): Sesion => ({
     'VerFacturas',
     'Timbrar',
     'Cancelar',
+    'ConfigurarPac',
   ],
   modulos: ['nucleo'],
   debeCambiarContrasena: false,
