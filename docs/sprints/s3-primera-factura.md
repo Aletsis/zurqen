@@ -61,7 +61,7 @@ Respondidas; las cuatro últimas, el 25 de diciembre.
 - [x] ¿Se dan descuentos? Sí, por partida y sobre el total (RF-FAC-12), en porcentaje o en pesos y con el permiso Cambiar precios. Se agregaron después del S3.
 - [x] ¿Se factura algo que no esté en el catálogo? No; primero se da de alta.
 - [x] ¿Qué textos propios debe llevar el PDF (datos bancarios, condiciones de pago)? Observaciones, textos fijos y textos según la forma de
-  cobro, configurables por empresa (RF-FAC-13), después del S3. Mientras tanto, solo observaciones.
+  cobro, configurables por empresa (RF-FAC-13). Se agregaron después del S3, en Configuración › Textos del PDF.
 
 ## Estados de la factura
 
