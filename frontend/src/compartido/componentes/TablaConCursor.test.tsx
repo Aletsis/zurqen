@@ -49,6 +49,13 @@ describe('TablaConCursor', () => {
     expect(screen.getByText('Clave')).not.toHaveClass('solo-lectores')
   })
 
+  it('alinea el título de una columna de cantidades con ellas', () => {
+    renderizar({ columnas: [COLUMNAS[0], { ...COLUMNAS[1], numerica: true }] })
+
+    expect(screen.getByRole('columnheader', { name: 'Clave' })).toHaveClass('numerica')
+    expect(screen.getByRole('columnheader', { name: 'Nombre' })).not.toHaveAttribute('class')
+  })
+
   it('se puede desplazar con el teclado y dice si se está actualizando', () => {
     const { rerender } = renderizar()
     const region = screen.getByRole('region', { name: 'Cosas' })

@@ -230,18 +230,18 @@ describe('Facturación › Facturas: el listado (RF-FAC-01)', () => {
       'ProspectoSin datos fiscales',
     ])
     expect(within(filas[0]).getAllByRole('cell').slice(0, 5).map((c) => c.textContent)).toEqual([
+      'Borrador',
       'Sin folio',
       '$1,160.00',
       '22 dic 2026',
       'A crédito (PPD)',
-      'Borrador',
     ])
     expect(within(filas[1]).getAllByRole('cell').map((c) => c.textContent)).toEqual([
+      'Por timbrar',
       'F12',
       '$1,160.00',
       '22 dic 2026',
       'De contado (PUE)',
-      'Por timbrar',
       '',
     ])
     // Solo un borrador se puede eliminar.

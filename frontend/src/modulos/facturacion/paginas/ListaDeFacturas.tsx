@@ -73,11 +73,12 @@ const COLUMNAS: readonly Columna<FacturaDeLista>[] = [
       </>
     ),
   },
+  // Junto al cliente, para que en el teléfono se vea sin desplazar la tabla.
+  { titulo: 'Estado', celda: (f) => ESTADOS[f.estado] },
   { titulo: 'Folio', celda: (f) => f.folio ?? 'Sin folio' },
-  { titulo: 'Total', celda: (f) => <span className="monto">{enPesos(f.total)}</span> },
+  { titulo: 'Total', numerica: true, celda: (f) => <span className="monto">{enPesos(f.total)}</span> },
   { titulo: 'Creada', celda: (f) => enDia(f.creadaEn) },
   { titulo: 'Pago', celda: (f) => METODOS_DE_PAGO[f.metodoPago] },
-  { titulo: 'Estado', celda: (f) => ESTADOS[f.estado] },
 ]
 
 export default function ListaDeFacturas({ captura }: { captura: boolean }) {

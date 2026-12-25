@@ -5,9 +5,12 @@
   --text-muted: #5f5f6b;
   --border: #e3e3e8;
   --accent: #1d5fd1;
+  /* El texto sobre el color de acento o el de error: al menos 4.5:1 en los dos temas. */
+  --sobre-color: #ffffff;
   --accent-bg: rgba(29, 95, 209, 0.1);
   --ok: #1f8a4c;
-  --error: #c0392b;
+  --error: #b03426;
+  --atencion-bg: #fbf0dc;
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --radius: 8px;
 
@@ -26,9 +29,11 @@
     --text-muted: #a0a0ad;
     --border: #2e2e37;
     --accent: #6c9cff;
+    --sobre-color: #10131a;
     --accent-bg: rgba(108, 156, 255, 0.14);
     --ok: #4cc283;
-    --error: #ff7a6b;
+    --error: #ff8a7c;
+    --atencion-bg: #3a2e1a;
   }
 }
 
@@ -38,6 +43,18 @@
 
 body {
   margin: 0;
+}
+
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+/* Donde ya se ve que es un enlace, se subraya solo al señalarlo. */
+.volver a:not(:hover),
+.tabla a:not(:hover) {
+  text-decoration: none;
 }
 
 h1 {
@@ -477,7 +494,7 @@ h1 {
 .boton {
   border: none;
   background: var(--accent);
-  color: #fff;
+  color: var(--sobre-color);
   font-weight: 600;
 }
 
@@ -788,9 +805,10 @@ h1 {
   margin: 0 0 0.75rem;
 }
 
-/* Lo que hay que atender, arriba de un listado. */
+/* Lo que hay que atender: otro color, para no confundirlo con un aviso de que algo salió bien. */
 .aviso.atencion {
   margin-bottom: 1rem;
+  background: var(--atencion-bg);
 }
 
 .aviso p {
@@ -838,6 +856,10 @@ main > .error,
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
+}
+
+.dialogo > .error {
+  margin-bottom: 0.75rem;
 }
 
 .dialogo::backdrop {
@@ -994,6 +1016,10 @@ main > .error,
   font-size: 0.85rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.tabla .numerica {
+  text-align: right;
 }
 
 .tabla tbody tr {

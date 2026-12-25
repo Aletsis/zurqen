@@ -305,7 +305,7 @@ const COLUMNAS: readonly Columna<Producto>[] = [
       </>
     ),
   },
-  { titulo: 'Precio sin IVA', celda: (p) => <span className="monto">{enPesos(p.precioUnitario)}</span> },
+  { titulo: 'Precio sin IVA', numerica: true, celda: (p) => <span className="monto">{enPesos(p.precioUnitario)}</span> },
   { titulo: 'IVA', celda: (p) => (p.iva ? IVAS[p.iva] : 'No lleva') },
   {
     titulo: 'Clave del SAT',

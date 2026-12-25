@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { useNombreDeClave } from '../../../compartido/catalogos/claves.ts'
 import TablaConCursor, { type Columna } from '../../../compartido/componentes/TablaConCursor.tsx'
 import { enPesos } from '../../../compartido/montos/monto.ts'
 import type { Factura } from '../api.ts'
@@ -17,14 +18,16 @@ const COLUMNAS: readonly Columna<Partida>[] = [
       </>
     ),
   },
-  { titulo: 'Cantidad', celda: (p) => <span className="monto">{p.cantidad}</span> },
-  { titulo: 'Precio sin IVA', celda: (p) => <span className="monto">{enPesos(p.valorUnitario)}</span> },
-  { titulo: 'Importe', celda: (p) => <span className="monto">{enPesos(p.importe)}</span> },
+  { titulo: 'Cantidad', numerica: true, celda: (p) => <span className="monto">{p.cantidad}</span> },
+  { titulo: 'Precio sin IVA', numerica: true, celda: (p) => <span className="monto">{enPesos(p.valorUnitario)}</span> },
+  { titulo: 'Importe', numerica: true, celda: (p) => <span className="monto">{enPesos(p.importe)}</span> },
 ]
 
 /** Una factura ya emitida, o un borrador para quien no lo captura. */
 export default function DetalleDeFactura({ factura }: { factura: Factura }) {
   const { cliente, emision, timbre } = factura
+  const formaPago = useNombreDeClave('FormaPago', factura.formaPago)
+  const usoCfdi = useNombreDeClave('UsoCfdi', factura.usoCfdi)
   const datos: [string, string | null][] = [
     ['Folio', emision && emision.folio],
     ['Fecha', emision && enHoraDeExpedicion(emision.fecha)],
@@ -36,8 +39,8 @@ export default function DetalleDeFactura({ factura }: { factura: Factura }) {
     ['Sucursal', factura.sucursal.nombre],
     ['Serie', factura.serie.nombre],
     ['Pago', METODOS_DE_PAGO[factura.metodoPago]],
-    ['Forma de pago', factura.formaPago],
-    ['Uso de CFDI', factura.usoCfdi],
+    ['Forma de pago', formaPago],
+    ['Uso de CFDI', usoCfdi],
     ['Observaciones', factura.observaciones],
   ]
   return (
