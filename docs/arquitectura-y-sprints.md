@@ -337,7 +337,7 @@ terminó ese mismo día, dos semanas antes de lo planeado, así que se construye
 | --- | --- | --- |
 | 28 dic | Retenciones (RF-FIS-03): construidas el 25 de diciembre | El despacho las valida antes de facturar de verdad a personas morales |
 | 29 dic | IVA de 8 % (RF-FIS-05): construido el 25 de diciembre | Nada |
-| 30 dic | Descuentos (RF-FAC-12), antes del S4, porque cambian el motor que usará la cotización | Nada |
+| 30 dic | Descuentos (RF-FAC-12), antes del S4, porque cambian el motor que usará la cotización: construido el 25 de diciembre | Nada |
 | 31 dic | Textos del PDF (RF-FAC-13) | Los textos de la empresa, para probar |
 | 5 ene | Factura global con captura manual (RF-FAC-14 y 15) | Periodicidad y plazo, del despacho, a más tardar el 4 de enero |
 | 6 ene | Factura global importada de un archivo (RF-FAC-15) | Un archivo de ejemplo, a más tardar el 5 de enero |

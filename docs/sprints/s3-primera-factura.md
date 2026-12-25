@@ -58,7 +58,7 @@ Respondidas; las cuatro últimas, el 25 de diciembre.
 
 - [x] ¿Se adelanta el sprint? Sí, empieza el 22 de diciembre.
 - [x] ¿Quién cambia el precio de una partida al facturar? El del catálogo se propone, y cambiarlo exige «Cambiar precios».
-- [x] ¿Se dan descuentos? Sí, por partida y sobre el total (RF-FAC-12), después del S3. Mientras tanto se cambia el precio de la partida.
+- [x] ¿Se dan descuentos? Sí, por partida y sobre el total (RF-FAC-12), en porcentaje o en pesos y con el permiso Cambiar precios. Se agregaron después del S3.
 - [x] ¿Se factura algo que no esté en el catálogo? No; primero se da de alta.
 - [x] ¿Qué textos propios debe llevar el PDF (datos bancarios, condiciones de pago)? Observaciones, textos fijos y textos según la forma de
   cobro, configurables por empresa (RF-FAC-13), después del S3. Mientras tanto, solo observaciones.
