@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../compartido/api/errores.ts'
 import { descargar } from '../../../compartido/archivos/descargar.ts'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
+import { RutasEnMemoria } from '../../../pruebas/RutasEnMemoria.tsx'
 import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
 import { type Factura, obtenerArchivo, obtenerFactura } from '../api.ts'
 import Facturacion from './Facturacion.tsx'
@@ -40,11 +41,11 @@ async function abrir(factura: Factura) {
   vi.mocked(obtenerFactura).mockResolvedValue(factura)
   render(
     <ConContexto valor={contextoFalso(conSesion({ permisos: ['VerFacturas'] }))}>
-      <MemoryRouter initialEntries={['/facturacion/facturas/x1']}>
+      <RutasEnMemoria ruta="/facturacion/facturas/x1">
         <Routes>
           <Route path="/facturacion/*" element={<Facturacion />} />
         </Routes>
-      </MemoryRouter>
+      </RutasEnMemoria>
     </ConContexto>,
   )
   await screen.findByRole('heading', { name: /Factura .*Aceros/ })

@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../compartido/api/errores.ts'
 import type { Permiso } from '../../../compartido/sesion/permisos.ts'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
+import { RutasEnMemoria } from '../../../pruebas/RutasEnMemoria.tsx'
 import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
 import {
   type Factura,
@@ -98,12 +99,12 @@ const TIMBRADA: Factura = {
 const montar = (permisos: Permiso[] = ['Timbrar']) =>
   render(
     <ConContexto valor={contextoFalso(conSesion({ permisos }))}>
-      <MemoryRouter initialEntries={['/facturacion/facturas/x1']}>
+      <RutasEnMemoria ruta="/facturacion/facturas/x1">
         <FacturasPorAtender />
         <Routes>
           <Route path="/facturacion/*" element={<Facturacion />} />
         </Routes>
-      </MemoryRouter>
+      </RutasEnMemoria>
     </ConContexto>,
   )
 const boton = (nombre: string) => screen.getByRole<HTMLButtonElement>('button', { name: nombre })
@@ -244,6 +245,17 @@ describe('Mientras el PAC contesta (RF-FAC-03, RF-FAC-04)', () => {
     await act(() => vi.advanceTimersByTimeAsync(3000))
 
     expect(await screen.findByText(/^El PAC no la timbró/)).toBeInTheDocument()
+    expect(await screen.findByText('por atender')).toBeInTheDocument()
+  })
+
+  it('cuando se detiene la cuenta del PAC, también cambia el contador del menú (RF-FAC-11)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await abrir(POR_TIMBRAR)
+    vi.mocked(obtenerAvisos).mockResolvedValue({ porAtender: 1, pausas: ['Sin timbres.'] })
+    obtener.mockResolvedValue({ ...POR_TIMBRAR, seguimiento: { ...EN_ESPERA, pausa: 'Sin timbres.' } })
+    await act(() => vi.advanceTimersByTimeAsync(3000))
+
+    expect(await screen.findByText(/^El timbrado está detenido/)).toBeInTheDocument()
     expect(await screen.findByText('por atender')).toBeInTheDocument()
   })
 
