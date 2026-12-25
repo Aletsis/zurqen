@@ -106,7 +106,7 @@ Cada requisito se verifica con una prueba automatizada o una demo con criterio e
 | RF-FIS-02 | Calcular por concepto el IVA trasladado con las tasas del catálogo del SAT y las reglas de redondeo del Anexo 20 | Debe | HU-FAC-02 | S3 |
 | RF-FIS-03 | Aplicar las retenciones de ISR e IVA según las [reglas de Diseño](diseno.md#retenciones-al-facturar). ISR: si emite una persona física en RESICO (626) y recibe una persona moral, se propone 1.25 % del importe sin IVA; quien factura puede quitarla, con un aviso y registro en la bitácora. No se propone si la empresa indicó que el SAT no la obliga a que le retengan ISR. IVA: solo si recibe una persona moral, según el tipo de retención de cada producto o servicio (RF-COM-03). Las retenciones se ven antes de timbrar | Debe | HU-FAC-02 | S3 (cálculo); captura y propuesta, 25 dic |
 | RF-FIS-04 | Validar las combinaciones de catálogos que exige el SAT, como el uso de CFDI permitido para el régimen del receptor | Debe | HU-COM-01 | S3 |
-| RF-FIS-05 | Avisar antes de timbrar si una partida con IVA de 8 % no cumple lo que revisa el PAC: que la empresa haya indicado que tiene el estímulo fronterizo (norte, sur o ambos), que el código postal de expedición sea de esa región y que la clave de producto o servicio lo admita | Debe | HU-FAC-02 | 28–31 dic |
+| RF-FIS-05 | Avisar antes de timbrar si una partida con IVA de 8 % no cumple lo que revisa el PAC: que la empresa haya indicado que tiene el estímulo fronterizo (norte, sur o ambos), que el código postal de expedición sea de esa región y que la clave de producto o servicio lo admita | Debe | HU-FAC-02 | 25 dic |
 
 ### 3.3 Comercial
 
