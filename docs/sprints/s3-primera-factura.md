@@ -198,11 +198,21 @@ Se adelantó al 4b: la cuenta de Facturama llegó primero.
   - el exento, la tasa cero, el objeto 01, «ISR» e «IVA RET» salen como se esperaba.
 - Falta confirmar qué contesta a una cuenta sin folios. Las pruebas de CI usan un servidor simulado que contesta como el real.
 
-### PR 4b · SW Sapien
+### PR 4b · `feat/facturacion-sw-sapien`
 
-- Acceso con token sin vencimiento o con usuario y contraseña. Repetir el mismo XML regresa el timbre original.
+Hecho el 25 de diciembre **sin cuenta**, con la documentación de SW, su colección de Postman y su SDK. Solo ofrece el ambiente de
+pruebas hasta compararlo con el servicio real.
+
+- Acceso con token sin vencimiento o con usuario y contraseña; con contraseña se pide un token en cada envío. «Probar conexión»
+  consulta el saldo y no timbra.
+- Repetir el mismo XML regresa el timbre original: SW contesta 307 con el CFDI ya timbrado.
+- Solo es rechazo un código conocido que hable del comprobante. Sin timbres o con credenciales malas se detiene la cuenta; todo lo
+  demás deja la factura en duda y se reintenta.
+- **Vencidas:** SW solo busca por UUID, que no se conoce si se perdió la respuesta. ZURQEN le manda otra vez el mismo XML; si no
+  regresa el timbre, la factura sigue vencida y no se puede emitir otra vez, porque no se sabe si la había timbrado.
+- No se usa el SDK de SW: convierte una falla de red en un error más, y aquí hay que distinguirla de un rechazo.
 - Los rechazos se muestran en español con su código y, si se conoce, el dato por corregir.
-- Las pruebas contra su ambiente corren aparte y no bloquean los PRs.
+- Las pruebas de CI usan un servidor simulado (`SwDeMentira`). Lo que falta ver con la cuenta está en [Por comprobar](#por-comprobar).
 
 ### PR 5 · `feat/facturacion-pdf` — RF-FAC-06
 
@@ -243,7 +253,13 @@ Sigue **sin confirmar en una fuente oficial**:
   hora del centro. Hasta marzo la hora de ZURQEN sería anterior a la del catálogo, nunca futura.
 - [ ] La unidad `Dx` del catálogo en Excel es `DX` en el XSD: una partida con ella no se podría timbrar.
 - [ ] Objetos de impuesto que admite el catálogo; hoy ZURQEN acepta 01 a 04.
-- [ ] De SW: precio por timbre, duración del ambiente de pruebas y qué versión del servicio regresa el XML original al repetir.
+- [ ] De SW, con su cuenta de pruebas y antes de ofrecer producción:
+  - que el CFDI regrese sin más cambio que el timbre, y que a uno repetido conteste 307 con su XML;
+  - si revisa el timbre repetido **antes** que lo demás. Si no, un CSD revocado o un cambio en las listas del SAT entre dos intentos
+    haría pasar por rechazada una factura ya timbrada;
+  - qué contesta a una repetida después de 72 horas. Si es el timbre original, las vencidas se pueden confirmar;
+  - los códigos HTTP y los mensajes de una cuenta sin timbres, un token revocado y un código postal equivocado;
+  - el precio por timbre, la duración del ambiente de pruebas y si hay que firmar un manifiesto.
 
 Confirmado en fuentes de terceros: no se anunció otra versión del CFDI para 2027 y las tasas de IVA e ISR no cambian
 ([SW, 18 de noviembre](https://developers.sw.com.mx/knowledge-base/18-noviembre-2026-puntos-importantes-para-cfdi-del-paquete-fiscal-2027/));
@@ -253,6 +269,10 @@ el plazo es de 72 horas ([códigos de error](https://developers.sw.com.mx/knowle
 qué pasa al repetir un XML ([SW](https://developers.sw.com.mx/knowledge-base/stamp-v4-customid/));
 la falla del archivo del SAT ([SW, 25 de noviembre](https://developers.sw.com.mx/knowledge-base/25-noviembre-2026-importante-error-en-xslt-de-la-cadena-original-servicio-sat/));
 cómo trabajan [Facturama](https://facturama.mx/docs/es/guias/primera-factura) y [Finkok](https://www.finkok.com/ondemand.html);
+qué contesta SW ([códigos](https://developers.sw.com.mx/knowledge-base/listado-de-codigos-de-errores/),
+[repetidos](https://developers.sw.com.mx/knowledge-base/timbradov4-customid/),
+[Postman](https://documenter.getpostman.com/view/23720084/2sBXcDF1XQ), [SDK](https://github.com/swsapiendev/SW-sdk-NetStandard)),
+que calcula las 72 horas con el huso del lugar de expedición;
 y la [licencia de QuestPDF](https://questpdf.com/pricing.html). La retención de 1.25 % viene de
 [blogs contables](https://siemprealdia.co/mexico/fiscal/retencion-del-isr-en-el-resico/): decide el despacho.
 

@@ -13,6 +13,7 @@ using Zurqen.Facturacion.Infraestructura.Datos;
 using Zurqen.Facturacion.Infraestructura.Facturas;
 using Zurqen.Facturacion.Infraestructura.Pac;
 using Zurqen.Facturacion.Infraestructura.Pac.Facturama;
+using Zurqen.Facturacion.Infraestructura.Pac.SwSapien;
 using Zurqen.Facturacion.Infraestructura.Timbrado;
 using Zurqen.Facturacion.Tests.Soporte;
 
@@ -43,9 +44,9 @@ public sealed class TimbradoTests
     private static async Task Guardar(FacturacionDbContext db) =>
         Assert.True((await new UnidadDeTrabajoEf(db.Transaccion).GuardarCambiosAsync(default)).EsExito);
 
-    private async Task<CuentaDePac> Cuenta(string secreto = "x")
+    private async Task<CuentaDePac> Cuenta(string secreto = "x", string proveedor = "Simulado")
     {
-        var cuenta = Crear.Cuenta(secreto, empresaId: empresa);
+        var cuenta = Crear.Cuenta(secreto, proveedor, empresaId: empresa);
         await using var db = Contexto();
         db.CuentasDePac.Add(cuenta);
         await Guardar(db);
@@ -214,6 +215,35 @@ public sealed class TimbradoTests
         Assert.Single(servidor.Peticiones, p => p.Metodo == "POST");
         await using var lectura = Contexto();
         Assert.Equal(servidor.Xmls["id-1"], (await lectura.Timbres.SingleAsync()).Xml);
+    }
+
+    [Fact]
+    public async Task RF_FAC_04_si_se_pierde_la_respuesta_de_SW_Sapien_queda_un_solo_timbre()
+    {
+        var servidor = new SwDeMentira { PierdeLaRespuesta = true };
+        var sw = new PacSwSapien(servidor, new RelojFijo(ahora));
+        var id = await Emitida(await Cuenta(SwDeMentira.Token, "SwSapien"), 1);
+
+        await Correr(con: sw);
+        Assert.Equal((EstadoDeFactura.PorTimbrar, "SW Sapien no contestó."), ((await Leer(id)).Estado, (await Leer(id)).MensajeDelPac));
+        await Correr(ahora.AddSeconds(30), sw);
+
+        Assert.Equal((EstadoDeFactura.Timbrada, 1), ((await Leer(id)).Estado, servidor.Timbrados));
+        await using var db = Contexto();
+        Assert.Single(await db.Timbres.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Una_vencida_que_SW_Sapien_no_confirma_no_se_puede_volver_a_emitir()
+    {
+        var servidor = new SwDeMentira { EnLugar = _ => SwDeMentira.Error("304 - El CSD del Emisor ha sido revocado.") };
+        var id = await Emitida(await Cuenta(SwDeMentira.Token, "SwSapien"), 1, ahora.AddHours(-73));
+
+        await Correr(con: new PacSwSapien(servidor, new RelojFijo(ahora)));
+
+        var factura = await Leer(id);
+        Assert.Equal((EstadoDeFactura.Vencida, true, false), (factura.Estado, factura.EsperaAlPac, factura.SePuedeCambiar));
+        Assert.StartsWith("SW Sapien no pudo confirmar si timbró esta factura.", factura.MensajeDelPac);
     }
 
     [Fact]

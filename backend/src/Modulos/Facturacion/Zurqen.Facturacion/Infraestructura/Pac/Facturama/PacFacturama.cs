@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Zurqen.Facturacion.Aplicacion.Pac;
 using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Pac;
+using static Zurqen.Facturacion.Infraestructura.Pac.HttpDelPac;
 
 namespace Zurqen.Facturacion.Infraestructura.Pac.Facturama;
 
@@ -71,7 +72,7 @@ public sealed partial class PacFacturama(IHttpClientFactory clientes) : IProveed
                     var codigo => Inesperada(codigo),
                 };
             },
-            motivo => new RespuestaDelPac.SinRespuesta(motivo),
+            () => new RespuestaDelPac.SinRespuesta(SinConexion),
             ct);
 
     public Task<RespuestaDelPac> BuscarAsync(CfdiParaElPac cfdi, AccesoAlPac acceso, CancellationToken ct) =>
@@ -88,7 +89,7 @@ public sealed partial class PacFacturama(IHttpClientFactory clientes) : IProveed
                         var otra => otra,
                     };
             },
-            motivo => new RespuestaDelPac.SinRespuesta(motivo),
+            () => new RespuestaDelPac.SinRespuesta(SinConexion),
             ct);
 
     public Task<string?> ProbarAsync(AccesoAlPac acceso, EmisorDeFactura emisor, CancellationToken ct) =>
@@ -99,7 +100,7 @@ public sealed partial class PacFacturama(IHttpClientFactory clientes) : IProveed
                 RespuestaDelPac.SinRespuesta s => s.Motivo,
                 _ => null,
             },
-            motivo => motivo,
+            () => SinConexion,
             ct);
 
     /// <summary>Facturama timbra con los datos de la cuenta, no con los que se le manden: tienen que ser los de la empresa.</summary>
@@ -291,21 +292,6 @@ public sealed partial class PacFacturama(IHttpClientFactory clientes) : IProveed
         return clientes.CreateClient(Cliente).SendAsync(peticion, ct);
     }
 
-    /// <summary>Una falla de red o una respuesta que no se puede leer no dice si se timbró.</summary>
-    private static async Task<T> ConRedAsync<T>(Func<Task<T>> hacer, Func<string, T> sinRespuesta, CancellationToken ct)
-    {
-        try
-        {
-            return await hacer();
-        }
-        catch (Exception e) when (
-            e is HttpRequestException or JsonException or FormatException or OperationCanceledException
-            && !ct.IsCancellationRequested)
-        {
-            return sinRespuesta(SinConexion);
-        }
-    }
-
     private static RespuestaDelPac Inesperada(HttpStatusCode codigo) => codigo switch
     {
         HttpStatusCode.Unauthorized => new RespuestaDelPac.CuentaConProblema(
@@ -340,19 +326,8 @@ public sealed partial class PacFacturama(IHttpClientFactory clientes) : IProveed
     [GeneratedRegex(@"suscripci[oó]n|\b(folios|timbres)\b.*\b(disponibles|suficientes|agota\w*)", RegexOptions.IgnoreCase)]
     private static partial Regex EsDeLaSuscripcion();
 
-    private static JsonElement Leer(string json)
-    {
-        using var documento = JsonDocument.Parse(json);
-        return documento.RootElement.Clone();
-    }
-
     private static IEnumerable<JsonElement> Lista(string json) =>
         Leer(json) is { ValueKind: JsonValueKind.Array } lista ? lista.EnumerateArray() : throw new JsonException("No es una lista.");
-
-    private static string Texto(JsonElement de, string campo) =>
-        de.ValueKind == JsonValueKind.Object && de.TryGetProperty(campo, out var valor) && valor.ValueKind != JsonValueKind.Null
-            ? valor.ToString().Trim()
-            : string.Empty;
 
     private static bool Iguales(string uno, string otro) => string.Equals(uno, otro, StringComparison.OrdinalIgnoreCase);
 
@@ -402,17 +377,7 @@ internal static class RegistroDeFacturama
 {
     public static void AgregarFacturama(this IServiceCollection servicios)
     {
-        servicios.AddHttpClient(PacFacturama.Cliente, c =>
-            {
-                // Cada petición; el timbrado completo tiene su propio límite.
-                c.Timeout = TimeSpan.FromSeconds(30);
-                c.MaxResponseContentBufferSize = 5 * 1024 * 1024;
-                c.DefaultRequestHeaders.UserAgent.ParseAdd("ZURQEN/1.0");
-            })
-            // Con las credenciales no se sigue a otro servidor.
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
-            // RNF-SEG-03: ni las direcciones ni los encabezados van a los registros.
-            .RemoveAllLoggers();
+        servicios.AgregarClienteDelPac(PacFacturama.Cliente);
         servicios.AddSingleton<IProveedorTimbrado, PacFacturama>();
     }
 }

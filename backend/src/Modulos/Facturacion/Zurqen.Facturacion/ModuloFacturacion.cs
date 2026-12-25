@@ -18,6 +18,7 @@ using Zurqen.Facturacion.Infraestructura.Datos;
 using Zurqen.Facturacion.Infraestructura.Facturas;
 using Zurqen.Facturacion.Infraestructura.Pac;
 using Zurqen.Facturacion.Infraestructura.Pac.Facturama;
+using Zurqen.Facturacion.Infraestructura.Pac.SwSapien;
 using Zurqen.Facturacion.Infraestructura.Timbrado;
 using Zurqen.Nucleo.Contratos.Modulos;
 using Zurqen.Nucleo.Contratos.Tareas;
@@ -69,6 +70,7 @@ public sealed class ModuloFacturacion : IModulo
         // RF-FAC-10. ICifradorDeSecretos lo registra el host. Un PAC más es otro IProveedorTimbrado.
         servicios.AddSingleton<IProveedorTimbrado, PacSimulado>();
         servicios.AgregarFacturama();
+        servicios.AgregarSwSapien();
         servicios.AddSingleton<IProveedoresDePac, ProveedoresDePac>();
         servicios.AddScoped<ICuentasDePacRepositorio, CuentasDePacRepositorioEf>();
         servicios.AddScoped<CredencialesDelPac>();
