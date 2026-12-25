@@ -5,7 +5,6 @@ import App from './App.tsx'
 import { obtenerSesion } from './compartido/sesion/api.ts'
 import { sesionDePrueba } from './pruebas/sesion.ts'
 
-vi.mock('./modulos/inicio/api/salud.ts', () => ({ obtenerSalud: () => new Promise(() => {}) }))
 vi.mock('./compartido/certificados/api.ts', () => ({
   CONSULTA_DE_CERTIFICADOS: ['certificados'],
   obtenerCertificados: () => new Promise(() => {}),
@@ -13,25 +12,24 @@ vi.mock('./compartido/certificados/api.ts', () => ({
 vi.mock('./compartido/sesion/api.ts', () => ({ obtenerSesion: vi.fn() }))
 vi.mock('./modulos/index.ts', () => ({
   modulos: [
-    { clave: 'ventas', ruta: '/ventas', nombre: 'Ventas', descripcion: 'Clientes.', version: 'V1', sprints: 'S2', pagina: () => <h1>Página de ventas</h1> },
-    { clave: 'libros', ruta: '/libros', nombre: 'Libros', descripcion: 'Pólizas.', version: 'V2', sprints: 'S9' },
+    { clave: 'ventas', ruta: '/ventas', nombre: 'Ventas', descripcion: 'Clientes.', pagina: () => <h1>Página de ventas</h1> },
+    { clave: 'libros', ruta: '/libros', nombre: 'Libros', descripcion: 'Pólizas.', pagina: () => <h1>Página de libros</h1> },
     {
       clave: 'facturas',
       ruta: '/facturas',
       nombre: 'Facturas',
       descripcion: 'CFDI.',
-      version: 'V1',
-      sprints: 'S3',
       permisos: ['VerFacturas'],
+      pagina: () => <h1>Página de facturas</h1>,
     },
   ],
 }))
 
 const obtener = vi.mocked(obtenerSesion)
 
-/** Empresa con Ventas y Facturas activos; Libros aún no tiene página, así que no depende de la empresa. */
+/** Empresa con los tres módulos activos. */
 const sesion = (cambios: Parameters<typeof sesionDePrueba>[0] = {}) =>
-  sesionDePrueba({ modulos: ['nucleo', 'ventas', 'facturas'], ...cambios })
+  sesionDePrueba({ modulos: ['nucleo', 'ventas', 'facturas', 'libros'], ...cambios })
 
 const renderEn = (ruta: string) =>
   render(
@@ -59,11 +57,13 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Página de ventas' })).toBeInTheDocument()
   })
 
-  it('un módulo sin página muestra el aviso de módulo pendiente', async () => {
-    renderEn('/libros')
+  it('Inicio lleva a los mismos módulos que el menú', async () => {
+    obtener.mockResolvedValue(sesion({ permisos: [] }))
 
-    expect(await screen.findByRole('heading', { name: 'Libros' })).toBeInTheDocument()
-    expect(screen.getByText('Este módulo llega en la V2, en los sprints S9.')).toBeInTheDocument()
+    renderEn('/')
+
+    const accesos = await screen.findByRole('list', { name: 'Tus módulos' })
+    expect(within(accesos).getAllByRole('link').map((l) => l.textContent)).toEqual(['Ventas', 'Libros'])
   })
 
   it('una ruta desconocida regresa a Inicio', async () => {
@@ -116,7 +116,7 @@ describe('App', () => {
     expect(obtener).toHaveBeenCalledTimes(1)
     obtener.mockResolvedValue(sesion({ permisos: ['VerFacturas'] }))
 
-    fireEvent.click(within(menu).getByRole('link', { name: /^Libros/ }))
+    fireEvent.click(within(menu).getByRole('link', { name: 'Libros' }))
 
     expect(await within(menu).findByRole('link', { name: 'Facturas' })).toBeInTheDocument()
     expect(obtener).toHaveBeenCalledTimes(2)
@@ -131,7 +131,7 @@ describe('App', () => {
       }),
     )
 
-    fireEvent.click(within(menu).getByRole('link', { name: /^Libros/ }))
+    fireEvent.click(within(menu).getByRole('link', { name: 'Libros' }))
 
     expect(await screen.findByRole('heading', { name: 'Activar el segundo factor' })).toBeInTheDocument()
   })
@@ -141,12 +141,12 @@ describe('App', () => {
     const menu = await screen.findByRole('navigation', { name: 'Módulos' })
     obtener.mockRejectedValue(new Error('sin red'))
 
-    fireEvent.click(within(menu).getByRole('link', { name: /^Libros/ }))
+    fireEvent.click(within(menu).getByRole('link', { name: 'Libros' }))
 
-    expect(await screen.findByText('Este módulo llega en la V2, en los sprints S9.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Página de libros' })).toBeInTheDocument()
   })
 
-  it('el menú oculta los módulos que la empresa no tiene activos, pero no los que aún no tienen página (RF-NUC-13)', async () => {
+  it('el menú oculta los módulos que la empresa no tiene activos (RF-NUC-13)', async () => {
     obtener.mockResolvedValue(sesion({ modulos: ['nucleo', 'facturas'] }))
 
     renderEn('/')
@@ -154,7 +154,6 @@ describe('App', () => {
     const menu = await screen.findByRole('navigation', { name: 'Módulos' })
     expect(within(menu).queryByRole('link', { name: 'Ventas' })).not.toBeInTheDocument()
     expect(within(menu).getByRole('link', { name: 'Facturas' })).toBeInTheDocument()
-    expect(within(menu).getByRole('link', { name: /^Libros/ })).toBeInTheDocument()
   })
 
   it('la dirección de un módulo inactivo lo explica y lleva a activarlo a quien administra los módulos', async () => {

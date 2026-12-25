@@ -1,89 +1,65 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../../../compartido/api/errores.ts'
 import { obtenerCertificados } from '../../../compartido/certificados/api.ts'
+import type { DefinicionDeModulo } from '../../../compartido/modulos/definicion.ts'
+import type { EstadoDeSesion } from '../../../compartido/sesion/contexto.ts'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
 import { certificadoDePrueba } from '../../../pruebas/certificados.ts'
 import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
-import { obtenerSalud } from '../api/salud.ts'
 import Inicio from './Inicio.tsx'
 
-vi.mock('../api/salud.ts', () => ({ obtenerSalud: vi.fn() }))
-const salud = vi.mocked(obtenerSalud)
 vi.mock('../../../compartido/certificados/api.ts', () => ({
   CONSULTA_DE_CERTIFICADOS: ['certificados'],
   obtenerCertificados: vi.fn(),
 }))
 const certificados = vi.mocked(obtenerCertificados)
 
-const renderizar = () =>
+const pagina = () => null
+const MODULOS: readonly DefinicionDeModulo[] = [
+  { clave: 'ventas', ruta: '/ventas', nombre: 'Ventas', descripcion: 'Clientes y precios.', pagina },
+  { clave: 'cobros', ruta: '/cobros', nombre: 'Cobros', descripcion: 'Lo que te deben.', pagina, contador: () => <b>3</b> },
+]
+
+const renderizar = (modulos = MODULOS, estado: EstadoDeSesion = conSesion()) =>
   render(
-    <ConContexto valor={contextoFalso(conSesion())}>
+    <ConContexto valor={contextoFalso(estado)}>
       <MemoryRouter>
-        <Inicio />
+        <Inicio modulos={modulos} />
       </MemoryRouter>
     </ConContexto>,
   )
 
 describe('Inicio', () => {
-  beforeEach(() => {
-    salud.mockReset()
-    certificados.mockReset().mockResolvedValue({ csd: null, eFirma: null })
-  })
+  beforeEach(() => void certificados.mockReset().mockResolvedValue({ csd: null, eFirma: null }))
 
-  it('muestra que está conectando mientras responde la API', () => {
-    salud.mockReturnValue(new Promise(() => {}))
-
+  it('dice en qué empresa se trabaja y lleva a cada módulo, con lo que espera atención', () => {
     renderizar()
 
-    expect(screen.getByRole('heading', { name: 'Inicio' })).toBeInTheDocument()
-    expect(screen.getByText(/conectando…/)).toHaveTextContent(`API: ${globalThis.location.origin} — conectando…`)
-    expect(screen.queryByText(/sin conexión/)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Inicio' })).toBeInTheDocument()
+    expect(screen.getByText('Hola, Ana López. Estás trabajando en ABC SA DE CV.')).toBeInTheDocument()
+    const accesos = within(screen.getByRole('list', { name: 'Tus módulos' })).getAllByRole('listitem')
+    expect(accesos.map((a) => a.textContent)).toEqual(['VentasClientes y precios.', 'Cobros3Lo que te deben.'])
+    expect(within(accesos[1]).getByRole('link', { name: 'Cobros' })).toHaveAttribute('href', '/cobros')
+    expect(screen.queryByText(/ningún módulo/)).not.toBeInTheDocument()
   })
 
-  it('muestra el estado y la versión de la API', async () => {
-    salud.mockResolvedValue({ estado: 'ok', version: '0.1.0', baseDeDatos: 'ok' })
+  it('a quien no puede abrir ninguno le dice a quién pedirlo', () => {
+    renderizar([])
 
-    renderizar()
-
-    expect(await screen.findByText('ok (v0.1.0)')).toHaveClass('status-ok')
-    expect(screen.queryByText(/conectando/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/sin conexión/)).not.toBeInTheDocument()
+    expect(
+      screen.getByText('Tus funciones todavía no te dan acceso a ningún módulo. Pídelo a alguien de Dirección.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 
-  it('muestra el mensaje del error de la API', async () => {
-    salud.mockRejectedValue(new ApiError(503, 'La API respondió 503.'))
+  it('sin sesión no muestra nada', () => {
+    const { container } = renderizar(MODULOS, { tipo: 'cargando' })
 
-    renderizar()
-
-    expect(await screen.findByText('sin conexión (La API respondió 503.)')).toHaveClass('status-error')
-  })
-
-  it('muestra también fallas que no son Error', async () => {
-    salud.mockRejectedValue('red caída')
-
-    renderizar()
-
-    expect(await screen.findByText('sin conexión (red caída)')).toBeInTheDocument()
-  })
-
-  it('al salir de la página cancela la consulta y no muestra su error', async () => {
-    let rechazar: (e: unknown) => void = () => {}
-    salud.mockReturnValue(new Promise((_, r) => (rechazar = r)))
-
-    const { unmount } = renderizar()
-    const signal = salud.mock.calls[0][0]!
-    unmount()
-    rechazar(new DOMException('cancelada', 'AbortError'))
-    await Promise.resolve()
-
-    expect(signal.aborted).toBe(true)
-    expect(screen.queryByText(/sin conexión/)).not.toBeInTheDocument()
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('avisa si el CSD está por vencer (RF-NUC-07)', async () => {
-    salud.mockReturnValue(new Promise(() => {}))
     certificados.mockResolvedValue({
       csd: certificadoDePrueba({ estado: 'PorVencer', diasParaVencer: 0 }),
       eFirma: null,

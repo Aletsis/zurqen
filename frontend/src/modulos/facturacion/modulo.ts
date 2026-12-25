@@ -6,8 +6,6 @@ import { FACTURACION } from './textos.ts'
 export const facturacion: DefinicionDeModulo = {
   ...FACTURACION,
   clave: 'facturacion',
-  version: 'V1',
-  sprints: 'S3 a S5',
   permisos: ['VerFacturas', 'Timbrar'],
   pagina: Facturacion,
   contador: FacturasPorAtender,

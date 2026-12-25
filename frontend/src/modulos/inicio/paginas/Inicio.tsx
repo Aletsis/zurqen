@@ -1,43 +1,36 @@
-import { useEffect, useState } from 'react'
-import { API_URL } from '../../../compartido/api/cliente.ts'
-import type { components } from '../../../compartido/api/esquema.ts'
+import { Link } from 'react-router-dom'
 import AvisoDeCertificados from '../../../compartido/certificados/AvisoDeCertificados.tsx'
-import { obtenerSalud } from '../api/salud.ts'
+import type { DefinicionDeModulo } from '../../../compartido/modulos/definicion.ts'
+import { useSesion } from '../../../compartido/sesion/contexto.ts'
 
-type EstadoApi =
-  | { tipo: 'cargando' }
-  | { tipo: 'ok'; salud: components['schemas']['EstadoDeSalud'] }
-  | { tipo: 'error'; mensaje: string }
-
-export default function Inicio() {
-  const [estado, setEstado] = useState<EstadoApi>({ tipo: 'cargando' })
-
-  useEffect(() => {
-    const ctrl = new AbortController()
-    obtenerSalud(ctrl.signal)
-      .then((salud) => setEstado({ tipo: 'ok', salud }))
-      .catch((e: unknown) => {
-        if (ctrl.signal.aborted) return
-        setEstado({ tipo: 'error', mensaje: e instanceof Error ? e.message : String(e) })
-      })
-    return () => ctrl.abort()
-  }, [])
+/** Lo primero que se ve al entrar: qué hay que atender y a dónde puede ir cada quien. */
+export default function Inicio({ modulos }: { modulos: readonly DefinicionDeModulo[] }) {
+  const { estado } = useSesion()
+  if (estado.tipo !== 'con-sesion') return null
+  const { usuario, empresa } = estado.sesion
 
   return (
     <>
       <h1>Inicio</h1>
-      <p className="subtitle">Cotización, facturación CFDI 4.0, control de impuestos y contabilidad en una sola plataforma.</p>
+      <p className="subtitle">
+        Hola, {usuario.nombre}. Estás trabajando en {empresa.razonSocial}.
+      </p>
       <AvisoDeCertificados />
-      <div className="card">
-        <strong>API:</strong> {API_URL} —{' '}
-        {estado.tipo === 'cargando' && 'conectando…'}
-        {estado.tipo === 'ok' && (
-          <span className="status-ok">
-            {estado.salud.estado} (v{estado.salud.version})
-          </span>
-        )}
-        {estado.tipo === 'error' && <span className="status-error">sin conexión ({estado.mensaje})</span>}
-      </div>
+      {modulos.length === 0 ? (
+        <p>Tus funciones todavía no te dan acceso a ningún módulo. Pídelo a alguien de Dirección.</p>
+      ) : (
+        <ul className="accesos" aria-label="Tus módulos">
+          {modulos.map(({ ruta, nombre, descripcion, contador: Contador }) => (
+            <li key={ruta} className="card">
+              <h2>
+                <Link to={ruta}>{nombre}</Link>
+                {Contador && <Contador />}
+              </h2>
+              <p>{descripcion}</p>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   )
 }
