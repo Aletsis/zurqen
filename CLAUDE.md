@@ -140,6 +140,9 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   (`ComparacionDeCfdi`). Facturama siempre se busca antes de mandar, y sin poder confirmar no se manda; también agrega ahí
   la serie que falte. Sus pruebas usan
   `FacturamaDeMentira`, nunca la red.
+- SW Sapien (`PacSwSapien`): recibe el XML sellado. Hecho sin cuenta, solo ofrece Pruebas hasta comprobarlo («Por comprobar» del plan del
+  S3). Solo es `Rechazado` un código conocido del comprobante, y una vencida nunca se da por no timbrada. Sus pruebas usan `SwDeMentira`. Lo
+  común de los PAC por HTTP va en `HttpDelPac`.
 - Tareas del Worker: `ITareaPorEmpresa`, registrada con `AgregarTareaPorEmpresa<T>(modulo, cada)` (`Zurqen.Nucleo.Contratos`). Corre en cada
   empresa con el módulo activo, bajo RLS, y dos Workers pueden correrla a la vez. Un módulo con trabajo a medias implementa
   `IRevisionAlDesactivar` para que no lo desactiven mientras tanto.
