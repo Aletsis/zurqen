@@ -16,7 +16,8 @@ sucursales. Primero la usará la propia empresa (persona física en RESICO, nego
 **V1 · facturar y controlar impuestos** (marzo de 2027, navegador web, servidor propio)
 
 - Cotización simple en PDF con logotipo, que se convierte en factura sin recapturar.
-- Facturas de contado (PUE) y a crédito (PPD) con complemento de pagos, cancelación con motivo del SAT, todo en pesos.
+- Facturas de contado (PUE) y a crédito (PPD) con descuentos, retenciones y complemento de pagos, factura global y cancelación con
+  motivo del SAT, todo en pesos.
 - Descarga automática del SAT de las facturas de proveedores.
 - Estimado mensual de ISR (RESICO) e IVA, recordatorios de fechas límite, registro de impuestos pagados y alertas de huecos.
 
@@ -26,7 +27,7 @@ sucursales. Primero la usará la propia empresa (persona física en RESICO, nego
 desactiva, y sucursales con su propio código postal de expedición y sus series de folios. Ver
 [Módulos activables y sucursales](#módulos-activables-y-sucursales).
 
-**Después de la V2**: factura global, anticipos, facturas recurrentes, notas de crédito, apps de escritorio y móviles,
+**Después de la V2**: anticipos, facturas recurrentes, notas de crédito, apps de escritorio y móviles,
 migración a la nube y venta como SaaS. **Módulos futuros** (sin versión ni orden decididos): punto de venta, pedidos,
 almacenes e inventarios, compras, recursos humanos y nómina, Carta Porte y CRM de oportunidades. Cada uno se diseña
 cuando entre al plan; lo que la V1 deja listo es la forma de agregarlos sin tocar los demás. Ya está decidido cómo se
@@ -155,6 +156,7 @@ ZURQEN genera el XML del CFDI 4.0, lo sella con el CSD de la empresa y lo timbra
 | Tipo | Uso | Notas |
 | --- | --- | --- |
 | Ingreso (I) | Venta de productos o servicios | PUE (contado) o PPD (crédito con parcialidades) |
+| Ingreso (I), factura global | Ventas a público en general de un periodo | Se capturan a mano o se importan de un archivo; por sucursal |
 | Pago (P) | Complemento de recepción de pagos 2.0 | Obligatorio por cada cobro de una factura PPD; controla parcialidad y saldo insoluto |
 
 El egreso (notas de crédito) queda para después de la V2: el negocio casi nunca corrige facturas, y cuando lo hace cancela y vuelve a emitir.
@@ -184,7 +186,43 @@ Es lo más urgente para el negocio junto con facturar: saber cuánto se va a pag
 - **Registro de pagos**: obligación, periodo, monto, fecha y comprobante en PDF; la obligación queda cumplida.
 - **Alertas de huecos**: facturas a crédito sin cobrar después de un plazo, cobros sin complemento de pago y, si se confirma que existen, gastos sin factura.
 
-Las retenciones de ISR e IVA al facturar a personas morales se confirman con el despacho antes del S3.
+### Retenciones al facturar
+
+Investigadas el 25 de diciembre de 2026 en los textos oficiales. **Falta que el despacho las valide.** Solo retiene el cliente que es
+persona moral; con una persona física no se propone ninguna.
+
+**ISR.** Una persona física en RESICO (626) lleva retención de 1.25 % sobre el pago sin IVA, en productos, servicios y renta de bienes
+([Ley del ISR](https://www.diputados.gob.mx/LeyesBiblio/pdf/LISR.pdf), artículo 113-J). Vender mercancía también cuenta: el artículo habla de
+actividades empresariales, que incluyen las comerciales ([Código Fiscal](https://www.diputados.gob.mx/LeyesBiblio/pdf/CFF.pdf), artículo 16).
+Excepción: si el SAT tiene a la persona marcada como no obligada a que le retengan ISR, el CFDI no debe llevar esa retención
+([Anexo 29](https://www.sat.gob.mx/minisitio/NormatividadRMFyRGCE/documentos2026/rmf/anexos/Anexo_29_RMF2026-09012026.pdf), nodo «Retenciones»).
+ZURQEN no puede consultar esa marca, así que la indica la empresa.
+
+**IVA.** Depende de lo que se vende, no del régimen. Por eso se indica en cada producto o servicio.
+
+| Operación de una persona física | Retención de IVA |
+| --- | --- |
+| Venta de productos | Ninguna |
+| Servicio de carácter empresarial | Ninguna |
+| Servicio personal (honorarios), comisión o renta de bienes | Dos terceras partes del IVA |
+| Autotransporte terrestre de bienes (también si lo presta una persona moral) | 4 % del valor del servicio |
+| Desperdicios | Sí hay retención; falta confirmar cuánto |
+
+Fundamento: [Ley del IVA](https://www.diputados.gob.mx/LeyesBiblio/pdf/LIVA.pdf), artículos 1o.-A y 14; su
+[Reglamento](https://www.diputados.gob.mx/LeyesBiblio/regley/Reg_LIVA_250914.pdf), artículo 3; y el criterio 3/IVA/N del
+[Anexo 7](https://www.sat.gob.mx/minisitio/NormatividadRMFyRGCE/documentos2026/rmf/anexos/Anexo_7_RMF2026-09012026.pdf).
+
+Ejemplo para validar, con $10,000.00 a una persona moral e IVA de 16 %:
+
+| | Producto o servicio empresarial | Servicio personal |
+| --- | --- | --- |
+| IVA trasladado | $1,600.00 | $1,600.00 |
+| ISR retenido | $125.00 | $125.00 |
+| IVA retenido | $0.00 | $1,066.67 |
+| Total | $11,475.00 | $10,408.33 |
+
+Falta comprobar con el PAC la tasa de seis decimales con la que se escriben las dos terceras partes, e investigar las retenciones de
+quien factura en otros regímenes, que hacen falta para el SaaS.
 
 ## Contabilidad (V2)
 
@@ -312,7 +350,10 @@ nuevos, en el orden que pida el mercado. El detalle por sprint está en [Arquite
 - [ ] Paquetes del SaaS: qué módulos incluye cada uno, si también limitan usuarios o timbres, y si cubren a una empresa
   o a todas las empresas del mismo cliente.
 - [x] PAC: SW Sapien y Facturama; cada empresa elige con cuál timbra (23 de diciembre de 2026). Falta pedir sus cuentas de pruebas antes del 4 de enero.
-- [ ] Retenciones al facturar a personas morales: confirmar con el despacho antes del S3.
+- [x] Facturación (25 de diciembre de 2026): descuentos por partida y sobre el total, textos configurables en el PDF, retención de ISR
+  propuesta y editable, retención de IVA por producto, validación del IVA de 8 % y factura global en la V1.
+- [ ] [Retenciones](#retenciones-al-facturar): que el despacho valide las reglas y clasifique los servicios de la empresa.
+- [ ] Factura global: periodicidad, plazo, formato del archivo y fechas para construirla.
 - [ ] Responsable y equipo del servidor propio y sus respaldos: antes del S6.
 - [ ] Papel del despacho externo en ZURQEN: antes del S7.
 - [ ] Migración: ¿se importan clientes y catálogo desde las hojas de cálculo actuales?
