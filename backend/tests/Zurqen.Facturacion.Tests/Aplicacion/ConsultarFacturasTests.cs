@@ -183,7 +183,7 @@ public sealed class ConsultarFacturasTests
         Assert.Equal(("PAC Falso", true), (dto.Pac!.Nombre, dto.PuedeCorregirse));
         // Su serie y su sucursal ya no se pueden elegir, así que no estorban.
         Assert.Equal(
-            ["Los datos fiscales de Aceros cambiaron. Guárdala otra vez para usar los datos nuevos."], dto.Avisos);
+            ["Los datos fiscales de Aceros cambiaron. Oprime Corregir y guárdala otra vez para usar los datos nuevos."], dto.Avisos);
     }
 
     [Fact]

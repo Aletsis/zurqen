@@ -115,7 +115,7 @@ public sealed class PresentacionDeFactura(
 
     private static string GuardaOtraVez(Factura factura) => factura.Emision is null
         ? "Guarda otra vez el borrador para usar los datos nuevos."
-        : "Guárdala otra vez para usar los datos nuevos.";
+        : "Oprime Corregir y guárdala otra vez para usar los datos nuevos.";
 
     private async Task<IEnumerable<string?>> DelClienteAsync(Factura factura, CancellationToken ct)
     {
