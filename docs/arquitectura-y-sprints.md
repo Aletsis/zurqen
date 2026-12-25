@@ -155,7 +155,7 @@ tablas, por id y sin llave foránea.
 
 **Por resolver al diseñar cada módulo**
 
-- Con el despacho, antes de la factura global: plazos y periodicidad, y qué hacer cuando un cliente pide factura de un ticket
+- Con el despacho, antes de la factura global (que entra en la V1, con ventas capturadas o importadas): plazos y periodicidad, y qué hacer cuando un cliente pide factura de un ticket
   que ya está en una global.
 - Cómo descuenta Almacenes lo vendido si está activo, sin que Punto de venta lo exija: hoy todas las dependencias del
   manifiesto son obligatorias.
@@ -308,7 +308,7 @@ gantt
 
 *Facturar en marzo de 2027; contabilidad en junio.*
 
-La V1 sale el 26 de marzo de 2027, dentro de la meta de facturar en 1 a 3 meses; la V2 sale el 18 de junio. Factura global, anticipos, facturas recurrentes, apps de escritorio y móviles, nube y SaaS se planean después de la V2.
+La V1 sale el 26 de marzo de 2027, dentro de la meta de facturar en 1 a 3 meses; la V2 sale el 18 de junio. Anticipos, facturas recurrentes, apps de escritorio y móviles, nube y SaaS se planean después de la V2.
 
 **Ajuste del 16 de diciembre de 2026.** El S1 empezó el 15 de diciembre, apenas cerrado el diseño, y cierra el 23, unas tres
 semanas antes del calendario original. La fecha de la V1 no cambia: el S2 empieza al terminar el S1, y el tiempo ganado
@@ -329,6 +329,18 @@ enero ([plan del S3](sprints/s3-primera-factura.md)). El tiempo ganado queda com
 febrero, antes del S4: absorbe lo que el S3 espera de fuera (la cuenta de pruebas del PAC y las reglas del despacho). El S4 en
 adelante y la fecha de la V1 no cambian. El outbox de eventos se construye en el S6, con su primer consumidor.
 
+**Ajuste del 25 de diciembre de 2026.** Dirección agregó a la V1 descuentos, textos configurables en el PDF, retenciones propuestas,
+validación del IVA de 8 % y factura global (RF-FIS-03 y 05, RF-FAC-12 a 15). Orden propuesto, **sin fechas aprobadas todavía**:
+
+1. Retenciones (RF-FIS-03): sin ellas no se factura de verdad a personas morales.
+2. IVA de 8 % (RF-FIS-05).
+3. Descuentos (RF-FAC-12), antes del S4, porque cambian el motor que usará la cotización.
+4. Textos del PDF (RF-FAC-13).
+5. Factura global (RF-FAC-14 y 15): la parte más grande y todavía sin lugar en el calendario.
+
+Del 1 al 4 se proponen para el colchón antes del S4, que ya tiene los atrasos del S3 y las notificaciones (RF-NUC-17). Falta
+estimarlos y decidir qué se mueve si no caben; la fecha de la V1 no se ha revisado con este alcance.
+
 ## Sprints
 
 Cada sprint cita las historias (HU) y los requisitos (RF) que entrega. El S0 (base técnica, RLS multiempresa, API e interfaz) se terminó en diciembre de 2026.
@@ -340,7 +352,7 @@ Cada sprint cita las historias (HU) y los requisitos (RF) que entrega. El S0 (ba
 | S1 | 15–17 dic | Acceso seguro | Reestructura a módulos, usuarios con varias funciones, segundo factor, bitácora, secretos fuera del repositorio, CI (RF-NUC-01 a 05) |
 | S2 | 18–22 dic | Datos para facturar | Módulos activables, sucursales, empresa con CSD y e.firma cifrados, logotipo, series por sucursal, catálogos del SAT, clientes y productos (RF-NUC-06 a 10, RF-NUC-13 y 14, RF-FIS-01, RF-COM-01 a 03) |
 | S3 | 22 dic–8 ene | Primera factura timbrada | Motor de impuestos, CFDI de ingreso PUE y PPD, sellado, timbrado en el sandbox del PAC, PDF (RF-FIS-02 a 04, RF-FAC-01 a 06), con [origen y copia de cada partida](#crecimiento-del-catálogo-las-ventas-y-los-almacenes) |
-| — | 11 ene–5 feb | Colchón | Atrasos del S1 al S3: timbrar en el ambiente de pruebas de los PAC, si sus cuentas llegaron tarde, y activar las retenciones que confirme el despacho. Motor de notificaciones para todos los módulos (RF-NUC-17) |
+| — | 11 ene–5 feb | Colchón | Atrasos del S1 al S3: timbrar en el ambiente de pruebas de los PAC, si sus cuentas llegaron tarde, y comparar SW Sapien con el servicio real. Motor de notificaciones para todos los módulos (RF-NUC-17). Propuesto el 25 de diciembre, por estimar: retenciones, IVA de 8 %, descuentos y textos del PDF (RF-FIS-03 y 05, RF-FAC-12 y 13) |
 | S4 | 8–19 feb | Crédito y cotización | Cobros con complemento de pagos, cotización en PDF que se convierte en factura (RF-FAC-07, RF-COM-04 a 06), con las [reglas de las partidas](#crecimiento-del-catálogo-las-ventas-y-los-almacenes) |
 | S5 | 22 feb–5 mar | Cancelación, gastos y pagos | Cancelación con motivo, descarga del SAT de facturas de proveedores, registro de impuestos pagados, alertas (RF-FAC-08 y 09, RF-IMP-06 a 08) |
 | — | 8–12 mar | Colchón | Nombre de usuario en instalaciones dedicadas (RF-NUC-12); atrasos del S3 al S5; confirmar con el despacho los ejemplos de ISR RESICO e IVA y preparar el servidor propio |
@@ -366,9 +378,10 @@ El calendario supone un desarrollador de tiempo completo sin otras tareas; cualq
 | Riesgo | Efecto | Mitigación |
 | --- | --- | --- |
 | Una sola persona desarrolla | Sin respaldo ante ausencias; nadie revisa el código | Pruebas automatizadas, CI obligatorio, documentación en el repositorio, autorrevisión con lista |
-| Reglas fiscales mal interpretadas (retenciones, RESICO) | Facturas o estimados incorrectos | Confirmar con el despacho antes de S3 y S6; ejemplos numéricos como pruebas |
+| Reglas fiscales mal interpretadas (retenciones, RESICO) | Facturas o estimados incorrectos | Reglas de retención tomadas de los textos oficiales; que el despacho las valide antes de facturar de verdad y antes del S6; ejemplos numéricos como pruebas |
 | Las cuentas de pruebas de los PAC llegan tarde | Se atrasa S3 | SW Sapien y Facturama ya elegidos; cuentas antes del 4 de enero y, mientras, un PAC simulado. El colchón antes del S4 absorbe el atraso |
 | Más alcance en la V1 por la plataforma modular | Sin holgura antes del S3 | Solo la base (activación, permisos por módulo, sucursales); módulos de terceros, planes por módulo y límites por sucursal quedan fuera de la V1 |
+| Más alcance en la V1 desde el 25 de diciembre (factura global, descuentos, textos del PDF) | Se ocupa el colchón o se mueve la salida | Estimar antes del 11 de enero; retenciones primero; decidir qué se mueve si no cabe |
 | Servidor propio expuesto a internet | Robo de CSD, e.firma o datos | Solo HTTPS, base sin acceso externo, segundo factor, llaves cifradas, respaldos fuera del servidor |
 | Cambios del SAT (Anexo 20, descarga masiva) | Rechazos de timbrado o descarga | Integraciones detrás de interfaces; revisar avisos del SAT cada mes |
 | Papel del despacho sin definir | La V2 se diseña sin su forma de trabajo | Definirlo antes de S7 |
