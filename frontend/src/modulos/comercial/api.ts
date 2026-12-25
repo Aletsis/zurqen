@@ -28,6 +28,8 @@ export type DatosDeProducto = components['schemas']['ProductoCapturado']
 /** Al editarlo: todo menos el precio, que cambia quien tiene CambiarPrecios. */
 export type CambiosDeProducto = components['schemas']['CambiosDeProducto']
 export type IvaPorDefecto = NonNullable<Producto['iva']>
+/** La que hace un cliente que es persona moral (RF-FIS-03). */
+export type RetencionDeIva = Producto['retencionDeIva']
 
 /**
  * Clientes activos de la empresa activa, en orden de alta (RF-COM-01), cuyo nombre, RFC o nombre fiscal tiene las

@@ -58,6 +58,7 @@ const EMPRESA: Empresa = {
   regimenFiscal: '601',
   codigoPostal: '64000',
   domicilio: JUAREZ,
+  sinRetencionDeIsr: false,
   logotipo: null,
 }
 const SOLO_MATRIZ = 'Es la única activa; para desactivarla, primero activa o agrega otra.'

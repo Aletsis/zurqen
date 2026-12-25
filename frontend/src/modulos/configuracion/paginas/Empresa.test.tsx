@@ -47,6 +47,7 @@ const EMPRESA: DatosDeEmpresa = {
   regimenFiscal: '601',
   codigoPostal: '64000',
   domicilio: JUAREZ,
+  sinRetencionDeIsr: false,
   logotipo: null,
 }
 const CON_LOGOTIPO: DatosDeEmpresa = {
@@ -194,6 +195,50 @@ describe('Empresa', () => {
       expect(buscarClave.mock.calls.map(([, c]) => c)).toEqual(['64000', '99999'])
     })
 
+    describe('sin retención de ISR (RF-FIS-03)', () => {
+      const MARCA = 'El SAT no obliga a que me retengan ISR'
+      const marca = () => screen.queryByLabelText<HTMLInputElement>(MARCA)
+      const ANA: DatosDeEmpresa = { ...EMPRESA, rfc: 'XYZW850630AB1', regimenFiscal: '626' }
+
+      it('solo se pregunta a una persona física en RESICO', async () => {
+        await renderizar()
+        await waitFor(() => expect(regimenes()).toHaveLength(2))
+        escribir(regimen(), '626')
+        expect(marca()).not.toBeInTheDocument()
+
+        escribir(rfc(), 'XYZW850630AB1')
+        expect(marca()).not.toBeChecked()
+        expect(marca()).toHaveAccessibleDescription(/^Márcalo solo si el SAT te lo confirmó\./)
+
+        escribir(regimen(), '612')
+        expect(marca()).not.toBeInTheDocument()
+      })
+
+      it('se guarda marcada', async () => {
+        obtener.mockResolvedValue(ANA)
+        cambiar.mockResolvedValue({ ...ANA, sinRetencionDeIsr: true })
+        await renderizar()
+        fireEvent.click(marca()!)
+        enviar()
+
+        expect(await screen.findByText('Datos fiscales guardados.')).toBeInTheDocument()
+        expect(cambiar).toHaveBeenCalledWith(expect.objectContaining({ sinRetencionDeIsr: true }))
+        expect(marca()).toBeChecked()
+      })
+
+      it('al dejar RESICO se manda sin marcar', async () => {
+        obtener.mockResolvedValue({ ...ANA, sinRetencionDeIsr: true })
+        cambiar.mockResolvedValue({ ...ANA, regimenFiscal: '612' })
+        await renderizar()
+        await waitFor(() => expect(regimenes()).toHaveLength(2))
+        expect(marca()).toBeChecked()
+        escribir(regimen(), '612')
+        enviar()
+
+        await waitFor(() => expect(cambiar).toHaveBeenCalledWith(expect.objectContaining({ sinRetencionDeIsr: false })))
+      })
+    })
+
     it('guarda, muestra lo que quedó y vuelve a leer la sesión', async () => {
       cambiar.mockResolvedValue({ ...EMPRESA, rfc: 'XYZ010101AB1', razonSocial: 'XYZ' })
       const { recargar } = await renderizar()
@@ -211,6 +256,7 @@ describe('Empresa', () => {
         razonSocial: ' XYZ ',
         regimenFiscal: '626',
         domicilio: { ...JUAREZ_CAPTURADA, calle: 'Hidalgo', codigoPostal: '06600' },
+        sinRetencionDeIsr: false,
       })
       expect(rfc()).toHaveValue('XYZ010101AB1')
       expect(nombre()).toHaveValue('XYZ')

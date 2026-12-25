@@ -319,7 +319,13 @@ describe('API de la empresa (RF-NUC-06, RF-NUC-10)', () => {
   })
 
   it('cambia los datos fiscales', async () => {
-    const datos = { rfc: 'ABC010101AB1', razonSocial: 'ABC', regimenFiscal: '601', domicilio: JUAREZ_CAPTURADA }
+    const datos = {
+      rfc: 'ABC010101AB1',
+      razonSocial: 'ABC',
+      regimenFiscal: '601',
+      domicilio: JUAREZ_CAPTURADA,
+      sinRetencionDeIsr: false,
+    }
 
     await expect(cambiarDatosFiscales(datos)).resolves.toEqual(empresa)
     expect(peticion().method).toBe('PUT')

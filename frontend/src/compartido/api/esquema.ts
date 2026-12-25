@@ -515,7 +515,7 @@ export interface paths {
         get: operations["ObtenerEmpresa"];
         /**
          * Cambia los datos fiscales de la empresa activa.
-         * @description Como están en la constancia de situación fiscal, con el domicilio completo. El régimen y el código postal deben estar vigentes en los catálogos del SAT y el régimen, aplicar al tipo de persona del RFC (400 por campo; los del domicilio, en domicilio.<campo>). 409 si otra empresa tiene ese RFC. Si cambia, queda en la bitácora con antes y después.
+         * @description Como están en la constancia de situación fiscal, con el domicilio completo. El régimen y el código postal deben estar vigentes en los catálogos del SAT y el régimen, aplicar al tipo de persona del RFC (400 por campo; los del domicilio, en domicilio.<campo>). 409 si otra empresa tiene ese RFC. sinRetencionDeIsr solo cuenta en una persona física en RESICO. Si cambia, queda en la bitácora con antes y después.
          */
         put: operations["CambiarDatosFiscales"];
         post?: never;
@@ -1242,6 +1242,10 @@ export interface components {
             /** Format: uuid */
             facturaId: null | string;
             partidas: null | components["schemas"]["PartidaCapturada"][];
+            /** Format: uuid */
+            clienteId?: null | string;
+            /** @default false */
+            quitarRetencionDeIsr: boolean;
         };
         CambiarContrasena: {
             contrasenaActual: null | string;
@@ -1252,6 +1256,8 @@ export interface components {
             razonSocial: null | string;
             regimenFiscal: null | string;
             domicilio: null | components["schemas"]["DireccionCapturada"];
+            /** @default false */
+            sinRetencionDeIsr: boolean;
         };
         CambiarNumeroDeEmpleadoObligatorio: {
             obligatorio: null | boolean;
@@ -1272,6 +1278,7 @@ export interface components {
             claveUnidad: null | string;
             objetoImp: null | string;
             iva: null | components["schemas"]["IvaPorDefecto"];
+            retencionDeIva?: components["schemas"]["RetencionDeIva"];
         };
         CambiosDeSerie: {
             prefijo: null | string;
@@ -1452,6 +1459,7 @@ export interface components {
             regimenFiscal: string;
             codigoPostal: string;
             domicilio: null | components["schemas"]["DireccionDto"];
+            sinRetencionDeIsr: boolean;
             logotipo: null | components["schemas"]["LogotipoDto"];
         };
         /** @enum {unknown} */
@@ -1469,6 +1477,7 @@ export interface components {
         FacturaCalculadaDto: {
             importes: string[];
             totales: components["schemas"]["TotalesDto"];
+            tocaRetencionDeIsr: boolean;
         };
         FacturaCapturada: {
             /** Format: uuid */
@@ -1482,6 +1491,8 @@ export interface components {
             formaPago: null | string;
             observaciones: null | string;
             partidas: null | components["schemas"]["PartidaCapturada"][];
+            /** @default false */
+            quitarRetencionDeIsr: boolean;
         };
         FacturaDeListaDto: {
             /** Format: uuid */
@@ -1509,6 +1520,7 @@ export interface components {
             metodoPago: string;
             formaPago: string;
             observaciones: null | string;
+            retencionDeIsrQuitada: boolean;
             partidas: components["schemas"]["PartidaDto"][];
             totales: components["schemas"]["TotalesDto"];
             pac: null | components["schemas"]["PacDeFacturaDto"];
@@ -1712,6 +1724,7 @@ export interface components {
             precioUnitario: null | string;
             objetoImp: null | string;
             iva: null | components["schemas"]["IvaPorDefecto"];
+            retencionDeIva?: components["schemas"]["RetencionDeIva"];
         };
         ProductoDto: {
             /** Format: uuid */
@@ -1723,6 +1736,7 @@ export interface components {
             precioUnitario: string;
             objetoImp: string;
             iva: null | components["schemas"]["IvaPorDefecto"];
+            retencionDeIva: components["schemas"]["RetencionDeIva"];
         };
         ProveedorDePacDto: {
             clave: string;
@@ -1750,6 +1764,8 @@ export interface components {
             despues: null | components["schemas"]["JsonElement"];
             ip: null | string;
         };
+        /** @enum {unknown} */
+        RetencionDeIva: "Ninguna" | "DosTercerasPartes" | "Autotransporte";
         RetencionDto: {
             impuesto: string;
             importe: string;

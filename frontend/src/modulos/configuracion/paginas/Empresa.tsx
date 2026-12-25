@@ -9,7 +9,7 @@ import {
   type ValoresDeDireccion,
   valoresDeDireccion,
 } from '../../../compartido/direcciones/direccion.ts'
-import { tieneRegimenDeCapital, tipoDePersona } from '../../../compartido/fiscal/rfc.ts'
+import { RESICO, tieneRegimenDeCapital, tipoDePersona } from '../../../compartido/fiscal/rfc.ts'
 import Campo from '../../../compartido/formularios/Campo.tsx'
 import { mostrarErrores } from '../../../compartido/formularios/errores.ts'
 import { useSesion } from '../../../compartido/sesion/contexto.ts'
@@ -27,12 +27,23 @@ const CONSULTA = ['empresa']
 const CAMPOS_PROPIOS = ['rfc', 'razonSocial', 'regimenFiscal'] as const
 const CAMPOS = [...CAMPOS_PROPIOS, ...CAMPOS_DE_DIRECCION.map((c) => `domicilio.${c}` as const)]
 
-type Valores = Record<(typeof CAMPOS_PROPIOS)[number], string> & { domicilio: ValoresDeDireccion }
+type Valores = Record<(typeof CAMPOS_PROPIOS)[number], string> & {
+  domicilio: ValoresDeDireccion
+  sinRetencionDeIsr: boolean
+}
 
-const datosDe = ({ rfc, razonSocial, regimenFiscal, codigoPostal, domicilio }: DatosDeEmpresa): Valores => ({
+const datosDe = ({
   rfc,
   razonSocial,
   regimenFiscal,
+  codigoPostal,
+  domicilio,
+  sinRetencionDeIsr,
+}: DatosDeEmpresa): Valores => ({
+  rfc,
+  razonSocial,
+  regimenFiscal,
+  sinRetencionDeIsr,
   // Sin el domicilio completo, la empresa solo tiene su código postal.
   domicilio: { ...valoresDeDireccion(domicilio), codigoPostal },
 })
@@ -45,14 +56,19 @@ function DatosFiscalesDeLaEmpresa({ empresa }: { empresa: DatosDeEmpresa }) {
   const [guardado, setGuardado] = useState(false)
   const form = useForm<Valores>({ defaultValues: datosDe(empresa) })
   const { errors, isDirty, isSubmitting } = form.formState
-  const [rfc, razonSocial] = useWatch({ control: form.control, name: ['rfc', 'razonSocial'] })
+  const [rfc, razonSocial, regimen] = useWatch({ control: form.control, name: ['rfc', 'razonSocial', 'regimenFiscal'] })
   const persona = tipoDePersona(rfc)
+  // A los demás no se les retiene ISR al facturar (RF-FIS-03).
+  const enResico = persona === 'fisica' && regimen === RESICO
 
   const guardar = form.handleSubmit(async (datos) => {
     setError(null)
     setGuardado(false)
     try {
-      const guardada = await cambiarDatosFiscales(datos)
+      const guardada = await cambiarDatosFiscales({
+        ...datos,
+        sinRetencionDeIsr: enResico && datos.sinRetencionDeIsr,
+      })
       consultas.setQueryData(CONSULTA, guardada)
       form.reset(datosDe(guardada))
       setGuardado(true)
@@ -113,6 +129,22 @@ function DatosFiscalesDeLaEmpresa({ empresa }: { empresa: DatosDeEmpresa }) {
             />
           )}
         />
+        {enResico && (
+          <div>
+            <label className="permiso">
+              <input
+                type="checkbox"
+                {...form.register('sinRetencionDeIsr')}
+                disabled={isSubmitting}
+                aria-describedby="ayuda-sin-retencion"
+              />
+              <span>El SAT no obliga a que me retengan ISR</span>
+            </label>
+            <small id="ayuda-sin-retencion" className="ayuda">
+              Márcalo solo si el SAT te lo confirmó. Si no, las facturas a personas morales proponen la retención de 1.25 %.
+            </small>
+          </div>
+        )}
         <CamposDeDireccion
           form={form}
           prefijo="domicilio"

@@ -27,6 +27,7 @@ const TIMBRADA: Factura = {
   metodoPago: 'PUE',
   formaPago: '03',
   observaciones: null,
+  retencionDeIsrQuitada: false,
   partidas: [],
   totales: { subtotal: '1000.00', traslados: [], retenciones: [], total: '1160.00' },
   pac: { nombre: 'PAC simulado', ambiente: 'Pruebas' },

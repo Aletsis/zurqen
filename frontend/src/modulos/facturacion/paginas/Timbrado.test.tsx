@@ -51,6 +51,7 @@ const BORRADOR: Factura = {
   metodoPago: 'PPD',
   formaPago: '99',
   observaciones: null,
+  retencionDeIsrQuitada: false,
   partidas: [
     {
       productoId: 'p1',
@@ -120,7 +121,7 @@ beforeEach(() => {
   obtener.mockReset()
   timbrar.mockReset().mockResolvedValue(POR_TIMBRAR)
   vi.mocked(obtenerAvisos).mockReset().mockResolvedValue({ porAtender: 0, pausas: [] })
-  vi.mocked(calcularFactura).mockReset().mockResolvedValue({ importes: ['1000.00'], totales: TOTALES })
+  vi.mocked(calcularFactura).mockReset().mockResolvedValue({ importes: ['1000.00'], totales: TOTALES, tocaRetencionDeIsr: false })
   vi.mocked(editarFactura).mockReset()
   vi.mocked(reintentarTimbrado).mockReset().mockResolvedValue(POR_TIMBRAR)
   vi.mocked(descartarFactura).mockReset()
