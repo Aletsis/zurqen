@@ -14,9 +14,11 @@ public sealed record ImpuestoPorCalcular(string Impuesto, string Factor, decimal
 /// Una por impuesto como máximo. El motor calcula las que se le piden; cuáles tocan según el cliente lo decide quien llama,
 /// con las reglas que confirme el despacho (RF-FIS-03).
 /// </param>
+/// <param name="Descuento">Solo el de esta partida; el del documento va aparte (RF-FAC-12).</param>
 public sealed record PartidaPorCalcular(
     decimal Cantidad,
     decimal ValorUnitario,
     string ObjetoImp,
     IReadOnlyList<ImpuestoPorCalcular> Traslados,
-    IReadOnlyList<ImpuestoPorCalcular> Retenciones);
+    IReadOnlyList<ImpuestoPorCalcular> Retenciones,
+    DescuentoPorCalcular? Descuento = null);

@@ -183,6 +183,119 @@ public sealed class CalculadoraDeImpuestosTests
         }
     }
 
+    private static DescuentoPorCalcular Porcentaje(string valor) => new(TipoDeDescuento.Porcentaje, Dec(valor));
+
+    private static DescuentoPorCalcular Pesos(string valor) => new(TipoDeDescuento.Importe, Dec(valor));
+
+    private static Resultado<DocumentoCalculado> ConDescuento(DescuentoPorCalcular descuento, params PartidaPorCalcular[] partidas) =>
+        new CalculadoraDeImpuestos().Calcular(partidas, descuento);
+
+    [Fact]
+    public void RF_FAC_12_los_impuestos_van_sobre_el_importe_ya_descontado()
+    {
+        var documento = Calcular(Partida(2m, 500m, "02", null, Isr(0.0125m)) with { Descuento = Porcentaje("10") }).Valor;
+
+        var partida = Assert.Single(documento.Partidas);
+        Assert.Equal((1000m, 100m), (partida.Importe, partida.Descuento));
+        Assert.Equal([new ImpuestoCalculado("002", "Tasa", 0.16m, 900m, 144m)], partida.Traslados);
+        Assert.Equal([new ImpuestoCalculado("001", "Tasa", 0.0125m, 900m, 11.25m)], partida.Retenciones);
+        Assert.Equal((1000m, 100m, 1032.75m), (documento.Subtotal, documento.Descuento, documento.Total));
+    }
+
+    [Theory]
+    [InlineData("33.333333", "10.01", "3.34")]
+    [InlineData("1", "0.10", "0.00")] // Se redondea a nada, y no es un error.
+    [InlineData("50", "0.05", "0.03")]
+    public void RF_FAC_12_un_porcentaje_se_redondea_a_centavos(string porcentaje, string precio, string descuento) =>
+        Assert.Equal(
+            Dec(descuento), Calcular(Partida(1m, Dec(precio)) with { Descuento = Porcentaje(porcentaje) }).Valor.Descuento);
+
+    [Fact]
+    public void RF_FAC_12_el_del_total_va_despues_del_de_cada_partida_y_se_reparte_en_proporcion()
+    {
+        var documento = ConDescuento(
+            Porcentaje("10"), Partida(1m, 1000m) with { Descuento = Pesos("200") }, Partida(1m, 200m, traslados: [Iva(0m)])).Valor;
+
+        // 10 % de $1,000: $80 a la primera y $20 a la segunda.
+        Assert.Equal([280m, 20m], documento.Partidas.Select(p => p.Descuento));
+        Assert.Equal([720m, 180m], documento.Traslados.Select(t => t.Base));
+        Assert.Equal((1200m, 300m, 1015.20m), (documento.Subtotal, documento.Descuento, documento.Total));
+    }
+
+    [Fact]
+    public void RF_FAC_12_los_centavos_que_sobran_van_a_quien_perdio_mas_y_ninguna_partida_queda_en_cero()
+    {
+        // 0.10 entre tres iguales: 0.0333 cada una.
+        Assert.Equal(
+            [0.04m, 0.03m, 0.03m],
+            ConDescuento(Pesos("0.10"), Partida(), Partida(), Partida()).Valor.Partidas.Select(p => p.Descuento));
+        // A la segunda le tocan 0.0667 y a la primera 0.0333.
+        Assert.Equal(
+            [0.03m, 0.07m],
+            ConDescuento(Pesos("0.10"), Partida(1m, 100m), Partida(1m, 200m)).Valor.Partidas.Select(p => p.Descuento));
+        // La de un centavo perdió más, pero se quedaría sin base.
+        Assert.Equal(
+            [0m, 0.99m],
+            ConDescuento(Pesos("0.99"), Partida(1m, 0.01m), Partida(1m, 1m)).Valor.Partidas.Select(p => p.Descuento));
+        // Justo lo que cabe: hace falta más de una vuelta.
+        Assert.Equal(
+            [0m, 0m, 0m, 0.04m],
+            ConDescuento(Pesos("0.04"), Partida(1m, 0.01m), Partida(1m, 0.01m), Partida(1m, 0.01m), Partida(1m, 0.05m))
+                .Valor.Partidas.Select(p => p.Descuento));
+        Assert.Equal(
+            "El descuento debe dejar al menos un centavo en cada partida.",
+            Assert.Single(Assert.IsType<ErrorDeValidacion>(
+                ConDescuento(Pesos("1.00"), Partida(1m, 0.01m), Partida(1m, 1m)).Error).Errores["descuento"]));
+    }
+
+    [Theory]
+    [InlineData("Porcentaje", "0", "El descuento debe ser mayor que cero y menor que 100 %, con hasta 6 decimales.")]
+    [InlineData("Porcentaje", "100", "El descuento debe ser mayor que cero y menor que 100 %, con hasta 6 decimales.")]
+    [InlineData("Porcentaje", "1.0000001", "El descuento debe ser mayor que cero y menor que 100 %, con hasta 6 decimales.")]
+    [InlineData("Porcentaje", "99.999999", "El descuento debe ser menor que el importe {0}.")]
+    [InlineData("Importe", "0", "El descuento debe ser mayor que cero, con hasta 2 decimales.")]
+    [InlineData("Importe", "-1", "El descuento debe ser mayor que cero, con hasta 2 decimales.")]
+    [InlineData("Importe", "1.001", "El descuento debe ser mayor que cero, con hasta 2 decimales.")]
+    [InlineData("Importe", "100", "El descuento debe ser menor que el importe {0}.")]
+    public void RF_FAC_12_un_descuento_deja_algo_que_cobrar(string tipo, string valor, string mensaje)
+    {
+        var descuento = new DescuentoPorCalcular(Enum.Parse<TipoDeDescuento>(tipo), Dec(valor));
+
+        Assert.Equal(
+            ("partidas.1.descuento", mensaje.Replace("{0}", "de la partida")),
+            ErrorUnico(Partida(), Partida() with { Descuento = descuento }));
+        var (campo, mensajes) = Assert.Single(Assert.IsType<ErrorDeValidacion>(ConDescuento(descuento, Partida()).Error).Errores);
+        Assert.Equal(("descuento", mensaje.Replace("{0}", "del total")), (campo, Assert.Single(mensajes)));
+    }
+
+    [Fact]
+    public void RF_FAC_12_con_cualquier_descuento_todo_suma_y_ninguna_partida_queda_en_cero()
+    {
+        var azar = new Random(20261225);
+        for (var caso = 0; caso < 3000; caso++)
+        {
+            var partidas = Enumerable.Range(0, azar.Next(1, 8))
+                .Select(_ => Partida(1m, azar.Next(1, azar.Next(2, 30_000)) / 100m) with
+                {
+                    Descuento = azar.Next(2) == 0 ? null : Porcentaje("12.5"),
+                })
+                .ToArray();
+            var neto = Calcular(partidas).Valor;
+            var maximo = neto.Partidas.Sum(p => p.Importe - p.Descuento - 0.01m);
+            if (maximo == 0m)
+            {
+                continue;
+            }
+
+            var descuento = azar.Next(1, (int)(maximo * 100m) + 1) / 100m;
+            var documento = ConDescuento(new(TipoDeDescuento.Importe, descuento), partidas).Valor;
+
+            Assert.Equal(neto.Descuento + descuento, documento.Descuento);
+            Assert.All(documento.Partidas, p => Assert.True(p.Descuento >= 0m && p.Importe - p.Descuento >= 0.01m));
+            Assert.Equal(documento.Subtotal - documento.Descuento + documento.TotalTrasladado, documento.Total);
+        }
+    }
+
     [Fact]
     public void Sin_partidas_no_hay_documento() =>
         Assert.Equal(("partidas", "Agrega al menos una partida."), ErrorUnico());
