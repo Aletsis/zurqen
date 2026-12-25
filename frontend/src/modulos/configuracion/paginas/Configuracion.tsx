@@ -1,4 +1,5 @@
 import PaginaConSecciones, { type GrupoDeSecciones } from '../../../compartido/componentes/PaginaConSecciones.tsx'
+import ConfiguracionDeTextos from '../../facturacion/paginas/ConfiguracionDeTextos.tsx'
 import ConfiguracionDelPac from '../../facturacion/paginas/ConfiguracionDelPac.tsx'
 import { CONFIGURACION } from '../textos.ts'
 import Bitacora from './Bitacora.tsx'
@@ -24,8 +25,14 @@ const GRUPOS: readonly GrupoDeSecciones[] = [
     secciones: [
       { ruta: 'certificados', nombre: 'CSD y e.firma', permisos: ['ConfigurarCertificados'], pagina: Certificados },
       { ruta: 'series', nombre: 'Series de folios', permisos: ['AdministrarSeries'], pagina: Series },
-      // Es de Facturación: sin el módulo activo, la sesión no trae su permiso.
+      // Los dos que siguen son de Facturación: sin el módulo activo, la sesión no trae su permiso.
       { ruta: 'pac', nombre: 'PAC', permisos: ['ConfigurarPac'], pagina: ConfiguracionDelPac },
+      {
+        ruta: 'textos-del-pdf',
+        nombre: 'Textos del PDF',
+        permisos: ['ConfigurarTextosDelPdf'],
+        pagina: ConfiguracionDeTextos,
+      },
     ],
   },
   {

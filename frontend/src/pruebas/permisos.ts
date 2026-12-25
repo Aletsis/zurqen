@@ -47,6 +47,12 @@ export const CATALOGO: MatrizDePermisos['catalogo'] = [
   { permiso: 'Timbrar', grupo: 'Facturación', nombre: 'Timbrar facturas', descripcion: 'Enviar al PAC.' },
   { permiso: 'Cancelar', grupo: 'Facturación', nombre: 'Cancelar facturas', descripcion: 'Cancelar ante el SAT.' },
   { permiso: 'ConfigurarPac', grupo: 'Facturación', nombre: 'Configurar PAC', descripcion: 'Con qué se timbra.' },
+  {
+    permiso: 'ConfigurarTextosDelPdf',
+    grupo: 'Facturación',
+    nombre: 'Configurar textos del PDF',
+    descripcion: 'Qué dicen las facturas.',
+  },
 ]
 
 export const FUNCIONES: Readonly<Record<Plantilla, { id: string; nombre: string }>> = {
@@ -62,7 +68,14 @@ const CANDADOS: readonly Permiso[] = [
   'AdministrarUsuarios',
   'ConfigurarPermisos',
 ]
-const DE_ADMINISTRACION: readonly Permiso[] = ['VerBitacora', 'AdministrarSeries', 'VerFacturas', 'Timbrar', 'Cancelar']
+const DE_ADMINISTRACION: readonly Permiso[] = [
+  'VerBitacora',
+  'AdministrarSeries',
+  'VerFacturas',
+  'Timbrar',
+  'Cancelar',
+  'ConfigurarTextosDelPdf',
+]
 
 const predeterminado = (plantilla: Plantilla | null, permiso: Permiso) =>
   plantilla === 'Direccion' || (plantilla === 'Administracion' && DE_ADMINISTRACION.includes(permiso))

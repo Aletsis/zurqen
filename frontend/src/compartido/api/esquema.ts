@@ -1217,6 +1217,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/facturacion/textos-del-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Qué textos llevan los PDF de las facturas de la empresa.
+         * @description Sin configurar, solo se muestran las observaciones de cada factura.
+         */
+        get: operations["ObtenerTextosDelPdf"];
+        /**
+         * Guarda qué textos se muestran y qué dicen.
+         * @description Vale para las facturas que se emitan desde ahora: cada una guarda una copia al emitirse. Un texto que no se muestra se conserva. Queda en la bitácora.
+         */
+        put: operations["GuardarTextosDelPdf"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1692,7 +1716,7 @@ export interface components {
             desde: string;
         };
         /** @enum {string} */
-        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerCatalogosSat" | "VerClientes" | "AdministrarClientes" | "VerProductos" | "AdministrarProductos" | "CambiarPrecios" | "VerFacturas" | "Timbrar" | "Cancelar" | "ConfigurarPac";
+        Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerCatalogosSat" | "VerClientes" | "AdministrarClientes" | "VerProductos" | "AdministrarProductos" | "CambiarPrecios" | "VerFacturas" | "Timbrar" | "Cancelar" | "ConfigurarPac" | "ConfigurarTextosDelPdf";
         PermisoDeFuncionDto: {
             permiso: components["schemas"]["Permiso"];
             concedido: boolean;
@@ -1849,6 +1873,16 @@ export interface components {
             id: string;
             nombre: string;
             series: components["schemas"]["SerieParaFacturarDto"][];
+        };
+        TextoDelPdfDto: {
+            mostrar: boolean;
+            texto: null | string;
+        };
+        TextosDelPdfDto: {
+            mostrarObservaciones: boolean;
+            fijo: components["schemas"]["TextoDelPdfDto"];
+            deContado: components["schemas"]["TextoDelPdfDto"];
+            deCredito: components["schemas"]["TextoDelPdfDto"];
         };
         TimbreDto: {
             /** Format: uuid */
@@ -6290,6 +6324,104 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ObtenerTextosDelPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextosDelPdfDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GuardarTextosDelPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextosDelPdfDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextosDelPdfDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

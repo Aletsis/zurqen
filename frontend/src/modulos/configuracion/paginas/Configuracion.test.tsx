@@ -7,7 +7,7 @@ import { ConContexto } from '../../../pruebas/ConContexto.tsx'
 import { modulosDePrueba } from '../../../pruebas/modulos.ts'
 import { matrizDePrueba } from '../../../pruebas/permisos.ts'
 import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
-import { obtenerPac } from '../../facturacion/api.ts'
+import { obtenerPac, obtenerTextosDelPdf } from '../../facturacion/api.ts'
 import {
   listarBitacora,
   listarFuncionesAsignables,
@@ -47,7 +47,7 @@ vi.mock('../../../compartido/certificados/api.ts', () => ({
   obtenerCertificados: vi.fn(),
 }))
 
-vi.mock('../../facturacion/api.ts', () => ({ obtenerPac: vi.fn() }))
+vi.mock('../../facturacion/api.ts', () => ({ obtenerPac: vi.fn(), obtenerTextosDelPdf: vi.fn() }))
 
 const renderEn = (ruta: string, estado = conSesion()) =>
   render(
@@ -73,6 +73,10 @@ describe('Configuracion', () => {
     vi.mocked(listarTodasLasSucursales).mockReset().mockResolvedValue([])
     vi.mocked(listarSeries).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
     vi.mocked(obtenerPac).mockReset().mockResolvedValue({ proveedores: [], cuenta: null })
+    const oculto = { mostrar: false, texto: null }
+    vi.mocked(obtenerTextosDelPdf)
+      .mockReset()
+      .mockResolvedValue({ mostrarObservaciones: true, fijo: oculto, deContado: oculto, deCredito: oculto })
     vi.mocked(listarModulos).mockReset().mockResolvedValue(modulosDePrueba())
   })
 
@@ -99,6 +103,7 @@ describe('Configuracion', () => {
         'CSD y e.firma /configuracion/certificados',
         'Series de folios /configuracion/series',
         'PAC /configuracion/pac',
+        'Textos del PDF /configuracion/textos-del-pdf',
       ],
       [
         'Personas y accesos',
@@ -127,6 +132,7 @@ describe('Configuracion', () => {
     ['ConfigurarCertificados', 'certificados', 'CSD y e.firma'],
     ['AdministrarSeries', 'series', 'Series de folios'],
     ['ConfigurarPac', 'pac', 'PAC'],
+    ['ConfigurarTextosDelPdf', 'textos-del-pdf', 'Textos del PDF'],
     ['AdministrarUsuarios', 'usuarios', 'Usuarios'],
     ['EditarDatosDePersonas', 'usuarios', 'Usuarios'],
     ['ConfigurarPermisos', 'permisos', 'Funciones y permisos'],
@@ -144,6 +150,7 @@ describe('Configuracion', () => {
     ['certificados', obtenerCertificados],
     ['series', listarSeries],
     ['pac', obtenerPac],
+    ['textos-del-pdf', obtenerTextosDelPdf],
     ['usuarios', listarUsuarios],
     ['permisos', obtenerPermisos],
     ['modulos', listarModulos],

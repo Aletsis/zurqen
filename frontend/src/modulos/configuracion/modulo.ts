@@ -15,6 +15,7 @@ export const configuracion: DefinicionDeModulo = {
     'ConfigurarPermisos',
     'AdministrarSeries',
     'ConfigurarPac',
+    'ConfigurarTextosDelPdf',
     'VerBitacora',
   ],
   pagina: Configuracion,

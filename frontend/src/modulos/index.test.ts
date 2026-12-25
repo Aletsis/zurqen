@@ -32,6 +32,7 @@ describe('módulos registrados', () => {
         'ConfigurarPermisos',
         'AdministrarSeries',
         'ConfigurarPac',
+        'ConfigurarTextosDelPdf',
         'VerBitacora',
       ],
     })

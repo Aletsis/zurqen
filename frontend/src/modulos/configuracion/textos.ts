@@ -2,7 +2,7 @@
 export const CONFIGURACION = {
   ruta: '/configuracion',
   nombre: 'Configuración',
-  descripcion: 'Datos fiscales de la empresa, sucursales, usuarios y funciones, series de folios, CSD, e.firma, PAC y logotipo.',
+  descripcion: 'Datos fiscales de la empresa, sucursales, usuarios y funciones, series de folios, CSD, e.firma, PAC, textos del PDF y logotipo.',
 } as const
 
 /** Ayuda de una casilla con candado en Funciones y permisos (S1, D5). */
@@ -58,6 +58,21 @@ export const ACCIONES_DE_BITACORA: Readonly<Record<string, string>> = {
   'producto.editado': 'Datos del producto o servicio cambiados',
   'producto.precio-cambiado': 'Precio del producto o servicio cambiado',
   'producto.desactivado': 'Producto o servicio dado de baja',
+  'factura.creada': 'Factura capturada',
+  'factura.editada': 'Factura cambiada',
+  'factura.eliminada': 'Borrador de factura eliminado',
+  'factura.emitida': 'Factura enviada a timbrar',
+  'factura.timbrada': 'Factura timbrada',
+  'factura.rechazada': 'Factura rechazada por el PAC',
+  'factura.vencida': 'Factura vencida sin timbrar',
+  'factura.sin-timbre': 'Factura vencida: se confirmó que no se timbró',
+  'factura.reintentada': 'Timbrado reintentado',
+  'factura.descartada': 'Factura descartada',
+  'pac.configurado': 'PAC configurado',
+  'pac.detenido': 'Timbrado detenido',
+  'pac.reanudado': 'Timbrado reanudado',
+  'pac.credenciales-borradas': 'Credenciales del PAC anterior borradas',
+  'textos-del-pdf.cambiados': 'Textos del PDF cambiados',
   'modulo.activado': 'Módulo activado',
   'modulo.desactivado': 'Módulo desactivado',
 }
