@@ -137,7 +137,7 @@ function Situacion({ factura }: { factura: Factura }): ReactNode {
     return (
       <p className="error">
         El timbrado está detenido: {pausa} Arregla la cuenta con el PAC y reintenta, o guarda otras credenciales en
-        Facturación › PAC.
+        Configuración › PAC.
       </p>
     )
   }

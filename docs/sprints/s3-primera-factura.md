@@ -156,7 +156,7 @@ No hay colchón dentro del sprint, pero quedan libres del 11 de enero al 5 de fe
 
 Todo el timbrado menos los PAC reales, con decisiones del 23 de diciembre.
 
-- **Configurar el PAC** (Facturación › PAC): proveedor, ambiente y acceso, por empresa (D10). La contraseña o el token no se vuelven a
+- **Configurar el PAC** (Configuración › PAC): proveedor, ambiente y acceso, por empresa (D10). La contraseña o el token no se vuelven a
   mostrar. «Probar conexión» no timbra nada, y se puede guardar sin probar.
 - **Cambiar de PAC o de ambiente**: un borrador usa el que esté configurado al oprimir «Timbrar»; lo que ya estaba por timbrar termina
   con el anterior, cuyas credenciales se conservan solo mientras haga falta.

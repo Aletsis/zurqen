@@ -173,7 +173,7 @@ function Formulario({ pac, onGuardado }: { pac: Pac; onGuardado: (cuenta: Cuenta
   )
 }
 
-/** Facturación › PAC (S3, PR 4a; RF-FAC-10). */
+/** Configuración › PAC (RF-FAC-10): es de Facturación y se abre desde Configuración, junto al CSD y las series. */
 export default function ConfiguracionDelPac() {
   const consultas = useQueryClient()
   const { data, error } = useQuery({ queryKey: CONSULTA, queryFn: ({ signal }) => obtenerPac(signal) })

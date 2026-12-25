@@ -8,7 +8,7 @@ using Zurqen.Facturacion.Contratos.Permisos;
 
 namespace Zurqen.Facturacion.Endpoints;
 
-/// <summary>RF-FAC-10: con qué PAC timbra la empresa activa (Facturación › PAC).</summary>
+/// <summary>RF-FAC-10: con qué PAC timbra la empresa activa (Configuración › PAC).</summary>
 internal static class PacEndpoints
 {
     public static void MapearPac(this IEndpointRouteBuilder rutas)

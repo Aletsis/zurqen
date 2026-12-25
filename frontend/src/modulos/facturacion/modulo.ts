@@ -8,7 +8,7 @@ export const facturacion: DefinicionDeModulo = {
   clave: 'facturacion',
   version: 'V1',
   sprints: 'S3 a S5',
-  permisos: ['VerFacturas', 'Timbrar', 'ConfigurarPac'],
+  permisos: ['VerFacturas', 'Timbrar'],
   pagina: Facturacion,
   contador: FacturasPorAtender,
 }

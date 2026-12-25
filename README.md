@@ -138,7 +138,7 @@ dotnet user-secrets set Zurqen:LlaveMaestra:Valor "$(openssl rand -base64 32)" -
 ### Timbrar en desarrollo (RF-FAC-03, RF-FAC-10)
 
 Timbrar necesita la llave maestra, el CSD de la empresa y **el Worker corriendo** (`dotnet run --project backend/src/Zurqen.Worker`):
-sin él, la factura se queda «Por timbrar». En Facturación › PAC elige el PAC simulado, que solo existe en desarrollo y cuyos
+sin él, la factura se queda «Por timbrar». En Configuración › PAC elige el PAC simulado, que solo existe en desarrollo y cuyos
 timbres no valen nada. Lo que escribas como token o contraseña decide cómo se porta:
 
 | Token o contraseña | Qué hace |

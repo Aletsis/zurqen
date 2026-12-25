@@ -106,8 +106,8 @@ public sealed class PresentacionDeFactura(
             proveedor is IProveedorQueSella ? null : (await certificados.RevisarCsdAsync(ct))?.Mensaje,
             (cuenta, proveedor) switch
             {
-                (null, _) => "Falta configurar el PAC con el que se timbra. Hazlo en Facturación › PAC.",
-                (_, null) => $"{NombreDelPac(cuenta)} ya no está disponible en este servidor. Elige otro en Facturación › PAC.",
+                (null, _) => "Falta configurar el PAC con el que se timbra. Hazlo en Configuración › PAC.",
+                (_, null) => $"{NombreDelPac(cuenta)} ya no está disponible en este servidor. Elige otro en Configuración › PAC.",
                 _ => null,
             },
         ];

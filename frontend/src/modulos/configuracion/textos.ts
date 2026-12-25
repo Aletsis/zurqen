@@ -2,7 +2,7 @@
 export const CONFIGURACION = {
   ruta: '/configuracion',
   nombre: 'Configuración',
-  descripcion: 'Datos fiscales de la empresa, sucursales, usuarios y funciones, series de folios, CSD, e.firma y logotipo.',
+  descripcion: 'Datos fiscales de la empresa, sucursales, usuarios y funciones, series de folios, CSD, e.firma, PAC y logotipo.',
   sprints: 'S1 y S2',
 } as const
 
