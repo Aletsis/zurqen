@@ -335,7 +335,7 @@ terminó ese mismo día, dos semanas antes de lo planeado, así que se construye
 
 | Hasta | Trabajo | Qué necesita |
 | --- | --- | --- |
-| 28 dic | Retenciones (RF-FIS-03) | Nada para construirlas; el despacho las valida antes de facturar de verdad a personas morales |
+| 28 dic | Retenciones (RF-FIS-03): construidas el 25 de diciembre | El despacho las valida antes de facturar de verdad a personas morales |
 | 29 dic | IVA de 8 % (RF-FIS-05) | Nada |
 | 30 dic | Descuentos (RF-FAC-12), antes del S4, porque cambian el motor que usará la cotización | Nada |
 | 31 dic | Textos del PDF (RF-FAC-13) | Los textos de la empresa, para probar |

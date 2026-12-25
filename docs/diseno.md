@@ -221,6 +221,11 @@ Ejemplo para validar, con $10,000.00 a una persona moral e IVA de 16 %:
 | IVA retenido | $0.00 | $1,066.67 |
 | Total | $11,475.00 | $10,408.33 |
 
+**En la factura.** Se ven antes de timbrar. Quitar la de ISR muestra un aviso, queda en la bitácora y no impide timbrar; al elegir
+otro cliente se vuelve a proponer. Si después de guardar cambia el tipo de retención del producto o la marca de la empresa, hay que
+guardar otra vez la factura antes de timbrarla. Lo que no lleva objeto de impuesto 02 va sin retenciones, porque el CFDI no admite ahí
+el desglose: que el despacho confirme qué hacer si a una persona moral se le vende algo así.
+
 Falta comprobar con el PAC la tasa de seis decimales con la que se escriben las dos terceras partes, e investigar las retenciones de
 quien factura en otros regímenes, que hacen falta para el SaaS.
 

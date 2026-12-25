@@ -163,8 +163,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   que use una guarda su id y una copia de cómo estaba. Las direcciones en México son `Direccion` (`Zurqen.Compartido`).
 - Productos y servicios: también se dan de baja, nunca se borran. Se leen por `IConsultaProductos` (`Zurqen.Comercial.Contratos`),
   por lote de ids y con los dados de baja: revisa `Activo`. El precio se cambia aparte
-  (`CambiarPrecios`) y el alta exige los dos permisos. Solo objetos de impuesto 01 a 04, y el IVA solo con 02; las retenciones
-  están en el contrato, pero todavía no se capturan.
+  (`CambiarPrecios`) y el alta exige los dos permisos. Solo objetos de impuesto 01 a 04, y el IVA solo con 02. Cada producto dice qué IVA le
+  retiene un cliente persona moral (`RetencionDeIva`), que exige IVA de 16 % o de 8 %.
 - Crecimiento ya decidido (variantes, punto de venta, almacenes; `docs/arquitectura-y-sprints.md#crecimiento-del-catálogo-las-ventas-y-los-almacenes`):
   - Las partidas guardan el id del producto y una copia de sus datos, y la factura guarda su documento de origen. No supongas que
     una partida equivale a un solo producto: con variantes llevará un desglose.
@@ -243,7 +243,11 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   En JSON los montos viajan como texto (`"1234.50"`). Solo el servidor calcula totales.
 - Impuestos: un único motor, `ICalculadoraDeImpuestos` (`Zurqen.Fiscal.Contratos`), usado por cotización y CFDI. Redondea a centavos
   cada partida y los totales suman lo redondeado: no recalcules ni redondees importes en otro lado. Aplica las retenciones que se le
-  piden; ninguna se propone hasta que las confirme el despacho (RF-FIS-03).
+  piden, y solo a lo que lleva objeto de impuesto 02.
+- Retenciones (RF-FIS-03, `docs/diseno.md#retenciones-al-facturar`; el despacho todavía no las valida): qué se retiene lo decide
+  `ReglasDeRetencion` (`Zurqen.Compartido`) según emisor, receptor y producto, y Facturación lo aplica con `RetencionesDeFactura`. Solo
+  retiene una persona moral. Quien factura puede quitar la de ISR (`RetencionDeIsrQuitada`, en la bitácora), y eso no va en `avisos`,
+  porque no impide timbrar. `SinRetencionDeIsr` es la marca del SAT de una persona física en RESICO; se pierde al cambiar de régimen.
 - Antes de sellar, `IReglasDelCfdi` (`Zurqen.Fiscal.Contratos`) revisa vigencias y combinaciones de catálogos en la fecha del CFDI. Sus
   errores y los del motor van en el campo de su partida, "partidas.0.cantidad".
 - IDs: `Guid.CreateVersion7()`. Folios: con `IFoliador`, sin huecos ni duplicados.
