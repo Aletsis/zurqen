@@ -96,6 +96,25 @@ public sealed class EmpresaTests
     }
 
     [Fact]
+    public void RF_FIS_03_la_marca_sin_retencion_solo_es_de_una_persona_fisica_en_RESICO()
+    {
+        var empresa = Crear.Empresa();
+        var fisica = Datos("XYZW850630AB1", regimen: "626") with { SinRetencionDeIsr = true };
+
+        Assert.True(empresa.ActualizarDatosFiscales(fisica, Claves.Regimen626).Valor);
+        Assert.True(empresa.SinRetencionDeIsr);
+        Assert.False(empresa.ActualizarDatosFiscales(fisica, Claves.Regimen626).Valor);
+
+        // Al cambiar de régimen se pierde, y no regresa sola.
+        empresa.ActualizarDatosFiscales(
+            Datos("XYZW850630AB1", regimen: "612") with { SinRetencionDeIsr = true }, Claves.Regimen612);
+        Assert.False(empresa.SinRetencionDeIsr);
+
+        empresa.ActualizarDatosFiscales(Datos(regimen: "626") with { SinRetencionDeIsr = true }, Claves.Regimen626);
+        Assert.False(empresa.SinRetencionDeIsr);
+    }
+
+    [Fact]
     public void Completar_o_cambiar_solo_el_domicilio_es_un_cambio()
     {
         var empresa = Crear.Empresa();

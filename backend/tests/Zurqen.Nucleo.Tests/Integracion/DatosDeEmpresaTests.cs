@@ -50,6 +50,24 @@ public sealed class DatosDeEmpresaTests
     }
 
     [Fact]
+    public async Task RF_FIS_03_la_marca_sin_retencion_de_ISR_se_guarda()
+    {
+        var empresaId = await BaseDePruebas.CrearEmpresa();
+        await using (var db = BaseDePruebas.Contexto(empresaId))
+        {
+            var empresa = await db.Empresas.SingleAsync();
+            Assert.False(empresa.SinRetencionDeIsr);
+            var fisica = DatosFiscales.Crear(
+                "X" + RfcDePrueba.Moral(), "ANA LÓPEZ", "626", Crear.Capturada(), Claves.CodigoPostal("64000")).Valor;
+            empresa.ActualizarDatosFiscales(fisica with { SinRetencionDeIsr = true }, Claves.Regimen626);
+            await db.SaveChangesAsync();
+        }
+
+        await using var lectura = BaseDePruebas.Contexto(empresaId);
+        Assert.True((await lectura.Empresas.SingleAsync()).SinRetencionDeIsr);
+    }
+
+    [Fact]
     public async Task La_empresa_sin_domicilio_se_lee_solo_con_su_codigo_postal_y_la_base_no_admite_uno_a_medias()
     {
         var empresaId = await BaseDePruebas.CrearEmpresa();

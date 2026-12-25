@@ -34,6 +34,11 @@ public sealed record DatosFiscales
     /// <summary>El domicilio fiscal completo; solo es null en <see cref="SinDomicilio"/>.</summary>
     public Direccion? Domicilio { get; }
 
+    /// <summary>
+    /// El SAT la tiene marcada como no obligada a que le retengan ISR (RF-FIS-03). Solo cuenta en una persona física en RESICO.
+    /// </summary>
+    public bool SinRetencionDeIsr { get; init; }
+
     /// <param name="domicilio">Completo. Sus errores van en "domicilio.&lt;campo&gt;".</param>
     /// <param name="codigoPostalEnCatalogo">El del domicilio en <c>c_CodigoPostal</c>, vigente, o null.</param>
     public static Resultado<DatosFiscales> Crear(
