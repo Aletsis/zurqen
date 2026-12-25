@@ -60,9 +60,9 @@ Con un desarrollador de tiempo completo y la meta de facturar en 1 a 3 meses, el
 
 | Versión | Incluye |
 | --- | --- |
-| V1 (meta: 1 a 3 meses) | Acceso por usuario y función; módulos que cada empresa activa; sucursales con su código postal de expedición y sus series; empresa con CSD y e.firma guardados cifrados; clientes y catálogo de productos y servicios; cotización en PDF con logo y conversión a factura; CFDI de ingreso de contado (PUE) y a crédito (PPD) con complemento de pago, todo en pesos mexicanos; cancelación con el motivo del SAT; descarga automática del SAT de facturas de proveedores; control de impuestos (estimado de ISR e IVA, recordatorios, registro de pagos y alertas de faltantes) |
+| V1 (meta: 1 a 3 meses) | Acceso por usuario y función; módulos que cada empresa activa; sucursales con su código postal de expedición y sus series; empresa con CSD y e.firma guardados cifrados; clientes y catálogo de productos y servicios; cotización en PDF con logo y conversión a factura; CFDI de ingreso de contado (PUE) y a crédito (PPD) con complemento de pago, todo en pesos mexicanos; factura global de las ventas a público en general, capturadas a mano o importadas; descuentos y retenciones; cancelación con el motivo del SAT; descarga automática del SAT de facturas de proveedores; control de impuestos (estimado de ISR e IVA, recordatorios, registro de pagos y alertas de faltantes) |
 | V2 | Contabilidad formal completa (catálogo de cuentas, pólizas, balanza, XML del SAT); reportes de ingresos contra gastos, cuentas por cobrar y por pagar, y flujo de efectivo |
-| Posterior | Factura global para público en general, anticipos, facturas recurrentes, apps de escritorio y móviles, migración a la nube, venta como SaaS; limitar personas a ciertas sucursales |
+| Posterior | Anticipos, facturas recurrentes, apps de escritorio y móviles, migración a la nube, venta como SaaS; limitar personas a ciertas sucursales |
 | Módulos futuros (sin orden decidido) | Punto de venta, pedidos, almacenes e inventarios, compras, recursos humanos y nómina, Carta Porte, CRM de oportunidades |
 | No requerido | Envío de cotizaciones por correo, autorización de cotizaciones, seguimiento de estados de cotización, oportunidades de venta |
 
@@ -93,6 +93,9 @@ Cada historia tiene un ID que el SRS usa para rastrear sus requisitos. El sprint
 | HU-FAC-03 | Como administración quiero registrar los cobros de facturas a crédito y emitir su complemento de pago | V1 | S4 |
 | HU-FAC-04 | Como administración quiero que ZURQEN descargue del SAT las facturas de mis proveedores para tener mis gastos sin capturarlos | V1 | S5 |
 | HU-FAC-05 | Como administración quiero cancelar una factura con el motivo del SAT, y sustituirla cuando aplique, para corregir errores sin ir al portal | V1 | S5 |
+| HU-FAC-06 | Como administración quiero dar descuentos por partida o sobre el total para que el cliente vea la rebaja en su factura | V1 | Colchón antes del S4 (propuesta) |
+| HU-FAC-07 | Como dirección quiero decidir qué textos propios lleva el PDF (datos bancarios, condiciones de pago) y en qué facturas salen para no escribirlos cada vez | V1 | Colchón antes del S4 (propuesta) |
+| HU-FAC-08 | Como administración quiero emitir la factura global de lo que vendí a quien no pidió factura para dejar de hacerla en el portal del SAT | V1 | Por asignar |
 | HU-IMP-01 | Como administración quiero registrar los impuestos pagados con su comprobante para saber qué se pagó y cuándo | V1 | S5 |
 | HU-IMP-02 | Como administración quiero alertas de facturas sin cobrar, pagos sin complemento y gastos sin XML para no dejar huecos | V1 | S5 |
 | HU-IMP-03 | Como dirección quiero ver el estimado de ISR e IVA del mes para saber cuánto voy a pagar | V1 | S6 |
@@ -109,6 +112,7 @@ La V1 se considera lista cuando la empresa deja de usar el portal del SAT para f
 **La V1 está lista cuando**
 
 - [ ] Las facturas de contado y a crédito de un mes completo se emitieron en ZURQEN.
+- [ ] La factura global de cada periodo de ese mes se emitió en ZURQEN.
 - [ ] Cada cobro de una factura a crédito tiene su complemento de pago.
 - [ ] Las facturas de proveedores del mes se descargaron del SAT sin intervención.
 - [ ] El estimado de ISR e IVA del mes coincide con el cálculo del despacho.
@@ -121,9 +125,28 @@ multisucursal; la activación y las sucursales entran en la V1 sin mover su fech
 la V2. Al limitar a una persona a ciertas sucursales se elige si solo no opera en las demás o tampoco las ve. El SaaS se
 cobrará por paquetes con cierta cantidad de módulos, más módulos adicionales con costo por módulo.
 
+**Decisiones del 25 de diciembre de 2026** (facturación)
+
+- El precio de una partida se propone desde el catálogo y cambiarlo exige «Cambiar precios». Solo se factura lo que está en el
+  catálogo.
+- Hay descuentos por partida y sobre el total.
+- El PDF lleva observaciones, textos fijos de la empresa y textos según la forma de cobro. Cada empresa decide cuáles muestra y
+  qué dicen.
+- La retención de ISR se propone sola y quien factura puede quitarla. La de IVA se indica en cada producto o servicio, para que
+  sirva a cualquier ramo. Las reglas y su fundamento están en [Diseño](diseno.md#retenciones-al-facturar).
+- El IVA de 8 % se valida antes de timbrar.
+- La factura global entra en la V1. Sus ventas se capturan a mano o se importan de un archivo.
+
 **Preguntas abiertas** (se resuelven antes del sprint indicado)
 
-- [ ] Retenciones: ¿qué retenciones de ISR e IVA aplican al facturar a personas morales? Confirmar con el despacho antes de S3.
+- [ ] Retenciones: el despacho debe validar las [reglas ya investigadas](diseno.md#retenciones-al-facturar), decir cuáles servicios de la
+  empresa son comerciales y cuáles profesionales, y si el SAT la tiene marcada como no obligada a que le retengan ISR. Antes de facturar de
+  verdad a personas morales.
+- [ ] Factura global: con el despacho, periodicidad, plazo y qué hacer cuando alguien pide factura de una venta que ya está en una
+  global. Con Dirección, el formato del archivo que se importa. Antes de construirla.
+- [ ] Factura global: ¿en qué fechas se construye y qué se mueve para que quepa en la V1?
+- [ ] Descuentos: ¿la cotización también los lleva? Antes del S4.
+- [ ] Retenciones cuando factura alguien de otro régimen: investigar antes de vender como SaaS.
 - [ ] Gastos sin factura: ¿se registran gastos que no tienen XML? Define la alerta de gastos sin XML. Antes de S5.
 - [ ] Servidor propio: ¿quién se encarga de los respaldos y qué equipo se usará? Antes de S6.
 - [ ] Despacho externo: ¿trabajará dentro de ZURQEN o recibirá información exportada? Define el alcance de la V2. Antes de S7.
