@@ -41,6 +41,7 @@ export default function DetalleDeFactura({ factura }: { factura: Factura }) {
     ['Pago', METODOS_DE_PAGO[factura.metodoPago]],
     ['Forma de pago', formaPago],
     ['Uso de CFDI', usoCfdi],
+    ['Retención de ISR', factura.retencionDeIsrQuitada ? 'Le tocaba y se quitó al capturarla' : null],
     ['Observaciones', factura.observaciones],
   ]
   return (

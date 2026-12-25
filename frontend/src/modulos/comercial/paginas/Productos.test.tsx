@@ -43,6 +43,7 @@ const LAPTOP: Producto = {
   precioUnitario: '15999.90',
   objetoImp: '02',
   iva: 'Tasa16',
+  retencionDeIva: 'Ninguna',
 }
 const DONATIVO: Producto = {
   id: 'p2',
@@ -53,6 +54,7 @@ const DONATIVO: Producto = {
   precioUnitario: '0.123456',
   objetoImp: '01',
   iva: null,
+  retencionDeIva: 'Ninguna',
 }
 
 const NOMBRES: Record<string, string> = { '43211503': 'Computadores notebook', H87: 'Pieza' }
@@ -239,6 +241,7 @@ describe('Productos y servicios (RF-COM-03)', () => {
       precioUnitario: '15,999.90',
       objetoImp: '02',
       iva: 'Tasa16',
+      retencionDeIva: 'Ninguna',
     })
     expect(editar).not.toHaveBeenCalled()
     expect(screen.getByRole('status')).toHaveTextContent('Laptop quedó en el catálogo.')
@@ -262,6 +265,56 @@ describe('Productos y servicios (RF-COM-03)', () => {
     fireEvent.click(boton('Guardar'))
 
     await waitFor(() => expect(crear).toHaveBeenCalledWith(expect.objectContaining({ objetoImp: '01', iva: null })))
+  })
+
+  it('la retención de IVA se elige solo si lleva IVA de 16 % o de 8 % (RF-FIS-03)', async () => {
+    await renderizar({ ...LAPTOP, retencionDeIva: 'Autotransporte' })
+    editar.mockResolvedValue(LAPTOP)
+    fireEvent.click(boton('Editar Laptop'))
+    expect(campo('Retención de IVA').value).toBe('Autotransporte')
+    expect(opciones('Retención de IVA')).toEqual([
+      'Ninguna',
+      'Dos terceras partes (servicio personal, comisión o renta)',
+      '4 % (autotransporte de bienes)',
+    ])
+
+    escribir('IVA', 'Tasa8')
+    escribir('Retención de IVA', 'DosTercerasPartes')
+    fireEvent.click(boton('Guardar'))
+    await waitFor(() =>
+      expect(editar).toHaveBeenCalledWith(
+        'p1',
+        expect.objectContaining({ iva: 'Tasa8', retencionDeIva: 'DosTercerasPartes' }),
+      ),
+    )
+  })
+
+  it.each([
+    ['IVA', 'Tasa0', { iva: 'Tasa0' }],
+    ['IVA', 'Exento', { iva: 'Exento' }],
+    ['Objeto de impuesto', '01', { iva: null }],
+  ])('con %s %s se guarda sin la retención que tenía', async (etiqueta, valor, esperado) => {
+    await renderizar({ ...LAPTOP, retencionDeIva: 'Autotransporte' })
+    editar.mockResolvedValue(LAPTOP)
+    fireEvent.click(boton('Editar Laptop'))
+    await waitFor(() => expect(opciones('Objeto de impuesto')).toContain('01 · Clave 01'))
+
+    escribir(etiqueta, valor)
+    expect(screen.queryByLabelText('Retención de IVA')).not.toBeInTheDocument()
+    fireEvent.click(boton('Guardar'))
+    await waitFor(() =>
+      expect(editar).toHaveBeenCalledWith('p1', expect.objectContaining({ ...esperado, retencionDeIva: 'Ninguna' })),
+    )
+  })
+
+  it('un error de la retención va en su campo', async () => {
+    await renderizar(LAPTOP)
+    editar.mockRejectedValue(new ApiError(400, 'Revisa.', { errors: { retencionDeIva: ['No va aquí.'] } }))
+    fireEvent.click(boton('Editar Laptop'))
+    fireEvent.click(boton('Guardar'))
+
+    expect(await screen.findByText('No va aquí.')).toBeInTheDocument()
+    expect(campo('Retención de IVA')).toBeInvalid()
   })
 
   it('edita con los datos actuales a la vista', async () => {
@@ -293,6 +346,7 @@ describe('Productos y servicios (RF-COM-03)', () => {
       claveUnidad: 'H87',
       objetoImp: '02',
       iva: 'Tasa8',
+      retencionDeIva: 'Ninguna',
     })
     expect(crear).not.toHaveBeenCalled()
   })

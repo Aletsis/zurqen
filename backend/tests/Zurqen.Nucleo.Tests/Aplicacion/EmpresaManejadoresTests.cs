@@ -47,7 +47,7 @@ public sealed class EmpresaManejadoresTests
         empresa.CambiarLogotipo(logotipo);
         var conLogotipo = (await manejador.ManejarAsync(new ObtenerEmpresa(), default)).Valor;
 
-        Assert.Equal(new EmpresaDto("ABC010101AB1", "ABC SA DE CV", "601", "64000", null, null), sinLogotipo);
+        Assert.Equal(new EmpresaDto("ABC010101AB1", "ABC SA DE CV", "601", "64000", null, false, null), sinLogotipo);
         Assert.Equal(new LogotipoDto(logotipo.Version, "image/png", Imagenes.Png.Length), conLogotipo.Logotipo);
     }
 
@@ -69,7 +69,7 @@ public sealed class EmpresaManejadoresTests
         var dto = (await Cambiar(new("xyzw850630ab1", " ANA LÓPEZ ", "612", Crear.Capturada("06600")), unidad)).Valor;
 
         Assert.Equal(new EmpresaDto(
-            "XYZW850630AB1", "ANA LÓPEZ", "612", "06600", DireccionDto.De(Crear.Direccion("06600")), null), dto);
+            "XYZW850630AB1", "ANA LÓPEZ", "612", "06600", DireccionDto.De(Crear.Direccion("06600")), false, null), dto);
         Assert.Equal("XYZW850630AB1", empresa.Rfc.Valor);
         Assert.Equal(1, unidad.Guardados);
         var registro = Assert.Single(bitacora.Registros);
@@ -77,10 +77,24 @@ public sealed class EmpresaManejadoresTests
             ("empresa.datos-fiscales-cambiados", "empresa", (Guid?)empresa.Id),
             (registro.Accion, registro.Entidad, registro.EntidadId));
         Assert.Equal(
-            """{"rfc":"ABC010101AB1","razonSocial":"ABC SA DE CV","regimenFiscal":"601","codigoPostal":"64000"}""",
+            """{"rfc":"ABC010101AB1","razonSocial":"ABC SA DE CV","regimenFiscal":"601","codigoPostal":"64000","sinRetencionDeIsr":false}""",
             registro.Antes);
         Assert.Contains("\"rfc\":\"XYZW850630AB1\"", registro.Despues);
         Assert.Contains("\"regimenFiscal\":\"612\",\"codigoPostal\":\"06600\",\"domicilio\":{\"calle\":\"Av. Ju\\u00E1rez\"", registro.Despues);
+    }
+
+    [Fact]
+    public async Task RF_FIS_03_la_marca_sin_retencion_de_ISR_se_guarda_se_registra_y_la_leen_los_demas_modulos()
+    {
+        CambiarDatosFiscales resico = new("XYZW850630AB1", "ANA LÓPEZ", "626", Crear.Capturada());
+        Assert.False((await Cambiar(resico, new UnidadDeTrabajoFalsa())).Valor.SinRetencionDeIsr);
+
+        var dto = (await Cambiar(resico with { SinRetencionDeIsr = true }, new UnidadDeTrabajoFalsa())).Valor;
+
+        Assert.True(dto.SinRetencionDeIsr);
+        Assert.Contains("\"sinRetencionDeIsr\":false", bitacora.Registros[1].Antes);
+        Assert.Contains("\"sinRetencionDeIsr\":true", bitacora.Registros[1].Despues);
+        Assert.True((await new ConsultaEmpresa(empresas, contexto, archivos).ObtenerEmisorAsync(default)).SinRetencionDeIsr);
     }
 
     [Fact]

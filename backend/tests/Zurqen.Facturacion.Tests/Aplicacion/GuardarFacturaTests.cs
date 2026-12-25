@@ -1,4 +1,5 @@
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Dominio.Bitacora;
 using Zurqen.Facturacion.Dominio.Facturas;
@@ -24,7 +25,8 @@ public sealed class GuardarFacturaTests
     [Fact]
     public async Task Crea_un_borrador_con_sus_totales_y_lo_registra()
     {
-        var servicio = Crear.Producto("Honorarios", 500m, Crear.Iva16, Crear.RetencionDeIsr);
+        e.Emisor = Crear.EmisorEnResico;
+        var servicio = Crear.Producto("Honorarios", 500m) with { RetencionDeIva = RetencionDeIva.DosTercerasPartes };
         e.Productos.Add(servicio);
 
         var dto = (await e.CrearAsync(e.Captura(
@@ -43,9 +45,9 @@ public sealed class GuardarFacturaTests
                 new PartidaDto(servicio.Id, "Honorarios", "LAP-01", "1", "1000.00", "1000.00"),
             ],
             dto.Partidas);
-        Assert.Equal(("3500.00", "4047.50"), (dto.Totales.Subtotal, dto.Totales.Total));
+        Assert.Equal(("3500.00", "3909.58"), (dto.Totales.Subtotal, dto.Totales.Total));
         Assert.Equal([new TrasladoDto("002", "Tasa", "0.160000", "3500.00", "560.00")], dto.Totales.Traslados);
-        Assert.Equal([new RetencionDto("001", "12.50")], dto.Totales.Retenciones);
+        Assert.Equal([new RetencionDto("001", "43.75"), new RetencionDto("002", "106.67")], dto.Totales.Retenciones);
         Assert.Empty(dto.Avisos);
 
         Assert.Equal(1, e.Unidad.Guardados);
@@ -55,9 +57,12 @@ public sealed class GuardarFacturaTests
             (registro.Accion, registro.Entidad, registro.EntidadId, registro.Antes));
         var despues = Assert.IsType<FacturaEnBitacora>(registro.Despues);
         Assert.Equal(
-            ("Aceros", "XYZ010101AB1", "3500.00", "4047.50"), (despues.Cliente, despues.Rfc, despues.Subtotal, despues.Total));
+            ("Aceros", "XYZ010101AB1", "3500.00", "3909.58"), (despues.Cliente, despues.Rfc, despues.Subtotal, despues.Total));
         Assert.Equal(
-            ["Traslado 002 Tasa 0.160000", "Traslado 002 Tasa 0.160000, Retencion 001 Tasa 0.012500"],
+            [
+                "Traslado 002 Tasa 0.160000, Retencion 001 Tasa 0.012500",
+                "Traslado 002 Tasa 0.160000, Retencion 001 Tasa 0.012500, Retencion 002 Tasa 0.106667",
+            ],
             despues.Partidas.Select(p => p.Impuestos));
     }
 

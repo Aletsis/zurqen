@@ -6,6 +6,9 @@
 /** RFC genérico del público en general; el SAT solo acepta con él el régimen 616 y el uso S01. */
 export const PUBLICO_EN_GENERAL = 'XAXX010101000'
 
+/** Régimen Simplificado de Confianza, en c_RegimenFiscal. */
+export const RESICO = '626'
+
 /** Persona moral o física según el largo del RFC; null mientras no esté completo. */
 export function tipoDePersona(rfc: string): 'moral' | 'fisica' | null {
   const largo = rfc.trim().length

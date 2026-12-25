@@ -15,6 +15,7 @@ import { type Permiso, tieneAlguno } from '../../../compartido/sesion/permisos.t
 import {
   type IvaPorDefecto,
   type Producto,
+  type RetencionDeIva,
   cambiarPrecio,
   crearProducto,
   desactivarProducto,
@@ -32,9 +33,13 @@ const CAMPOS = [
   'precioUnitario',
   'objetoImp',
   'iva',
+  'retencionDeIva',
 ] as const
 
-type Valores = Record<Exclude<(typeof CAMPOS)[number], 'iva'>, string> & { iva: IvaPorDefecto }
+type Valores = Record<Exclude<(typeof CAMPOS)[number], 'iva' | 'retencionDeIva'>, string> & {
+  iva: IvaPorDefecto
+  retencionDeIva: RetencionDeIva
+}
 
 /** "Sí objeto de impuesto": el único que lleva IVA. */
 const CON_IMPUESTOS = '02'
@@ -46,6 +51,15 @@ const IVAS: Readonly<Record<IvaPorDefecto, string>> = {
   Tasa8: '8 % (región fronteriza)',
   Tasa0: '0 %',
   Exento: 'Exento',
+}
+
+/** Sin IVA que trasladar no hay qué retener. */
+const CON_RETENCION: readonly IvaPorDefecto[] = ['Tasa16', 'Tasa8']
+
+const RETENCIONES: Readonly<Record<RetencionDeIva, string>> = {
+  Ninguna: 'Ninguna',
+  DosTercerasPartes: 'Dos terceras partes (servicio personal, comisión o renta)',
+  Autotransporte: '4 % (autotransporte de bienes)',
 }
 
 /**
@@ -69,14 +83,21 @@ function FormularioDeProducto(props: {
       precioUnitario: '',
       objetoImp: producto?.objetoImp ?? CON_IMPUESTOS,
       iva: producto?.iva ?? 'Tasa16',
+      retencionDeIva: producto?.retencionDeIva ?? 'Ninguna',
     },
   })
   const { errors, isSubmitting } = form.formState
-  const conIva = useWatch({ control: form.control, name: 'objetoImp' }) === CON_IMPUESTOS
+  const [objetoImp, iva] = useWatch({ control: form.control, name: ['objetoImp', 'iva'] })
+  const conIva = objetoImp === CON_IMPUESTOS
+  const conRetencion = conIva && CON_RETENCION.includes(iva)
 
   const guardar = form.handleSubmit(async (valores) => {
     const { precioUnitario, ...resto } = valores
-    const datos = { ...resto, iva: conIva ? valores.iva : null }
+    const datos = {
+      ...resto,
+      iva: conIva ? valores.iva : null,
+      retencionDeIva: conRetencion ? valores.retencionDeIva : 'Ninguna',
+    }
     setError(null)
     try {
       onGuardado(await (producto ? editarProducto(producto.id, datos) : crearProducto({ ...datos, precioUnitario })))
@@ -183,6 +204,23 @@ function FormularioDeProducto(props: {
             {(control) => (
               <select {...control} {...form.register('iva')}>
                 {Object.entries(IVAS).map(([valor, nombre]) => (
+                  <option key={valor} value={valor}>
+                    {nombre}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Campo>
+        )}
+        {conRetencion && (
+          <Campo
+            etiqueta="Retención de IVA"
+            error={errors.retencionDeIva?.message}
+            ayuda="La que te hace un cliente que es persona moral. En productos y servicios empresariales no hay."
+          >
+            {(control) => (
+              <select {...control} {...form.register('retencionDeIva')}>
+                {Object.entries(RETENCIONES).map(([valor, nombre]) => (
                   <option key={valor} value={valor}>
                     {nombre}
                   </option>

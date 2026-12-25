@@ -302,7 +302,8 @@ Antes de empezar, en la computadora de la demo:
 1. Dirección activa Facturación. Una persona de Ventas no la ve en el menú. En Configuración › Facturación, Dirección sube el CSD,
    crea una serie de facturas y elige el PAC.
 2. Administración factura de contado a una persona física y la timbra; aparece el UUID.
-3. Factura a crédito a una persona moral. Sin retenciones, que se construyen después del S3 (RF-FIS-03).
+3. Factura a crédito a una persona moral. Si la empresa es persona física en RESICO, se propone la retención de ISR de 1.25 % y se
+   puede quitar (RF-FIS-03).
 4. Intenta facturar a un cliente sin datos fiscales y con un uso que su régimen no admite; se le explica qué corregir.
 5. Con un código postal equivocado, el PAC rechaza; se corrige y se timbra con el mismo folio.
 6. Se corta la red al timbrar; al volver, la factura tiene un solo UUID.

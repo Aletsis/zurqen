@@ -14,7 +14,13 @@ import { conComas, enPesos } from '../../../compartido/montos/monto.ts'
 import { useSesion } from '../../../compartido/sesion/contexto.ts'
 import { tieneAlguno } from '../../../compartido/sesion/permisos.ts'
 import { type Cliente, type Producto, listarClientes, listarProductos } from '../../comercial/api.ts'
-import { type DatosDeFactura, type Factura, type SucursalParaFacturar, calcularFactura } from '../api.ts'
+import {
+  type DatosDeFactura,
+  type DatosPorCalcular,
+  type Factura,
+  type SucursalParaFacturar,
+  calcularFactura,
+} from '../api.ts'
 import { METODOS_DE_PAGO } from '../textos.ts'
 import ResumenDeTotales from './ResumenDeTotales.tsx'
 
@@ -37,7 +43,11 @@ const CAMPOS = [
 /** `producto` es solo para mostrarlo: se manda su id. */
 type ValoresDePartida = { productoId: string; producto: string; cantidad: string; valorUnitario: string }
 
-type Valores = Record<(typeof CAMPOS)[number], string> & { cliente: string; partidas: ValoresDePartida[] }
+type Valores = Record<(typeof CAMPOS)[number], string> & {
+  cliente: string
+  partidas: ValoresDePartida[]
+  quitarRetencionDeIsr: boolean
+}
 
 const PARTIDA_VACIA: ValoresDePartida = { productoId: '', producto: '', cantidad: '1', valorUnitario: '' }
 
@@ -61,6 +71,7 @@ function valoresDe(factura: Factura | undefined, opciones: readonly SucursalPara
       formaPago: '',
       observaciones: '',
       partidas: [PARTIDA_VACIA],
+      quitarRetencionDeIsr: false,
     }
   }
   return {
@@ -72,6 +83,7 @@ function valoresDe(factura: Factura | undefined, opciones: readonly SucursalPara
     metodoPago: factura.metodoPago,
     formaPago: factura.formaPago,
     observaciones: factura.observaciones ?? '',
+    quitarRetencionDeIsr: factura.retencionDeIsrQuitada,
     partidas: factura.partidas.map((p) => ({
       productoId: p.productoId,
       producto: nombrarProducto(p),
@@ -84,13 +96,19 @@ function valoresDe(factura: Factura | undefined, opciones: readonly SucursalPara
 const capturar = ({ productoId, cantidad, valorUnitario }: ValoresDePartida) => ({ productoId, cantidad, valorUnitario })
 
 /** Lo que se manda al guardar, para saber si algo cambió. */
-const huella = (v: Valores) => JSON.stringify([CAMPOS.map((c) => v[c]), v.partidas.map(capturar)])
+const huella = (v: Valores) => 
+  JSON.stringify([CAMPOS.map((c) => v[c]), v.partidas.map(capturar), v.quitarRetencionDeIsr])
 
 const estaCompleta = (p: ValoresDePartida) => p.productoId !== '' && p.cantidad.trim() !== '' && p.valorUnitario.trim() !== ''
 
 /** Los importes de las partidas completas, que calcula el servidor cuando se deja de escribir. */
-function useCalculo(facturaId: string | null, partidas: ValoresDePartida[]) {
-  const actual = JSON.stringify(partidas.map(capturar))
+function useCalculo(facturaId: string | null, { clienteId, partidas, quitarRetencionDeIsr }: Valores) {
+  const porCalcular: DatosPorCalcular = {
+    clienteId: clienteId || null,
+    partidas: partidas.map(capturar),
+    quitarRetencionDeIsr,
+  }
+  const actual = JSON.stringify(porCalcular)
   const retrasado = useRetrasado(actual)
   const completas = partidas.length > 0 && partidas.every(estaCompleta)
   const { data, error, isFetching } = useQuery({
@@ -130,13 +148,13 @@ export default function FormularioDeFactura(props: {
   const { errors, isSubmitting } = form.formState
   const { fields, append, remove } = useFieldArray({ control, name: 'partidas' })
   const actuales = useWatch({ control }) as Valores
-  const { sucursalId, metodoPago, cliente, partidas } = actuales
+  const { sucursalId, metodoPago, cliente, partidas, quitarRetencionDeIsr } = actuales
   const [guardados, setGuardados] = useState(() => huella(form.getValues()))
   const sinGuardar = huella(actuales) !== guardados
   useEffect(() => onCambio?.(sinGuardar), [onCambio, sinGuardar])
   // El folio es de su serie: ya emitida, no cambia de sucursal ni de serie (RF-FAC-11).
   const conFolio = Boolean(factura?.emision)
-  const calculo = useCalculo(factura?.id ?? null, partidas)
+  const calculo = useCalculo(factura?.id ?? null, actuales)
   const erroresDelCalculo = calculo.error instanceof ApiError ? calculo.error.errores : {}
   const hayErroresPorCampo = Object.keys(erroresDelCalculo).some((campo) => campo.startsWith('partidas.'))
 
@@ -167,6 +185,8 @@ export default function FormularioDeFactura(props: {
   function elegirCliente(elegido: Cliente | null) {
     setValue('clienteId', elegido?.id ?? '')
     setValue('cliente', elegido ? nombrarCliente(elegido.nombre, elegido.datosFiscales?.rfc) : '')
+    // Se quita por factura y por cliente: con otro se vuelve a proponer.
+    setValue('quitarRetencionDeIsr', false)
     if (elegido?.datosFiscales) setValue('usoCfdi', elegido.datosFiscales.usoCfdi)
   }
 
@@ -400,6 +420,20 @@ export default function FormularioDeFactura(props: {
         )}
         {calculo.calculada && !calculo.error && (
           <ResumenDeTotales totales={calculo.calculada.totales} actualizando={!calculo.alDia} />
+        )}
+        {calculo.calculada?.tocaRetencionDeIsr && (
+          <div>
+            <label className="permiso">
+              <input type="checkbox" {...register('quitarRetencionDeIsr')} disabled={isSubmitting} />
+              <span>Quitar la retención de ISR</span>
+            </label>
+            {quitarRetencionDeIsr && (
+              <p className="nota" role="status">
+                A esta factura le toca retención de ISR de 1.25 % y se timbrará sin ella. Quítala solo si lo confirmaste con tu
+                contador. Queda en la bitácora.
+              </p>
+            )}
+          </div>
         )}
       </section>
 

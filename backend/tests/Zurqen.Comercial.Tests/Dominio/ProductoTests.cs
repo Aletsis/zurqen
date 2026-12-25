@@ -2,6 +2,7 @@ using Zurqen.Comercial.Contratos.Productos;
 using Zurqen.Comercial.Dominio.Productos;
 using Zurqen.Comercial.Tests.Soporte;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Dominio.CatalogosSat;
 
 namespace Zurqen.Comercial.Tests.Dominio;
 
@@ -17,8 +18,9 @@ public sealed class ProductoTests
         string? prodServ = "43211503",
         string? unidad = "H87",
         string? objeto = "02",
-        IvaPorDefecto? iva = IvaPorDefecto.Tasa16) =>
-        DatosDeProducto.Crear(descripcion, numero, prodServ, unidad, objeto, iva);
+        IvaPorDefecto? iva = IvaPorDefecto.Tasa16,
+        RetencionDeIva retencion = RetencionDeIva.Ninguna) =>
+        DatosDeProducto.Crear(descripcion, numero, prodServ, unidad, objeto, iva, retencion);
 
     private static PrecioDeProducto Precio(string texto = "15999.90") => PrecioDeProducto.Crear(texto).Valor;
 
@@ -51,7 +53,8 @@ public sealed class ProductoTests
     [Fact]
     public void Dice_todo_lo_que_falta_a_la_vez()
     {
-        var error = Assert.IsType<ErrorDeValidacion>(DatosDeProducto.Crear(null, null, null, null, null, null).Error);
+        var error = Assert.IsType<ErrorDeValidacion>(
+            DatosDeProducto.Crear(null, null, null, null, null, null, RetencionDeIva.Ninguna).Error);
 
         Assert.Equal(
             ["claveProdServ", "claveUnidad", "descripcion", "objetoImp"], error.Errores.Keys.Order());
@@ -131,6 +134,29 @@ public sealed class ProductoTests
     [Fact]
     public void Si_es_objeto_de_impuesto_el_iva_es_obligatorio() =>
         Assert.Equal("Elige el IVA: es objeto de impuesto.", ErrorEn("iva", Datos(iva: null)));
+
+    [Theory]
+    [InlineData(IvaPorDefecto.Tasa16, true)]
+    [InlineData(IvaPorDefecto.Tasa8, true)]
+    [InlineData(IvaPorDefecto.Tasa0, false)]
+    [InlineData(IvaPorDefecto.Exento, false)]
+    public void RF_FIS_03_solo_se_retiene_IVA_de_lo_que_lo_lleva(IvaPorDefecto iva, bool valida)
+    {
+        Assert.Equal(
+            valida ? null : "Solo se retiene IVA de lo que lleva IVA de 16 % o de 8 %.",
+            ErrorEn("retencionDeIva", Datos(iva: iva, retencion: RetencionDeIva.Autotransporte)));
+        Assert.True(Datos(iva: iva).EsExito);
+    }
+
+    [Fact]
+    public void RF_FIS_03_cambiar_solo_la_retencion_es_un_cambio()
+    {
+        var producto = Producto.Crear(Datos().Valor, Precio());
+
+        Assert.True(producto.Editar(Datos(retencion: RetencionDeIva.DosTercerasPartes).Valor));
+        Assert.Equal(RetencionDeIva.DosTercerasPartes, producto.RetencionDeIva);
+        Assert.False(producto.Editar(Datos(retencion: RetencionDeIva.DosTercerasPartes).Valor));
+    }
 
     [Theory]
     [InlineData("05")]

@@ -197,6 +197,10 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .HasColumnType("character varying(13)")
                         .HasColumnName("rfc");
 
+                    b.Property<bool>("SinRetencionDeIsr")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sin_retencion_de_isr");
+
                     b.HasKey("Id")
                         .HasName("pk_empresas");
 

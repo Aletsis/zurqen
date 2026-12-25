@@ -82,6 +82,7 @@ const FACTURA: Factura = {
   metodoPago: 'PUE',
   formaPago: '03',
   observaciones: 'En bodega',
+  retencionDeIsrQuitada: false,
   partidas: [
     {
       productoId: 'p1',
@@ -138,6 +139,7 @@ const LAPTOP: Producto = {
   precioUnitario: '1000.00',
   objetoImp: '02',
   iva: 'Tasa16',
+  retencionDeIva: 'Ninguna',
 }
 
 const CLAVES: Record<string, string[]> = {
@@ -198,7 +200,7 @@ beforeEach(() => {
   vi.mocked(obtenerAvisos).mockReset().mockResolvedValue({ porAtender: 0, pausas: [] })
   listar.mockReset().mockResolvedValue({ elementos: [DE_LISTA], siguienteCursor: null })
   obtener.mockReset().mockResolvedValue(FACTURA)
-  calcular.mockReset().mockResolvedValue({ importes: ['1000.00', '50.00'], totales: TOTALES })
+  calcular.mockReset().mockResolvedValue({ importes: ['1000.00', '50.00'], totales: TOTALES, tocaRetencionDeIsr: false })
   crear.mockReset().mockResolvedValue(FACTURA)
   editar.mockReset().mockResolvedValue(FACTURA)
   eliminar.mockReset().mockResolvedValue(undefined)
@@ -371,6 +373,7 @@ describe('Facturación › Facturas: la captura (RF-FAC-01)', () => {
       formaPago: '03',
       observaciones: 'Urgente',
       partidas: [{ productoId: 'p1', cantidad: '2', valorUnitario: '1,000.00' }],
+      quitarRetencionDeIsr: false,
     })
     expect(obtener).toHaveBeenCalledWith('x1', expect.anything())
   })
@@ -403,6 +406,7 @@ describe('Facturación › Facturas: la captura (RF-FAC-01)', () => {
         retenciones: [{ impuesto: '001', importe: '12.50' }],
         total: '1197.50',
       },
+      tocaRetencionDeIsr: false,
     })
     await abrirNueva()
     await elegir('Producto o servicio', 'lap', 'Laptop · LAP-01 · $1,000.00')
@@ -410,7 +414,11 @@ describe('Facturación › Facturas: la captura (RF-FAC-01)', () => {
     expect(await screen.findByText('$1,197.50')).toBeInTheDocument()
     expect(calcular).toHaveBeenLastCalledWith(
       null,
-      [{ productoId: 'p1', cantidad: '1', valorUnitario: '1,000.00' }],
+      {
+        clienteId: null,
+        partidas: [{ productoId: 'p1', cantidad: '1', valorUnitario: '1,000.00' }],
+        quitarRetencionDeIsr: false,
+      },
       expect.anything(),
     )
     expect(totales()).toBe(
@@ -426,10 +434,12 @@ describe('Facturación › Facturas: la captura (RF-FAC-01)', () => {
     await waitFor(() =>
       expect(calcular).toHaveBeenLastCalledWith(
         null,
-        [
-          { productoId: 'p1', cantidad: '1', valorUnitario: '1,000.00' },
-          { productoId: 'p1', cantidad: '3', valorUnitario: '1,000.00' },
-        ],
+        expect.objectContaining({
+          partidas: [
+            { productoId: 'p1', cantidad: '1', valorUnitario: '1,000.00' },
+            { productoId: 'p1', cantidad: '3', valorUnitario: '1,000.00' },
+          ],
+        }),
         expect.anything(),
       ),
     )
@@ -452,6 +462,61 @@ describe('Facturación › Facturas: la captura (RF-FAC-01)', () => {
     expect(calcular).not.toHaveBeenCalled()
   })
 
+  describe('la retención de ISR (RF-FIS-03)', () => {
+    const QUITAR = 'Quitar la retención de ISR'
+    const AVISO = /^A esta factura le toca retención de ISR de 1\.25 % y se timbrará sin ella\./
+    const casilla = () => screen.findByLabelText<HTMLInputElement>(QUITAR)
+
+    beforeEach(() => {
+      calcular.mockImplementation(async (_, { clienteId, quitarRetencionDeIsr }) => ({
+        importes: ['1000.00'],
+        totales: {
+          ...TOTALES,
+          retenciones: clienteId === 'c1' && !quitarRetencionDeIsr ? [{ impuesto: '001', importe: '12.50' }] : [],
+        },
+        tocaRetencionDeIsr: clienteId === 'c1',
+      }))
+    })
+
+    it('se propone según el cliente y se puede quitar, con un aviso', async () => {
+      await abrirNueva()
+      await elegir('Producto o servicio', 'lap', /^Laptop/)
+      expect(await screen.findByLabelText('Totales')).toBeInTheDocument()
+      expect(screen.queryByLabelText(QUITAR)).not.toBeInTheDocument()
+
+      await capturar()
+      expect(await casilla()).not.toBeChecked()
+      expect(totales()).toContain('Retención de ISR−$12.50')
+      expect(screen.queryByText(AVISO)).not.toBeInTheDocument()
+
+      fireEvent.click(await casilla())
+      expect(screen.getByText(AVISO)).toHaveAttribute('role', 'status')
+      await waitFor(() => expect(totales()).not.toContain('Retención'))
+      fireEvent.click(boton('Guardar borrador'))
+      await waitFor(() => expect(crear).toHaveBeenCalledWith(expect.objectContaining({ quitarRetencionDeIsr: true })))
+    })
+
+    it('con otro cliente se vuelve a proponer', async () => {
+      obtener.mockResolvedValue({ ...FACTURA, retencionDeIsrQuitada: true })
+      montar(`${RUTA}/x1`)
+      await screen.findByRole('form')
+      expect(await casilla()).toBeChecked()
+
+      await elegir('Cliente', 'pro', /^Prospecto/)
+      await waitFor(() => expect(screen.queryByLabelText(QUITAR)).not.toBeInTheDocument())
+      await elegir('Cliente', 'ace', /^Aceros/)
+      expect(await casilla()).not.toBeChecked()
+    })
+
+    it('el detalle dice que se quitó', async () => {
+      obtener.mockResolvedValue({ ...FACTURA, retencionDeIsrQuitada: true })
+      montar(`${RUTA}/x1`, ['VerFacturas'])
+
+      expect(await screen.findByText('Retención de ISR')).toBeInTheDocument()
+      expect(screen.getByText('Le tocaba y se quitó al capturarla')).toBeInTheDocument()
+    })
+  })
+
   it('los errores del cálculo salen en su partida', async () => {
     calcular.mockRejectedValue(
       new ApiError(400, 'Revisa los datos', {
@@ -466,7 +531,7 @@ describe('Facturación › Facturas: la captura (RF-FAC-01)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Totales')).not.toBeInTheDocument()
 
-    calcular.mockResolvedValue({ importes: ['5000.00'], totales: TOTALES })
+    calcular.mockResolvedValue({ importes: ['5000.00'], totales: TOTALES, tocaRetencionDeIsr: false })
     escribir('Cantidad', '5')
     expect(await screen.findByLabelText('Totales')).toBeInTheDocument()
     expect(campo('Cantidad')).toBeValid()
@@ -625,7 +690,11 @@ describe('Facturación › Facturas: un borrador guardado (RF-FAC-01)', () => {
     await waitFor(() =>
       expect(calcular).toHaveBeenCalledWith(
         'x1',
-        [{ productoId: 'p1', cantidad: '2', valorUnitario: '1,500.00' }],
+        {
+          clienteId: 'c1',
+          partidas: [{ productoId: 'p1', cantidad: '2', valorUnitario: '1,500.00' }],
+          quitarRetencionDeIsr: false,
+        },
         expect.anything(),
       ),
     )
@@ -643,6 +712,7 @@ describe('Facturación › Facturas: un borrador guardado (RF-FAC-01)', () => {
       formaPago: '03',
       observaciones: 'En bodega',
       partidas: [{ productoId: 'p1', cantidad: '4', valorUnitario: '1,500.00' }],
+      quitarRetencionDeIsr: false,
     })
     // Los avisos son los que regresó el servidor al guardar.
     expect(screen.queryByRole('region', { name: 'Antes de timbrar' })).not.toBeInTheDocument()

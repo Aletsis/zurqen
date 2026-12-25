@@ -34,6 +34,12 @@ public sealed class Empresa : Entidad
     /// </summary>
     public Direccion? Domicilio => RestoDelDomicilio?.Con(CodigoPostal);
 
+    /// <summary>
+    /// El SAT la tiene marcada como no obligada a que le retengan ISR (RF-FIS-03): sus facturas no llevan esa retención. Solo
+    /// puede estarlo una persona física en RESICO.
+    /// </summary>
+    public bool SinRetencionDeIsr { get; private set; }
+
     /// <summary>Null mientras no se suba uno (RF-NUC-10).</summary>
     public Logotipo? Logotipo { get; private set; }
 
@@ -74,8 +80,11 @@ public sealed class Empresa : Entidad
             return error;
         }
 
-        if ((datos.Rfc, datos.RazonSocial, datos.RegimenFiscal, datos.CodigoPostal, datos.Domicilio)
-            == (Rfc, RazonSocial, RegimenFiscal, CodigoPostal, Domicilio))
+        // Al dejar RESICO, la marca ya no significa nada: no debe reaparecer si algún día regresa.
+        var sinRetencion = datos.SinRetencionDeIsr
+            && ReglasDeRetencion.EsResicoDePersonaFisica(datos.Rfc, datos.RegimenFiscal);
+        if ((datos.Rfc, datos.RazonSocial, datos.RegimenFiscal, datos.CodigoPostal, datos.Domicilio, sinRetencion)
+            == (Rfc, RazonSocial, RegimenFiscal, CodigoPostal, Domicilio, SinRetencionDeIsr))
         {
             return false;
         }
@@ -85,6 +94,7 @@ public sealed class Empresa : Entidad
         RegimenFiscal = datos.RegimenFiscal;
         CodigoPostal = datos.CodigoPostal;
         RestoDelDomicilio = datos.Domicilio is { } domicilio ? DireccionSinCodigoPostal.De(domicilio) : null;
+        SinRetencionDeIsr = sinRetencion;
         return true;
     }
 

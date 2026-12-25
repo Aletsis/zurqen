@@ -6,6 +6,7 @@ using Zurqen.Comercial.Infraestructura.Productos;
 using Zurqen.Comercial.Tests.Soporte;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Compartido.Infraestructura;
 
 namespace Zurqen.Comercial.Tests.Integracion;
@@ -146,6 +147,12 @@ public sealed class AislamientoDeProductosTests
         var sinIva = await Assert.ThrowsAsync<PostgresException>(
             () => propio.ExecuteUpdateAsync(s => s.SetProperty(p => p.Iva, (IvaPorDefecto?)null)));
 
+        await propio.ExecuteUpdateAsync(s => s.SetProperty(p => p.RetencionDeIva, RetencionDeIva.DosTercerasPartes));
+        Assert.Equal(RetencionDeIva.DosTercerasPartes, await propio.Select(p => p.RetencionDeIva).SingleAsync());
+        var retencionSinIva = await Assert.ThrowsAsync<PostgresException>(
+            () => propio.ExecuteUpdateAsync(s => s.SetProperty(p => p.Iva, IvaPorDefecto.Tasa0)));
+
+        Assert.Equal("ck_productos_retencion_con_iva", retencionSinIva.ConstraintName);
         Assert.Equal("ck_productos_precio_positivo", enCero.ConstraintName);
         Assert.Equal("ck_productos_iva_segun_objeto", sinIva.ConstraintName);
     }

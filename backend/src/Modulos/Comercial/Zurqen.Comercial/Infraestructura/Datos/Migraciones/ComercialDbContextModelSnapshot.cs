@@ -319,6 +319,14 @@ namespace Zurqen.Comercial.Infraestructura.Datos.Migraciones
                         .HasColumnType("numeric(18,6)")
                         .HasColumnName("precio_unitario");
 
+                    b.Property<string>("RetencionDeIva")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Ninguna")
+                        .HasColumnName("retencion_de_iva");
+
                     b.HasKey("Id")
                         .HasName("pk_productos");
 
@@ -330,6 +338,8 @@ namespace Zurqen.Comercial.Infraestructura.Datos.Migraciones
                             t.HasCheckConstraint("ck_productos_iva_segun_objeto", "(objeto_imp = '02') = (iva IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_productos_precio_positivo", "precio_unitario > 0");
+
+                            t.HasCheckConstraint("ck_productos_retencion_con_iva", "retencion_de_iva = 'Ninguna' OR coalesce(iva IN ('Tasa16', 'Tasa8'), false)");
                         });
                 });
 

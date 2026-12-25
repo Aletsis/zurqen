@@ -87,7 +87,7 @@ public sealed class EmpresaApiTests(FabricaConCatalogos fabrica) : IClassFixture
 
         Assert.Equal(new EmpresaDto(
             rfc, "EMPRESA NUEVA", "601", "64000",
-            new DireccionDto("Av. Juárez", "12", null, "Centro", "64000", "Monterrey", "De prueba"), null), cambiada);
+            new DireccionDto("Av. Juárez", "12", null, "Centro", "64000", "Monterrey", "De prueba"), false, null), cambiada);
         Assert.Equal(cambiada, await Leer<EmpresaDto>(await direccion.GetAsync(Ruta)));
         Assert.Equal(rfc, (await Leer<SesionDto>(await direccion.GetAsync(Sesion))).Empresa.Rfc);
         var registro = await UltimoRegistro(direccion, "empresa.datos-fiscales-cambiados");

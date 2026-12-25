@@ -18,6 +18,7 @@ const cambios: CambiosDeProducto = {
   claveUnidad: 'H87',
   objetoImp: '02',
   iva: 'Tasa16',
+  retencionDeIva: 'Ninguna',
 }
 const datos: DatosDeProducto = { ...cambios, precioUnitario: '15,999.90' }
 const producto: Producto = {
@@ -29,6 +30,7 @@ const producto: Producto = {
   precioUnitario: '15999.90',
   objetoImp: '02',
   iva: 'Tasa16',
+  retencionDeIva: 'Ninguna',
 }
 
 describe('API de productos y servicios (RF-COM-03)', () => {

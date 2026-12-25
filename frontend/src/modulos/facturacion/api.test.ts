@@ -32,7 +32,9 @@ const datos: DatosDeFactura = {
   formaPago: '03',
   observaciones: '',
   partidas,
+  quitarRetencionDeIsr: false,
 }
+const porCalcular = { clienteId: 'c1', partidas, quitarRetencionDeIsr: true }
 
 describe('API de facturas (RF-FAC-01)', () => {
   let fetch: MockInstance<typeof globalThis.fetch>
@@ -82,7 +84,7 @@ describe('API de facturas (RF-FAC-01)', () => {
   it.each([
     ['crea', () => crearFactura(datos), 'POST', RUTA, datos],
     ['edita', () => editarFactura('x1', datos), 'PUT', `${RUTA}/x1`, datos],
-    ['calcula', () => calcularFactura('x1', partidas), 'POST', `${RUTA}/calcular`, { facturaId: 'x1', partidas }],
+    ['calcula', () => calcularFactura('x1', porCalcular), 'POST', `${RUTA}/calcular`, { facturaId: 'x1', ...porCalcular }],
     ['descarta', () => descartarFactura('x1', 'Ya no.'), 'POST', `${RUTA}/x1/descartar`, { motivo: 'Ya no.' }],
     ['guarda el PAC', () => guardarPac(pac), 'PUT', RUTA_DEL_PAC, pac],
   ])('%s con los datos en el cuerpo', async (_, llamar, metodo, ruta, cuerpo) => {

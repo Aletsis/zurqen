@@ -1,3 +1,5 @@
+using Zurqen.Compartido.Dominio.CatalogosSat;
+
 namespace Zurqen.Comercial.Contratos.Productos;
 
 public enum TipoDeImpuesto
@@ -7,8 +9,8 @@ public enum TipoDeImpuesto
 }
 
 /// <summary>
-/// Un impuesto por defecto de un producto, con las claves del CFDI. Hoy solo hay traslados de IVA: las retenciones esperan
-/// las reglas del despacho (RF-FIS-03), y llegarán en la misma lista.
+/// Un impuesto por defecto de un producto, con las claves del CFDI. Son los traslados: lo que se retiene depende también de quién
+/// factura y a quién (<see cref="ReglasDeRetencion"/>).
 /// </summary>
 /// <param name="Impuesto">Su clave en <c>c_Impuesto</c>; el IVA es 002.</param>
 /// <param name="Factor">Su clave en <c>c_TipoFactor</c>: Tasa o Exento.</param>
@@ -20,6 +22,7 @@ public sealed record ImpuestoDeProducto(TipoDeImpuesto Tipo, string Impuesto, st
 /// <param name="PrecioUnitario">En pesos, antes de impuestos, con hasta seis decimales.</param>
 /// <param name="ObjetoImp">Su clave en <c>c_ObjetoImp</c>.</param>
 /// <param name="Impuestos">Los que se proponen; vacía si no se desglosan (cualquier objeto de impuesto que no sea 02).</param>
+/// <param name="RetencionDeIva">La que hace un cliente que es persona moral (RF-FIS-03).</param>
 public sealed record ProductoDeEmpresa(
     Guid Id,
     string Descripcion,
@@ -29,7 +32,8 @@ public sealed record ProductoDeEmpresa(
     decimal PrecioUnitario,
     string ObjetoImp,
     IReadOnlyList<ImpuestoDeProducto> Impuestos,
-    bool Activo);
+    bool Activo,
+    RetencionDeIva RetencionDeIva = RetencionDeIva.Ninguna);
 
 /// <summary>Productos y servicios de la empresa activa para los demás módulos (RF-COM-03): facturas y, después, pedidos.</summary>
 public interface IConsultaProductos

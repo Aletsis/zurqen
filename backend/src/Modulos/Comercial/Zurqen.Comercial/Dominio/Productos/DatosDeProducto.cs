@@ -24,7 +24,8 @@ public sealed record DatosDeProducto
         string claveProdServ,
         string claveUnidad,
         string objetoImp,
-        IvaPorDefecto? iva)
+        IvaPorDefecto? iva,
+        RetencionDeIva retencionDeIva)
     {
         Descripcion = descripcion;
         NumeroIdentificacion = numeroIdentificacion;
@@ -32,6 +33,7 @@ public sealed record DatosDeProducto
         ClaveUnidad = claveUnidad;
         ObjetoImp = objetoImp;
         Iva = iva;
+        RetencionDeIva = retencionDeIva;
     }
 
     public string Descripcion { get; }
@@ -48,13 +50,17 @@ public sealed record DatosDeProducto
     /// <summary>Tiene valor solo si <see cref="ObjetoImp"/> es <see cref="ConImpuestos"/>.</summary>
     public IvaPorDefecto? Iva { get; }
 
+    /// <summary>El IVA que retiene un cliente que es persona moral (RF-FIS-03).</summary>
+    public RetencionDeIva RetencionDeIva { get; }
+
     public static Resultado<DatosDeProducto> Crear(
         string? descripcion,
         string? numeroIdentificacion,
         string? claveProdServ,
         string? claveUnidad,
         string? objetoImp,
-        IvaPorDefecto? iva)
+        IvaPorDefecto? iva,
+        RetencionDeIva retencionDeIva)
     {
         var texto = descripcion?.Trim() ?? string.Empty;
         var numero = string.IsNullOrWhiteSpace(numeroIdentificacion) ? null : numeroIdentificacion.Trim();
@@ -74,9 +80,10 @@ public sealed record DatosDeProducto
                     "claveUnidad", "Elige la clave de unidad del SAT, por ejemplo H87 (pieza) o E48 (servicio).")
                 : null,
             RevisarObjeto(objeto),
-            RevisarIva(objeto, iva)) is { } error
+            RevisarIva(objeto, iva),
+            RevisarRetencion(iva, retencionDeIva)) is { } error
             ? error
-            : new DatosDeProducto(texto, numero, prodServ, unidad, objeto, iva);
+            : new DatosDeProducto(texto, numero, prodServ, unidad, objeto, iva, retencionDeIva);
     }
 
     /// <summary>
@@ -131,4 +138,9 @@ public sealed record DatosDeProducto
                 "iva", "Solo lleva IVA si el objeto de impuesto es 02 (sí objeto de impuesto)."),
             _ => null,
         };
+
+    private static ErrorDeValidacion? RevisarRetencion(IvaPorDefecto? iva, RetencionDeIva retencion) =>
+        retencion != RetencionDeIva.Ninguna && iva is not (IvaPorDefecto.Tasa16 or IvaPorDefecto.Tasa8)
+            ? ErrorDeValidacion.EnCampo("retencionDeIva", "Solo se retiene IVA de lo que lleva IVA de 16 % o de 8 %.")
+            : null;
 }

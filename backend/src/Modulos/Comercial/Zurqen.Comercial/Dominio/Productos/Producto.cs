@@ -1,5 +1,6 @@
 using Zurqen.Comercial.Contratos.Productos;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Dominio.CatalogosSat;
 
 namespace Zurqen.Comercial.Dominio.Productos;
 
@@ -32,12 +33,15 @@ public sealed class Producto : EntidadDeEmpresa, IConBusqueda
     /// <summary>Tiene valor solo si <see cref="ObjetoImp"/> es <see cref="DatosDeProducto.ConImpuestos"/>.</summary>
     public IvaPorDefecto? Iva { get; private set; }
 
+    /// <summary>El IVA que retiene un cliente que es persona moral; solo si lleva IVA de 16 % o de 8 %.</summary>
+    public RetencionDeIva RetencionDeIva { get; private set; }
+
     public bool Activo { get; private set; } = true;
 
     /// <summary>El número de identificación, la descripción y la clave del SAT.</summary>
     public string Busqueda { get; private set; }
 
-    /// <summary>Los que se proponen al cotizar o facturar.</summary>
+    /// <summary>Los que se trasladan al cotizar o facturar; los retenidos dependen también del cliente.</summary>
     public IReadOnlyList<ImpuestoDeProducto> Impuestos => Iva is { } iva ? [iva.Traslado()] : [];
 
     /// <param name="datos">Ya revisados en los catálogos (<see cref="DatosDeProducto.RevisarEnCatalogos"/>).</param>
@@ -53,13 +57,13 @@ public sealed class Producto : EntidadDeEmpresa, IConBusqueda
     public bool Editar(DatosDeProducto datos)
     {
         var nuevos = (datos.Descripcion, datos.NumeroIdentificacion, datos.ClaveProdServ, datos.ClaveUnidad,
-            datos.ObjetoImp, datos.Iva);
-        if (nuevos == (Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, ObjetoImp, Iva))
+            datos.ObjetoImp, datos.Iva, datos.RetencionDeIva);
+        if (nuevos == (Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, ObjetoImp, Iva, RetencionDeIva))
         {
             return false;
         }
 
-        (Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, ObjetoImp, Iva) = nuevos;
+        (Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, ObjetoImp, Iva, RetencionDeIva) = nuevos;
         Busqueda = TextoDeBusqueda.Normalizar($"{NumeroIdentificacion} {Descripcion} {ClaveProdServ}");
         return true;
     }

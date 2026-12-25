@@ -2363,7 +2363,7 @@
           "Empresa"
         ],
         "summary": "Cambia los datos fiscales de la empresa activa.",
-        "description": "Como están en la constancia de situación fiscal, con el domicilio completo. El régimen y el código postal deben estar vigentes en los catálogos del SAT y el régimen, aplicar al tipo de persona del RFC (400 por campo; los del domicilio, en domicilio.<campo>). 409 si otra empresa tiene ese RFC. Si cambia, queda en la bitácora con antes y después.",
+        "description": "Como están en la constancia de situación fiscal, con el domicilio completo. El régimen y el código postal deben estar vigentes en los catálogos del SAT y el régimen, aplicar al tipo de persona del RFC (400 por campo; los del domicilio, en domicilio.<campo>). 409 si otra empresa tiene ese RFC. sinRetencionDeIsr solo cuenta en una persona física en RESICO. Si cambia, queda en la bitácora con antes y después.",
         "operationId": "CambiarDatosFiscales",
         "requestBody": {
           "content": {
@@ -5644,6 +5644,17 @@
             "items": {
               "$ref": "#/components/schemas/PartidaCapturada"
             }
+          },
+          "clienteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "quitarRetencionDeIsr": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -5704,6 +5715,10 @@
                 "$ref": "#/components/schemas/DireccionCapturada"
               }
             ]
+          },
+          "sinRetencionDeIsr": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -5827,6 +5842,9 @@
                 "$ref": "#/components/schemas/IvaPorDefecto"
               }
             ]
+          },
+          "retencionDeIva": {
+            "$ref": "#/components/schemas/RetencionDeIva"
           }
         }
       },
@@ -6704,6 +6722,7 @@
           "regimenFiscal",
           "codigoPostal",
           "domicilio",
+          "sinRetencionDeIsr",
           "logotipo"
         ],
         "type": "object",
@@ -6729,6 +6748,9 @@
                 "$ref": "#/components/schemas/DireccionDto"
               }
             ]
+          },
+          "sinRetencionDeIsr": {
+            "type": "boolean"
           },
           "logotipo": {
             "oneOf": [
@@ -6796,7 +6818,8 @@
       "FacturaCalculadaDto": {
         "required": [
           "importes",
-          "totales"
+          "totales",
+          "tocaRetencionDeIsr"
         ],
         "type": "object",
         "properties": {
@@ -6808,6 +6831,9 @@
           },
           "totales": {
             "$ref": "#/components/schemas/TotalesDto"
+          },
+          "tocaRetencionDeIsr": {
+            "type": "boolean"
           }
         }
       },
@@ -6877,6 +6903,10 @@
             "items": {
               "$ref": "#/components/schemas/PartidaCapturada"
             }
+          },
+          "quitarRetencionDeIsr": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -6940,6 +6970,7 @@
           "metodoPago",
           "formaPago",
           "observaciones",
+          "retencionDeIsrQuitada",
           "partidas",
           "totales",
           "pac",
@@ -6995,6 +7026,9 @@
               "null",
               "string"
             ]
+          },
+          "retencionDeIsrQuitada": {
+            "type": "boolean"
           },
           "partidas": {
             "type": "array",
@@ -7940,6 +7974,9 @@
                 "$ref": "#/components/schemas/IvaPorDefecto"
               }
             ]
+          },
+          "retencionDeIva": {
+            "$ref": "#/components/schemas/RetencionDeIva"
           }
         }
       },
@@ -7952,7 +7989,8 @@
           "claveUnidad",
           "precioUnitario",
           "objetoImp",
-          "iva"
+          "iva",
+          "retencionDeIva"
         ],
         "type": "object",
         "properties": {
@@ -7990,6 +8028,9 @@
                 "$ref": "#/components/schemas/IvaPorDefecto"
               }
             ]
+          },
+          "retencionDeIva": {
+            "$ref": "#/components/schemas/RetencionDeIva"
           }
         }
       },
@@ -8127,6 +8168,13 @@
             ]
           }
         }
+      },
+      "RetencionDeIva": {
+        "enum": [
+          "Ninguna",
+          "DosTercerasPartes",
+          "Autotransporte"
+        ]
       },
       "RetencionDto": {
         "required": [

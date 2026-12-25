@@ -288,6 +288,10 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasColumnName("regimen_fiscal")
                         .IsFixedLength();
 
+                    b.Property<bool>("RetencionDeIsrQuitada")
+                        .HasColumnType("boolean")
+                        .HasColumnName("retencion_de_isr_quitada");
+
                     b.Property<string>("Rfc")
                         .HasMaxLength(13)
                         .HasColumnType("character varying(13)")

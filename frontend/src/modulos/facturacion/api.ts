@@ -60,13 +60,20 @@ export const obtenerArchivo = (id: string, formato: FormatoDeFactura): Promise<B
 export const obtenerOpciones = (signal?: AbortSignal): Promise<SucursalParaFacturar[]> =>
   exigir(api.GET('/api/v1/facturacion/facturas/opciones', { signal }))
 
+/** De lo que dependen los importes; sin cliente se calcula sin retenciones (RF-FIS-03). */
+export type DatosPorCalcular = {
+  clienteId: string | null
+  partidas: PartidaCapturada[]
+  quitarRetencionDeIsr: boolean
+}
+
 /** Los importes de lo capturado, sin guardar. Con `facturaId`, admite los precios que ese borrador ya tenía. */
 export const calcularFactura = (
   facturaId: string | null,
-  partidas: PartidaCapturada[],
+  datos: DatosPorCalcular,
   signal?: AbortSignal,
 ): Promise<FacturaCalculada> =>
-  exigir(api.POST('/api/v1/facturacion/facturas/calcular', { body: { facturaId, partidas }, signal }))
+  exigir(api.POST('/api/v1/facturacion/facturas/calcular', { body: { facturaId, ...datos }, signal }))
 
 export const crearFactura = (datos: DatosDeFactura): Promise<Factura> =>
   exigir(api.POST('/api/v1/facturacion/facturas', { body: datos }))

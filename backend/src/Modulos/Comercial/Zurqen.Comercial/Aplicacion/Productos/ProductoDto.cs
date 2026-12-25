@@ -9,6 +9,7 @@ namespace Zurqen.Comercial.Aplicacion.Productos;
 /// <param name="NumeroIdentificacion">El código con que lo maneja la empresa.</param>
 /// <param name="PrecioUnitario">En pesos, antes de impuestos, como texto: "1234.50".</param>
 /// <param name="Iva">El que se propone; null si el objeto de impuesto no es 02.</param>
+/// <param name="RetencionDeIva">La que hace un cliente que es persona moral.</param>
 public sealed record ProductoDto(
     Guid Id,
     string Descripcion,
@@ -17,7 +18,8 @@ public sealed record ProductoDto(
     string ClaveUnidad,
     string PrecioUnitario,
     string ObjetoImp,
-    IvaPorDefecto? Iva)
+    IvaPorDefecto? Iva,
+    RetencionDeIva RetencionDeIva)
 {
     internal static ProductoDto De(Producto p) =>
         new(
@@ -28,7 +30,8 @@ public sealed record ProductoDto(
             p.ClaveUnidad,
             MontoEnTexto.Escribir(p.PrecioUnitario),
             p.ObjetoImp,
-            p.Iva);
+            p.Iva,
+            p.RetencionDeIva);
 }
 
 /// <summary>El producto en la bitácora (RF-NUC-05).</summary>
@@ -40,6 +43,7 @@ public sealed record ProductoEnBitacora(
     string PrecioUnitario,
     string ObjetoImp,
     IvaPorDefecto? Iva,
+    RetencionDeIva RetencionDeIva,
     bool Activo)
 {
     internal static ProductoEnBitacora De(Producto p) =>
@@ -51,12 +55,14 @@ public sealed record ProductoEnBitacora(
             MontoEnTexto.Escribir(p.PrecioUnitario),
             p.ObjetoImp,
             p.Iva,
+            p.RetencionDeIva,
             p.Activo);
 }
 
 /// <summary>Un producto o servicio como se captura en el alta.</summary>
 /// <param name="PrecioUnitario">En pesos, antes de impuestos, como texto: "1234.50" o "1,234.50".</param>
 /// <param name="Iva">Obligatorio si el objeto de impuesto es 02; con cualquier otro va null.</param>
+/// <param name="RetencionDeIva">La que hace un cliente que es persona moral; exige IVA de 16 % o de 8 %.</param>
 public sealed record ProductoCapturado(
     string? Descripcion,
     string? NumeroIdentificacion,
@@ -64,12 +70,13 @@ public sealed record ProductoCapturado(
     string? ClaveUnidad,
     string? PrecioUnitario,
     string? ObjetoImp,
-    IvaPorDefecto? Iva)
+    IvaPorDefecto? Iva,
+    RetencionDeIva RetencionDeIva = RetencionDeIva.Ninguna)
 {
     internal Resultado<(DatosDeProducto Datos, PrecioDeProducto Precio)> Validar()
     {
         var datos = DatosDeProducto.Crear(
-            Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, ObjetoImp, Iva);
+            Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, ObjetoImp, Iva, RetencionDeIva);
         var precio = PrecioDeProducto.Crear(PrecioUnitario);
         return ErrorDeValidacion.Unir(datos.Error, precio.Error) is { } error
             ? error
@@ -79,16 +86,18 @@ public sealed record ProductoCapturado(
 
 /// <summary>Lo que se cambia al editar un producto: todo menos el precio (<see cref="PrecioCapturado"/>).</summary>
 /// <param name="Iva">Obligatorio si el objeto de impuesto es 02; con cualquier otro va null.</param>
+/// <param name="RetencionDeIva">La que hace un cliente que es persona moral; exige IVA de 16 % o de 8 %.</param>
 public sealed record CambiosDeProducto(
     string? Descripcion,
     string? NumeroIdentificacion,
     string? ClaveProdServ,
     string? ClaveUnidad,
     string? ObjetoImp,
-    IvaPorDefecto? Iva)
+    IvaPorDefecto? Iva,
+    RetencionDeIva RetencionDeIva = RetencionDeIva.Ninguna)
 {
     internal Resultado<DatosDeProducto> Validar() =>
-        DatosDeProducto.Crear(Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, ObjetoImp, Iva);
+        DatosDeProducto.Crear(Descripcion, NumeroIdentificacion, ClaveProdServ, ClaveUnidad, ObjetoImp, Iva, RetencionDeIva);
 }
 
 /// <param name="PrecioUnitario">En pesos, antes de impuestos, como texto: "1234.50" o "1,234.50".</param>

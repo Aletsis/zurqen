@@ -8,6 +8,7 @@ namespace Zurqen.Facturacion.Dominio.Facturas;
 public sealed record OrigenDeFactura(string Modulo, Guid DocumentoId);
 
 /// <summary>Todo lo que se guarda de una factura, ya revisado.</summary>
+/// <param name="RetencionDeIsrQuitada">Le tocaba retención de ISR y quien factura la quitó (RF-FIS-03).</param>
 /// <param name="Documento">Lo que calculó el motor con esas mismas <paramref name="Partidas"/>, en el mismo orden.</param>
 public sealed record DatosDeFactura(
     Guid SucursalId,
@@ -15,7 +16,8 @@ public sealed record DatosDeFactura(
     ClienteDeFactura Cliente,
     CondicionesDeFactura Condiciones,
     IReadOnlyList<DatosDePartida> Partidas,
-    DocumentoCalculado Documento);
+    DocumentoCalculado Documento,
+    bool RetencionDeIsrQuitada = false);
 
 /// <summary>
 /// Una factura de ingreso en pesos (RF-FAC-01). Guarda su propia copia de los datos del cliente y de los productos, y los
@@ -57,6 +59,9 @@ public sealed partial class Factura : EntidadDeEmpresa, IConBusqueda
     public string FormaPago { get; private set; }
 
     public string? Observaciones { get; private set; }
+
+    /// <summary>Le tocaba retención de ISR y quien factura la quitó (RF-FIS-03).</summary>
+    public bool RetencionDeIsrQuitada { get; private set; }
 
     /// <summary>null si se capturó desde cero.</summary>
     public string? OrigenModulo { get; private set; }
@@ -160,6 +165,7 @@ public sealed partial class Factura : EntidadDeEmpresa, IConBusqueda
         MetodoPago = datos.Condiciones.MetodoPago;
         FormaPago = datos.Condiciones.FormaPago;
         Observaciones = datos.Condiciones.Observaciones;
+        RetencionDeIsrQuitada = datos.RetencionDeIsrQuitada;
         (Subtotal, TotalTrasladado, TotalRetenido, Total) =
             (datos.Documento.Subtotal, datos.Documento.TotalTrasladado, datos.Documento.TotalRetenido, datos.Documento.Total);
         partidas.Clear();
