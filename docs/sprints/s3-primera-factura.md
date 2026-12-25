@@ -258,7 +258,8 @@ Sigue **sin confirmar en una fuente oficial**:
   - si revisa el timbre repetido **antes** que lo demás. Si no, un CSD revocado o un cambio en las listas del SAT entre dos intentos
     haría pasar por rechazada una factura ya timbrada;
   - qué contesta a una repetida después de 72 horas. Si es el timbre original, las vencidas se pueden confirmar;
-  - los códigos HTTP y los mensajes de una cuenta sin timbres, un token revocado y un código postal equivocado;
+  - los códigos HTTP y los mensajes de una cuenta sin timbres, un token revocado y un código postal equivocado. Visto el 25 de
+    diciembre con credenciales inventadas: un token malo es 401 con `AU4000`, y una contraseña mala, 400 con `AU2000`;
   - el precio por timbre, la duración del ambiente de pruebas y si hay que firmar un manifiesto.
 
 Confirmado en fuentes de terceros: no se anunció otra versión del CFDI para 2027 y las tasas de IVA e ISR no cambian
