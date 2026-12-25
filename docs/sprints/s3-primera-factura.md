@@ -286,7 +286,16 @@ La misma del [S2](s2-datos-para-facturar.md#lista-de-verificación-de-cada-pr), 
 
 ## Demo del viernes 8 de enero
 
-1. Dirección activa Facturación. Una persona de Ventas no la ve en el menú.
+Antes de empezar, en la computadora de la demo:
+
+- La llave maestra (`Zurqen:LlaveMaestra:Valor` en user-secrets), los catálogos del SAT importados, y la API y el **Worker** corriendo:
+  sin él, la factura se queda «Por timbrar».
+- Una empresa con sus datos fiscales, y una persona de Dirección, una de Administración y una de Ventas. Dirección, con su segundo
+  factor a la mano.
+- Dos clientes con datos fiscales (persona física y persona moral), uno sin ellos y un producto con IVA.
+
+1. Dirección activa Facturación. Una persona de Ventas no la ve en el menú. En Configuración › Facturación, Dirección sube el CSD,
+   crea una serie de facturas y elige el PAC.
 2. Administración factura de contado a una persona física y la timbra; aparece el UUID.
 3. Factura a crédito a una persona moral, con las retenciones que confirmó el despacho.
 4. Intenta facturar a un cliente sin datos fiscales y con un uso que su régimen no admite; se le explica qué corregir.

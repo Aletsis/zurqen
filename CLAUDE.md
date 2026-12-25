@@ -262,7 +262,9 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   `BuscadorConSugerencias`. Para elegir varias opciones ya cargadas, `SelectorMultiple`. Montos a la vista con `enPesos`. Listados
   por cursor con `TablaConCursor`, búsquedas con `useRetrasado` y un módulo con varias pantallas con `PaginaConSecciones`: declara
   sus secciones por grupo, con sus permisos, y el submenú sale de ahí (`conSubrutas` si una sección tiene rutas propias, como
-  `/facturacion/facturas/nueva`). Un módulo pone cuánto espera atención en el menú con `contador` (`DefinicionDeModulo`). Una consulta que se repite sola
+  `/facturacion/facturas/nueva`). Los ajustes de un módulo van en Configuración (como el PAC), no en su submenú. Un módulo se registra
+  en `modulos/index.ts` cuando ya tiene algo que usar. Una captura con página propia lleva `SalirSinGuardar`; sus pruebas se montan con
+  `RutasEnMemoria`. Un módulo pone cuánto espera atención en el menú con `contador` (`DefinicionDeModulo`). Una consulta que se repite sola
   (`refetchInterval`) lleva un límite: cada petición renueva la sesión, que debe cerrarse a los 60 minutos sin uso (RNF-SEG-04).
 - Pruebas: dominio con pruebas unitarias; persistencia y RLS contra PostgreSQL real (sin bases en memoria);
   CFDI validado contra el XSD del SAT y el sandbox del PAC. Frontend con Vitest y Testing Library, junto al
