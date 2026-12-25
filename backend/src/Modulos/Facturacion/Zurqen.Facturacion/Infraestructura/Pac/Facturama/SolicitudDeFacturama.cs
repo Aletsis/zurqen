@@ -47,6 +47,7 @@ internal static class SolicitudDeFacturama
     private static Dictionary<string, object> Partida(XElement concepto)
     {
         var importe = Numero(concepto, "Importe");
+        var descuento = Numero(concepto, "Descuento");
         var impuestos = concepto.Elements(Cfdi + "Impuestos").Elements().Elements().Select(Impuesto).ToList();
         var partida = new Dictionary<string, object>
         {
@@ -57,11 +58,16 @@ internal static class SolicitudDeFacturama
             ["Quantity"] = Numero(concepto, "Cantidad"),
             ["Subtotal"] = importe,
             ["TaxObject"] = Texto(concepto, "ObjetoImp"),
-            ["Total"] = importe + impuestos.Sum(i => i.IsRetention ? -i.Total : i.Total),
+            ["Total"] = importe - descuento + impuestos.Sum(i => i.IsRetention ? -i.Total : i.Total),
         };
         if (concepto.Attribute("NoIdentificacion") is { } numero)
         {
             partida["IdentificationNumber"] = numero.Value;
+        }
+
+        if (descuento > 0m)
+        {
+            partida["Discount"] = descuento;
         }
 
         if (impuestos.Count > 0)
@@ -91,7 +97,7 @@ internal static class SolicitudDeFacturama
 
     private static string Texto(XElement de, string atributo) => de.Attribute(atributo)!.Value;
 
-    /// <summary>Un exento no lleva tasa ni importe: a Facturama se le mandan en cero.</summary>
+    /// <summary>Un exento no lleva tasa ni importe, y a Facturama se le mandan en cero.</summary>
     private static decimal Numero(XElement de, string atributo) =>
         de.Attribute(atributo) is { } a ? decimal.Parse(a.Value, CultureInfo.InvariantCulture) : 0m;
 }

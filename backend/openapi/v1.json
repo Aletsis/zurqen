@@ -5655,6 +5655,16 @@
           "quitarRetencionDeIsr": {
             "type": "boolean",
             "default": false
+          },
+          "descuento": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DescuentoCapturado"
+              }
+            ]
           }
         }
       },
@@ -6468,6 +6478,24 @@
           }
         }
       },
+      "DescuentoCapturado": {
+        "required": [
+          "tipo",
+          "valor"
+        ],
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "$ref": "#/components/schemas/TipoDeDescuento"
+          },
+          "valor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "DireccionCapturada": {
         "required": [
           "calle",
@@ -6922,6 +6950,16 @@
           "quitarRetencionDeIsr": {
             "type": "boolean",
             "default": false
+          },
+          "descuento": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DescuentoCapturado"
+              }
+            ]
           }
         }
       },
@@ -6987,6 +7025,7 @@
           "observaciones",
           "retencionDeIsrQuitada",
           "partidas",
+          "descuento",
           "totales",
           "pac",
           "timbre",
@@ -7050,6 +7089,16 @@
             "items": {
               "$ref": "#/components/schemas/PartidaDto"
             }
+          },
+          "descuento": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DescuentoCapturado"
+              }
+            ]
           },
           "totales": {
             "$ref": "#/components/schemas/TotalesDto"
@@ -7703,6 +7752,16 @@
               "null",
               "string"
             ]
+          },
+          "descuento": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DescuentoCapturado"
+              }
+            ]
           }
         }
       },
@@ -7713,7 +7772,9 @@
           "numeroIdentificacion",
           "cantidad",
           "valorUnitario",
-          "importe"
+          "importe",
+          "descuento",
+          "descontado"
         ],
         "type": "object",
         "properties": {
@@ -7737,6 +7798,19 @@
             "type": "string"
           },
           "importe": {
+            "type": "string"
+          },
+          "descuento": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DescuentoCapturado"
+              }
+            ]
+          },
+          "descontado": {
             "type": "string"
           }
         }
@@ -8491,6 +8565,12 @@
           }
         }
       },
+      "TipoDeDescuento": {
+        "enum": [
+          "Porcentaje",
+          "Importe"
+        ]
+      },
       "TipoDocumento": {
         "enum": [
           "Cotizacion",
@@ -8502,6 +8582,7 @@
       "TotalesDto": {
         "required": [
           "subtotal",
+          "descuento",
           "traslados",
           "retenciones",
           "total"
@@ -8509,6 +8590,9 @@
         "type": "object",
         "properties": {
           "subtotal": {
+            "type": "string"
+          },
+          "descuento": {
             "type": "string"
           },
           "traslados": {

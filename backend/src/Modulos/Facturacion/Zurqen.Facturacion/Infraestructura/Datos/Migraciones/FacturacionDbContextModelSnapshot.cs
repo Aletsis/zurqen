@@ -192,6 +192,11 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("cuenta_de_pac_id");
 
+                    b.Property<decimal>("Descuento")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("descuento");
+
                     b.Property<Guid>("EmpresaId")
                         .HasColumnType("uuid")
                         .HasColumnName("empresa_id");
@@ -314,6 +319,11 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("sucursal_id");
 
+                    b.Property<string>("TipoDeDescuento")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("tipo_de_descuento");
+
                     b.Property<decimal>("Total")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -334,6 +344,11 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasMaxLength(4)
                         .HasColumnType("character varying(4)")
                         .HasColumnName("uso_cfdi");
+
+                    b.Property<decimal?>("ValorDeDescuento")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("valor_de_descuento");
 
                     b.Property<DateTimeOffset?>("VenceEn")
                         .HasColumnType("timestamp with time zone")
@@ -364,6 +379,8 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         {
                             t.HasCheckConstraint("ck_facturas_descarte", "(motivo_de_descarte IS NOT NULL) = (estado = 'Descartada')");
 
+                            t.HasCheckConstraint("ck_facturas_descuento", "descuento >= 0 AND (descuento = 0 OR descuento < subtotal) AND num_nulls(tipo_de_descuento, valor_de_descuento) IN (0, 2)");
+
                             t.HasCheckConstraint("ck_facturas_emision_completa", "num_nulls(prefijo_de_serie, folio, fecha_de_expedicion, lugar_de_expedicion, clave_de_emision) = CASE WHEN estado = 'Borrador' THEN 5 ELSE 0 END");
 
                             t.HasCheckConstraint("ck_facturas_en_turno", "CASE WHEN proximo_intento_en IS NULL THEN intento_en_curso_hasta IS NULL ELSE estado IN ('PorTimbrar', 'Vencida') AND cuenta_de_pac_id IS NOT NULL AND vence_en IS NOT NULL END");
@@ -372,7 +389,7 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
 
                             t.HasCheckConstraint("ck_facturas_receptor_completo", "num_nulls(rfc, nombre_fiscal, regimen_fiscal, codigo_postal) IN (0, 4)");
 
-                            t.HasCheckConstraint("ck_facturas_total", "total = subtotal + total_trasladado - total_retenido");
+                            t.HasCheckConstraint("ck_facturas_total", "total = subtotal - descuento + total_trasladado - total_retenido");
                         });
                 });
 
@@ -481,6 +498,11 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("descripcion");
 
+                    b.Property<decimal>("Descuento")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("descuento");
+
                     b.Property<Guid>("EmpresaId")
                         .HasColumnType("uuid")
                         .HasColumnName("empresa_id");
@@ -514,6 +536,16 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("producto_id");
 
+                    b.Property<string>("TipoDeDescuento")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("tipo_de_descuento");
+
+                    b.Property<decimal?>("ValorDeDescuento")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("valor_de_descuento");
+
                     b.Property<decimal>("ValorUnitario")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)")
@@ -530,6 +562,8 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
 
                     b.ToTable("partidas_de_factura", "facturacion", t =>
                         {
+                            t.HasCheckConstraint("ck_partidas_de_factura_descuento", "descuento >= 0 AND descuento < importe AND num_nulls(tipo_de_descuento, valor_de_descuento) IN (0, 2)");
+
                             t.HasCheckConstraint("ck_partidas_de_factura_positivas", "cantidad > 0 AND valor_unitario > 0 AND importe > 0");
                         });
                 });

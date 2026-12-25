@@ -21,7 +21,13 @@ public sealed class PreparacionDeFactura(
         var cliente = datos.ClienteId is { } clienteId ? await clientes.ObtenerAsync(clienteId, ct) : null;
         var condiciones = CondicionesDeFactura.Crear(datos.UsoCfdi, datos.MetodoPago, datos.FormaPago, datos.Observaciones);
         var preparadas = await partidas.PrepararAsync(
-            datos.Partidas, cliente is null ? null : ClienteDeFactura.De(cliente).Receptor?.Rfc, datos.QuitarRetencionDeIsr, guardada, ct);
+            new PartidasPorPreparar(
+                datos.Partidas,
+                datos.Descuento,
+                cliente is null ? null : ClienteDeFactura.De(cliente).Receptor?.Rfc,
+                datos.QuitarRetencionDeIsr),
+            guardada,
+            ct);
 
         return ErrorDeValidacion.Unir(
             RevisarSucursal(sucursal, guardada),
@@ -37,7 +43,8 @@ public sealed class PreparacionDeFactura(
                 condiciones.Valor,
                 preparadas.Valor.Partidas,
                 preparadas.Valor.Documento,
-                datos.QuitarRetencionDeIsr && preparadas.Valor.TocaIsr);
+                datos.QuitarRetencionDeIsr && preparadas.Valor.TocaIsr,
+                preparadas.Valor.Descuento);
     }
 
     private static ErrorDeValidacion? RevisarSucursal(SucursalDeEmpresa? sucursal, Factura? guardada) =>

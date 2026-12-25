@@ -46,6 +46,7 @@ public static class XmlDelCfdi
             new XAttribute("Fecha", emision.Fecha.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture)),
             new XAttribute("FormaPago", factura.FormaPago),
             new XAttribute("SubTotal", Importe(documento.Subtotal)),
+            Descuento(documento.Descuento),
             new XAttribute("Moneda", "MXN"),
             new XAttribute("Total", Importe(documento.Total)),
             new XAttribute("TipoDeComprobante", "I"),
@@ -70,7 +71,7 @@ public static class XmlDelCfdi
 
     private static XElement Concepto(PartidaDeFactura partida)
     {
-        var (_, traslados, retenciones) = partida.Calculada;
+        var (_, traslados, retenciones, _) = partida.Calculada;
         return new XElement(
             Cfdi + "Concepto",
             new XAttribute("ClaveProdServ", partida.ClaveProdServ),
@@ -80,6 +81,7 @@ public static class XmlDelCfdi
             new XAttribute("Descripcion", partida.Descripcion),
             new XAttribute("ValorUnitario", partida.ValorUnitario.ToString("0.00####", CultureInfo.InvariantCulture)),
             new XAttribute("Importe", Importe(partida.Importe)),
+            Descuento(partida.Descuento),
             new XAttribute("ObjetoImp", partida.ObjetoImp),
             // Un nodo vacío no es válido: el que no tiene impuestos no lo lleva.
             Grupo(
@@ -117,6 +119,10 @@ public static class XmlDelCfdi
             new XAttribute("TipoFactor", impuesto.Factor),
             Opcional("TasaOCuota", impuesto.Tasa?.ToString("0.000000", CultureInfo.InvariantCulture)),
             Opcional("Importe", impuesto.Importe is { } importe ? Importe(importe) : null));
+
+    /// <summary>RF-FAC-12: solo va si hay; el del comprobante es la suma de los de sus conceptos.</summary>
+    private static XAttribute? Descuento(decimal descuento) =>
+        Opcional("Descuento", descuento == 0m ? null : Importe(descuento));
 
     private static XElement? Grupo(string nombre, params IEnumerable<XElement?> hijos)
     {

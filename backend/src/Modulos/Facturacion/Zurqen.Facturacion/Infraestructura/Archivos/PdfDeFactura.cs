@@ -184,6 +184,11 @@ public sealed partial class PdfDeFactura(ILogger<PdfDeFactura> registro) : IPdfD
                 }
 
                 Dato(c, "Objeto de impuesto", sat.Con(CatalogoSat.ObjetoImp, p.ObjetoImp));
+                if (p.Descuento > 0m)
+                {
+                    Dato(c, "Descuento", $"-{Pesos(p.Descuento)}");
+                }
+
                 foreach (var (nombre, importe) in Impuestos(p.Traslados, p.Retenciones))
                 {
                     Dato(c, nombre, importe);
@@ -207,6 +212,11 @@ public sealed partial class PdfDeFactura(ILogger<PdfDeFactura> registro) : IPdfD
         fila.ConstantItem(220).Column(c =>
         {
             Renglon(c, "Subtotal", Pesos(cfdi.Subtotal));
+            if (cfdi.Descuento > 0m)
+            {
+                Renglon(c, "Descuento", $"-{Pesos(cfdi.Descuento)}");
+            }
+
             foreach (var (nombre, importe) in Impuestos(cfdi.Traslados, cfdi.Retenciones))
             {
                 Renglon(c, nombre, importe);

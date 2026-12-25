@@ -21,6 +21,7 @@ public sealed record ConceptoImpreso(
     string Descripcion,
     decimal ValorUnitario,
     decimal Importe,
+    decimal Descuento,
     string ObjetoImp,
     IReadOnlyList<ImpuestoImpreso> Traslados,
     IReadOnlyList<ImpuestoImpreso> Retenciones);
@@ -46,6 +47,7 @@ public sealed record CfdiImpreso(
     string TipoDeComprobante,
     string Exportacion,
     decimal Subtotal,
+    decimal Descuento,
     decimal Total,
     string NumeroDeCertificado,
     string Sello,
@@ -84,6 +86,7 @@ public sealed record CfdiImpreso(
             Texto(c, "TipoDeComprobante"),
             Texto(c, "Exportacion"),
             Numero(c, "SubTotal"),
+            NumeroOpcional(c, "Descuento") ?? 0m,
             Numero(c, "Total"),
             Texto(c, "NoCertificado"),
             sello,
@@ -115,6 +118,7 @@ public sealed record CfdiImpreso(
             Texto(c, "Descripcion"),
             Numero(c, "ValorUnitario"),
             Numero(c, "Importe"),
+            NumeroOpcional(c, "Descuento") ?? 0m,
             Texto(c, "ObjetoImp"),
             Impuestos(c, "Traslados", "Traslado"),
             Impuestos(c, "Retenciones", "Retencion"));

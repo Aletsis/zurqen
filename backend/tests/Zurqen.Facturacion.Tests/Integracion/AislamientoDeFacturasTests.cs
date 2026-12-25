@@ -8,6 +8,7 @@ using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Facturacion.Infraestructura.Datos;
 using Zurqen.Facturacion.Infraestructura.Facturas;
 using Zurqen.Facturacion.Tests.Soporte;
+using Zurqen.Fiscal.Contratos.Impuestos;
 
 namespace Zurqen.Facturacion.Tests.Integracion;
 
@@ -98,6 +99,19 @@ public sealed class AislamientoDeFacturasTests
         Assert.Equal([1234.567891m, 100m, 500m], leida.Partidas.Select(p => p.ValorUnitario));
         Assert.Equivalent(factura.Documento, leida.Documento, strict: true);
         Assert.All(leida.Partidas.SelectMany(p => p.Impuestos), i => Assert.Equal(empresaA, i.EmpresaId));
+    }
+
+    [Fact]
+    public async Task RF_FAC_12_los_descuentos_se_leen_como_se_guardaron()
+    {
+        var factura = await Guardada(empresaA, Zurqen.Facturacion.Dominio.Facturas.Factura.Crear(Crear.DatosConDescuentos()));
+
+        var leida = (await Leer(empresaA, factura.Id))!;
+
+        Assert.Equal((new DescuentoPorCalcular(TipoDeDescuento.Importe, 50m), 150m), (leida.DescuentoDelTotal, leida.Descuento));
+        Assert.Equal([new DescuentoPorCalcular(TipoDeDescuento.Porcentaje, 10m), null], leida.Partidas.Select(p => p.DescuentoPropio));
+        Assert.Equal([145m, 5m], leida.Partidas.Select(p => p.Descuento));
+        Assert.Equivalent(factura.Documento, leida.Documento, strict: true);
     }
 
     [Fact]
@@ -320,6 +334,8 @@ public sealed class AislamientoDeFacturasTests
     [InlineData("origen_modulo = 'comercial'", "ck_facturas_origen_completo")]
     [InlineData("total = total + 0.01", "ck_facturas_total")]
     [InlineData("folio = 1", "ck_facturas_emision_completa")]
+    [InlineData("tipo_de_descuento = 'Importe'", "ck_facturas_descuento")]
+    [InlineData("descuento = subtotal, total = total - subtotal", "ck_facturas_descuento")]
     [InlineData("estado = 'PorTimbrar'", "ck_facturas_emision_completa")]
     public async Task La_base_rechaza_una_factura_incompleta_o_que_no_suma(string cambio, string restriccion)
     {

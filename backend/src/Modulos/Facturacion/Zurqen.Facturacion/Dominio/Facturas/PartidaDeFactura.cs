@@ -5,8 +5,13 @@ using Zurqen.Fiscal.Contratos.Impuestos;
 namespace Zurqen.Facturacion.Dominio.Facturas;
 
 /// <summary>Una partida lista para guardarse: lo capturado, el producto como está hoy y lo que calculó el motor.</summary>
+/// <param name="Descuento">Solo el que se capturó en ella (RF-FAC-12).</param>
 public sealed record DatosDePartida(
-    ProductoDeFactura Producto, decimal Cantidad, decimal ValorUnitario, PartidaCalculada Calculada);
+    ProductoDeFactura Producto,
+    decimal Cantidad,
+    decimal ValorUnitario,
+    PartidaCalculada Calculada,
+    DescuentoPorCalcular? Descuento = null);
 
 /// <summary>
 /// Un concepto de la factura (RF-FAC-01), con el id del producto y una copia de sus datos. No se edita: al guardar la
@@ -35,6 +40,8 @@ public sealed class PartidaDeFactura : EntidadDeEmpresa
         Cantidad = datos.Cantidad;
         ValorUnitario = datos.ValorUnitario;
         Importe = datos.Calculada.Importe;
+        (TipoDeDescuento, ValorDeDescuento) = (datos.Descuento?.Tipo, datos.Descuento?.Valor);
+        Descuento = datos.Calculada.Descuento;
         impuestos.AddRange(datos.Calculada.Traslados.Select((i, n) => new ImpuestoDePartida(TipoDeImpuesto.Traslado, n, i)));
         impuestos.AddRange(datos.Calculada.Retenciones.Select((i, n) => new ImpuestoDePartida(TipoDeImpuesto.Retencion, n, i)));
     }
@@ -64,6 +71,18 @@ public sealed class PartidaDeFactura : EntidadDeEmpresa
     /// <summary>Cantidad por valor unitario, en centavos.</summary>
     public decimal Importe { get; private set; }
 
+    /// <summary>Cómo se capturó el descuento de la partida; null si no tiene uno propio.</summary>
+    public TipoDeDescuento? TipoDeDescuento { get; private set; }
+
+    public decimal? ValorDeDescuento { get; private set; }
+
+    /// <summary>En pesos: el suyo más lo que le toca del descuento de la factura, como va en el CFDI (RF-FAC-12).</summary>
+    public decimal Descuento { get; private set; }
+
+    /// <summary>Solo el que se capturó en ella.</summary>
+    public DescuentoPorCalcular? DescuentoPropio =>
+        TipoDeDescuento is { } tipo ? new DescuentoPorCalcular(tipo, ValorDeDescuento!.Value) : null;
+
     public IReadOnlyList<ImpuestoDePartida> Impuestos => impuestos;
 
     /// <summary>La copia del producto que lleva la partida.</summary>
@@ -79,7 +98,7 @@ public sealed class PartidaDeFactura : EntidadDeEmpresa
             PorCalcular(TipoDeImpuesto.Retencion));
 
     internal PartidaCalculada Calculada =>
-        new(Importe, [.. DeTipo(TipoDeImpuesto.Traslado)], [.. DeTipo(TipoDeImpuesto.Retencion)]);
+        new(Importe, [.. DeTipo(TipoDeImpuesto.Traslado)], [.. DeTipo(TipoDeImpuesto.Retencion)], Descuento);
 
     private IReadOnlyList<ImpuestoPorCalcular> PorCalcular(TipoDeImpuesto tipo) =>
         [.. DeTipo(tipo).Select(i => new ImpuestoPorCalcular(i.Impuesto, i.Factor, i.Tasa))];

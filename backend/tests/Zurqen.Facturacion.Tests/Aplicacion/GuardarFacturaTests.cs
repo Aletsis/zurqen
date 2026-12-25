@@ -41,8 +41,8 @@ public sealed class GuardarFacturaTests
         Assert.Equal(("G03", "PUE", "03", "Entregar en bodega"), (dto.UsoCfdi, dto.MetodoPago, dto.FormaPago, dto.Observaciones));
         Assert.Equal(
             [
-                new PartidaDto(e.Laptop.Id, "Laptop", "LAP-01", "2.5", "1000.00", "2500.00"),
-                new PartidaDto(servicio.Id, "Honorarios", "LAP-01", "1", "1000.00", "1000.00"),
+                new PartidaDto(e.Laptop.Id, "Laptop", "LAP-01", "2.5", "1000.00", "2500.00", null, "0.00"),
+                new PartidaDto(servicio.Id, "Honorarios", "LAP-01", "1", "1000.00", "1000.00", null, "0.00"),
             ],
             dto.Partidas);
         Assert.Equal(("3500.00", "3909.58"), (dto.Totales.Subtotal, dto.Totales.Total));

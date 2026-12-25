@@ -3,6 +3,7 @@ using Zurqen.Comercial.Contratos.Clientes;
 using Zurqen.Comercial.Contratos.Productos;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Facturacion.Dominio.Cfdi;
+using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Facturacion.Tests.Soporte;
 
 namespace Zurqen.Facturacion.Tests.Dominio;
@@ -12,9 +13,10 @@ public sealed class XmlDelCfdiTests
 {
     private static readonly XNamespace Cfdi = "http://www.sat.gob.mx/cfd/4";
 
-    private static XElement Generar(params ProductoDeEmpresa[] productos)
+    private static XElement Generar(params ProductoDeEmpresa[] productos) => Generar(Crear.Emitida(null, productos));
+
+    private static XElement Generar(Factura factura)
     {
-        var factura = Crear.Emitida(null, productos);
         var xml = XmlDelCfdi.Generar(factura, new EmisorDeFactura(Rfc.Crear("ABC010101AB1").Valor, "ABC & CÍA", "601"));
 
         // Con un sello con la forma correcta, todo lo demás debe cumplir el XSD.
@@ -49,6 +51,22 @@ public sealed class XmlDelCfdiTests
         Assert.Equal(
             "Rfc=XYZ010101AB1 Nombre=ACEROS DEL NORTE DomicilioFiscalReceptor=64000 RegimenFiscalReceptor=601 UsoCFDI=G03",
             Atributos(xml.Element(Cfdi + "Receptor")!));
+    }
+
+    [Fact]
+    public void RF_FAC_12_los_descuentos_van_en_cada_concepto_y_los_impuestos_sobre_lo_que_queda()
+    {
+        var xml = Generar(Crear.EmitidaConDescuentos());
+
+        Assert.Equal(
+            ("1100.00", "150.00", "1086.80"),
+            (xml.Attribute("SubTotal")!.Value, xml.Attribute("Descuento")!.Value, xml.Attribute("Total")!.Value));
+        var conceptos = xml.Descendants(Cfdi + "Concepto").ToList();
+        Assert.Equal(["1000.00", "100.00"], conceptos.Select(c => c.Attribute("Importe")!.Value));
+        Assert.Equal(["145.00", "5.00"], conceptos.Select(c => c.Attribute("Descuento")!.Value));
+        Assert.Equal(
+            ["Traslado Base=855.00 Impuesto=002 TipoFactor=Tasa TasaOCuota=0.160000 Importe=136.80"],
+            Hijos(conceptos[0].Element(Cfdi + "Impuestos")!.Element(Cfdi + "Traslados")));
     }
 
     [Fact]
