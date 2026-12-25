@@ -128,16 +128,17 @@ function Abierta({ id, captura }: { id: string; captura: boolean }) {
   })
   const { data: opciones, error: sinOpciones } = useOpciones(captura)
   const estado = data?.estado
+  const pausa = data?.seguimiento?.pausa
   // Lo que se corrige es una factura con folio que se sabe que no está timbrada (RF-FAC-11).
   const corregible = captura && data?.puedeCorregirse === true
   const editable = (captura && estado === 'Borrador') || (corregible && corrigiendo)
   const falla = error ?? (editable ? sinOpciones : null)
   const lista = isFetchedAfterMount && data && (!editable || opciones)
 
-  // El PAC contestó: también cambian el listado y el contador del menú.
+  // El PAC contestó o se detuvo la cuenta: también cambian el listado y el contador del menú.
   useEffect(() => {
     void consultas.invalidateQueries({ queryKey: FACTURAS })
-  }, [consultas, estado])
+  }, [consultas, estado, pausa])
 
   function mostrar(factura: Factura, texto: string | null) {
     consultas.setQueryData(llave, factura)
