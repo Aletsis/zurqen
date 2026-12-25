@@ -65,6 +65,7 @@ const OPCIONES: SucursalParaFacturar[] = [
 
 const TOTALES: Factura['totales'] = {
   subtotal: '1000.00',
+  descuento: '0.00',
   traslados: [{ impuesto: '002', factor: 'Tasa', tasa: '0.160000', base: '1000.00', importe: '160.00' }],
   retenciones: [],
   total: '1160.00',
@@ -83,6 +84,7 @@ const FACTURA: Factura = {
   formaPago: '03',
   observaciones: 'En bodega',
   retencionDeIsrQuitada: false,
+  descuento: null,
   partidas: [
     {
       productoId: 'p1',
@@ -91,6 +93,8 @@ const FACTURA: Factura = {
       cantidad: '2',
       valorUnitario: '1500.00',
       importe: '3000.00',
+      descuento: null,
+      descontado: '0.00',
     },
   ],
   totales: TOTALES,
@@ -372,8 +376,9 @@ describe('Facturación › Facturas: la captura (RF-FAC-01)', () => {
       metodoPago: 'PUE',
       formaPago: '03',
       observaciones: 'Urgente',
-      partidas: [{ productoId: 'p1', cantidad: '2', valorUnitario: '1,000.00' }],
+      partidas: [{ productoId: 'p1', cantidad: '2', valorUnitario: '1,000.00', descuento: null }],
       quitarRetencionDeIsr: false,
+      descuento: null,
     })
     expect(obtener).toHaveBeenCalledWith('x1', expect.anything())
   })
@@ -399,6 +404,7 @@ describe('Facturación › Facturas: la captura (RF-FAC-01)', () => {
       importes: ['1000.00', '50.00'],
       totales: {
         subtotal: '1050.00',
+        descuento: '0.00',
         traslados: [
           { impuesto: '002', factor: 'Tasa', tasa: '0.160000', base: '1000.00', importe: '160.00' },
           { impuesto: '002', factor: 'Exento', tasa: null, base: '50.00', importe: null },
@@ -416,8 +422,9 @@ describe('Facturación › Facturas: la captura (RF-FAC-01)', () => {
       null,
       {
         clienteId: null,
-        partidas: [{ productoId: 'p1', cantidad: '1', valorUnitario: '1,000.00' }],
+        partidas: [{ productoId: 'p1', cantidad: '1', valorUnitario: '1,000.00', descuento: null }],
         quitarRetencionDeIsr: false,
+        descuento: null,
       },
       expect.anything(),
     )
@@ -436,8 +443,8 @@ describe('Facturación › Facturas: la captura (RF-FAC-01)', () => {
         null,
         expect.objectContaining({
           partidas: [
-            { productoId: 'p1', cantidad: '1', valorUnitario: '1,000.00' },
-            { productoId: 'p1', cantidad: '3', valorUnitario: '1,000.00' },
+            { productoId: 'p1', cantidad: '1', valorUnitario: '1,000.00', descuento: null },
+            { productoId: 'p1', cantidad: '3', valorUnitario: '1,000.00', descuento: null },
           ],
         }),
         expect.anything(),
@@ -514,6 +521,99 @@ describe('Facturación › Facturas: la captura (RF-FAC-01)', () => {
 
       expect(await screen.findByText('Retención de ISR')).toBeInTheDocument()
       expect(screen.getByText('Le tocaba y se quitó al capturarla')).toBeInTheDocument()
+    })
+  })
+
+  describe('los descuentos (RF-FAC-12)', () => {
+    const DEL_TOTAL = 'Descuento sobre el total (opcional)'
+    const TIPO = 'Tipo de descuento de la partida 1'
+    const CON_DESCUENTOS: Factura = {
+      ...FACTURA,
+      descuento: { tipo: 'Importe', valor: '1500.00' },
+      partidas: [{ ...FACTURA.partidas[0], descuento: { tipo: 'Porcentaje', valor: '10.5' }, descontado: '1815.00' }],
+      totales: { ...TOTALES, descuento: '1815.00' },
+    }
+
+    it('se capturan en porcentaje o en pesos, por partida y sobre el total', async () => {
+      calcular.mockResolvedValue({
+        importes: ['1000.00'],
+        totales: { ...TOTALES, descuento: '145.00' },
+        tocaRetencionDeIsr: false,
+      })
+      await abrirNueva()
+      await capturar()
+      expect(opciones(TIPO)).toEqual(['%', '$'])
+      escribir('Descuento', '10')
+      escribir(DEL_TOTAL, '50')
+      escribir('Tipo de descuento sobre el total', 'Importe')
+
+      const descuentos = {
+        partidas: [expect.objectContaining({ descuento: { tipo: 'Porcentaje', valor: '10' } })],
+        descuento: { tipo: 'Importe', valor: '50' },
+      }
+      await waitFor(() =>
+        expect(calcular).toHaveBeenLastCalledWith(null, expect.objectContaining(descuentos), expect.anything()),
+      )
+      await waitFor(() => expect(totales()).toMatch(/^Subtotal\$1,000\.00Descuento−\$145\.00IVA/))
+      fireEvent.click(boton('Guardar borrador'))
+      await waitFor(() => expect(crear).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(descuentos)))
+      expect(crear.mock.calls[0][0]).not.toHaveProperty('tipoDeDescuento')
+    })
+
+    it('el borrador se abre con los suyos y otro producto empieza sin descuento', async () => {
+      obtener.mockResolvedValue(CON_DESCUENTOS)
+      montar(`${RUTA}/x1`)
+      await screen.findByRole('form')
+
+      expect([campo('Descuento').value, campo(TIPO).value]).toEqual(['10.50', 'Porcentaje'])
+      expect([campo(DEL_TOTAL).value, campo('Tipo de descuento sobre el total').value]).toEqual(['1,500.00', 'Importe'])
+      await elegir('Producto o servicio', 'lap', /^Laptop/)
+      expect(campo('Descuento').value).toBe('')
+    })
+
+    it('sin el permiso Cambiar precios se ven, pero no se cambian', async () => {
+      obtener.mockResolvedValue(CON_DESCUENTOS)
+      montar(`${RUTA}/x1`, ['Timbrar'])
+      await screen.findByRole('form')
+
+      expect(campo('Descuento')).toHaveAttribute('readonly')
+      expect(campo(DEL_TOTAL)).toHaveAttribute('readonly')
+      const deshabilitadas = (etiqueta: string) =>
+        within(campo(etiqueta)).getAllByRole<HTMLOptionElement>('option').filter((o) => o.disabled).map((o) => o.value)
+      expect(deshabilitadas(TIPO)).toEqual(['Importe'])
+      expect(deshabilitadas('Tipo de descuento sobre el total')).toEqual(['Porcentaje'])
+      expect(screen.getByText(/^Se usan los precios del catálogo\. Para cambiarlos o dar descuentos/)).toBeInTheDocument()
+    })
+
+    it('sus errores salen en su campo, al calcular y al guardar', async () => {
+      calcular.mockRejectedValue(
+        new ApiError(400, 'Revisa los datos', { errors: { descuento: ['El del total no.'] } }),
+      )
+      crear.mockRejectedValue(
+        new ApiError(400, 'Revisa los datos', { errors: { 'partidas.0.descuento': ['El de la partida no.'] } }),
+      )
+      await abrirNueva()
+      await capturar()
+
+      expect(await screen.findByText('El del total no.')).toBeInTheDocument()
+      expect(campo(DEL_TOTAL)).toBeInvalid()
+      expect(screen.queryByText('Revisa los datos')).not.toBeInTheDocument()
+      fireEvent.click(boton('Guardar borrador'))
+      expect(await screen.findByText('El de la partida no.')).toBeInTheDocument()
+      expect(campo('Descuento')).toBeInvalid()
+    })
+
+    it('el detalle dice cuánto se descontó en cada partida', async () => {
+      const sinDescuento = { ...FACTURA.partidas[0], productoId: 'p2', descripcion: 'Mouse' }
+      obtener.mockResolvedValue({ ...CON_DESCUENTOS, partidas: [...CON_DESCUENTOS.partidas, sinDescuento] })
+      montar(`${RUTA}/x1`, ['VerFacturas'])
+
+      const partidas = await screen.findByRole('table')
+      expect(within(partidas).getAllByRole('columnheader').at(-1)).toHaveTextContent('Descuento')
+      expect(within(partidas).getAllByRole('cell').map((c) => c.textContent)).toEqual([
+        '2', '$1,500.00', '$3,000.00', '−$1,815.00', '2', '$1,500.00', '$3,000.00', '—',
+      ])
+      expect(totales()).toContain('Descuento−$1,815.00')
     })
   })
 
@@ -602,7 +702,7 @@ describe('Facturación › Facturas: la captura (RF-FAC-01)', () => {
       expect(crear).toHaveBeenCalledWith(
         expect.objectContaining({
           clienteId: '',
-          partidas: [{ productoId: '', cantidad: '1', valorUnitario: '' }],
+          partidas: [{ productoId: '', cantidad: '1', valorUnitario: '', descuento: null }],
         }),
       ),
     )
@@ -692,8 +792,9 @@ describe('Facturación › Facturas: un borrador guardado (RF-FAC-01)', () => {
         'x1',
         {
           clienteId: 'c1',
-          partidas: [{ productoId: 'p1', cantidad: '2', valorUnitario: '1,500.00' }],
+          partidas: [{ productoId: 'p1', cantidad: '2', valorUnitario: '1,500.00', descuento: null }],
           quitarRetencionDeIsr: false,
+          descuento: null,
         },
         expect.anything(),
       ),
@@ -711,8 +812,9 @@ describe('Facturación › Facturas: un borrador guardado (RF-FAC-01)', () => {
       metodoPago: 'PUE',
       formaPago: '03',
       observaciones: 'En bodega',
-      partidas: [{ productoId: 'p1', cantidad: '4', valorUnitario: '1,500.00' }],
+      partidas: [{ productoId: 'p1', cantidad: '4', valorUnitario: '1,500.00', descuento: null }],
       quitarRetencionDeIsr: false,
+      descuento: null,
     })
     // Los avisos son los que regresó el servidor al guardar.
     expect(screen.queryByRole('region', { name: 'Antes de timbrar' })).not.toBeInTheDocument()

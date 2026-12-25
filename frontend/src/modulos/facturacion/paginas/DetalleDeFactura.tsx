@@ -3,7 +3,7 @@ import { useNombreDeClave } from '../../../compartido/catalogos/claves.ts'
 import TablaConCursor, { type Columna } from '../../../compartido/componentes/TablaConCursor.tsx'
 import { enPesos } from '../../../compartido/montos/monto.ts'
 import type { Factura } from '../api.ts'
-import { METODOS_DE_PAGO, enHoraDeExpedicion } from '../textos.ts'
+import { METODOS_DE_PAGO, enHoraDeExpedicion, sinDescuento } from '../textos.ts'
 import ResumenDeTotales from './ResumenDeTotales.tsx'
 
 type Partida = Factura['partidas'][number] & { id: string }
@@ -22,6 +22,13 @@ const COLUMNAS: readonly Columna<Partida>[] = [
   { titulo: 'Precio sin IVA', numerica: true, celda: (p) => <span className="monto">{enPesos(p.valorUnitario)}</span> },
   { titulo: 'Importe', numerica: true, celda: (p) => <span className="monto">{enPesos(p.importe)}</span> },
 ]
+
+/** RF-FAC-12: con lo que le toca del descuento sobre el total, como va en el CFDI. */
+const DESCUENTO: Columna<Partida> = {
+  titulo: 'Descuento',
+  numerica: true,
+  celda: (p) => <span className="monto">{sinDescuento(p.descontado) ? '—' : `−${enPesos(p.descontado)}`}</span>,
+}
 
 /** Una factura ya emitida, o un borrador para quien no lo captura. */
 export default function DetalleDeFactura({ factura }: { factura: Factura }) {
@@ -59,7 +66,7 @@ export default function DetalleDeFactura({ factura }: { factura: Factura }) {
       </dl>
       <TablaConCursor
         etiqueta="Partidas"
-        columnas={COLUMNAS}
+        columnas={factura.partidas.every((p) => sinDescuento(p.descontado)) ? COLUMNAS : [...COLUMNAS, DESCUENTO]}
         // Un producto puede ir en varias partidas: lo que distingue a cada una es su lugar.
         filas={factura.partidas.map((p, i) => ({ ...p, id: String(i) }))}
         vacia=""

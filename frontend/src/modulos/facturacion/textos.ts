@@ -49,3 +49,6 @@ export const enDiaYHora = (instante: string): string => DIA_Y_HORA.format(new Da
 
 /** La hora del lugar de expedición o la del timbre, que llegan sin zona horaria: se muestran tal cual, sin convertirlas. */
 export const enHoraDeExpedicion = (fecha: string): string => DIA_Y_HORA.format(new Date(fecha))
+
+/** El servidor siempre manda el monto descontado, aunque no haya. */
+export const sinDescuento = (monto: string) => monto === '0.00'

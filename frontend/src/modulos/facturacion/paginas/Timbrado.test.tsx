@@ -38,7 +38,7 @@ vi.mock('../../../compartido/catalogos/api.ts', () => ({ listarClavesSat: vi.fn(
 const obtener = vi.mocked(obtenerFactura)
 const timbrar = vi.mocked(timbrarFactura)
 
-const TOTALES: Factura['totales'] = { subtotal: '1000.00', traslados: [], retenciones: [], total: '1160.00' }
+const TOTALES: Factura['totales'] = { subtotal: '1000.00', descuento: '0.00', traslados: [], retenciones: [], total: '1160.00' }
 const BORRADOR: Factura = {
   id: 'x1',
   estado: 'Borrador',
@@ -52,6 +52,7 @@ const BORRADOR: Factura = {
   formaPago: '99',
   observaciones: null,
   retencionDeIsrQuitada: false,
+  descuento: null,
   partidas: [
     {
       productoId: 'p1',
@@ -60,6 +61,8 @@ const BORRADOR: Factura = {
       cantidad: '1',
       valorUnitario: '1000.00',
       importe: '1000.00',
+      descuento: null,
+      descontado: '0.00',
     },
   ],
   totales: TOTALES,

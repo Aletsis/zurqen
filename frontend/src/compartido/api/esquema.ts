@@ -1246,6 +1246,7 @@ export interface components {
             clienteId?: null | string;
             /** @default false */
             quitarRetencionDeIsr: boolean;
+            descuento?: null | components["schemas"]["DescuentoCapturado"];
         };
         CambiarContrasena: {
             contrasenaActual: null | string;
@@ -1399,6 +1400,10 @@ export interface components {
         DescarteCapturado: {
             motivo: null | string;
         };
+        DescuentoCapturado: {
+            tipo: components["schemas"]["TipoDeDescuento"];
+            valor: null | string;
+        };
         DireccionCapturada: {
             calle: null | string;
             numeroExterior: null | string;
@@ -1497,6 +1502,7 @@ export interface components {
             partidas: null | components["schemas"]["PartidaCapturada"][];
             /** @default false */
             quitarRetencionDeIsr: boolean;
+            descuento?: null | components["schemas"]["DescuentoCapturado"];
         };
         FacturaDeListaDto: {
             /** Format: uuid */
@@ -1526,6 +1532,7 @@ export interface components {
             observaciones: null | string;
             retencionDeIsrQuitada: boolean;
             partidas: components["schemas"]["PartidaDto"][];
+            descuento: null | components["schemas"]["DescuentoCapturado"];
             totales: components["schemas"]["TotalesDto"];
             pac: null | components["schemas"]["PacDeFacturaDto"];
             timbre: null | components["schemas"]["TimbreDto"];
@@ -1666,6 +1673,7 @@ export interface components {
             productoId: null | string;
             cantidad: null | string;
             valorUnitario: null | string;
+            descuento?: null | components["schemas"]["DescuentoCapturado"];
         };
         PartidaDto: {
             /** Format: uuid */
@@ -1675,6 +1683,8 @@ export interface components {
             cantidad: string;
             valorUnitario: string;
             importe: string;
+            descuento: null | components["schemas"]["DescuentoCapturado"];
+            descontado: string;
         };
         PausaDelPacDto: {
             motivo: string;
@@ -1847,9 +1857,12 @@ export interface components {
             fecha: string;
         };
         /** @enum {unknown} */
+        TipoDeDescuento: "Porcentaje" | "Importe";
+        /** @enum {unknown} */
         TipoDocumento: "Cotizacion" | "Factura" | "NotaCredito" | "Pago";
         TotalesDto: {
             subtotal: string;
+            descuento: string;
             traslados: components["schemas"]["TrasladoDto"][];
             retenciones: components["schemas"]["RetencionDto"][];
             total: string;

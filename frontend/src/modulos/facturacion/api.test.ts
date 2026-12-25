@@ -32,9 +32,9 @@ const datos: DatosDeFactura = {
   formaPago: '03',
   observaciones: '',
   partidas,
-  quitarRetencionDeIsr: false,
+  quitarRetencionDeIsr: false, descuento: null,
 }
-const porCalcular = { clienteId: 'c1', partidas, quitarRetencionDeIsr: true }
+const porCalcular = { clienteId: 'c1', partidas, quitarRetencionDeIsr: true, descuento: null }
 
 describe('API de facturas (RF-FAC-01)', () => {
   let fetch: MockInstance<typeof globalThis.fetch>
