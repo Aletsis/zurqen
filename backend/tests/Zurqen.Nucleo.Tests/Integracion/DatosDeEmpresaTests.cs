@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Empresas;
 using Zurqen.Nucleo.Infraestructura.Datos;
@@ -50,21 +51,24 @@ public sealed class DatosDeEmpresaTests
     }
 
     [Fact]
-    public async Task RF_FIS_03_la_marca_sin_retencion_de_ISR_se_guarda()
+    public async Task RF_FIS_03_y_05_la_marca_sin_retencion_y_el_estimulo_se_guardan()
     {
         var empresaId = await BaseDePruebas.CrearEmpresa();
         await using (var db = BaseDePruebas.Contexto(empresaId))
         {
             var empresa = await db.Empresas.SingleAsync();
             Assert.False(empresa.SinRetencionDeIsr);
+            Assert.Equal(EstimuloFronterizo.Ninguno, empresa.EstimuloFronterizo);
             var fisica = DatosFiscales.Crear(
                 "X" + RfcDePrueba.Moral(), "ANA LÓPEZ", "626", Crear.Capturada(), Claves.CodigoPostal("64000")).Valor;
-            empresa.ActualizarDatosFiscales(fisica with { SinRetencionDeIsr = true }, Claves.Regimen626);
+            empresa.ActualizarDatosFiscales(fisica with { SinRetencionDeIsr = true, EstimuloFronterizo = EstimuloFronterizo.Sur }, Claves.Regimen626);
             await db.SaveChangesAsync();
         }
 
         await using var lectura = BaseDePruebas.Contexto(empresaId);
-        Assert.True((await lectura.Empresas.SingleAsync()).SinRetencionDeIsr);
+        var leida = await lectura.Empresas.SingleAsync();
+        Assert.True(leida.SinRetencionDeIsr);
+        Assert.Equal(EstimuloFronterizo.Sur, leida.EstimuloFronterizo);
     }
 
     [Fact]

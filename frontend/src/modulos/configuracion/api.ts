@@ -58,6 +58,7 @@ export const editarUsuario = (id: string, datos: DatosDeUsuario): Promise<Usuari
   exigir(api.PUT('/api/v1/nucleo/usuarios/{id}', { params: { path: { id } }, body: datos }))
 
 export type Empresa = components['schemas']['EmpresaDto']
+export type EstimuloFronterizo = components['schemas']['EstimuloFronterizo']
 export type DatosFiscales = components['schemas']['CambiarDatosFiscales']
 
 /** Datos fiscales y logotipo de la empresa activa (RF-NUC-06, RF-NUC-10); exige ConfigurarEmpresa. */

@@ -39,6 +39,9 @@ public sealed record DatosFiscales
     /// </summary>
     public bool SinRetencionDeIsr { get; init; }
 
+    /// <summary>En qué frontera tiene el estímulo que le permite cobrar IVA de 8 % (RF-FIS-05).</summary>
+    public EstimuloFronterizo EstimuloFronterizo { get; init; }
+
     /// <param name="domicilio">Completo. Sus errores van en "domicilio.&lt;campo&gt;".</param>
     /// <param name="codigoPostalEnCatalogo">El del domicilio en <c>c_CodigoPostal</c>, vigente, o null.</param>
     public static Resultado<DatosFiscales> Crear(

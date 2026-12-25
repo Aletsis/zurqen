@@ -175,6 +175,14 @@ namespace Zurqen.Nucleo.Infraestructura.Datos.Migraciones
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("creado_en");
 
+                    b.Property<string>("EstimuloFronterizo")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Ninguno")
+                        .HasColumnName("estimulo_fronterizo");
+
                     b.Property<bool>("NumeroDeEmpleadoObligatorio")
                         .HasColumnType("boolean")
                         .HasColumnName("numero_de_empleado_obligatorio");

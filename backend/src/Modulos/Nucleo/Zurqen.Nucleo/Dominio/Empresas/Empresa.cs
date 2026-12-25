@@ -40,6 +40,12 @@ public sealed class Empresa : Entidad
     /// </summary>
     public bool SinRetencionDeIsr { get; private set; }
 
+    /// <summary>
+    /// En qué frontera tiene el estímulo que le permite cobrar IVA de 8 % (RF-FIS-05). Lo indica la empresa, y al facturar se
+    /// revisa contra el código postal de la sucursal.
+    /// </summary>
+    public EstimuloFronterizo EstimuloFronterizo { get; private set; }
+
     /// <summary>Null mientras no se suba uno (RF-NUC-10).</summary>
     public Logotipo? Logotipo { get; private set; }
 
@@ -83,8 +89,8 @@ public sealed class Empresa : Entidad
         // Al dejar RESICO, la marca ya no significa nada: no debe reaparecer si algún día regresa.
         var sinRetencion = datos.SinRetencionDeIsr
             && ReglasDeRetencion.EsResicoDePersonaFisica(datos.Rfc, datos.RegimenFiscal);
-        if ((datos.Rfc, datos.RazonSocial, datos.RegimenFiscal, datos.CodigoPostal, datos.Domicilio, sinRetencion)
-            == (Rfc, RazonSocial, RegimenFiscal, CodigoPostal, Domicilio, SinRetencionDeIsr))
+        if ((datos.Rfc, datos.RazonSocial, datos.RegimenFiscal, datos.CodigoPostal, datos.Domicilio, sinRetencion, datos.EstimuloFronterizo)
+            == (Rfc, RazonSocial, RegimenFiscal, CodigoPostal, Domicilio, SinRetencionDeIsr, EstimuloFronterizo))
         {
             return false;
         }
@@ -95,6 +101,7 @@ public sealed class Empresa : Entidad
         CodigoPostal = datos.CodigoPostal;
         RestoDelDomicilio = datos.Domicilio is { } domicilio ? DireccionSinCodigoPostal.De(domicilio) : null;
         SinRetencionDeIsr = sinRetencion;
+        EstimuloFronterizo = datos.EstimuloFronterizo;
         return true;
     }
 

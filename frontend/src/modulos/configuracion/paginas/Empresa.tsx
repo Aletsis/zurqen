@@ -15,6 +15,7 @@ import { mostrarErrores } from '../../../compartido/formularios/errores.ts'
 import { useSesion } from '../../../compartido/sesion/contexto.ts'
 import {
   type Empresa as DatosDeEmpresa,
+  type EstimuloFronterizo,
   cambiarDatosFiscales,
   cambiarLogotipo,
   obtenerEmpresa,
@@ -24,12 +25,21 @@ import { NO_ES_IMAGEN, problemaDelLogotipo } from '../empresa.ts'
 
 const CONSULTA = ['empresa']
 
+/** RF-FIS-05 */
+const ESTIMULOS: Record<EstimuloFronterizo, string> = {
+  Ninguno: 'No tiene',
+  Norte: 'Frontera norte',
+  Sur: 'Frontera sur',
+  Ambos: 'Frontera norte y sur',
+}
+
 const CAMPOS_PROPIOS = ['rfc', 'razonSocial', 'regimenFiscal'] as const
 const CAMPOS = [...CAMPOS_PROPIOS, ...CAMPOS_DE_DIRECCION.map((c) => `domicilio.${c}` as const)]
 
 type Valores = Record<(typeof CAMPOS_PROPIOS)[number], string> & {
   domicilio: ValoresDeDireccion
   sinRetencionDeIsr: boolean
+  estimuloFronterizo: EstimuloFronterizo
 }
 
 const datosDe = ({
@@ -39,11 +49,13 @@ const datosDe = ({
   codigoPostal,
   domicilio,
   sinRetencionDeIsr,
+  estimuloFronterizo,
 }: DatosDeEmpresa): Valores => ({
   rfc,
   razonSocial,
   regimenFiscal,
   sinRetencionDeIsr,
+  estimuloFronterizo,
   // Sin el domicilio completo, la empresa solo tiene su código postal.
   domicilio: { ...valoresDeDireccion(domicilio), codigoPostal },
 })
@@ -145,6 +157,20 @@ function DatosFiscalesDeLaEmpresa({ empresa }: { empresa: DatosDeEmpresa }) {
             </small>
           </div>
         )}
+        <Campo
+          etiqueta="Estímulo de IVA en la frontera"
+          ayuda="Hace falta para facturar con IVA de 8 %. Elígelo solo si el SAT se lo reconoce a la empresa."
+        >
+          {(control) => (
+            <select {...control} {...form.register('estimuloFronterizo')} disabled={isSubmitting}>
+              {Object.entries(ESTIMULOS).map(([valor, nombre]) => (
+                <option key={valor} value={valor}>
+                  {nombre}
+                </option>
+              ))}
+            </select>
+          )}
+        </Campo>
         <CamposDeDireccion
           form={form}
           prefijo="domicilio"

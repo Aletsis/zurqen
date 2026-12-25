@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Compartido.Infraestructura;
 using Zurqen.Nucleo.Dominio.Empresas;
 
@@ -19,6 +20,7 @@ internal sealed class EmpresaConfiguracion : IEntityTypeConfiguration<Empresa>
         e.Property(x => x.RazonSocial).HasMaxLength(300);
         e.Property(x => x.RegimenFiscal).HasMaxLength(3);
         e.Property(x => x.CodigoPostal).HasMaxLength(5).IsFixedLength();
+        e.Property(x => x.EstimuloFronterizo).HasConversion<string>().HasMaxLength(10).HasDefaultValue(EstimuloFronterizo.Ninguno);
         e.OwnsOne(x => x.Logotipo, l =>
         {
             l.Property(x => x.Archivo).HasMaxLength(100);

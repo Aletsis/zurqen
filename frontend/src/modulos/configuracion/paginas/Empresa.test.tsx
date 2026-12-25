@@ -48,6 +48,7 @@ const EMPRESA: DatosDeEmpresa = {
   codigoPostal: '64000',
   domicilio: JUAREZ,
   sinRetencionDeIsr: false,
+  estimuloFronterizo: 'Ninguno',
   logotipo: null,
 }
 const CON_LOGOTIPO: DatosDeEmpresa = {
@@ -195,6 +196,26 @@ describe('Empresa', () => {
       expect(buscarClave.mock.calls.map(([, c]) => c)).toEqual(['64000', '99999'])
     })
 
+    it('indica el estímulo fronterizo que permite facturar con IVA de 8 % (RF-FIS-05)', async () => {
+      cambiar.mockResolvedValue({ ...EMPRESA, estimuloFronterizo: 'Norte' })
+      await renderizar()
+      const estimulo = screen.getByLabelText<HTMLSelectElement>('Estímulo de IVA en la frontera')
+      expect([...estimulo.options].map((o) => o.text)).toEqual([
+        'No tiene',
+        'Frontera norte',
+        'Frontera sur',
+        'Frontera norte y sur',
+      ])
+      expect(estimulo).toHaveValue('Ninguno')
+      expect(estimulo).toHaveAccessibleDescription(/^Hace falta para facturar con IVA de 8 %\./)
+
+      escribir(estimulo, 'Norte')
+      enviar()
+      expect(await screen.findByText('Datos fiscales guardados.')).toBeInTheDocument()
+      expect(cambiar).toHaveBeenCalledWith(expect.objectContaining({ estimuloFronterizo: 'Norte' }))
+      expect(estimulo).toHaveValue('Norte')
+    })
+
     describe('sin retención de ISR (RF-FIS-03)', () => {
       const MARCA = 'El SAT no obliga a que me retengan ISR'
       const marca = () => screen.queryByLabelText<HTMLInputElement>(MARCA)
@@ -257,6 +278,7 @@ describe('Empresa', () => {
         regimenFiscal: '626',
         domicilio: { ...JUAREZ_CAPTURADA, calle: 'Hidalgo', codigoPostal: '06600' },
         sinRetencionDeIsr: false,
+        estimuloFronterizo: 'Ninguno',
       })
       expect(rfc()).toHaveValue('XYZ010101AB1')
       expect(nombre()).toHaveValue('XYZ')
