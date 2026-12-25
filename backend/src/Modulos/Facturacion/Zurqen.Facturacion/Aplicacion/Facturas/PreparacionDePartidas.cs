@@ -3,19 +3,21 @@ using Zurqen.Comercial.Contratos.Productos;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Fiscal.Contratos.Impuestos;
+using Zurqen.Nucleo.Contratos.Empresas;
 using Zurqen.Nucleo.Contratos.Permisos;
 
 namespace Zurqen.Facturacion.Aplicacion.Facturas;
 
 /// <summary>Las partidas con sus importes ya calculados.</summary>
-public sealed record PartidasPreparadas(IReadOnlyList<DatosDePartida> Partidas, DocumentoCalculado Documento);
+/// <param name="TocaIsr">Le toca retención de ISR, aunque la hayan quitado (RF-FIS-03).</param>
+public sealed record PartidasPreparadas(IReadOnlyList<DatosDePartida> Partidas, DocumentoCalculado Documento, bool TocaIsr);
 
 /// <summary>
-/// De lo que se captura a lo que se guarda: lee los productos, propone su precio y calcula con el motor (RF-FAC-01). Los errores
-/// van en su partida, "partidas.0.cantidad".
+/// De lo que se captura a lo que se guarda: lee los productos, propone su precio y sus retenciones, y calcula con el motor
+/// (RF-FAC-01, RF-FIS-03). Los errores van en su partida, "partidas.0.cantidad".
 /// </summary>
 public sealed class PreparacionDePartidas(
-    IConsultaProductos productos, ICalculadoraDeImpuestos calculadora, IPermisosDeLaSesion permisos)
+    IConsultaProductos productos, ICalculadoraDeImpuestos calculadora, IPermisosDeLaSesion permisos, IConsultaEmpresa empresa)
 {
     /// <summary>Más que las de cualquier factura real; evita calcular listas sin fin.</summary>
     public const int Maximo = 500;
@@ -24,12 +26,14 @@ public sealed class PreparacionDePartidas(
     private const int Decimales = 6;
 
     /// <param name="capturadas">Las que se quieren guardar o calcular.</param>
+    /// <param name="receptor">El RFC del cliente; null si no se ha elegido o no tiene datos fiscales.</param>
+    /// <param name="quitarIsr">Sin la retención de ISR, aunque le toque.</param>
     /// <param name="guardada">
     /// La factura que se edita: sus productos se admiten aunque ya estén dados de baja, y sus precios, aunque el catálogo haya
     /// cambiado.
     /// </param>
     public async Task<Resultado<PartidasPreparadas>> PrepararAsync(
-        IReadOnlyList<PartidaCapturada?>? capturadas, Factura? guardada, CancellationToken ct)
+        IReadOnlyList<PartidaCapturada?>? capturadas, Rfc? receptor, bool quitarIsr, Factura? guardada, CancellationToken ct)
     {
         var partidas = capturadas ?? [];
         if (partidas.Count > Maximo)
@@ -45,9 +49,11 @@ public sealed class PreparacionDePartidas(
             return sinProducto;
         }
 
+        var retenciones = new RetencionesDeFactura(await empresa.ObtenerEmisorAsync(ct), receptor, quitarIsr);
+
         // Lo que no es un número se calcula como cero: el motor lo rechaza en su campo, junto con los demás errores.
         var datos = partidas.Select((p, i) => (
-            Copia: ProductoDeFactura.De(elegidos[i]!),
+            Copia: ProductoDeFactura.De(elegidos[i]!, retenciones),
             Cantidad: MontoEnTexto.Leer(p!.Cantidad, Enteros, Decimales) ?? 0m,
             Precio: string.IsNullOrWhiteSpace(p.ValorUnitario)
                 ? elegidos[i]!.PrecioUnitario
@@ -69,7 +75,8 @@ public sealed class PreparacionDePartidas(
 
         return new PartidasPreparadas(
             [.. datos.Select((d, i) => new DatosDePartida(d.Copia, d.Cantidad, d.Precio, documento.Valor.Partidas[i]))],
-            documento.Valor);
+            documento.Valor,
+            elegidos.Any(p => retenciones.TocaIsr(p!)));
     }
 
     private static ErrorDeValidacion? EnSuPartida(IEnumerable<ErrorDeValidacion?> errores) =>

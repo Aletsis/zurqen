@@ -43,7 +43,7 @@ internal sealed class Escenario
         Series = [Serie];
         Clientes = [Cliente];
         Productos = [Laptop];
-        Partidas = new PreparacionDePartidas(this, new CalculadoraDeImpuestos(), this);
+        Partidas = new PreparacionDePartidas(this, new CalculadoraDeImpuestos(), this, this);
         Preparacion = new PreparacionDeFactura(this, this, this, Partidas);
         Cuentas.Agregar(Crear.Cuenta());
         Presentacion = new PresentacionDeFactura(
@@ -65,6 +65,9 @@ internal sealed class Escenario
     public List<ClienteDeEmpresa> Clientes { get; }
 
     public List<ProductoDeEmpresa> Productos { get; }
+
+    /// <summary>Una persona moral, a la que nadie le retiene.</summary>
+    public EmisorDeEmpresa Emisor { get; set; } = new(Rfc.Crear("ABC010101AB1").Valor, "ABC", "601");
 
     public bool CambiaPrecios { get; set; }
 
@@ -144,13 +147,18 @@ internal sealed class Escenario
         new ObtenerFacturaManejador(Facturas, Presentacion).ManejarAsync(new ObtenerFactura(id), default);
 
     public Task<Resultado<FacturaCalculadaDto>> CalcularAsync(Guid? facturaId, params PartidaCapturada?[]? partidas) =>
-        new CalcularFacturaManejador(Facturas, Partidas).ManejarAsync(new CalcularFactura(facturaId, partidas), default);
+        new CalcularFacturaManejador(Facturas, this, Partidas).ManejarAsync(new CalcularFactura(facturaId, partidas), default);
+
+    /// <summary>Con el cliente, del que dependen las retenciones.</summary>
+    public async Task<FacturaCalculadaDto> CalcularParaAsync(Guid? clienteId, bool quitarIsr, params PartidaCapturada[] partidas) =>
+        (await new CalcularFacturaManejador(Facturas, this, Partidas)
+            .ManejarAsync(new CalcularFactura(null, partidas, clienteId, quitarIsr), default)).Valor;
 
     /// <summary>Cambia una fila por otra con el mismo id.</summary>
     public void Cambiar(ProductoDeEmpresa nuevo) => Productos[Productos.FindIndex(p => p.Id == nuevo.Id)] = nuevo;
 
     Task<EmisorDeEmpresa> IConsultaEmpresa.ObtenerEmisorAsync(CancellationToken ct) =>
-        Task.FromResult(new EmisorDeEmpresa(Rfc.Crear("ABC010101AB1").Valor, "ABC", "601"));
+        Task.FromResult(Emisor);
 
     Task<LogotipoDeEmpresa?> IConsultaEmpresa.ObtenerLogotipoAsync(CancellationToken ct) => Task.FromResult(Logotipo);
 

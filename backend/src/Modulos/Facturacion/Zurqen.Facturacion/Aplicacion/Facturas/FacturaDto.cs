@@ -109,6 +109,7 @@ public sealed record SeguimientoDto(
     string? Codigo, string? Mensaje, int Intentos, DateTimeOffset? ProximoIntentoEn, DateTimeOffset? VenceEn, string? Pausa);
 
 /// <param name="Emision">null si es borrador.</param>
+/// <param name="RetencionDeIsrQuitada">Le tocaba retención de ISR y quien factura la quitó (RF-FIS-03).</param>
 /// <param name="Pac">Con el que se timbra o se timbraría; null si la empresa no ha configurado el suyo.</param>
 /// <param name="Timbre">Solo en una Timbrada.</param>
 /// <param name="Seguimiento">Solo en una PorTimbrar, Rechazada o Vencida.</param>
@@ -131,6 +132,7 @@ public sealed record FacturaDto(
     string MetodoPago,
     string FormaPago,
     string? Observaciones,
+    bool RetencionDeIsrQuitada,
     IReadOnlyList<PartidaDto> Partidas,
     TotalesDto Totales,
     PacDeFacturaDto? Pac,
@@ -151,6 +153,7 @@ public sealed record PartidaCapturada(Guid? ProductoId, string? Cantidad, string
 /// <param name="UsoCfdi">Su clave en <c>c_UsoCFDI</c>; se propone el del cliente.</param>
 /// <param name="MetodoPago">PUE o PPD.</param>
 /// <param name="FormaPago">Su clave en <c>c_FormaPago</c>; 99 si es PPD.</param>
+/// <param name="QuitarRetencionDeIsr">Sin la retención de ISR que se propone (RF-FIS-03); no cuenta si no le toca.</param>
 public sealed record FacturaCapturada(
     Guid? SucursalId,
     Guid? SerieId,
@@ -159,7 +162,8 @@ public sealed record FacturaCapturada(
     string? MetodoPago,
     string? FormaPago,
     string? Observaciones,
-    IReadOnlyList<PartidaCapturada?>? Partidas);
+    IReadOnlyList<PartidaCapturada?>? Partidas,
+    bool QuitarRetencionDeIsr = false);
 
 /// <summary>Una partida en la bitácora.</summary>
 public sealed record PartidaEnBitacora(
@@ -191,6 +195,7 @@ public sealed record FacturaEnBitacora(
     string MetodoPago,
     string FormaPago,
     string? Observaciones,
+    bool RetencionDeIsrQuitada,
     string Subtotal,
     string Total,
     IReadOnlyList<PartidaEnBitacora> Partidas)
@@ -212,6 +217,7 @@ public sealed record FacturaEnBitacora(
             f.MetodoPago,
             f.FormaPago,
             f.Observaciones,
+            f.RetencionDeIsrQuitada,
             MontoEnTexto.Escribir(f.Subtotal),
             MontoEnTexto.Escribir(f.Total),
             [.. f.Partidas.Select(De)]);
@@ -223,7 +229,7 @@ public sealed record FacturaEnBitacora(
         && (Estado, SucursalId, SerieId, ClienteId, Cliente, Rfc) == (otra.Estado, otra.SucursalId, otra.SerieId, otra.ClienteId, otra.Cliente, otra.Rfc)
         && (NombreFiscal, RegimenFiscal, CodigoPostal) == (otra.NombreFiscal, otra.RegimenFiscal, otra.CodigoPostal)
         && (UsoCfdi, MetodoPago, FormaPago, Observaciones) == (otra.UsoCfdi, otra.MetodoPago, otra.FormaPago, otra.Observaciones)
-        && (Subtotal, Total) == (otra.Subtotal, otra.Total)
+        && (RetencionDeIsrQuitada, Subtotal, Total) == (otra.RetencionDeIsrQuitada, otra.Subtotal, otra.Total)
         && Partidas.SequenceEqual(otra.Partidas);
 
     public override int GetHashCode() => (ClienteId, Total).GetHashCode();

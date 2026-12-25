@@ -51,6 +51,7 @@ public sealed class PresentacionDeFactura(
             factura.MetodoPago,
             factura.FormaPago,
             factura.Observaciones,
+            factura.RetencionDeIsrQuitada,
             [.. factura.Partidas.Select(PartidaDto.De)],
             TotalesDto.De(factura.Documento),
             cuenta is null ? null : new PacDeFacturaDto(NombreDelPac(cuenta), cuenta.Ambiente),
@@ -137,11 +138,16 @@ public sealed class PresentacionDeFactura(
     {
         var copias = factura.Partidas.Select(p => p.Producto).DistinctBy(p => p.Id).ToList();
         var actuales = (await productos.ObtenerAsync([.. copias.Select(p => p.Id)], ct)).ToDictionary(p => p.Id);
+        var retenciones = new RetencionesDeFactura(
+            await empresa.ObtenerEmisorAsync(ct), factura.Rfc, factura.RetencionDeIsrQuitada);
         return copias.Select(copia => actuales[copia.Id] switch
         {
             { Activo: false } => $"{copia.Descripcion} está dado de baja. Quita esa partida o elige otro producto.",
-            var actual when !ProductoDeFactura.De(actual).Equals(copia) =>
+            var actual when !(ProductoDeFactura.De(actual) with { Retenciones = copia.Retenciones }).Equals(copia) =>
                 $"Los datos de {copia.Descripcion} cambiaron en el catálogo. {GuardaOtraVez(factura)}",
+            // Cambió su tipo de retención, o el régimen o la marca de la empresa.
+            var actual when !retenciones.De(actual).SequenceEqual(copia.Retenciones) =>
+                $"Las retenciones de {copia.Descripcion} cambiaron. {GuardaOtraVez(factura)}",
             _ => null,
         });
     }

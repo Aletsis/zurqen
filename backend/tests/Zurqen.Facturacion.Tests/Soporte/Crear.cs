@@ -10,6 +10,7 @@ using Zurqen.Facturacion.Dominio.Pac;
 using Zurqen.Facturacion.Infraestructura.Pac;
 using Zurqen.Fiscal.Contratos.Impuestos;
 using Zurqen.Fiscal.Dominio.Impuestos;
+using Zurqen.Nucleo.Contratos.Empresas;
 
 namespace Zurqen.Facturacion.Tests.Soporte;
 
@@ -69,6 +70,10 @@ internal static class Crear
         new("F", folio, new DateTime(2026, 12, 31, 23, 5, 9), "22000", clave);
 
     public static EmisorDeFactura Emisor => new(Zurqen.Compartido.Dominio.Rfc.Crear("ABC010101AB1").Valor, "ABC", "601");
+
+    /// <summary>Una persona física en RESICO: una persona moral le retiene ISR (RF-FIS-03).</summary>
+    public static EmisorDeEmpresa EmisorEnResico =>
+        new(Zurqen.Compartido.Dominio.Rfc.Crear("XYZW850630AB1").Valor, "ANA LÓPEZ", "626");
 
     public static readonly Guid Empresa = Guid.CreateVersion7();
 

@@ -28,6 +28,10 @@ public sealed record ProductoDeFactura(
             DeTipo(producto, TipoDeImpuesto.Traslado),
             DeTipo(producto, TipoDeImpuesto.Retencion));
 
+    /// <summary>Con las retenciones que le tocan en una factura.</summary>
+    public static ProductoDeFactura De(ProductoDeEmpresa producto, RetencionesDeFactura retenciones) =>
+        De(producto) with { Retenciones = retenciones.De(producto) };
+
     /// <summary>Compara también los impuestos uno por uno.</summary>
     public bool Equals(ProductoDeFactura? otro) =>
         otro is not null

@@ -93,10 +93,20 @@ public sealed class AislamientoDeFacturasTests
         Assert.Equal(
             (factura.SucursalId, factura.SerieId, "G03", "PUE", "03"),
             (leida.SucursalId, leida.SerieId, leida.UsoCfdi, leida.MetodoPago, leida.FormaPago));
+        Assert.False(leida.RetencionDeIsrQuitada);
         Assert.Equal(factura.Partidas.Select(p => p.Producto), leida.Partidas.Select(p => p.Producto));
         Assert.Equal([1234.567891m, 100m, 500m], leida.Partidas.Select(p => p.ValorUnitario));
         Assert.Equivalent(factura.Documento, leida.Documento, strict: true);
         Assert.All(leida.Partidas.SelectMany(p => p.Impuestos), i => Assert.Equal(empresaA, i.EmpresaId));
+    }
+
+    [Fact]
+    public async Task RF_FIS_03_guarda_que_se_quito_la_retencion_de_ISR()
+    {
+        var factura = await Guardada(
+            empresaA, Zurqen.Facturacion.Dominio.Facturas.Factura.Crear(Crear.Datos() with { RetencionDeIsrQuitada = true }));
+
+        Assert.True((await Leer(empresaA, factura.Id))!.RetencionDeIsrQuitada);
     }
 
     [Fact]
