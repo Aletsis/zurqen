@@ -152,7 +152,7 @@ public sealed class PresentacionDeFactura(
         });
     }
 
-    /// <summary>RF-FIS-04, con la copia guardada y en la fecha que llevaría el CFDI. Sin datos fiscales no hay qué revisar todavía.</summary>
+    /// <summary>RF-FIS-04 y 05, con la copia guardada y en la fecha que llevaría el CFDI. Sin datos fiscales no hay qué revisar todavía.</summary>
     private async Task<IEnumerable<string>> DeLasReglasAsync(Factura factura, SucursalDeEmpresa sucursal, CancellationToken ct)
     {
         if (factura.Cliente.Receptor is not { } receptor)
@@ -169,7 +169,7 @@ public sealed class PresentacionDeFactura(
         var error = await reglas.RevisarAsync(
             new DatosDelCfdi(
                 fecha,
-                new EmisorDelCfdi(emisor.Rfc, emisor.RegimenFiscal, sucursal.CodigoPostal),
+                new EmisorDelCfdi(emisor.Rfc, emisor.RegimenFiscal, sucursal.CodigoPostal, emisor.EstimuloFronterizo),
                 new ReceptorDelCfdi(receptor.Rfc, receptor.RegimenFiscal, receptor.CodigoPostal, factura.UsoCfdi),
                 factura.MetodoPago,
                 factura.FormaPago,

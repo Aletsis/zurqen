@@ -25,6 +25,11 @@ public sealed class ReglasDelCfdiTests
         "03",
         [new ClavesDePartida("43211503", "H87", "02", [Iva16], [])]);
 
+    private static readonly ImpuestoPorCalcular Iva8 = new("002", "Tasa", 0.08m);
+
+    private static readonly EmisorDelCfdi Fronterizo =
+        Correctos.Emisor with { CodigoPostal = "32000", EstimuloFronterizo = EstimuloFronterizo.Norte };
+
     private static Task<ErrorDeValidacion?> Revisar(DatosDelCfdi datos, CatalogosDePrueba? catalogos = null) =>
         new ReglasDelCfdi(catalogos ?? new CatalogosDePrueba()).RevisarAsync(datos, default);
 
@@ -137,7 +142,7 @@ public sealed class ReglasDelCfdiTests
     [InlineData("003", "Tasa", "0.265", false)] // El IEPS no entra en la V1.
     public async Task Un_traslado_lleva_una_tasa_fija_del_catalogo(string impuesto, string factor, string? tasa, bool vigente)
     {
-        var datos = ConPartida(p => p with { Traslados = [Impuesto(impuesto, factor, tasa)] });
+        var datos = ConPartida(p => p with { Traslados = [Impuesto(impuesto, factor, tasa)] }) with { Emisor = Fronterizo };
 
         if (vigente)
         {
@@ -176,6 +181,54 @@ public sealed class ReglasDelCfdiTests
         }
     }
 
+    /// <summary>RF-FIS-05: 1 es la frontera norte, 2 la sur y 0 ninguna, como lo publica el SAT.</summary>
+    [Theory]
+    [InlineData("32000", EstimuloFronterizo.Norte, null, null)]
+    [InlineData("32000", EstimuloFronterizo.Ambos, null, null)]
+    [InlineData("77000", EstimuloFronterizo.Sur, null, null)]
+    [InlineData("77000", EstimuloFronterizo.Ambos, null, null)]
+    [InlineData("32000", EstimuloFronterizo.Sur, "emisor.codigoPostal",
+        "El código postal 32000 es de la frontera norte y la empresa no indicó ese estímulo.")]
+    [InlineData("77000", EstimuloFronterizo.Norte, "emisor.codigoPostal",
+        "El código postal 77000 es de la frontera sur y la empresa no indicó ese estímulo.")]
+    [InlineData("64000", EstimuloFronterizo.Ambos, "emisor.codigoPostal",
+        "El código postal 64000 no está en la región fronteriza: desde ahí no se factura con IVA de 8 %.")]
+    [InlineData("99999", EstimuloFronterizo.Norte, "emisor.codigoPostal",
+        "El código postal 99999 no está vigente en el catálogo del SAT.")]
+    [InlineData("64000", EstimuloFronterizo.Ninguno, "emisor.estimuloFronterizo",
+        "Para facturar con IVA de 8 %, indica qué estímulo fronterizo tiene.")]
+    public async Task El_IVA_de_8_exige_el_estimulo_y_expedir_en_esa_frontera(
+        string codigoPostal, EstimuloFronterizo estimulo, string? campo, string? mensaje)
+    {
+        var datos = ConPartida(p => p with { Traslados = [Iva8] }) with
+        {
+            Emisor = Correctos.Emisor with { CodigoPostal = codigoPostal, EstimuloFronterizo = estimulo },
+        };
+
+        if (campo is null)
+        {
+            Assert.Null(await Revisar(datos));
+        }
+        else
+        {
+            Assert.Equal((campo, mensaje), await ErrorUnico(datos));
+        }
+    }
+
+    [Fact]
+    public async Task El_IVA_de_8_exige_una_clave_de_producto_que_lo_admita()
+    {
+        var software = ConPartida(p => p with { ClaveProdServ = "43232110" });
+        Assert.Null(await Revisar(software));
+
+        Assert.Equal(
+            ("partidas.1.claveProdServ", "El SAT no admite IVA de 8 % con la clave 43232110. Cambia el IVA del producto."),
+            await ErrorUnico(ConPartida(p => p with { ClaveProdServ = "43232110", Traslados = [Iva8] }) with { Emisor = Fronterizo }));
+        Assert.Equal(
+            ("partidas.1.claveProdServ", "La clave de producto o servicio 00000000 no está vigente en el catálogo del SAT."),
+            await ErrorUnico(ConPartida(p => p with { ClaveProdServ = "00000000", Traslados = [Iva8] }) with { Emisor = Fronterizo }));
+    }
+
     private static ImpuestoPorCalcular Impuesto(string impuesto, string factor, string? tasa) =>
         new(impuesto, factor, tasa is null ? null : decimal.Parse(tasa, System.Globalization.CultureInfo.InvariantCulture));
 
@@ -189,13 +242,16 @@ public sealed class ReglasDelCfdiTests
             Clave(CatalogoSat.RegimenFiscal, "626", "RESICO", ("fisica", "true"), ("moral", "false")),
             Clave(CatalogoSat.UsoCfdi, "G03", "Gastos en general",
                 ("fisica", "true"), ("moral", "true"), ("regimenesReceptor", "601,612,626")),
-            Clave(CatalogoSat.CodigoPostal, "64000", "Nuevo León"),
+            Clave(CatalogoSat.CodigoPostal, "64000", "Nuevo León", ("estimuloFranjaFronteriza", "0")),
+            Clave(CatalogoSat.CodigoPostal, "32000", "Chihuahua", ("estimuloFranjaFronteriza", "1")),
+            Clave(CatalogoSat.CodigoPostal, "77000", "Quintana Roo", ("estimuloFranjaFronteriza", "2")),
             Clave(CatalogoSat.CodigoPostal, "06600", "Ciudad de México"),
             Clave(CatalogoSat.MetodoPago, "PUE", "Pago en una sola exhibición"),
             Clave(CatalogoSat.MetodoPago, "PPD", "Pago en parcialidades o diferido"),
             Clave(CatalogoSat.FormaPago, "03", "Transferencia"),
             Clave(CatalogoSat.FormaPago, "99", "Por definir"),
-            Clave(CatalogoSat.ClaveProdServ, "43211503", "Computadores notebook"),
+            Clave(CatalogoSat.ClaveProdServ, "43211503", "Computadores notebook", ("estimuloFranjaFronteriza", "1")),
+            Clave(CatalogoSat.ClaveProdServ, "43232110", "Software de hoja de cálculo", ("estimuloFranjaFronteriza", "0")),
             Clave(CatalogoSat.ClaveUnidad, "H87", "Pieza"),
             ClaveDeCatalogo.Crear(
                 CatalogoSat.ClaveUnidad, Leida("VIEJA", "Retirada", hasta: new DateOnly(2023, 12, 31)), DateTimeOffset.UnixEpoch),
