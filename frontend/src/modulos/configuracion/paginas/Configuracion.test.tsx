@@ -7,6 +7,7 @@ import { ConContexto } from '../../../pruebas/ConContexto.tsx'
 import { modulosDePrueba } from '../../../pruebas/modulos.ts'
 import { matrizDePrueba } from '../../../pruebas/permisos.ts'
 import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
+import { obtenerPac } from '../../facturacion/api.ts'
 import {
   listarBitacora,
   listarFuncionesAsignables,
@@ -46,6 +47,8 @@ vi.mock('../../../compartido/certificados/api.ts', () => ({
   obtenerCertificados: vi.fn(),
 }))
 
+vi.mock('../../facturacion/api.ts', () => ({ obtenerPac: vi.fn() }))
+
 const renderEn = (ruta: string, estado = conSesion()) =>
   render(
     <ConContexto valor={contextoFalso(estado)}>
@@ -69,6 +72,7 @@ describe('Configuracion', () => {
     vi.mocked(listarSucursales).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
     vi.mocked(listarTodasLasSucursales).mockReset().mockResolvedValue([])
     vi.mocked(listarSeries).mockReset().mockResolvedValue({ elementos: [], siguienteCursor: null })
+    vi.mocked(obtenerPac).mockReset().mockResolvedValue({ proveedores: [], cuenta: null })
     vi.mocked(listarModulos).mockReset().mockResolvedValue(modulosDePrueba())
   })
 
@@ -90,7 +94,12 @@ describe('Configuracion', () => {
         }),
     ).toEqual([
       ['Empresa', 'Datos fiscales y logotipo /configuracion/empresa', 'Sucursales /configuracion/sucursales'],
-      ['Facturación', 'CSD y e.firma /configuracion/certificados', 'Series de folios /configuracion/series'],
+      [
+        'Facturación',
+        'CSD y e.firma /configuracion/certificados',
+        'Series de folios /configuracion/series',
+        'PAC /configuracion/pac',
+      ],
       [
         'Personas y accesos',
         'Usuarios /configuracion/usuarios',
@@ -117,6 +126,7 @@ describe('Configuracion', () => {
     ['ConfigurarEmpresa', 'numero-de-empleado', 'Número de empleado obligatorio'],
     ['ConfigurarCertificados', 'certificados', 'CSD y e.firma'],
     ['AdministrarSeries', 'series', 'Series de folios'],
+    ['ConfigurarPac', 'pac', 'PAC'],
     ['AdministrarUsuarios', 'usuarios', 'Usuarios'],
     ['EditarDatosDePersonas', 'usuarios', 'Usuarios'],
     ['ConfigurarPermisos', 'permisos', 'Funciones y permisos'],
@@ -133,6 +143,7 @@ describe('Configuracion', () => {
     ['sucursales', listarSucursales],
     ['certificados', obtenerCertificados],
     ['series', listarSeries],
+    ['pac', obtenerPac],
     ['usuarios', listarUsuarios],
     ['permisos', obtenerPermisos],
     ['modulos', listarModulos],

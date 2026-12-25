@@ -1,5 +1,5 @@
 export const COMERCIAL = {
   ruta: '/comercial',
   nombre: 'Comercial',
-  descripcion: 'Clientes, productos y servicios, y cotizaciones en PDF que se convierten en factura.',
+  descripcion: 'Clientes, con sus datos fiscales y direcciones, y productos y servicios, con sus precios.',
 }

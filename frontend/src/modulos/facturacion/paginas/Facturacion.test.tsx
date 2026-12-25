@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../compartido/api/errores.ts'
 import { type ClaveSat, listarClavesSat } from '../../../compartido/catalogos/api.ts'
 import type { Permiso } from '../../../compartido/sesion/permisos.ts'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
+import { RutasEnMemoria } from '../../../pruebas/RutasEnMemoria.tsx'
 import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
 import { type Cliente, type Producto, listarClientes, listarProductos } from '../../comercial/api.ts'
 import {
@@ -150,11 +151,11 @@ const CAPTURA: Permiso[] = ['Timbrar', 'CambiarPrecios']
 const montar = (ruta = RUTA, permisos: Permiso[] = CAPTURA) =>
   render(
     <ConContexto valor={contextoFalso(conSesion({ permisos }))}>
-      <MemoryRouter initialEntries={[ruta]}>
+      <RutasEnMemoria ruta={ruta}>
         <Routes>
           <Route path="/facturacion/*" element={<Facturacion />} />
         </Routes>
-      </MemoryRouter>
+      </RutasEnMemoria>
     </ConContexto>,
   )
 
@@ -229,18 +230,18 @@ describe('Facturación › Facturas: el listado (RF-FAC-01)', () => {
       'ProspectoSin datos fiscales',
     ])
     expect(within(filas[0]).getAllByRole('cell').slice(0, 5).map((c) => c.textContent)).toEqual([
+      'Borrador',
       'Sin folio',
       '$1,160.00',
       '22 dic 2026',
       'A crédito (PPD)',
-      'Borrador',
     ])
     expect(within(filas[1]).getAllByRole('cell').map((c) => c.textContent)).toEqual([
+      'Por timbrar',
       'F12',
       '$1,160.00',
       '22 dic 2026',
       'De contado (PUE)',
-      'Por timbrar',
       '',
     ])
     // Solo un borrador se puede eliminar.
@@ -372,6 +373,22 @@ describe('Facturación › Facturas: la captura (RF-FAC-01)', () => {
       partidas: [{ productoId: 'p1', cantidad: '2', valorUnitario: '1,000.00' }],
     })
     expect(obtener).toHaveBeenCalledWith('x1', expect.anything())
+  })
+
+  it('antes de perder lo capturado pregunta; lo recién guardado ya no', async () => {
+    await abrirNueva()
+    await elegir('Cliente', 'ace', /^Aceros/)
+    fireEvent.click(screen.getByRole('link', { name: '‹ Facturas' }))
+    expect(await screen.findByRole('dialog', { name: '¿Salir sin guardar?' })).toBeInTheDocument()
+    fireEvent.click(boton('Seguir aquí'))
+    expect(campo('Cliente').value).toBe('Aceros · XYZ010101AB1')
+
+    await capturar()
+    fireEvent.click(boton('Guardar borrador'))
+    expect(await screen.findByText('Borrador guardado.')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('link', { name: '‹ Facturas' }))
+    expect(await screen.findByRole('heading', { name: 'Facturas' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('los totales los calcula el servidor con las partidas completas', async () => {

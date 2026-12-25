@@ -156,7 +156,7 @@ No hay colchón dentro del sprint, pero quedan libres del 11 de enero al 5 de fe
 
 Todo el timbrado menos los PAC reales, con decisiones del 23 de diciembre.
 
-- **Configurar el PAC** (Facturación › PAC): proveedor, ambiente y acceso, por empresa (D10). La contraseña o el token no se vuelven a
+- **Configurar el PAC** (Configuración › PAC): proveedor, ambiente y acceso, por empresa (D10). La contraseña o el token no se vuelven a
   mostrar. «Probar conexión» no timbra nada, y se puede guardar sin probar.
 - **Cambiar de PAC o de ambiente**: un borrador usa el que esté configurado al oprimir «Timbrar»; lo que ya estaba por timbrar termina
   con el anterior, cuyas credenciales se conservan solo mientras haga falta.
@@ -258,7 +258,8 @@ Sigue **sin confirmar en una fuente oficial**:
   - si revisa el timbre repetido **antes** que lo demás. Si no, un CSD revocado o un cambio en las listas del SAT entre dos intentos
     haría pasar por rechazada una factura ya timbrada;
   - qué contesta a una repetida después de 72 horas. Si es el timbre original, las vencidas se pueden confirmar;
-  - los códigos HTTP y los mensajes de una cuenta sin timbres, un token revocado y un código postal equivocado;
+  - los códigos HTTP y los mensajes de una cuenta sin timbres, un token revocado y un código postal equivocado. Visto el 25 de
+    diciembre con credenciales inventadas: un token malo es 401 con `AU4000`, y una contraseña mala, 400 con `AU2000`;
   - el precio por timbre, la duración del ambiente de pruebas y si hay que firmar un manifiesto.
 
 Confirmado en fuentes de terceros: no se anunció otra versión del CFDI para 2027 y las tasas de IVA e ISR no cambian
@@ -285,7 +286,16 @@ La misma del [S2](s2-datos-para-facturar.md#lista-de-verificación-de-cada-pr), 
 
 ## Demo del viernes 8 de enero
 
-1. Dirección activa Facturación. Una persona de Ventas no la ve en el menú.
+Antes de empezar, en la computadora de la demo:
+
+- La llave maestra (`Zurqen:LlaveMaestra:Valor` en user-secrets), los catálogos del SAT importados, y la API y el **Worker** corriendo:
+  sin él, la factura se queda «Por timbrar».
+- Una empresa con sus datos fiscales, y una persona de Dirección, una de Administración y una de Ventas. Dirección, con su segundo
+  factor a la mano.
+- Dos clientes con datos fiscales (persona física y persona moral), uno sin ellos y un producto con IVA.
+
+1. Dirección activa Facturación. Una persona de Ventas no la ve en el menú. En Configuración › Facturación, Dirección sube el CSD,
+   crea una serie de facturas y elige el PAC.
 2. Administración factura de contado a una persona física y la timbra; aparece el UUID.
 3. Factura a crédito a una persona moral, con las retenciones que confirmó el despacho.
 4. Intenta facturar a un cliente sin datos fiscales y con un uso que su régimen no admite; se le explica qué corregir.

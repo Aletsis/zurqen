@@ -120,12 +120,15 @@ function Reintentar({ factura, onHecho }: { factura: Factura; onHecho: (factura:
   )
 }
 
-/** Por qué todavía no está timbrada, en palabras de quien factura (RF-FAC-04). */
-function Situacion({ factura }: { factura: Factura }): ReactNode {
+/** Por qué todavía no está timbrada, en palabras de quien factura (RF-FAC-04). La hora ya termina en punto: «10:11 a.m.». */
+function Situacion({ factura, corregida }: { factura: Factura; corregida: boolean }): ReactNode {
   const { estado, seguimiento } = factura
   if (!seguimiento) return null
   const { codigo, mensaje, pausa, proximoIntentoEn, venceEn } = seguimiento
 
+  if (corregida) {
+    return <p role="status">Correcciones guardadas. Falta timbrarla otra vez.</p>
+  }
   if (estado === 'Rechazada') {
     return (
       <p className="error">
@@ -137,7 +140,7 @@ function Situacion({ factura }: { factura: Factura }): ReactNode {
     return (
       <p className="error">
         El timbrado está detenido: {pausa} Arregla la cuenta con el PAC y reintenta, o guarda otras credenciales en
-        Facturación › PAC.
+        Configuración › PAC.
       </p>
     )
   }
@@ -145,7 +148,7 @@ function Situacion({ factura }: { factura: Factura }): ReactNode {
     return proximoIntentoEn ? (
       <p className="error">
         Pasaron las 72 horas que da el SAT para timbrarla. Falta que el PAC confirme que no la timbró; se le vuelve a
-        preguntar el {enDiaYHora(proximoIntentoEn)}.
+        preguntar el {enDiaYHora(proximoIntentoEn)}
       </p>
     ) : (
       <p className="error">
@@ -158,7 +161,7 @@ function Situacion({ factura }: { factura: Factura }): ReactNode {
     return (
       <p>
         {mensaje} No se sabe si alcanzó a timbrarla, así que se manda otra vez la misma: nunca se timbra dos veces. Próximo
-        intento: {enDiaYHora(proximoIntentoEn)}. Se insiste hasta el {enDiaYHora(venceEn)}.
+        intento: {enDiaYHora(proximoIntentoEn)} Se insiste hasta el {enDiaYHora(venceEn)}
       </p>
     )
   }
@@ -169,16 +172,19 @@ function Situacion({ factura }: { factura: Factura }): ReactNode {
 export function SeguimientoDelTimbrado(props: {
   factura: Factura
   captura: boolean
+  /** Ya se corrigió lo que el PAC rechazó. */
+  corregida: boolean
   onCambio: (factura: Factura) => void
 }) {
-  const { factura, captura, onCambio } = props
+  const { factura, captura, corregida, onCambio } = props
   if (!factura.seguimiento) return null
   // Recién mandada no hace falta reintentar: todavía no ha fallado.
   const { proximoIntentoEn, pausa, mensaje } = factura.seguimiento
   const reintentable = proximoIntentoEn !== null && (pausa !== null || mensaje !== null || factura.estado === 'Vencida')
+  const enOrden = factura.estado === 'PorTimbrar' ? pausa === null && mensaje === null : corregida
   return (
-    <section className="aviso" aria-label="Timbrado">
-      <Situacion factura={factura} />
+    <section className={enOrden ? 'aviso' : 'aviso atencion'} aria-label="Timbrado">
+      <Situacion factura={factura} corregida={corregida} />
       {captura && reintentable && <Reintentar factura={factura} onHecho={onCambio} />}
     </section>
   )

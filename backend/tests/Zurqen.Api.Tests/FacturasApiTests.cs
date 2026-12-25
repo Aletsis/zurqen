@@ -217,7 +217,7 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
         Assert.Equal(
             [
                 "La empresa no tiene CSD. Súbelo en Configuración › CSD y e.firma.",
-                "Falta configurar el PAC con el que se timbra. Hazlo en Facturación › PAC.",
+                "Falta configurar el PAC con el que se timbra. Hazlo en Configuración › PAC.",
             ],
             creada.Avisos);
         var leida = await Leer<FacturaDto>(await direccion.GetAsync($"{Ruta}/{creada.Id}"));

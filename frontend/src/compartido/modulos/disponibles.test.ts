@@ -9,27 +9,21 @@ const ventas: DefinicionDeModulo = {
   ruta: '/ventas',
   nombre: 'Ventas',
   descripcion: '',
-  version: 'V1',
-  sprints: 'S2',
   pagina,
 }
 const facturas: DefinicionDeModulo = { ...ventas, clave: 'facturas', ruta: '/facturas', permisos: ['VerFacturas'] }
-const libros: DefinicionDeModulo = { ...ventas, clave: 'libros', ruta: '/libros', pagina: undefined }
+const libros: DefinicionDeModulo = { ...ventas, clave: 'libros', ruta: '/libros' }
 
 describe('módulos de la empresa (RF-NUC-13)', () => {
-  it('uno con página está activo solo si la sesión lo incluye', () => {
+  it('está activo solo si la sesión lo incluye', () => {
     expect(estaActivo(sesionDePrueba({ modulos: ['nucleo', 'ventas'] }), ventas)).toBe(true)
     expect(estaActivo(sesionDePrueba({ modulos: ['nucleo'] }), ventas)).toBe(false)
-  })
-
-  it('uno sin página todavía es un aviso y no depende de la empresa', () => {
-    expect(estaActivo(sesionDePrueba({ modulos: [] }), libros)).toBe(true)
   })
 
   it('el menú pide que esté activo y que la persona tenga alguno de sus permisos', () => {
     const modulos = [ventas, facturas, libros]
 
-    expect(modulosDelMenu(sesionDePrueba({ modulos: ['ventas', 'facturas'] }), modulos)).toEqual(modulos)
-    expect(modulosDelMenu(sesionDePrueba({ modulos: ['facturas'], permisos: [] }), modulos)).toEqual([libros])
+    expect(modulosDelMenu(sesionDePrueba({ modulos: ['ventas', 'facturas'] }), modulos)).toEqual([ventas, facturas])
+    expect(modulosDelMenu(sesionDePrueba({ modulos: ['facturas', 'libros'], permisos: [] }), modulos)).toEqual([libros])
   })
 })

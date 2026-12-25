@@ -5,7 +5,6 @@ import { CONFIGURACION } from './textos.ts'
 export const configuracion: DefinicionDeModulo = {
   ...CONFIGURACION,
   clave: 'nucleo',
-  version: 'V1',
   // Quien no tiene ninguno no ve Configuración en el menú (RF-NUC-03).
   permisos: [
     'ConfigurarEmpresa',
@@ -15,6 +14,7 @@ export const configuracion: DefinicionDeModulo = {
     'EditarDatosDePersonas',
     'ConfigurarPermisos',
     'AdministrarSeries',
+    'ConfigurarPac',
     'VerBitacora',
   ],
   pagina: Configuracion,

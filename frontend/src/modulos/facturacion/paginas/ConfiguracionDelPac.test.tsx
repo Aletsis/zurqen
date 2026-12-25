@@ -1,11 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../compartido/api/errores.ts'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
 import { conSesion, contextoFalso } from '../../../pruebas/sesion.ts'
 import { type CuentaDePac, type Pac, guardarPac, obtenerPac, probarPac } from '../api.ts'
-import Facturacion from './Facturacion.tsx'
+import ConfiguracionDelPac from './ConfiguracionDelPac.tsx'
 
 vi.mock('../api.ts', () => ({ obtenerPac: vi.fn(), guardarPac: vi.fn(), probarPac: vi.fn() }))
 const obtener = vi.mocked(obtenerPac)
@@ -26,12 +25,8 @@ const CUENTA: CuentaDePac = {
 
 const montar = () =>
   render(
-    <ConContexto valor={contextoFalso(conSesion({ permisos: ['ConfigurarPac'] }))}>
-      <MemoryRouter initialEntries={['/facturacion']}>
-        <Routes>
-          <Route path="/facturacion/*" element={<Facturacion />} />
-        </Routes>
-      </MemoryRouter>
+    <ConContexto valor={contextoFalso(conSesion())}>
+      <ConfiguracionDelPac />
     </ConContexto>,
   )
 
@@ -40,7 +35,7 @@ const escribir = (etiqueta: string, value: string) => fireEvent.change(campo(eti
 const boton = (nombre: string) => screen.getByRole<HTMLButtonElement>('button', { name: nombre })
 const opciones = (etiqueta: string) => within(campo(etiqueta)).getAllByRole('option').map((o) => o.textContent)
 
-describe('Facturación › PAC (RF-FAC-10)', () => {
+describe('Configuración › PAC (RF-FAC-10)', () => {
   beforeEach(() => {
     obtener.mockReset().mockResolvedValue({ proveedores: PROVEEDORES, cuenta: null })
     guardar.mockReset().mockResolvedValue({ ...CUENTA, proveedor: 'Uno', ambiente: 'Pruebas', acceso: 'Token', usuario: null })

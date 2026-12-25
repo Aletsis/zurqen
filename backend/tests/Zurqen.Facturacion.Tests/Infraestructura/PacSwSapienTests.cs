@@ -21,6 +21,7 @@ public sealed class PacSwSapienTests
     private const string NoContesto = "SW Sapien no contestó.";
     private const string Credenciales =
         "SW Sapien no reconoce las credenciales. Genera un token nuevo en su portal o revisa la contraseña.";
+    private const string SinTimbres = "La cuenta de SW Sapien se quedó sin timbres.";
     private const string SinConfirmar =
         "SW Sapien no pudo confirmar si timbró esta factura. Búscala en su portal o pregúntale a su soporte.";
     private const string FueraDeRango = "401 - El rango de la fecha de generación no debe de ser mayor a 72 horas para la emisión del timbre.";
@@ -193,6 +194,31 @@ public sealed class PacSwSapienTests
     [Fact]
     public async Task Un_token_que_no_acepta_es_problema_de_la_cuenta() =>
         Assert.Equal(new RespuestaDelPac.CuentaConProblema(Credenciales), await Timbrar(ConToken("otro")));
+
+    [Theory]
+    [InlineData("""{"message":"AU4000 - No fue posible validar el token."}""", Credenciales)]
+    [InlineData("""{"message":"AU2001 - Sin saldo."}""", SinTimbres)]
+    [InlineData("""{"message":"S2000 - Agotado."}""", SinTimbres)]
+    [InlineData("""{"message":"S2101 - Inactivo."}""", "La cuenta de SW Sapien está inactiva. Pregúntale a su soporte.")]
+    [InlineData("""{"message":"9301 - Algo nuevo."}""", Credenciales)]
+    [InlineData("<html>", Credenciales)]
+    [InlineData("", Credenciales)]
+    public async Task Con_un_401_se_lee_por_que_antes_de_culpar_a_las_credenciales(string cuerpo, string motivo)
+    {
+        foreach (var ruta in new[] { RutaDeAlta, RutaDeEntrada, RutaDeSaldo })
+        {
+            Contesta(ruta, SwDeMentira.Contesta(HttpStatusCode.Unauthorized, cuerpo));
+
+            if (ruta == RutaDeSaldo)
+            {
+                Assert.Equal(motivo, await Probar());
+            }
+            else
+            {
+                Assert.Equal(new RespuestaDelPac.CuentaConProblema(motivo), await Timbrar(ConContrasena()));
+            }
+        }
+    }
 
     [Fact]
     public async Task Con_la_contrasena_mal_no_se_manda_la_factura()

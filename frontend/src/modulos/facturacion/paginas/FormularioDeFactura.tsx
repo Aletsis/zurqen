@@ -8,6 +8,7 @@ import { PUBLICO_EN_GENERAL } from '../../../compartido/fiscal/rfc.ts'
 import BuscadorConSugerencias from '../../../compartido/formularios/BuscadorConSugerencias.tsx'
 import Campo from '../../../compartido/formularios/Campo.tsx'
 import { mostrarErrores } from '../../../compartido/formularios/errores.ts'
+import SalirSinGuardar from '../../../compartido/formularios/SalirSinGuardar.tsx'
 import { useRetrasado } from '../../../compartido/formularios/useRetrasado.ts'
 import { conComas, enPesos } from '../../../compartido/montos/monto.ts'
 import { useSesion } from '../../../compartido/sesion/contexto.ts'
@@ -177,6 +178,7 @@ export default function FormularioDeFactura(props: {
 
   return (
     <form className="factura" aria-label="Factura" onSubmit={(e) => void guardar(e)}>
+      <SalirSinGuardar activo={sinGuardar && !isSubmitting} />
       <section className="card">
         <h2>Datos generales</h2>
         <div className="renglon">

@@ -3,8 +3,7 @@ import type { CuentaDePac, Factura } from './api.ts'
 export const FACTURACION = {
   ruta: '/facturacion',
   nombre: 'Facturación',
-  descripcion:
-    'CFDI 4.0 de ingreso de contado (PUE) y a crédito (PPD), complemento de pagos, cancelación y facturas de proveedores descargadas del SAT.',
+  descripcion: 'Facturas CFDI 4.0 de contado y a crédito: captura, timbrado y descarga del PDF y el XML.',
 }
 
 export const RUTA_FACTURAS = `${FACTURACION.ruta}/facturas`

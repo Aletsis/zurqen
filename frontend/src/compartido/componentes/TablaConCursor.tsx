@@ -4,6 +4,8 @@ export type Columna<T> = {
   titulo: string
   /** El título solo lo leen los lectores de pantalla, como el de la columna de botones. */
   tituloOculto?: boolean
+  /** Cantidades e importes: el título va a la derecha, como ellos. */
+  numerica?: boolean
   celda: (fila: T) => ReactNode
 }
 
@@ -35,7 +37,7 @@ export default function TablaConCursor<T extends { id: string }>(props: {
           <thead>
             <tr>
               {columnas.map((c) => (
-                <th key={c.titulo} scope="col">
+                <th key={c.titulo} scope="col" className={c.numerica ? 'numerica' : undefined}>
                   {c.tituloOculto ? <span className="solo-lectores">{c.titulo}</span> : c.titulo}
                 </th>
               ))}

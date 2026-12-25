@@ -1,9 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
 import type { Ref } from 'react'
 import Campo from '../formularios/Campo.tsx'
-import { type CatalogoSat, type ClaveSat, listarClavesSat } from './api.ts'
-
-const UN_DIA = 24 * 60 * 60 * 1000
+import type { CatalogoSat, ClaveSat } from './api.ts'
+import { nombrarClave, useClavesSat } from './claves.ts'
 
 /**
  * Lista desplegable de un catálogo corto del SAT. `aplica` deja fuera las claves que no sirven en este caso; la elegida
@@ -19,11 +17,7 @@ export default function SelectorDeCatalogo(props: {
   onCambio: (clave: string) => void
 }) {
   const { catalogo, etiqueta, valor, aplica = () => true, error, ref, onCambio } = props
-  const { data: claves, error: falla } = useQuery({
-    queryKey: ['catalogo', catalogo],
-    queryFn: ({ signal }) => listarClavesSat(catalogo, signal),
-    staleTime: UN_DIA,
-  })
+  const { data: claves, error: falla } = useClavesSat(catalogo)
   // El servidor las regresa en el orden en que se importaron.
   const visibles = (claves ?? [])
     .filter((c) => c.clave === valor || aplica(c))
@@ -42,7 +36,7 @@ export default function SelectorDeCatalogo(props: {
           {valor !== '' && !visibles.some((c) => c.clave === valor) && <option value={valor}>{valor}</option>}
           {visibles.map((c) => (
             <option key={c.clave} value={c.clave}>
-              {c.clave} · {c.descripcion}
+              {nombrarClave(c)}
             </option>
           ))}
         </select>

@@ -5,9 +5,12 @@
   --text-muted: #5f5f6b;
   --border: #e3e3e8;
   --accent: #1d5fd1;
+  /* El texto sobre el color de acento o el de error: al menos 4.5:1 en los dos temas. */
+  --sobre-color: #ffffff;
   --accent-bg: rgba(29, 95, 209, 0.1);
   --ok: #1f8a4c;
-  --error: #c0392b;
+  --error: #b03426;
+  --atencion-bg: #fbf0dc;
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --radius: 8px;
 
@@ -26,9 +29,11 @@
     --text-muted: #a0a0ad;
     --border: #2e2e37;
     --accent: #6c9cff;
+    --sobre-color: #10131a;
     --accent-bg: rgba(108, 156, 255, 0.14);
     --ok: #4cc283;
-    --error: #ff7a6b;
+    --error: #ff8a7c;
+    --atencion-bg: #3a2e1a;
   }
 }
 
@@ -38,6 +43,18 @@
 
 body {
   margin: 0;
+}
+
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+/* Donde ya se ve que es un enlace, se subraya solo al señalarlo. */
+.volver a:not(:hover),
+.tabla a:not(:hover) {
+  text-decoration: none;
 }
 
 h1 {
@@ -92,7 +109,7 @@ h1 {
   font-weight: 600;
 }
 
-/* Marca de los módulos que llegan después de la V1. */
+/* Una marca corta junto a un nombre, como «Predeterminada». */
 .etiqueta {
   margin-left: 0.4rem;
   padding: 0 0.35rem;
@@ -180,14 +197,6 @@ h1 {
   padding: 1rem 1.25rem;
 }
 
-.status-ok {
-  color: var(--ok);
-}
-
-.status-error {
-  color: var(--error);
-}
-
 /* Móvil: la barra lateral pasa a ser una barra de navegación inferior. */
 @media (max-width: 768px) {
   .app {
@@ -200,7 +209,8 @@ h1 {
     order: 1;
     top: auto;
     height: auto;
-    bottom: 0;
+    /* Los módulos quedan siempre a la vista; la cuenta, en el último renglón, al llegar al final de la página. */
+    bottom: -2.5rem;
     flex-direction: row;
     flex-wrap: wrap;
     justify-content: space-around;
@@ -477,7 +487,7 @@ h1 {
 .boton {
   border: none;
   background: var(--accent);
-  color: #fff;
+  color: var(--sobre-color);
   font-weight: 600;
 }
 
@@ -553,8 +563,9 @@ h1 {
     margin-top: 0;
     border-top: none;
     padding-top: 0;
+    flex: 0 0 100%;
+    height: 2.25rem;
     flex-direction: row;
-    flex-wrap: wrap;
     justify-content: center;
   }
 
@@ -788,9 +799,10 @@ h1 {
   margin: 0 0 0.75rem;
 }
 
-/* Lo que hay que atender, arriba de un listado. */
+/* Lo que hay que atender: otro color, para no confundirlo con un aviso de que algo salió bien. */
 .aviso.atencion {
   margin-bottom: 1rem;
+  background: var(--atencion-bg);
 }
 
 .aviso p {
@@ -838,6 +850,10 @@ main > .error,
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
+}
+
+.dialogo > .error {
+  margin-bottom: 0.75rem;
 }
 
 .dialogo::backdrop {
@@ -996,6 +1012,10 @@ main > .error,
   white-space: nowrap;
 }
 
+.tabla .numerica {
+  text-align: right;
+}
+
 .tabla tbody tr {
   border-top: 1px solid var(--border);
 }
@@ -1041,6 +1061,26 @@ main > .error,
 /* Un enlace con aspecto de botón, como «Nueva factura». */
 a.boton {
   text-decoration: none;
+}
+
+/* Inicio: un acceso por módulo. */
+.accesos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+}
+
+.accesos h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.1rem;
+}
+
+.accesos p {
+  margin: 0;
+  color: var(--text-muted);
 }
 
 /* Facturación › Facturas (S3, PR 2): la captura. */

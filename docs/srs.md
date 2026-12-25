@@ -136,7 +136,7 @@ Toda la facturación es en pesos mexicanos. Factura global, anticipos, facturas 
 | RF-FAC-07 | Registrar cobros totales o parciales de facturas PPD, emitir el complemento de pagos 2.0 con parcialidad, saldo anterior y saldo insoluto, y mantener el saldo por cobrar de cada factura | Debe | HU-FAC-03 | S4 |
 | RF-FAC-08 | Cancelar un CFDI con motivo 01, 02, 03 o 04, exigir el UUID sustituto en el motivo 01 y dar seguimiento al estatus hasta que el SAT lo confirme | Debe | HU-FAC-05 | S5 |
 | RF-FAC-09 | Descargar del SAT, con la e.firma y de forma periódica, los CFDI recibidos, sin duplicar UUID, y registrarlos como gastos | Debe | HU-FAC-04 | S5 |
-| RF-FAC-10 | Configurar por empresa el PAC, su ambiente (pruebas o producción, si el servidor la habilita) y sus credenciales, que se guardan cifradas y no se vuelven a mostrar, y probar la conexión sin timbrar. Exige "Configurar PAC". Si la cuenta se queda sin timbres o sus credenciales dejan de servir, el timbrado de la empresa se detiene sin perder facturas y se avisa | Debe | HU-FAC-02 | S3 |
+| RF-FAC-10 | Configurar por empresa, en Configuración, el PAC, su ambiente (pruebas o producción, si el servidor la habilita) y sus credenciales, que se guardan cifradas y no se vuelven a mostrar, y probar la conexión sin timbrar. Exige "Configurar PAC". Si la cuenta se queda sin timbres o sus credenciales dejan de servir, el timbrado de la empresa se detiene sin perder facturas y se avisa | Debe | HU-FAC-02 | S3 |
 | RF-FAC-11 | Corregir una factura rechazada por el PAC conservando su folio, serie y sucursal, o descartarla con un motivo, también con su folio. Avisar en el menú y en el listado cuántas facturas necesitan atención | Debe | HU-FAC-02 | S3 |
 
 ### 3.5 Impuestos (V1)

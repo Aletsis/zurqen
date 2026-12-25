@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest'
 import type { DefinicionDeModulo } from '../modulos/definicion.ts'
 import Navegacion from './Navegacion.tsx'
 
+const pagina = () => null
 const modulos: DefinicionDeModulo[] = [
-  { clave: 'ventas', ruta: '/ventas', nombre: 'Ventas', descripcion: '', version: 'V1', sprints: 'S2' },
-  { clave: 'libros', ruta: '/libros', nombre: 'Libros', descripcion: '', version: 'V2', sprints: 'S9' },
+  { clave: 'ventas', ruta: '/ventas', nombre: 'Ventas', descripcion: '', pagina },
+  { clave: 'libros', ruta: '/libros', nombre: 'Libros', descripcion: '', pagina },
 ]
 
 const renderEn = (ruta: string) =>
@@ -24,15 +25,8 @@ describe('Navegacion', () => {
     expect(within(menu).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Inicio', '/'],
       ['Ventas', '/ventas'],
-      ['LibrosV2', '/libros'],
+      ['Libros', '/libros'],
     ])
-  })
-
-  it('marca con una etiqueta solo los módulos de la V2', () => {
-    renderEn('/')
-
-    expect(screen.getByText('V2').closest('a')).toHaveAttribute('href', '/libros')
-    expect(screen.getAllByText('V2')).toHaveLength(1)
   })
 
   it('pone el contador junto al nombre del módulo que lo tiene', () => {

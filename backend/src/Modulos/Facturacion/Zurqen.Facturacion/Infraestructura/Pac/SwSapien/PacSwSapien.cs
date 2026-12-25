@@ -75,7 +75,7 @@ public sealed partial class PacSwSapien(IHttpClientFactory clientes, TimeProvide
         using var respuesta = await PedirAsync(HttpMethod.Post, Servicios + "cfdi33/stamp/v4", token, contenido, ct);
         if (respuesta.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.BadRequest))
         {
-            return Inesperada(respuesta.StatusCode);
+            return await InesperadaAsync(respuesta, ct);
         }
 
         var cuerpo = Leer(await respuesta.Content.ReadAsStringAsync(ct));
@@ -112,7 +112,7 @@ public sealed partial class PacSwSapien(IHttpClientFactory clientes, TimeProvide
         using var respuesta = await PedirAsync(HttpMethod.Post, Servicios + "v2/security/authenticate", null, credenciales, ct);
         if (respuesta.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.BadRequest))
         {
-            return (string.Empty, Inesperada(respuesta.StatusCode));
+            return (string.Empty, await InesperadaAsync(respuesta, ct));
         }
 
         var cuerpo = Leer(await respuesta.Content.ReadAsStringAsync(ct));
@@ -136,7 +136,7 @@ public sealed partial class PacSwSapien(IHttpClientFactory clientes, TimeProvide
         using var respuesta = await PedirAsync(HttpMethod.Get, Consultas + "management/v2/api/users/balance", token, null, ct);
         if (respuesta.StatusCode != HttpStatusCode.OK)
         {
-            return Motivo(Inesperada(respuesta.StatusCode));
+            return Motivo(await InesperadaAsync(respuesta, ct));
         }
 
         var saldo = Datos(Leer(await respuesta.Content.ReadAsStringAsync(ct)));
@@ -169,11 +169,17 @@ public sealed partial class PacSwSapien(IHttpClientFactory clientes, TimeProvide
         _ => throw new InvalidOperationException("No es un problema."),
     };
 
-    private static RespuestaDelPac Inesperada(HttpStatusCode codigo) => codigo switch
+    /// <summary>Con 401, su servidor también dice por qué: "AU4000 - No fue posible validar el token.". A veces llega sin cuerpo.</summary>
+    private static async Task<RespuestaDelPac> InesperadaAsync(HttpResponseMessage respuesta, CancellationToken ct)
     {
-        HttpStatusCode.Unauthorized => new RespuestaDelPac.CuentaConProblema(CredencialesMalas),
-        _ => new RespuestaDelPac.SinRespuesta($"SW Sapien contestó algo que no se esperaba (HTTP {(int)codigo})."),
-    };
+        if (respuesta.StatusCode != HttpStatusCode.Unauthorized)
+        {
+            return new RespuestaDelPac.SinRespuesta($"SW Sapien contestó algo que no se esperaba (HTTP {(int)respuesta.StatusCode}).");
+        }
+
+        var cuerpo = await respuesta.Content.ReadAsStringAsync(ct);
+        return new RespuestaDelPac.CuentaConProblema(DeLaCuenta(ErrorDeSw.DeTexto(cuerpo)) ?? CredencialesMalas);
+    }
 
     /// <summary>Lo que no está en su catálogo, o ahí es una falla suya, no dice si se timbró.</summary>
     private static RespuestaDelPac.SinRespuesta NoEntendida(ErrorDeSw error) =>
@@ -210,6 +216,19 @@ public sealed partial class PacSwSapien(IHttpClientFactory clientes, TimeProvide
         /// <summary>Lo que dice SW y, si se reconoce el campo del SAT, qué dato de ZURQEN es.</summary>
         public string ParaCorregir => string.Join(
             ' ', new[] { Mensaje, Detalle == Mensaje ? "" : Detalle, Dato(Mensaje) }.Where(t => t.Length > 0));
+
+        /// <summary>Vacío si el cuerpo no es JSON.</summary>
+        public static ErrorDeSw DeTexto(string cuerpo)
+        {
+            try
+            {
+                return De(Leer(cuerpo));
+            }
+            catch (JsonException)
+            {
+                return new ErrorDeSw(string.Empty, string.Empty, string.Empty);
+            }
+        }
 
         public static ErrorDeSw De(JsonElement cuerpo)
         {

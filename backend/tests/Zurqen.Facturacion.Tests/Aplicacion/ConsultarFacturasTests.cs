@@ -131,12 +131,12 @@ public sealed class ConsultarFacturasTests
         e.Cuentas.Guardadas.Clear();
         var id = (await e.CrearAsync(e.Captura())).Valor.Id;
         var sinPac = (await e.ObtenerAsync(id)).Valor;
-        Assert.Equal(["Falta configurar el PAC con el que se timbra. Hazlo en Facturación › PAC."], sinPac.Avisos);
+        Assert.Equal(["Falta configurar el PAC con el que se timbra. Hazlo en Configuración › PAC."], sinPac.Avisos);
         Assert.Null(sinPac.Pac);
 
         e.Cuentas.Agregar(Crear.Cuenta(proveedor: "Retirado"));
         var retirado = (await e.ObtenerAsync(id)).Valor;
-        Assert.Equal(["Retirado ya no está disponible en este servidor. Elige otro en Facturación › PAC."], retirado.Avisos);
+        Assert.Equal(["Retirado ya no está disponible en este servidor. Elige otro en Configuración › PAC."], retirado.Avisos);
         Assert.Equal(new PacDeFacturaDto("Retirado", AmbienteDelPac.Pruebas), retirado.Pac);
     }
 
@@ -183,7 +183,7 @@ public sealed class ConsultarFacturasTests
         Assert.Equal(("PAC Falso", true), (dto.Pac!.Nombre, dto.PuedeCorregirse));
         // Su serie y su sucursal ya no se pueden elegir, así que no estorban.
         Assert.Equal(
-            ["Los datos fiscales de Aceros cambiaron. Guárdala otra vez para usar los datos nuevos."], dto.Avisos);
+            ["Los datos fiscales de Aceros cambiaron. Oprime Corregir y guárdala otra vez para usar los datos nuevos."], dto.Avisos);
     }
 
     [Fact]

@@ -10,7 +10,7 @@ namespace Zurqen.Facturacion.Tests.Soporte;
 
 /// <summary>
 /// El servidor de SW Sapien, como dicen su documentación, su colección de Postman y las pruebas de su SDK (diciembre de 2026): entrar,
-/// timbrar un XML sellado y consultar el saldo. No se ha comparado con el real.
+/// timbrar un XML sellado y consultar el saldo. Del real solo se ha comparado qué contesta a credenciales que no sirven.
 /// </summary>
 internal sealed class SwDeMentira : HttpMessageHandler, IHttpClientFactory
 {
@@ -42,9 +42,10 @@ internal sealed class SwDeMentira : HttpMessageHandler, IHttpClientFactory
     public static HttpResponseMessage Contesta(HttpStatusCode codigo, string cuerpo = "") =>
         new(codigo) { Content = new StringContent(cuerpo, Encoding.UTF8, "application/json") };
 
-    public static HttpResponseMessage Error(string? mensaje, string? detalle = null, object? datos = null) =>
+    public static HttpResponseMessage Error(string? mensaje, string? detalle = null, object? datos = null,
+        HttpStatusCode codigo = HttpStatusCode.BadRequest) =>
         Contesta(
-            HttpStatusCode.BadRequest,
+            codigo,
             JsonSerializer.Serialize(new { message = mensaje, messageDetail = detalle, data = datos, status = "error" }));
 
     private static HttpResponseMessage Exito(object? datos) =>
@@ -75,7 +76,7 @@ internal sealed class SwDeMentira : HttpMessageHandler, IHttpClientFactory
 
         if (Peticiones[^1].Acceso != $"Bearer {Token}")
         {
-            return Contesta(HttpStatusCode.Unauthorized);
+            return Error("AU4000 - No fue posible validar el token.", codigo: HttpStatusCode.Unauthorized);
         }
 
         return ruta switch
