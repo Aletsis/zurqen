@@ -45,8 +45,8 @@ Del S2: fusionar los PRs 38 y 39, y subir en pantalla un CSD de prueba (pasos 4 
 | D4 | Cómo recorre el Worker las empresas, si RLS no le deja ver ninguna sin empresa activa | Función `SECURITY DEFINER` que solo regresa los ids de las empresas con un módulo activo. Con cada id fija la empresa y trabaja bajo RLS, como la API. Se documenta como excepción en `CLAUDE.md` |
 | D5 | Quién sella | El Núcleo, con `ISelladorConCsd` en sus Contratos: recibe la cadena original y regresa sello, certificado y su número. Revisa vigencia y RFC. La llave privada no sale del módulo |
 | D6 | Redondeo | Importes e impuestos de cada partida a 2 decimales, y los totales como suma de lo ya redondeado: lo que se imprime siempre suma. Cumple los límites de la matriz del SAT con cualquier cantidad y precio |
-| D7 | Retenciones | El motor las calcula desde el inicio. Propuesta para confirmar con el despacho: ISR de 1.25 % cuando emite una persona física en RESICO (626) y recibe una persona moral; IVA solo en los productos que lo indiquen. Quien factura las ve antes de timbrar |
-| D8 | Facturas a público en general (`XAXX010101000`) | No en el S3: van en la factura global, que está fuera de la V1 |
+| D7 | Retenciones | El motor las calcula desde el inicio. Propuesta para confirmar con el despacho: ISR de 1.25 % cuando emite una persona física en RESICO (626) y recibe una persona moral; IVA solo en los productos que lo indiquen. Quien factura las ve antes de timbrar. **Investigada el 25 de diciembre**: la ley confirma el 1.25 %, también en productos; se propone sola y se puede quitar ([reglas](../diseno.md#retenciones-al-facturar)). Se construye después del S3 y falta que el despacho la valide |
+| D8 | Facturas a público en general (`XAXX010101000`) | No en el S3: van en la factura global, que entró a la V1 el 25 de diciembre (RF-FAC-14 y 15), sin fecha todavía |
 | D9 | Outbox de eventos | **No se construye en el S3.** Todavía no existe, y el primer consumidor de `CfdiTimbrado` es Impuestos, en el S6. Se construye con él, y lo ya timbrado se le entrega por consulta al activarse |
 | D10 | Credenciales del PAC | **De cada empresa**, capturadas en pantalla por quien tiene «Configurar PAC» (de entrada, solo Dirección) y cifradas con la llave maestra, como el CSD. La empresa elige el ambiente; Producción solo se ofrece si el servidor la habilita (`Zurqen:Pac:Produccion`), que queda apagada hasta el S6 |
 | D11 | PDF | **QuestPDF**: se escribe en C#, sin navegador en el servidor. Es gratis con ingresos anuales menores a 1 millón de dólares; arriba de eso, desde 999 dólares. El logotipo y los datos salen de una copia guardada al emitir |
@@ -54,11 +54,14 @@ Del S2: fusionar los PRs 38 y 39, y subir en pantalla un CSD de prueba (pasos 4 
 
 ## Preguntas para Dirección
 
+Respondidas; las cuatro últimas, el 25 de diciembre.
+
 - [x] ¿Se adelanta el sprint? Sí, empieza el 22 de diciembre.
-- [ ] ¿Quién cambia el precio de una partida al facturar? Propuesta: el del catálogo se propone, y cambiarlo exige «Cambiar precios».
-- [ ] ¿Se dan descuentos? Propuesta: no en el S3; se cambia el precio de la partida.
-- [ ] ¿Se factura algo que no esté en el catálogo? Propuesta: no; primero se da de alta.
-- [ ] ¿Qué textos propios debe llevar el PDF (datos bancarios, condiciones de pago)? Propuesta: solo un campo de observaciones.
+- [x] ¿Quién cambia el precio de una partida al facturar? El del catálogo se propone, y cambiarlo exige «Cambiar precios».
+- [x] ¿Se dan descuentos? Sí, por partida y sobre el total (RF-FAC-12), después del S3. Mientras tanto se cambia el precio de la partida.
+- [x] ¿Se factura algo que no esté en el catálogo? No; primero se da de alta.
+- [x] ¿Qué textos propios debe llevar el PDF (datos bancarios, condiciones de pago)? Observaciones, textos fijos y textos según la forma de
+  cobro, configurables por empresa (RF-FAC-13), después del S3. Mientras tanto, solo observaciones.
 
 ## Estados de la factura
 
@@ -118,7 +121,8 @@ No hay colchón dentro del sprint, pero quedan libres del 11 de enero al 5 de fe
 - **Alta y edición de clientes**: el uso de CFDI que no se admite con el régimen se rechaza desde ahí. Un cliente que ya lo tenía
   mal no cambia; se pide corregirlo al editarlo o al facturarle.
 - **Pruebas**: 3,000 documentos al azar dentro de los límites de redondeo del SAT. Falta el ejemplo numérico del despacho.
-- **No se revisa todavía** que el IVA de 8 % solo se use en la frontera: hay que confirmar la regla en la guía de llenado.
+- **No se revisa todavía** que el IVA de 8 % solo se use en la frontera. La regla ya se leyó en el Anexo 29 y se construye después del S3
+  (RF-FIS-05).
 
 ### PR 2 · `feat/facturacion-borradores` — RF-FAC-01
 
@@ -275,7 +279,8 @@ qué contesta SW ([códigos](https://developers.sw.com.mx/knowledge-base/listado
 [Postman](https://documenter.getpostman.com/view/23720084/2sBXcDF1XQ), [SDK](https://github.com/swsapiendev/SW-sdk-NetStandard)),
 que calcula las 72 horas con el huso del lugar de expedición;
 y la [licencia de QuestPDF](https://questpdf.com/pricing.html). La retención de 1.25 % viene de
-[blogs contables](https://siemprealdia.co/mexico/fiscal/retencion-del-isr-en-el-resico/): decide el despacho.
+[blogs contables](https://siemprealdia.co/mexico/fiscal/retencion-del-isr-en-el-resico/) y el 25 de diciembre se confirmó en el artículo 113-J
+de la Ley del ISR ([reglas](../diseno.md#retenciones-al-facturar)); falta que el despacho la valide.
 
 ## Lista de verificación de cada PR
 
@@ -297,7 +302,7 @@ Antes de empezar, en la computadora de la demo:
 1. Dirección activa Facturación. Una persona de Ventas no la ve en el menú. En Configuración › Facturación, Dirección sube el CSD,
    crea una serie de facturas y elige el PAC.
 2. Administración factura de contado a una persona física y la timbra; aparece el UUID.
-3. Factura a crédito a una persona moral, con las retenciones que confirmó el despacho.
+3. Factura a crédito a una persona moral. Sin retenciones, que se construyen después del S3 (RF-FIS-03).
 4. Intenta facturar a un cliente sin datos fiscales y con un uso que su régimen no admite; se le explica qué corregir.
 5. Con un código postal equivocado, el PAC rechaza; se corrige y se timbra con el mismo folio.
 6. Se corta la red al timbrar; al volver, la factura tiene un solo UUID.
