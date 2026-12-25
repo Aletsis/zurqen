@@ -134,11 +134,16 @@ public sealed class TimbradoTests
         Assert.Equal((EstadoDeFactura.Timbrada, 2), ((await Leer(id)).Estado, (await Leer(id)).Intentos));
     }
 
-    [Fact]
-    public async Task RF_FAC_06_al_timbrar_quedan_su_XML_y_su_PDF_y_otra_empresa_no_los_ve()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RF_FAC_06_al_timbrar_quedan_su_XML_y_su_PDF_y_otra_empresa_no_los_ve(bool observaciones)
     {
         var cuenta = await Cuenta();
-        var factura = Crear.Factura();
+        var factura = Factura.Crear(Crear.Datos() with
+        {
+            Condiciones = CondicionesDeFactura.Crear("G03", "PUE", "03", "Urgente").Valor,
+        });
         factura.Emitir(Crear.Emision(), cuenta.Id, ahora);
         var cfdi = XmlDelCfdi.Generar(factura, Crear.Emisor);
         foreach (var (atributo, valor) in new[] { ("NoCertificado", "30001000000500003416"), ("Sello", "U0VMTE8=") })
@@ -150,7 +155,8 @@ public sealed class TimbradoTests
         {
             db.Facturas.Add(factura);
             db.Comprobantes.Add(Comprobante.Crear(
-                factura.Id, 1, "30001000000500003416", System.Text.Encoding.UTF8.GetBytes(cfdi.ToString()), "facturas/logotipos/a.png"));
+                factura.Id, 1, "30001000000500003416", System.Text.Encoding.UTF8.GetBytes(cfdi.ToString()),
+                new ImpresionDelComprobante("facturas/logotipos/a.png", observaciones, "Gracias.")));
             await Guardar(db);
             // Todavía no hay timbre.
             Assert.Null(await new FacturasRepositorioEf(db).ObtenerTimbradaAsync(factura.Id, default));
@@ -164,6 +170,7 @@ public sealed class TimbradoTests
         Assert.Equal(
             ("F12", new DateTime(2026, 12, 31, 23, 5, 9), timbre.Uuid, AmbienteDelPac.Pruebas, "facturas/logotipos/a.png"),
             (timbrada.Folio, timbrada.Fecha, timbrada.Uuid, timbrada.Ambiente, timbrada.Logotipo));
+        Assert.Equal((observaciones ? "Urgente" : null, "Gracias."), (timbrada.Observaciones, timbrada.Textos));
         Assert.Equal(timbre.Xml, archivos.Guardados[$"facturas/2026/12/{timbre.Uuid}.xml"]);
         Assert.Equal("%PDF"u8.ToArray(), archivos.Guardados[$"facturas/2026/12/{timbre.Uuid}.pdf"][..4]);
 

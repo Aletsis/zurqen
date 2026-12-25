@@ -7,8 +7,10 @@ using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Facturacion.Aplicacion.Archivos;
 using Zurqen.Facturacion.Aplicacion.Facturas;
+using Zurqen.Facturacion.Aplicacion.Textos;
 using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Facturacion.Dominio.Textos;
 using Zurqen.Facturacion.Infraestructura.Pac;
 using Zurqen.Facturacion.Infraestructura.Pac.Facturama;
 using Zurqen.Fiscal.Contratos.Cfdi;
@@ -113,6 +115,8 @@ internal sealed class Escenario
 
     public ArchivosEnMemoria Archivos { get; } = new();
 
+    public TextosEnMemoria Textos { get; } = new();
+
     public UnidadDeTrabajoFalsa Unidad { get; set; } = new();
 
     /// <summary>Una laptop de contado para el cliente, como se captura.</summary>
@@ -137,7 +141,8 @@ internal sealed class Escenario
 
     public Task<Resultado<FacturaDto>> EmitirAsync(Guid id, string? clave = "clave-1") =>
         new EmitirFacturaManejador(
-            Facturas, Cuentas, Pacs, Presentacion, this, this, this, this, this, ReglasDelXml, Archivos, Bitacora, Unidad, new RelojFijo(Ahora))
+            Facturas, Cuentas, Pacs, Presentacion, this, this, this, this, this, ReglasDelXml, Archivos, Textos, Bitacora, Unidad,
+            new RelojFijo(Ahora))
             .ManejarAsync(new EmitirFactura(id, clave), default);
 
     public Task<Resultado<SinContenido>> EliminarAsync(Guid id) =>
@@ -301,6 +306,16 @@ internal sealed class ArchivosEnMemoria : IAlmacenArchivos
     public Task<byte[]?> LeerAsync(string clave, CancellationToken ct) => Task.FromResult(Guardados.GetValueOrDefault(clave));
 
     public Task BorrarAsync(string clave, CancellationToken ct) => throw new NotSupportedException("RNF-CUM-01.");
+}
+
+internal sealed class TextosEnMemoria : ITextosDelPdfRepositorio
+{
+    /// <summary>null: la empresa no los ha configurado.</summary>
+    public TextosDelPdf? Guardados { get; set; }
+
+    public Task<TextosDelPdf?> ObtenerAsync(CancellationToken ct) => Task.FromResult(Guardados);
+
+    public void Agregar(TextosDelPdf textos) => Guardados = textos;
 }
 
 /// <summary>Los catálogos de la factura de las pruebas; anota en qué fecha se consultan.</summary>

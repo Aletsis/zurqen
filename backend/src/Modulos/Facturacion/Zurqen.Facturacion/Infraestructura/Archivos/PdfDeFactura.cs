@@ -143,6 +143,11 @@ public sealed partial class PdfDeFactura(ILogger<PdfDeFactura> registro) : IPdfD
                 });
             }
 
+            if (factura.Textos is { } textos)
+            {
+                columna.Item().Text(textos);
+            }
+
             columna.Item().ShowEntire().Element(c => Sellos(c, cfdi));
         });
     }

@@ -21,5 +21,7 @@ public static class DeclaracionesDeFacturacion
             "Solicitar ante el SAT la cancelación de facturas.", PlantillasConPermiso.Administracion),
         new(Permiso.De(PermisoDeFacturacion.ConfigurarPac), Grupo, "Configurar PAC",
             "Elegir con qué PAC se timbra y guardar sus credenciales.", PlantillasConPermiso.Ninguna),
+        new(Permiso.De(PermisoDeFacturacion.ConfigurarTextosDelPdf), Grupo, "Configurar textos del PDF",
+            "Elegir qué textos llevan los PDF de las facturas y qué dicen.", PlantillasConPermiso.Administracion),
     ];
 }

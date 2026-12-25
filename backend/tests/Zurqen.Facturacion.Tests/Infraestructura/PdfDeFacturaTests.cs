@@ -97,6 +97,14 @@ public sealed class PdfDeFacturaTests
             "Subtotal $1,100.00 Descuento -$150.00 IVA 16 % $136.80", "Total $1,086.80");
     }
 
+    [Fact]
+    public void RF_FAC_13_los_textos_de_la_empresa_van_despues_de_las_observaciones_y_sin_titulo()
+    {
+        using var pdf = Abrir(Factura() with { Observaciones = "Entregar en almacén", Textos = "Paga a 30 días.\n\nGracias por tu compra." });
+
+        Dice(Texto(pdf), "OBSERVACIONES Entregar en almacén Paga a 30 días. Gracias por tu compra. No. de serie");
+    }
+
     [Theory]
     [InlineData("003", "IEPS")]
     [InlineData("009", "009")]

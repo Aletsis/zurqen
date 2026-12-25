@@ -8,14 +8,13 @@ namespace Zurqen.Facturacion.Dominio.Cfdi;
 /// </summary>
 public sealed class Comprobante : EntidadDeEmpresa
 {
-    private Comprobante(Guid facturaId, int numero, string? numeroDeCertificado, byte[] xml, byte[]? solicitud, string? logotipo)
+    private Comprobante(Guid facturaId, int numero, string? numeroDeCertificado, byte[] xml, byte[]? solicitud)
     {
         FacturaId = facturaId;
         Numero = numero;
         NumeroDeCertificado = numeroDeCertificado;
         Xml = xml;
         Solicitud = solicitud;
-        Logotipo = logotipo;
     }
 
     public Guid FacturaId { get; private set; }
@@ -37,11 +36,30 @@ public sealed class Comprobante : EntidadDeEmpresa
     /// </summary>
     public string? Logotipo { get; private set; }
 
+    /// <summary>Si la empresa mostraba las observaciones al emitir (RF-FAC-13).</summary>
+    public bool ConObservaciones { get; private set; } = true;
+
+    /// <summary>Los textos de la empresa que lleva su PDF, como estaban al emitir; null si ninguno.</summary>
+    public string? Textos { get; private set; }
+
     public static Comprobante Crear(
-        Guid facturaId, int numero, string numeroDeCertificado, byte[] xml, string? logotipo = null) =>
-        new(facturaId, numero, numeroDeCertificado, xml, null, logotipo);
+        Guid facturaId, int numero, string numeroDeCertificado, byte[] xml, ImpresionDelComprobante? impresion = null) =>
+        new Comprobante(facturaId, numero, numeroDeCertificado, xml, null).Con(impresion);
 
     public static Comprobante SinSello(
-        Guid facturaId, int numero, byte[] xml, byte[] solicitud, string? logotipo = null) =>
-        new(facturaId, numero, null, xml, solicitud, logotipo);
+        Guid facturaId, int numero, byte[] xml, byte[] solicitud, ImpresionDelComprobante? impresion = null) =>
+        new Comprobante(facturaId, numero, null, xml, solicitud).Con(impresion);
+
+    private Comprobante Con(ImpresionDelComprobante? impresion)
+    {
+        if (impresion is not null)
+        {
+            (Logotipo, ConObservaciones, Textos) = (impresion.Logotipo, impresion.ConObservaciones, impresion.Textos);
+        }
+
+        return this;
+    }
 }
+
+/// <summary>Lo que lleva el PDF y no está en el CFDI: se copia al emitir, para que después no cambie.</summary>
+public sealed record ImpresionDelComprobante(string? Logotipo, bool ConObservaciones = true, string? Textos = null);

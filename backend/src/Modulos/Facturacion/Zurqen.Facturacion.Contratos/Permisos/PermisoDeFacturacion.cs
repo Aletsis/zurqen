@@ -15,4 +15,7 @@ public enum PermisoDeFacturacion
 
     /// <summary>Elegir el PAC y guardar sus credenciales. De entrada, solo Dirección.</summary>
     ConfigurarPac,
+
+    /// <summary>Qué dicen los PDF de las facturas (RF-FAC-13).</summary>
+    ConfigurarTextosDelPdf,
 }
