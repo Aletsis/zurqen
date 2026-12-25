@@ -46,6 +46,7 @@ public sealed class ConsultaProductos(IProductosRepositorio productos) : IConsul
                 p.PrecioUnitario,
                 p.ObjetoImp,
                 p.Impuestos,
-                p.Activo)),
+                p.Activo,
+                p.RetencionDeIva)),
         ];
 }

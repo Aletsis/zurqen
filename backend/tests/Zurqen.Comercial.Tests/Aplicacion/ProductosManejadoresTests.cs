@@ -4,6 +4,7 @@ using Zurqen.Comercial.Dominio.Productos;
 using Zurqen.Comercial.Tests.Soporte;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Dominio.CatalogosSat;
 
 namespace Zurqen.Comercial.Tests.Aplicacion;
 
@@ -49,7 +50,7 @@ public sealed class ProductosManejadoresTests
     }
 
     private static ProductoEnBitacora EnBitacora(string precio = "15999.90", bool activo = true) =>
-        new("Laptop", "LAP-01", "43211503", "H87", precio, "02", IvaPorDefecto.Tasa16, activo);
+        new("Laptop", "LAP-01", "43211503", "H87", precio, "02", IvaPorDefecto.Tasa16, RetencionDeIva.Ninguna, activo);
 
     private void NadaSeGuardo()
     {
@@ -64,7 +65,8 @@ public sealed class ProductosManejadoresTests
 
         var guardado = Assert.Single(productos.Guardados);
         Assert.Equal(
-            new ProductoDto(guardado.Id, "Laptop", "LAP-01", "43211503", "H87", "15999.90", "02", IvaPorDefecto.Tasa16),
+            new ProductoDto(guardado.Id, "Laptop", "LAP-01", "43211503", "H87", "15999.90", "02", IvaPorDefecto.Tasa16,
+                RetencionDeIva.Ninguna),
             dto);
         Assert.Equal(1, unidad.Guardados);
         Assert.Equal([new DateOnly(2026, 12, 31)], catalogos.Fechas.Distinct());
@@ -123,6 +125,21 @@ public sealed class ProductosManejadoresTests
         Assert.Equal(
             new RegistroPedido("producto.editado", "producto", producto.Id, EnBitacora(), EnBitacora() with { Descripcion = "Tableta" }),
             Assert.Single(bitacora.Registros));
+    }
+
+    [Fact]
+    public async Task RF_FIS_03_la_retencion_de_IVA_se_captura_se_registra_y_la_leen_los_demas_modulos()
+    {
+        var dto = (await Alta(Crear.Laptop() with { RetencionDeIva = RetencionDeIva.Autotransporte })).Valor;
+        var editado = (await Editar(
+            dto.Id, Crear.Cambios("Laptop") with { RetencionDeIva = RetencionDeIva.DosTercerasPartes })).Valor;
+
+        Assert.Equal(
+            (RetencionDeIva.Autotransporte, RetencionDeIva.DosTercerasPartes), (dto.RetencionDeIva, editado.RetencionDeIva));
+        Assert.Equal(
+            EnBitacora() with { RetencionDeIva = RetencionDeIva.DosTercerasPartes }, bitacora.Registros[1].Despues);
+        var leido = Assert.Single(await new ConsultaProductos(productos).ObtenerAsync([dto.Id], default));
+        Assert.Equal(RetencionDeIva.DosTercerasPartes, leido.RetencionDeIva);
     }
 
     [Fact]

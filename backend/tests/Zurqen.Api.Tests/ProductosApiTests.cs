@@ -103,7 +103,7 @@ public sealed class ProductosApiTests(FabricaDeProductos fabrica) : IClassFixtur
 
         var creado = await Leer<ProductoDto>(await Alta(ventas, Laptop), HttpStatusCode.Created);
         Assert.Equal(
-            new ProductoDto(creado.Id, "Laptop", "LAP-01", "43211503", "H87", "15999.90", "02", IvaPorDefecto.Tasa16),
+            new ProductoDto(creado.Id, "Laptop", "LAP-01", "43211503", "H87", "15999.90", "02", IvaPorDefecto.Tasa16, RetencionDeIva.Ninguna),
             creado);
         Assert.Equal([creado], await Listar(ventas, "?buscar=lap-01%20LÁPTOP"));
         Assert.Empty(await Listar(ventas, "?buscar=tableta"));
