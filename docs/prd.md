@@ -93,9 +93,9 @@ Cada historia tiene un ID que el SRS usa para rastrear sus requisitos. El sprint
 | HU-FAC-03 | Como administración quiero registrar los cobros de facturas a crédito y emitir su complemento de pago | V1 | S4 |
 | HU-FAC-04 | Como administración quiero que ZURQEN descargue del SAT las facturas de mis proveedores para tener mis gastos sin capturarlos | V1 | S5 |
 | HU-FAC-05 | Como administración quiero cancelar una factura con el motivo del SAT, y sustituirla cuando aplique, para corregir errores sin ir al portal | V1 | S5 |
-| HU-FAC-06 | Como administración quiero dar descuentos por partida o sobre el total para que el cliente vea la rebaja en su factura | V1 | Colchón antes del S4 (propuesta) |
-| HU-FAC-07 | Como dirección quiero decidir qué textos propios lleva el PDF (datos bancarios, condiciones de pago) y en qué facturas salen para no escribirlos cada vez | V1 | Colchón antes del S4 (propuesta) |
-| HU-FAC-08 | Como administración quiero emitir la factura global de lo que vendí a quien no pidió factura para dejar de hacerla en el portal del SAT | V1 | Por asignar |
+| HU-FAC-06 | Como administración quiero dar descuentos por partida o sobre el total para que el cliente vea la rebaja en su factura | V1 | 25–31 dic |
+| HU-FAC-07 | Como dirección quiero decidir qué textos propios lleva el PDF (datos bancarios, condiciones de pago) y en qué facturas salen para no escribirlos cada vez | V1 | 25–31 dic |
+| HU-FAC-08 | Como administración quiero emitir la factura global de lo que vendí a quien no pidió factura para dejar de hacerla en el portal del SAT | V1 | 4–6 ene |
 | HU-IMP-01 | Como administración quiero registrar los impuestos pagados con su comprobante para saber qué se pagó y cuándo | V1 | S5 |
 | HU-IMP-02 | Como administración quiero alertas de facturas sin cobrar, pagos sin complemento y gastos sin XML para no dejar huecos | V1 | S5 |
 | HU-IMP-03 | Como dirección quiero ver el estimado de ISR e IVA del mes para saber cuánto voy a pagar | V1 | S6 |
@@ -144,7 +144,6 @@ cobrará por paquetes con cierta cantidad de módulos, más módulos adicionales
   verdad a personas morales.
 - [ ] Factura global: con el despacho, periodicidad, plazo y qué hacer cuando alguien pide factura de una venta que ya está en una
   global. Con Dirección, el formato del archivo que se importa. Antes de construirla.
-- [ ] Factura global: ¿en qué fechas se construye y qué se mueve para que quepa en la V1?
 - [ ] Descuentos: ¿la cotización también los lleva? Antes del S4.
 - [ ] Retenciones cuando factura alguien de otro régimen: investigar antes de vender como SaaS.
 - [ ] Gastos sin factura: ¿se registran gastos que no tienen XML? Define la alerta de gastos sin XML. Antes de S5.

@@ -353,7 +353,7 @@ nuevos, en el orden que pida el mercado. El detalle por sprint está en [Arquite
 - [x] Facturación (25 de diciembre de 2026): descuentos por partida y sobre el total, textos configurables en el PDF, retención de ISR
   propuesta y editable, retención de IVA por producto, validación del IVA de 8 % y factura global en la V1.
 - [ ] [Retenciones](#retenciones-al-facturar): que el despacho valide las reglas y clasifique los servicios de la empresa.
-- [ ] Factura global: periodicidad, plazo, formato del archivo y fechas para construirla.
+- [ ] Factura global: periodicidad, plazo y formato del archivo. Antes del 4 de enero.
 - [ ] Responsable y equipo del servidor propio y sus respaldos: antes del S6.
 - [ ] Papel del despacho externo en ZURQEN: antes del S7.
 - [ ] Migración: ¿se importan clientes y catálogo desde las hojas de cálculo actuales?
