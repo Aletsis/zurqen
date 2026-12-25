@@ -13,7 +13,7 @@ import { ConfirmarDescarte, ConfirmarTimbrado, SeguimientoDelTimbrado } from './
 const GUARDADO = 'Borrador guardado.'
 
 const Volver = () => (
-  <p>
+  <p className="volver">
     <Link to={RUTA_FACTURAS}>‹ Facturas</Link>
   </p>
 )
@@ -66,7 +66,7 @@ export function FacturaNueva() {
 function Avisos({ factura }: { factura: Factura }) {
   if (factura.avisos.length === 0) return null
   return (
-    <section className="aviso" aria-label="Antes de timbrar">
+    <section className="aviso atencion" aria-label="Antes de timbrar">
       <p>Antes de timbrarla hay que corregir:</p>
       <ul>
         {factura.avisos.map((a) => (
@@ -112,6 +112,7 @@ function Abierta({ id, captura }: { id: string; captura: boolean }) {
   const llave = ['factura', id]
   const [aviso, setAviso] = useState<string | null>((state as { aviso?: string } | null)?.aviso ?? null)
   const [corrigiendo, setCorrigiendo] = useState(false)
+  const [corregida, setCorregida] = useState(false)
   const [sinGuardar, setSinGuardar] = useState(false)
   const [dialogo, setDialogo] = useState<DialogoAbierto>(null)
   const hastaAhora = () => lecturas(consultas.getQueryState(llave))
@@ -132,6 +133,8 @@ function Abierta({ id, captura }: { id: string; captura: boolean }) {
   // Lo que se corrige es una factura con folio que se sabe que no está timbrada (RF-FAC-11).
   const corregible = captura && data?.puedeCorregirse === true
   const editable = (captura && estado === 'Borrador') || (corregible && corrigiendo)
+  // Mandarla igual volvería a rechazarse: lo primero es corregirla.
+  const faltaCorregir = estado === 'Rechazada' && !corregida
   const falla = error ?? (editable ? sinOpciones : null)
   const lista = isFetchedAfterMount && data && (!editable || opciones)
 
@@ -140,12 +143,13 @@ function Abierta({ id, captura }: { id: string; captura: boolean }) {
     void consultas.invalidateQueries({ queryKey: FACTURAS })
   }, [consultas, estado, pausa])
 
-  function mostrar(factura: Factura, texto: string | null) {
+  function mostrar(factura: Factura, texto: string | null, seCorrigio = false) {
     consultas.setQueryData(llave, factura)
     void consultas.invalidateQueries({ queryKey: FACTURAS })
     setDesde(hastaAhora())
     setAviso(texto)
     setCorrigiendo(false)
+    setCorregida(seCorrigio)
     setDialogo(null)
   }
 
@@ -167,24 +171,21 @@ function Abierta({ id, captura }: { id: string; captura: boolean }) {
       {falla && <Falla error={falla} />}
       {lista && !falla ? (
         <>
-          <SeguimientoDelTimbrado factura={data} captura={captura} onCambio={(f) => mostrar(f, null)} />
+          <SeguimientoDelTimbrado
+            factura={data}
+            captura={captura}
+            corregida={corregible && corregida}
+            onCambio={(f) => mostrar(f, null)}
+          />
           {data.motivoDeDescarte && <p>Motivo: {data.motivoDeDescarte}</p>}
           <Avisos factura={data} />
           {estado === 'Timbrada' && <Descargas factura={data} />}
           {captura && (estado === 'Borrador' || corregible) && (
             <div className="acciones">
-              <button
-                type="button"
-                className="boton"
-                disabled={data.avisos.length > 0 || (editable && sinGuardar)}
-                onClick={() => abrir('timbrar')}
-              >
-                {corregible ? 'Timbrar otra vez' : 'Timbrar'}
-              </button>
               {corregible && !corrigiendo && (
                 <button
                   type="button"
-                  className="boton-secundario"
+                  className={faltaCorregir ? 'boton' : 'boton-secundario'}
                   onClick={() => {
                     setAviso(null)
                     setCorrigiendo(true)
@@ -193,6 +194,14 @@ function Abierta({ id, captura }: { id: string; captura: boolean }) {
                   Corregir
                 </button>
               )}
+              <button
+                type="button"
+                className={faltaCorregir ? 'boton-secundario' : 'boton'}
+                disabled={data.avisos.length > 0 || (editable && sinGuardar)}
+                onClick={() => abrir('timbrar')}
+              >
+                {corregible ? 'Timbrar otra vez' : 'Timbrar'}
+              </button>
               {corregible && (
                 <button type="button" className="boton-secundario" onClick={() => abrir('descartar')}>
                   Descartar
@@ -208,7 +217,9 @@ function Abierta({ id, captura }: { id: string; captura: boolean }) {
               onCambio={setSinGuardar}
               onGuardar={async (datos) => {
                 setAviso(null)
-                mostrar(await editarFactura(id, datos), corregible ? 'Correcciones guardadas.' : GUARDADO)
+                const guardada = await editarFactura(id, datos)
+                // Con folio, lo dice el seguimiento.
+                mostrar(guardada, corregible ? null : GUARDADO, corregible)
               }}
             />
           ) : (

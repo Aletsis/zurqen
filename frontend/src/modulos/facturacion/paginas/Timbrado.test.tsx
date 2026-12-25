@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../compartido/api/errores.ts'
+import { listarClavesSat } from '../../../compartido/catalogos/api.ts'
 import type { Permiso } from '../../../compartido/sesion/permisos.ts'
 import { ConContexto } from '../../../pruebas/ConContexto.tsx'
 import { RutasEnMemoria } from '../../../pruebas/RutasEnMemoria.tsx'
@@ -160,6 +161,7 @@ describe('Timbrar una factura (RF-FAC-02)', () => {
     fireEvent.click(boton('Timbrar'))
     fireEvent.click(boton('Sí, timbrar'))
     expect(await screen.findByText(/^Timbrando… Puedes salir de esta página/)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Timbrado' })).not.toHaveClass('atencion')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByRole('form')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Timbrar|Reintentar/ })).not.toBeInTheDocument()
@@ -287,6 +289,7 @@ describe('Mientras el PAC contesta (RF-FAC-03, RF-FAC-04)', () => {
   it('con el timbrado detenido no pregunta sola: dice por qué y deja reintentar', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await abrir({ ...POR_TIMBRAR, seguimiento: { ...EN_ESPERA, pausa: 'Sin timbres.' } })
+    expect(screen.getByRole('region', { name: 'Timbrado' })).toHaveClass('atencion')
     expect(screen.getByText(/^El timbrado está detenido: Sin timbres\. Arregla la cuenta con el PAC/)).toBeInTheDocument()
     const lecturas = obtener.mock.calls.length
     await act(() => vi.advanceTimersByTimeAsync(10_000))
@@ -303,8 +306,9 @@ describe('Mientras el PAC contesta (RF-FAC-03, RF-FAC-04)', () => {
     await abrir({ ...POR_TIMBRAR, seguimiento: { ...EN_ESPERA, mensaje: 'No contestó.', intentos: 1 } })
 
     const region = screen.getByRole('region', { name: 'Timbrado' })
+    expect(region).toHaveClass('atencion')
     expect(region).toHaveTextContent(/No contestó\. No se sabe si alcanzó a timbrarla, .*nunca se timbra dos veces\./)
-    expect(region).toHaveTextContent(/Próximo intento: 5 ene 2027, 10:11.*Se insiste hasta el 8 ene 2027/)
+    expect(region).toHaveTextContent(/Próximo intento: 5 ene 2027, 10:11\sa\.\s?m\. Se insiste hasta el 8 ene 2027, 10:11\sa\.\s?m\.Reintentar/)
     fireEvent.click(boton('Reintentar ahora'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya no espera respuesta.')
   })
@@ -319,6 +323,10 @@ describe('Cuando no quedó timbrada (RF-FAC-11)', () => {
     expect(screen.getByText(/^Rechazada: sin validez fiscal/)).toBeInTheDocument()
     expect(screen.queryByRole('form')).not.toBeInTheDocument()
 
+    expect(screen.getByRole('region', { name: 'Timbrado' })).toHaveClass('atencion')
+    expect(boton('Corregir')).toHaveClass('boton')
+    expect(boton('Timbrar otra vez')).toHaveClass('boton-secundario')
+
     fireEvent.click(boton('Corregir'))
     const libres = (etiqueta: string) =>
       within(screen.getByLabelText(etiqueta)).getAllByRole<HTMLOptionElement>('option').filter((o) => !o.disabled).map((o) => o.text)
@@ -330,12 +338,31 @@ describe('Cuando no quedó timbrada (RF-FAC-11)', () => {
     vi.mocked(editarFactura).mockResolvedValue({ ...RECHAZADA, observaciones: 'Corregida' })
     fireEvent.change(screen.getByLabelText('Observaciones (opcional)'), { target: { value: 'Corregida' } })
     fireEvent.click(boton('Guardar correcciones'))
-    expect(await screen.findByText('Correcciones guardadas.')).toBeInTheDocument()
+    expect(await screen.findByText('Correcciones guardadas. Falta timbrarla otra vez.')).toBeInTheDocument()
     expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    // El rechazo ya se atendió: deja de verse y lo siguiente es timbrar.
+    expect(screen.queryByText(/^El PAC no la timbró/)).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Timbrado' })).not.toHaveClass('atencion')
+    expect(boton('Timbrar otra vez')).toHaveClass('boton')
+    expect(boton('Corregir')).toHaveClass('boton-secundario')
 
     fireEvent.click(boton('Timbrar otra vez'))
-    expect(screen.queryByText('Correcciones guardadas.')).not.toBeInTheDocument()
     expect(screen.getByRole('dialog')).toHaveTextContent('Conserva su folio F12 y lleva la fecha de hoy.')
+  })
+
+  it('si después de corregirla el PAC la rechaza otra vez, vuelve a decir por qué', async () => {
+    await abrir(RECHAZADA)
+    fireEvent.click(boton('Corregir'))
+    vi.mocked(editarFactura).mockResolvedValue(RECHAZADA)
+    fireEvent.click(boton('Guardar correcciones'))
+    await screen.findByText(/^Correcciones guardadas/)
+
+    timbrar.mockResolvedValue({ ...RECHAZADA, seguimiento: { ...RECHAZADA.seguimiento!, mensaje: 'Nombre incorrecto.' } })
+    fireEvent.click(boton('Timbrar otra vez'))
+    fireEvent.click(boton('Sí, timbrar'))
+
+    expect(await screen.findByText(/^El PAC no la timbró: Nombre incorrecto\./)).toBeInTheDocument()
+    expect(boton('Corregir')).toHaveClass('boton')
   })
 
   it('se descarta con su motivo', async () => {
@@ -394,6 +421,23 @@ describe('Cuando no quedó timbrada (RF-FAC-11)', () => {
     expect(screen.getByText(/el PAC confirmó que no la timbró\. Puedes timbrarla otra vez/)).toBeInTheDocument()
     expect(boton('Timbrar otra vez')).toBeEnabled()
     expect(screen.queryByRole('button', { name: 'Reintentar ahora' })).not.toBeInTheDocument()
+  })
+
+  it('la forma de pago y el uso se leen por su nombre', async () => {
+    vi.mocked(listarClavesSat).mockImplementation(async (catalogo) => [
+      {
+        clave: catalogo === 'FormaPago' ? '99' : 'G03',
+        descripcion: catalogo === 'FormaPago' ? 'Por definir' : 'Gastos en general',
+        vigenteDesde: '2022-01-01',
+        vigenteHasta: null,
+        atributos: {},
+      },
+    ])
+    await abrir(TIMBRADA)
+
+    expect(await screen.findByText('99 · Por definir')).toBeInTheDocument()
+    expect(await screen.findByText('G03 · Gastos en general')).toBeInTheDocument()
+    vi.mocked(listarClavesSat).mockResolvedValue([])
   })
 
   it('en producción, la timbrada es un comprobante fiscal', async () => {
