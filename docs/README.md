@@ -14,6 +14,7 @@ una decisión o una convención. Está en Markdown para leerla y revisarla junto
 | [S1 · Acceso seguro](sprints/s1-acceso-seguro.md) | Plan del sprint 1 (15 al 23 de diciembre de 2026) | Decisiones, plan por día, PRs y demo |
 | [S2 · Datos para facturar](sprints/s2-datos-para-facturar.md) | Plan del sprint 2 (28 de diciembre de 2026 al 20 de enero de 2027) | Decisiones, plan por día, PRs y demo |
 | [S3 · Primera factura timbrada](sprints/s3-primera-factura.md) | Plan del sprint 3 (22 de diciembre de 2026 al 8 de enero de 2027) | Decisiones, plan por día, PRs y demo |
+| [S4 · Crédito y cotización](sprints/s4-credito-y-cotizacion.md) | Propuesta del plan del sprint 4 (8 al 19 de febrero de 2027), sin aprobar | Decisiones y preguntas por responder, plan por día y PRs |
 
 Para instalar, configurar y correr el proyecto: [README](../README.md). Para las reglas que se aplican al escribir
 código (multiempresa, sesión, permisos, bitácora, pruebas): [CLAUDE.md](../CLAUDE.md).
