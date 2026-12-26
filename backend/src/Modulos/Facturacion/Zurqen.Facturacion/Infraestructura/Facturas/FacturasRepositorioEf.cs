@@ -51,7 +51,7 @@ public sealed class FacturasRepositorioEf(FacturacionDbContext db) : IFacturasRe
                where v.SucursalId == sucursalId && folios.Contains(v.Folio) && v.FacturaId != excepto
                join f in db.Facturas on v.FacturaId equals f.Id
                select new { v.Folio, Factura = f.Folio == null ? null : f.PrefijoDeSerie + f.Folio })
-            .ToDictionaryAsync(v => v.Folio, v => v.Factura, ct);
+            .ToDictionaryAsync(v => v.Folio, v => (string?)v.Factura, ct);
 
     public void Agregar(Factura factura) => db.Facturas.Add(factura);
 
