@@ -505,6 +505,7 @@ h1 {
   border: 1px solid var(--border);
   background: transparent;
   color: var(--text);
+  text-decoration: none;
 }
 
 .acciones {
@@ -1144,6 +1145,17 @@ a.boton {
   }
 }
 
+.factura .card > .aviso,
+.factura .card > .error {
+  margin: 0.75rem 0;
+}
+
+/* Un archivo puede traer 50 errores. */
+.factura .card > .error ul {
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
 .descuento {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1206,13 +1218,20 @@ a.boton {
   padding-left: 1.25rem;
 }
 
-@media (max-width: 768px) {
+/* Con el menú a un lado no cabe todo en un renglón: el producto va arriba, completo. */
+@media (max-width: 1400px) {
   .partidas > li {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 5.5rem 8rem 9.5rem minmax(7.5rem, 1fr) auto;
   }
 
   .partidas > li > :first-child {
     grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 768px) {
+  .partidas > li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .partidas > li > button {
