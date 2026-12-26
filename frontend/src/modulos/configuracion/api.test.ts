@@ -325,6 +325,7 @@ describe('API de la empresa (RF-NUC-06, RF-NUC-10)', () => {
       regimenFiscal: '601',
       domicilio: JUAREZ_CAPTURADA,
       sinRetencionDeIsr: false,
+      estimuloFronterizo: 'Ninguno' as const,
     }
 
     await expect(cambiarDatosFiscales(datos)).resolves.toEqual(empresa)

@@ -12,12 +12,24 @@ namespace Zurqen.Nucleo.Aplicacion.Empresas;
 /// <param name="SinRetencionDeIsr">
 /// El SAT la tiene marcada como no obligada a que le retengan ISR (RF-FIS-03). Se ignora si no es persona física en RESICO.
 /// </param>
+/// <param name="EstimuloFronterizo">En qué frontera tiene el estímulo de IVA de 8 % (RF-FIS-05).</param>
 public sealed record CambiarDatosFiscales(
-    string? Rfc, string? RazonSocial, string? RegimenFiscal, DireccionCapturada? Domicilio, bool SinRetencionDeIsr = false);
+    string? Rfc,
+    string? RazonSocial,
+    string? RegimenFiscal,
+    DireccionCapturada? Domicilio,
+    bool SinRetencionDeIsr = false,
+    EstimuloFronterizo EstimuloFronterizo = EstimuloFronterizo.Ninguno);
 
 /// <summary>Los datos fiscales en la bitácora (RF-NUC-05).</summary>
 public sealed record DatosFiscalesEnBitacora(
-    string Rfc, string RazonSocial, string RegimenFiscal, string CodigoPostal, DireccionDto? Domicilio, bool SinRetencionDeIsr)
+    string Rfc,
+    string RazonSocial,
+    string RegimenFiscal,
+    string CodigoPostal,
+    DireccionDto? Domicilio,
+    bool SinRetencionDeIsr,
+    EstimuloFronterizo EstimuloFronterizo)
 {
     internal static DatosFiscalesEnBitacora De(Empresa e) =>
         new(
@@ -26,7 +38,8 @@ public sealed record DatosFiscalesEnBitacora(
             e.RegimenFiscal,
             e.CodigoPostal,
             e.Domicilio is { } d ? DireccionDto.De(d) : null,
-            e.SinRetencionDeIsr);
+            e.SinRetencionDeIsr,
+            e.EstimuloFronterizo);
 }
 
 /// <summary>
@@ -58,7 +71,12 @@ public sealed class CambiarDatosFiscalesManejador(
         var empresa = await empresas.ObtenerActivaParaCambiarAsync(empresaActual, ct);
         var antes = DatosFiscalesEnBitacora.De(empresa);
         var cambio = empresa.ActualizarDatosFiscales(
-            datos.Valor with { SinRetencionDeIsr = comando.SinRetencionDeIsr }, regimen);
+            datos.Valor with
+            {
+                SinRetencionDeIsr = comando.SinRetencionDeIsr,
+                EstimuloFronterizo = comando.EstimuloFronterizo,
+            },
+            regimen);
         if (cambio.Error is { } noAplican)
         {
             return noAplican;

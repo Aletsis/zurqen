@@ -44,7 +44,8 @@ internal static class EmpresaEndpoints
                 "Como están en la constancia de situación fiscal, con el domicilio completo. El régimen y el "
                 + "código postal deben estar vigentes en los catálogos del SAT y el régimen, aplicar al tipo de "
                 + "persona del RFC (400 por campo; los del domicilio, en domicilio.<campo>). 409 si otra "
-                + "empresa tiene ese RFC. sinRetencionDeIsr solo cuenta en una persona física en RESICO. Si cambia, queda en la bitácora con antes y después.")
+                + "empresa tiene ese RFC. sinRetencionDeIsr solo cuenta en una persona física en RESICO, y "
+                + "estimuloFronterizo permite facturar con IVA de 8 %. Si cambia, queda en la bitácora con antes y después.")
             .Produces<EmpresaDto>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)

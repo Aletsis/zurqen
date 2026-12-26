@@ -1,5 +1,6 @@
 using Zurqen.Comercial.Contratos.Clientes;
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Facturacion.Dominio.Pac;
@@ -83,6 +84,15 @@ public sealed class ConsultarFacturasTests
             [new SerieParaFacturarDto(e.Serie.Id, "F", true), new SerieParaFacturarDto(segunda.Id, "G", false)],
             opciones[0].Series);
         Assert.Empty(opciones[1].Series);
+    }
+
+    [Fact]
+    public async Task RF_FIS_05_revisa_con_el_estimulo_fronterizo_de_la_empresa()
+    {
+        e.Emisor = e.Emisor with { EstimuloFronterizo = EstimuloFronterizo.Norte };
+        await Avisos();
+
+        Assert.Equal(EstimuloFronterizo.Norte, e.Revisado!.Emisor.EstimuloFronterizo);
     }
 
     [Fact]

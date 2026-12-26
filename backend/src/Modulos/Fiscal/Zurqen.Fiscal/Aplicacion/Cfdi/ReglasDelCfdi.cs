@@ -8,7 +8,7 @@ using Zurqen.Fiscal.Dominio.Impuestos;
 
 namespace Zurqen.Fiscal.Aplicacion.Cfdi;
 
-/// <summary>RF-FIS-04: reúne del catálogo lo que lleva el CFDI y revisa que esté vigente y se admita junto.</summary>
+/// <summary>RF-FIS-04 y 05: reúne del catálogo lo que lleva el CFDI y revisa que esté vigente y se admita junto.</summary>
 public sealed class ReglasDelCfdi(IConsultaDeCatalogos consulta) : IReglasDelCfdi
 {
     private const string PagoEnUnaExhibicion = "PUE";
@@ -24,6 +24,9 @@ public sealed class ReglasDelCfdi(IConsultaDeCatalogos consulta) : IReglasDelCfd
         var errores = new List<ErrorDeValidacion?>
         {
             (await RevisarEmisorAsync(datos.Emisor, catalogos))?.Dentro("emisor"),
+            datos.Partidas.Any(LlevaIvaFronterizo)
+                ? (await RevisarFronteraAsync(datos.Emisor, catalogos))?.Dentro("emisor")
+                : null,
             (await RevisarReceptorAsync(datos.Receptor, catalogos))?.Dentro("receptor"),
             await RevisarPagoAsync(datos.MetodoPago, datos.FormaPago, catalogos),
         };
@@ -41,6 +44,26 @@ public sealed class ReglasDelCfdi(IConsultaDeCatalogos consulta) : IReglasDelCfd
                 emisor.RegimenFiscal, emisor.Rfc, await catalogos.ObtenerAsync(CatalogoSat.RegimenFiscal, emisor.RegimenFiscal)),
             ReglasDeCodigoPostal.RevisarVigencia(
                 emisor.CodigoPostal, await catalogos.ObtenerAsync(CatalogoSat.CodigoPostal, emisor.CodigoPostal)));
+
+    private static bool LlevaIvaFronterizo(ClavesDePartida partida) =>
+        partida.Traslados.Any(t => t is { Impuesto: ClavesDeImpuestos.Iva, Tasa: ReglasDeEstimuloFronterizo.TasaDeIva });
+
+    /// <summary>RF-FIS-05: el IVA de 8 % exige el estímulo y expedir desde esa frontera. Sin el estímulo, la región sale sobrando.</summary>
+    private static async Task<ErrorDeValidacion?> RevisarFronteraAsync(EmisorDelCfdi emisor, CatalogosDelDia catalogos)
+    {
+        if (emisor.EstimuloFronterizo == EstimuloFronterizo.Ninguno)
+        {
+            return ErrorDeValidacion.EnCampo(
+                "estimuloFronterizo",
+                "Para facturar con IVA de 8 %, indica qué estímulo fronterizo tiene.");
+        }
+
+        // Si el código postal no está vigente, eso ya se dijo.
+        return await catalogos.ObtenerAsync(CatalogoSat.CodigoPostal, emisor.CodigoPostal) is { } codigoPostal
+            && ReglasDeEstimuloFronterizo.RevisarExpedicion(emisor.EstimuloFronterizo, codigoPostal) is { } motivo
+                ? ErrorDeValidacion.EnCampo("codigoPostal", motivo)
+                : null;
+    }
 
     private static async Task<ErrorDeValidacion?> RevisarReceptorAsync(ReceptorDelCfdi receptor, CatalogosDelDia catalogos)
     {
@@ -75,11 +98,19 @@ public sealed class ReglasDelCfdi(IConsultaDeCatalogos consulta) : IReglasDelCfd
         ClavesDePartida partida, CatalogosDelDia catalogos, TasasDelSat tasas) =>
         ErrorDeValidacion.Unir(
             await RevisarClaveAsync(
-                CatalogoSat.ClaveProdServ, partida.ClaveProdServ, "claveProdServ", "La clave de producto o servicio", catalogos),
+                CatalogoSat.ClaveProdServ, partida.ClaveProdServ, "claveProdServ", "La clave de producto o servicio", catalogos)
+            ?? await RevisarProductoFronterizoAsync(partida, catalogos),
             await RevisarClaveAsync(CatalogoSat.ClaveUnidad, partida.ClaveUnidad, "claveUnidad", "La clave de unidad", catalogos),
             await RevisarClaveAsync(CatalogoSat.ObjetoImp, partida.ObjetoImp, "objetoImp", "El objeto de impuesto", catalogos),
             RevisarTasas(partida.Traslados, tasas.AdmiteTraslado, "traslados", "trasladado"),
             RevisarTasas(partida.Retenciones, tasas.AdmiteRetencion, "retenciones", "retenido"));
+
+    private static async Task<ErrorDeValidacion?> RevisarProductoFronterizoAsync(ClavesDePartida partida, CatalogosDelDia catalogos) =>
+        !LlevaIvaFronterizo(partida)
+        || ReglasDeEstimuloFronterizo.AdmiteProducto((await catalogos.ObtenerAsync(CatalogoSat.ClaveProdServ, partida.ClaveProdServ))!)
+            ? null
+            : ErrorDeValidacion.EnCampo(
+                "claveProdServ", $"El SAT no admite IVA de 8 % con la clave {partida.ClaveProdServ}. Cambia el IVA del producto.");
 
     private static ErrorDeValidacion? RevisarTasas(
         IReadOnlyList<ImpuestoPorCalcular> impuestos, Func<ImpuestoPorCalcular, bool> admite, string campo, string uso) =>

@@ -10,7 +10,8 @@ public sealed class ConsultaEmpresa(IEmpresasRepositorio empresas, IEmpresaActua
     public async Task<EmisorDeEmpresa> ObtenerEmisorAsync(CancellationToken ct)
     {
         var empresa = await empresas.ObtenerActivaAsync(actual, ct);
-        return new EmisorDeEmpresa(empresa.Rfc, empresa.RazonSocial, empresa.RegimenFiscal, empresa.SinRetencionDeIsr);
+        return new EmisorDeEmpresa(
+            empresa.Rfc, empresa.RazonSocial, empresa.RegimenFiscal, empresa.SinRetencionDeIsr, empresa.EstimuloFronterizo);
     }
 
     public async Task<LogotipoDeEmpresa?> ObtenerLogotipoAsync(CancellationToken ct)

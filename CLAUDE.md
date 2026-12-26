@@ -248,6 +248,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
   `ReglasDeRetencion` (`Zurqen.Compartido`) según emisor, receptor y producto, y Facturación lo aplica con `RetencionesDeFactura`. Solo
   retiene una persona moral. Quien factura puede quitar la de ISR (`RetencionDeIsrQuitada`, en la bitácora), y eso no va en `avisos`,
   porque no impide timbrar. `SinRetencionDeIsr` es la marca del SAT de una persona física en RESICO; se pierde al cambiar de régimen.
+- IVA de 8 % (RF-FIS-05, `ReglasDeEstimuloFronterizo`): exige el `EstimuloFronterizo` que indica la empresa, que el código postal de la
+  sucursal sea de esa frontera y que la clave de producto lo admita. Los valores de la región salen de `c_CodigoPostal`: 1 norte, 2 sur.
 - Antes de sellar, `IReglasDelCfdi` (`Zurqen.Fiscal.Contratos`) revisa vigencias y combinaciones de catálogos en la fecha del CFDI. Sus
   errores y los del motor van en el campo de su partida, "partidas.0.cantidad".
 - IDs: `Guid.CreateVersion7()`. Folios: con `IFoliador`, sin huecos ni duplicados.

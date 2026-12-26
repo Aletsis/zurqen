@@ -1,4 +1,5 @@
 using Zurqen.Compartido.Dominio;
+using Zurqen.Compartido.Dominio.CatalogosSat;
 
 namespace Zurqen.Nucleo.Contratos.Empresas;
 
@@ -6,7 +7,13 @@ namespace Zurqen.Nucleo.Contratos.Empresas;
 /// <param name="RazonSocial">Como aparece en su constancia de situación fiscal.</param>
 /// <param name="RegimenFiscal">Su clave en <c>c_RegimenFiscal</c>.</param>
 /// <param name="SinRetencionDeIsr">El SAT la marcó como no obligada a que le retengan ISR (RF-FIS-03).</param>
-public sealed record EmisorDeEmpresa(Rfc Rfc, string RazonSocial, string RegimenFiscal, bool SinRetencionDeIsr = false);
+/// <param name="EstimuloFronterizo">Con el que puede facturar IVA de 8 % (RF-FIS-05).</param>
+public sealed record EmisorDeEmpresa(
+    Rfc Rfc,
+    string RazonSocial,
+    string RegimenFiscal,
+    bool SinRetencionDeIsr = false,
+    EstimuloFronterizo EstimuloFronterizo = EstimuloFronterizo.Ninguno);
 
 /// <summary>La imagen del logotipo de la empresa activa (RF-NUC-10).</summary>
 /// <param name="Extension">La de su archivo, sin punto: png o jpg.</param>

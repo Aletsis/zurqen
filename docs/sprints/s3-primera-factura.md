@@ -121,8 +121,8 @@ No hay colchón dentro del sprint, pero quedan libres del 11 de enero al 5 de fe
 - **Alta y edición de clientes**: el uso de CFDI que no se admite con el régimen se rechaza desde ahí. Un cliente que ya lo tenía
   mal no cambia; se pide corregirlo al editarlo o al facturarle.
 - **Pruebas**: 3,000 documentos al azar dentro de los límites de redondeo del SAT. Falta el ejemplo numérico del despacho.
-- **No se revisa todavía** que el IVA de 8 % solo se use en la frontera. La regla ya se leyó en el Anexo 29 y se construye después del S3
-  (RF-FIS-05).
+- **IVA de 8 %** (RF-FIS-05): se agregó después del S3. Exige el estímulo fronterizo de la empresa, una sucursal de esa frontera y una
+  clave de producto que lo admita. Las tres se avisan antes de timbrar.
 
 ### PR 2 · `feat/facturacion-borradores` — RF-FAC-01
 
