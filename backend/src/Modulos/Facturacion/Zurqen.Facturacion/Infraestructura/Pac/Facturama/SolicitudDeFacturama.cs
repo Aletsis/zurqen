@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Xml.Linq;
 using Zurqen.Facturacion.Dominio.Cfdi;
 
@@ -13,6 +14,9 @@ internal static class SolicitudDeFacturama
 {
     /// <summary>"Factura" en su catálogo de nombres, que solo se ve en su PDF.</summary>
     private const string Factura = "1";
+
+    /// <summary>Lo que no lleva la factura, como el periodo de las que no son globales, no se manda.</summary>
+    private static readonly JsonSerializerOptions SinNulos = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     private static XNamespace Cfdi => XmlDelCfdi.EspacioDeNombres;
 
@@ -32,6 +36,9 @@ internal static class SolicitudDeFacturama
             Currency = Texto(comprobante, "Moneda"),
             PaymentForm = Texto(comprobante, "FormaPago"),
             PaymentMethod = Texto(comprobante, "MetodoPago"),
+            GlobalInformation = comprobante.Element(Cfdi + "InformacionGlobal") is { } global
+                ? new { Periodicity = Texto(global, "Periodicidad"), Months = Texto(global, "Meses"), Year = Texto(global, "Año") }
+                : null,
             Receiver = new
             {
                 Rfc = Texto(receptor, "Rfc"),
@@ -41,7 +48,7 @@ internal static class SolicitudDeFacturama
                 TaxZipCode = Texto(receptor, "DomicilioFiscalReceptor"),
             },
             Items = comprobante.Elements(Cfdi + "Conceptos").Elements().Select(Partida).ToList(),
-        });
+        }, SinNulos);
     }
 
     private static Dictionary<string, object> Partida(XElement concepto)

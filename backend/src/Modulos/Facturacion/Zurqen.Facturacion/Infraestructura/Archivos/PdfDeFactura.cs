@@ -9,6 +9,7 @@ using Zurqen.Compartido.Dominio;
 using Zurqen.Compartido.Dominio.CatalogosSat;
 using Zurqen.Facturacion.Aplicacion.Archivos;
 using Zurqen.Facturacion.Dominio.Cfdi;
+using Zurqen.Facturacion.Dominio.Facturas;
 
 namespace Zurqen.Facturacion.Infraestructura.Archivos;
 
@@ -19,6 +20,7 @@ public sealed partial class PdfDeFactura(ILogger<PdfDeFactura> registro) : IPdfD
 
     public const string Leyenda = "Este documento es una representación impresa de un CFDI";
 
+    private const string Meses = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre";
     private const string Gris = "#5F6368";
     private const string Linea = "#D0D5DD";
     private const string Fondo = "#F2F4F7";
@@ -126,6 +128,11 @@ public sealed partial class PdfDeFactura(ILogger<PdfDeFactura> registro) : IPdfD
                 {
                     c.Item().Text("COMPROBANTE").FontColor(Gris).Bold();
                     Dato(c, "Tipo", sat.Con(CatalogoSat.TipoDeComprobante, cfdi.TipoDeComprobante));
+                    if (cfdi.Global is { } periodo)
+                    {
+                        Dato(c, "Factura global", Periodo(periodo));
+                    }
+
                     Dato(c, "Método de pago", sat.Con(CatalogoSat.MetodoPago, cfdi.MetodoPago));
                     Dato(c, "Forma de pago", sat.Con(CatalogoSat.FormaPago, cfdi.FormaPago));
                     Dato(c, "Moneda", sat.Con(CatalogoSat.Moneda, cfdi.Moneda));
@@ -303,6 +310,10 @@ public sealed partial class PdfDeFactura(ILogger<PdfDeFactura> registro) : IPdfD
 
     /// <summary>Con los decimales que lleve el CFDI, y al menos dos.</summary>
     private static string Pesos(decimal monto) => monto.ToString("$#,##0.00####", CultureInfo.InvariantCulture);
+
+    /// <summary>"Mensual, diciembre de 2026".</summary>
+    private static string Periodo(PeriodoGlobal periodo) =>
+        $"{periodo.Periodicidad}, {Meses.Split(' ')[periodo.Mes - 1]} de {periodo.Anio}";
 
     private static string Fecha(DateTime fecha) => fecha.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
 

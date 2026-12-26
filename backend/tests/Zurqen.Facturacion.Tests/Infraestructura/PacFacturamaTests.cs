@@ -471,6 +471,15 @@ public sealed class PacFacturamaTests
     }
 
     [Fact]
+    public void RF_FAC_14_la_solicitud_lleva_el_periodo_solo_si_es_global()
+    {
+        var periodo = JsonDocument.Parse(De(Crear.GlobalEmitida()).Solicitud!).RootElement.GetProperty("GlobalInformation");
+
+        Assert.Equal("""{"Periodicity":"04","Months":"12","Year":"2026"}""", periodo.GetRawText());
+        Assert.False(JsonDocument.Parse(De(Crear.Emitida()).Solicitud!).RootElement.TryGetProperty("GlobalInformation", out _));
+    }
+
+    [Fact]
     public void La_solicitud_dice_cada_impuesto_como_lo_llama_Facturama()
     {
         var sinImpuestos = Crear.Producto("Donativo", 10m) with { ObjetoImp = "01", Impuestos = [], NumeroIdentificacion = null };

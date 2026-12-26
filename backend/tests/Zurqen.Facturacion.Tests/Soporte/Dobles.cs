@@ -47,6 +47,7 @@ internal sealed class Escenario
         Productos = [Laptop];
         Partidas = new PreparacionDePartidas(this, new CalculadoraDeImpuestos(), this, this);
         Preparacion = new PreparacionDeFactura(this, this, this, Partidas);
+        PreparacionGlobal = new PreparacionDeFacturaGlobal(this, this, Facturas, new CalculadoraDeImpuestos());
         Cuentas.Agregar(Crear.Cuenta());
         Presentacion = new PresentacionDeFactura(
             this, this, this, this, this, this, this, this, Facturas, Cuentas, Pacs, new RelojFijo(Ahora));
@@ -101,6 +102,10 @@ internal sealed class Escenario
 
     public PresentacionDeFactura Presentacion { get; }
 
+    public PreparacionDeFacturaGlobal PreparacionGlobal { get; }
+
+    private GuardadoDeFactura Guardado => new(Facturas, Presentacion, Bitacora, Unidad);
+
     public FacturasEnMemoria Facturas { get; } = new();
 
     /// <summary>Con una en el PAC simulado.</summary>
@@ -132,12 +137,33 @@ internal sealed class Escenario
             partidas.Length == 0 ? [new PartidaCapturada(Laptop.Id, "1", null)] : partidas);
 
     public Task<Resultado<FacturaDto>> CrearAsync(FacturaCapturada datos) =>
-        new CrearFacturaManejador(Facturas, Preparacion, Presentacion, Bitacora, Unidad)
+        new CrearFacturaManejador(Preparacion, Guardado)
             .ManejarAsync(new CrearFactura(datos), default);
 
     public Task<Resultado<FacturaDto>> EditarAsync(Guid id, FacturaCapturada datos) =>
-        new EditarFacturaManejador(Facturas, Preparacion, Presentacion, Bitacora, Unidad)
+        new EditarFacturaManejador(Preparacion, Guardado)
             .ManejarAsync(new EditarFactura(id, datos), default);
+
+    /// <summary>Las ventas de diciembre en la matriz, como se capturan.</summary>
+    public FacturaGlobalCapturada CapturaGlobal(params VentaCapturada?[] ventas) =>
+        new(
+            Matriz.Id,
+            Serie.Id,
+            Periodicidad.Mensual,
+            12,
+            2026,
+            "01",
+            null,
+            ventas.Length == 0 ? [new VentaCapturada("T-1", "116", IvaDeVenta.Tasa16)] : ventas);
+
+    public Task<Resultado<FacturaDto>> CrearGlobalAsync(FacturaGlobalCapturada datos) =>
+        new CrearFacturaGlobalManejador(PreparacionGlobal, Guardado).ManejarAsync(new CrearFacturaGlobal(datos), default);
+
+    public Task<Resultado<FacturaDto>> EditarGlobalAsync(Guid id, FacturaGlobalCapturada datos) =>
+        new EditarFacturaGlobalManejador(PreparacionGlobal, Guardado).ManejarAsync(new EditarFacturaGlobal(id, datos), default);
+
+    public Task<Resultado<FacturaDto>> DescartarAsync(Guid id) =>
+        new DescartarFacturaManejador(Facturas, Presentacion, Bitacora, Unidad).ManejarAsync(new DescartarFactura(id, "Ya no"), default);
 
     public Task<Resultado<FacturaDto>> EmitirAsync(Guid id, string? clave = "clave-1") =>
         new EmitirFacturaManejador(
@@ -255,6 +281,14 @@ internal sealed class FacturasEnMemoria : IFacturasRepositorio
 
     public Task<FacturaTimbrada?> ObtenerTimbradaAsync(Guid facturaId, CancellationToken ct) =>
         Task.FromResult(Timbradas.GetValueOrDefault(facturaId));
+
+    public Task<IReadOnlyDictionary<string, string?>> BuscarVentasApartadasAsync(
+        Guid sucursalId, IReadOnlyCollection<string> folios, Guid? excepto, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<string, string?>>(Guardadas
+            .Where(f => f.Id != excepto)
+            .SelectMany(f => f.VentasApartadas, (f, v) => (Factura: f, Venta: v))
+            .Where(x => x.Venta.SucursalId == sucursalId && folios.Contains(x.Venta.Folio))
+            .ToDictionary(x => x.Venta.Folio, x => x.Factura.Emision?.FolioCompleto));
 
     public void Agregar(Factura factura) => Guardadas.Add(factura);
 

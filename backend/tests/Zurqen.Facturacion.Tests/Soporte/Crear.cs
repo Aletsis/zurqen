@@ -96,6 +96,33 @@ internal static class Crear
         return factura;
     }
 
+    /// <summary>RF-FAC-14: las ventas de diciembre de 2026, con su total ya con IVA. Se expide en 22000, como <see cref="Emision"/>.</summary>
+    public static DatosDeFactura DatosGlobales(params (string Folio, decimal Total, IvaDeVenta Iva)[] ventas)
+    {
+        if (ventas.Length == 0)
+        {
+            ventas = [("T-1", 116m, IvaDeVenta.Tasa16), ("T-2", 50m, IvaDeVenta.Exento)];
+        }
+
+        var documento = new CalculadoraDeImpuestos().Desglosar(
+            [.. ventas.Select(v => new VentaPorDesglosar(v.Total, VentaDeGlobal.Traslado(v.Iva)))]).Valor;
+        return new DatosDeFactura(
+            Guid.CreateVersion7(),
+            Guid.CreateVersion7(),
+            ClienteDeFactura.PublicoEnGeneral("22000"),
+            CondicionesDeFactura.Crear("S01", "PUE", "01", null).Valor,
+            [.. ventas.Select((v, i) => VentaDeGlobal.Partida(v.Folio, v.Iva, documento.Partidas[i]))],
+            documento,
+            Global: PeriodoGlobal.Crear(Periodicidad.Mensual, 12, 2026).Valor);
+    }
+
+    public static Factura GlobalEmitida(params (string Folio, decimal Total, IvaDeVenta Iva)[] ventas)
+    {
+        var factura = Facturacion.Dominio.Facturas.Factura.Crear(DatosGlobales(ventas));
+        factura.Emitir(Emision(), Guid.CreateVersion7(), Ahora);
+        return factura;
+    }
+
     public static Factura Factura(ClienteDeEmpresa? cliente = null, params ProductoDeEmpresa[] productos) =>
         Facturacion.Dominio.Facturas.Factura.Crear(Datos(cliente, productos));
 

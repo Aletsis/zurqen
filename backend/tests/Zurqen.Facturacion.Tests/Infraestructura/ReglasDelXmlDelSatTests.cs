@@ -3,6 +3,7 @@ using System.Xml;
 using System.Xml.Linq;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Facturacion.Dominio.Cfdi;
+using Zurqen.Facturacion.Dominio.Facturas;
 using Zurqen.Facturacion.Infraestructura.Cfdi;
 using Zurqen.Facturacion.Tests.Soporte;
 
@@ -38,6 +39,26 @@ public sealed class ReglasDelXmlDelSatTests
 
         Assert.Empty(ReglasFalsasDelXml.Reales.Errores(xml));
         Assert.Equal(antes, xml.ToString());
+    }
+
+    [Fact]
+    public void RF_FAC_14_la_factura_global_cumple_con_el_XSD_y_su_periodo_se_firma()
+    {
+        var xml = XmlDelCfdi.Generar(
+            Crear.GlobalEmitida(("T-1", 100m, IvaDeVenta.Tasa16), ("T-1", 50m, IvaDeVenta.Tasa0), ("T-2", 20m, IvaDeVenta.Exento)), Crear.Emisor);
+        xml.Root!.SetAttributeValue("NoCertificado", "30001000000500003416");
+        xml.Root.SetAttributeValue("Certificado", "Q0VS");
+        xml.Root.SetAttributeValue("Sello", "U0VMTE8=");
+
+        Assert.Empty(ReglasFalsasDelXml.Reales.Errores(xml));
+        Assert.Equal(
+            "||4.0|F|12|2026-12-31T23:05:09|01|30001000000500003416|156.21|MXN|170.00|I|01|PUE|22000|04|12|2026"
+            + "|ABC010101AB1|ABC|601|XAXX010101000|PUBLICO EN GENERAL|22000|616|S01"
+            + "|01010101|T-1|1|ACT|Venta|86.21|86.21|02|86.21|002|Tasa|0.160000|13.79"
+            + "|01010101|T-1|1|ACT|Venta|50.00|50.00|02|50.00|002|Tasa|0.000000|0.00"
+            + "|01010101|T-2|1|ACT|Venta|20.00|20.00|02|20.00|002|Exento"
+            + "|86.21|002|Tasa|0.160000|13.79|50.00|002|Tasa|0.000000|0.00|20.00|002|Exento|13.79||",
+            ReglasFalsasDelXml.Reales.CadenaOriginal(xml));
     }
 
     [Theory]

@@ -147,6 +147,8 @@ public sealed partial class Factura
 
         Estado = EstadoDeFactura.Descartada;
         MotivoDeDescarte = motivo;
+        // Sus ventas ya pueden ir en otra factura global.
+        ventas.Clear();
     }
 
     private void Resolver(EstadoDeFactura estado, string? codigo, string? mensaje)

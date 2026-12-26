@@ -11,6 +11,7 @@ public sealed record OrigenDeFactura(string Modulo, Guid DocumentoId);
 /// <param name="RetencionDeIsrQuitada">Le tocaba retención de ISR y quien factura la quitó (RF-FIS-03).</param>
 /// <param name="Documento">Lo que calculó el motor con esas mismas <paramref name="Partidas"/>, en el mismo orden.</param>
 /// <param name="Descuento">El que se capturó sobre el total, además de los de las partidas (RF-FAC-12).</param>
+/// <param name="Global">Solo en la factura global, cuyas partidas son ventas (RF-FAC-14).</param>
 public sealed record DatosDeFactura(
     Guid SucursalId,
     Guid SerieId,
@@ -19,7 +20,8 @@ public sealed record DatosDeFactura(
     IReadOnlyList<DatosDePartida> Partidas,
     DocumentoCalculado Documento,
     bool RetencionDeIsrQuitada = false,
-    DescuentoPorCalcular? Descuento = null);
+    DescuentoPorCalcular? Descuento = null,
+    PeriodoGlobal? Global = null);
 
 /// <summary>
 /// Una factura de ingreso en pesos (RF-FAC-01). Guarda su propia copia de los datos del cliente y de los productos, y los
@@ -28,6 +30,7 @@ public sealed record DatosDeFactura(
 public sealed partial class Factura : EntidadDeEmpresa, IConBusqueda
 {
     private readonly List<PartidaDeFactura> partidas = [];
+    private readonly List<VentaApartada> ventas = [];
 
     /// <summary>Para EF Core.</summary>
     private Factura()
@@ -42,7 +45,8 @@ public sealed partial class Factura : EntidadDeEmpresa, IConBusqueda
     /// <summary>La serie de la que tomará su folio al timbrarse.</summary>
     public Guid SerieId { get; private set; }
 
-    public Guid ClienteId { get; private set; }
+    /// <summary>null en la factura global, que es al público en general y no a un cliente del catálogo.</summary>
+    public Guid? ClienteId { get; private set; }
 
     public string NombreDelCliente { get; private set; }
 
@@ -64,6 +68,19 @@ public sealed partial class Factura : EntidadDeEmpresa, IConBusqueda
 
     /// <summary>Le tocaba retención de ISR y quien factura la quitó (RF-FIS-03).</summary>
     public bool RetencionDeIsrQuitada { get; private set; }
+
+    public Periodicidad? Periodicidad { get; private set; }
+
+    public int? MesDeVentas { get; private set; }
+
+    public int? AnioDeVentas { get; private set; }
+
+    /// <summary>El periodo de una factura global; null en las demás (RF-FAC-14).</summary>
+    public PeriodoGlobal? Global =>
+        Periodicidad is { } periodicidad ? PeriodoGlobal.Reconstituir(periodicidad, MesDeVentas!.Value, AnioDeVentas!.Value) : null;
+
+    /// <summary>Los folios que tiene apartados; vacía si no es global o si se descartó.</summary>
+    public IReadOnlyList<VentaApartada> VentasApartadas => ventas;
 
     /// <summary>null si se capturó desde cero.</summary>
     public string? OrigenModulo { get; private set; }
@@ -186,8 +203,18 @@ public sealed partial class Factura : EntidadDeEmpresa, IConBusqueda
             (datos.Documento.Subtotal, datos.Documento.TotalTrasladado, datos.Documento.TotalRetenido, datos.Documento.Total);
         (TipoDeDescuento, ValorDeDescuento) = (datos.Descuento?.Tipo, datos.Descuento?.Valor);
         Descuento = datos.Documento.Descuento;
+        (Periodicidad, MesDeVentas, AnioDeVentas) = (datos.Global?.Periodicidad, datos.Global?.Mes, datos.Global?.Anio);
+        ApartarVentas(datos.Global is null ? [] : [.. datos.Partidas.Select(p => VentaDeGlobal.Clave(p.Producto.NumeroIdentificacion!))]);
         partidas.Clear();
         partidas.AddRange(datos.Partidas.Select((p, orden) => new PartidaDeFactura(orden, p)));
         ActualizarBusqueda();
+    }
+
+    /// <summary>Conserva las filas que siguen: borrar y volver a insertar el mismo folio chocaría con el índice único.</summary>
+    private void ApartarVentas(HashSet<string> folios)
+    {
+        ventas.RemoveAll(v => !folios.Contains(v.Folio));
+        ventas.ForEach(v => v.Mover(SucursalId));
+        ventas.AddRange(folios.Except(ventas.Select(v => v.Folio)).ToList().Select(f => new VentaApartada(SucursalId, f)));
     }
 }

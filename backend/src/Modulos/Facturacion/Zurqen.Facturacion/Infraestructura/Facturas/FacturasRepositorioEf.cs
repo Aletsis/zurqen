@@ -12,7 +12,10 @@ namespace Zurqen.Facturacion.Infraestructura.Facturas;
 
 public sealed class FacturasRepositorioEf(FacturacionDbContext db) : IFacturasRepositorio
 {
-    private IQueryable<Factura> Completas => db.Facturas.Include(f => f.Partidas).ThenInclude(p => p.Impuestos);
+    private IQueryable<Factura> Completas => db.Facturas
+        .Include(f => f.Partidas).ThenInclude(p => p.Impuestos)
+        .Include(f => f.VentasApartadas)
+        .AsSplitQuery();
 
     public Task<Factura?> ObtenerAsync(Guid id, CancellationToken ct) =>
         Completas.AsNoTracking().SingleOrDefaultAsync(f => f.Id == id, ct);
@@ -41,6 +44,14 @@ public sealed class FacturasRepositorioEf(FacturacionDbContext db) : IFacturasRe
              f.PrefijoDeSerie! + f.Folio, f.FechaDeExpedicion!.Value, t.Uuid, t.Xml,
              c.ConObservaciones ? f.Observaciones : null, p.Ambiente, c.Logotipo, c.Textos))
         .SingleOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyDictionary<string, string?>> BuscarVentasApartadasAsync(
+        Guid sucursalId, IReadOnlyCollection<string> folios, Guid? excepto, CancellationToken ct) =>
+        await (from v in db.VentasApartadas
+               where v.SucursalId == sucursalId && folios.Contains(v.Folio) && v.FacturaId != excepto
+               join f in db.Facturas on v.FacturaId equals f.Id
+               select new { v.Folio, Factura = f.Folio == null ? null : f.PrefijoDeSerie + f.Folio })
+            .ToDictionaryAsync(v => v.Folio, v => v.Factura, ct);
 
     public void Agregar(Factura factura) => db.Facturas.Add(factura);
 

@@ -5550,6 +5550,233 @@
         }
       }
     },
+    "/api/v1/facturacion/facturas-globales/calcular": {
+      "post": {
+        "tags": [
+          "Facturas globales"
+        ],
+        "summary": "Separa el IVA de unas ventas y las suma, sin guardar nada.",
+        "description": "Con las mismas reglas que al guardar; los errores van en su venta (ventas.0.total).",
+        "operationId": "CalcularFacturaGlobal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalcularFacturaGlobal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotalesDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/facturacion/facturas-globales": {
+      "post": {
+        "tags": [
+          "Facturas globales"
+        ],
+        "summary": "Guarda un borrador de factura global, con las ventas de un periodo a quien no pidió factura.",
+        "description": "Cada venta lleva su folio y su total con IVA incluido. Desde que se guarda queda apartada: no puede ir en otra factura global de la misma sucursal, salvo que esta se elimine o se descarte. No toma folio. Queda en la bitácora.",
+        "operationId": "CrearFacturaGlobal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FacturaGlobalCapturada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/facturacion/facturas-globales/{id}": {
+      "put": {
+        "tags": [
+          "Facturas globales"
+        ],
+        "summary": "Reemplaza una factura global sin timbrar con lo capturado.",
+        "description": "Admite un borrador, una rechazada o una vencida que el PAC no timbró, que conserva su folio, su sucursal y su serie. Si cambia, queda en la bitácora con antes y después.",
+        "operationId": "EditarFacturaGlobal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FacturaGlobalCapturada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacturaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/facturacion/textos-del-pdf": {
       "get": {
         "tags": [
@@ -5777,6 +6004,23 @@
                 "$ref": "#/components/schemas/DescuentoCapturado"
               }
             ]
+          }
+        }
+      },
+      "CalcularFacturaGlobal": {
+        "required": [
+          "ventas"
+        ],
+        "type": "object",
+        "properties": {
+          "ventas": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/VentaCapturada"
+            }
           }
         }
       },
@@ -6151,7 +6395,10 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "uuid"
           },
           "nombre": {
@@ -7136,6 +7383,7 @@
           "formaPago",
           "observaciones",
           "retencionDeIsrQuitada",
+          "global",
           "partidas",
           "descuento",
           "totales",
@@ -7195,6 +7443,16 @@
           },
           "retencionDeIsrQuitada": {
             "type": "boolean"
+          },
+          "global": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GlobalDto"
+              }
+            ]
           },
           "partidas": {
             "type": "array",
@@ -7258,6 +7516,84 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "FacturaGlobalCapturada": {
+        "required": [
+          "sucursalId",
+          "serieId",
+          "periodicidad",
+          "mes",
+          "anio",
+          "formaPago",
+          "observaciones",
+          "ventas"
+        ],
+        "type": "object",
+        "properties": {
+          "sucursalId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "serieId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "periodicidad": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Periodicidad"
+              }
+            ]
+          },
+          "mes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "formaPago": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "observaciones": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ventas": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/VentaCapturada"
             }
           }
         }
@@ -7379,6 +7715,42 @@
           }
         }
       },
+      "GlobalDto": {
+        "required": [
+          "periodicidad",
+          "mes",
+          "anio",
+          "ventas"
+        ],
+        "type": "object",
+        "properties": {
+          "periodicidad": {
+            "$ref": "#/components/schemas/Periodicidad"
+          },
+          "mes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "anio": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ventas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VentaDto"
+            }
+          }
+        }
+      },
       "HttpValidationProblemDetails": {
         "type": "object",
         "properties": {
@@ -7472,6 +7844,14 @@
             "type": "boolean"
           }
         }
+      },
+      "IvaDeVenta": {
+        "enum": [
+          "Tasa16",
+          "Tasa8",
+          "Tasa0",
+          "Exento"
+        ]
       },
       "IvaPorDefecto": {
         "enum": [
@@ -7942,6 +8322,14 @@
             "format": "date-time"
           }
         }
+      },
+      "Periodicidad": {
+        "enum": [
+          "Diaria",
+          "Semanal",
+          "Quincenal",
+          "Mensual"
+        ]
       },
       "Permiso": {
         "enum": [
@@ -8935,6 +9323,57 @@
           }
         }
       },
+      "VentaCapturada": {
+        "required": [
+          "folio",
+          "total",
+          "iva"
+        ],
+        "type": "object",
+        "properties": {
+          "folio": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "total": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "iva": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IvaDeVenta"
+              }
+            ]
+          }
+        }
+      },
+      "VentaDto": {
+        "required": [
+          "folio",
+          "total",
+          "iva"
+        ],
+        "type": "object",
+        "properties": {
+          "folio": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          },
+          "iva": {
+            "$ref": "#/components/schemas/IvaDeVenta"
+          }
+        }
+      },
       "VerificarSegundoFactor": {
         "required": [
           "codigo"
@@ -8999,6 +9438,9 @@
     },
     {
       "name": "PAC"
+    },
+    {
+      "name": "Facturas globales"
     },
     {
       "name": "Textos del PDF"

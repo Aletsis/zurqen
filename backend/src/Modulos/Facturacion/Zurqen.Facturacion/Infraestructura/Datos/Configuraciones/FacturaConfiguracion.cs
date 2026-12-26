@@ -21,6 +21,11 @@ internal sealed class FacturaConfiguracion : IEntityTypeConfiguration<Factura>
             t.HasCheckConstraint(
                 "ck_facturas_descuento",
                 "descuento >= 0 AND (descuento = 0 OR descuento < subtotal) AND num_nulls(tipo_de_descuento, valor_de_descuento) IN (0, 2)");
+            // RF-FAC-14: la global lleva su periodo y ningún cliente; las demás, al revés.
+            t.HasCheckConstraint(
+                "ck_facturas_global",
+                "num_nulls(periodicidad, mes_de_ventas, anio_de_ventas) = CASE WHEN cliente_id IS NULL THEN 0 ELSE 3 END "
+                + "AND (mes_de_ventas BETWEEN 1 AND 12 OR mes_de_ventas IS NULL)");
             // RF-FAC-02: solo un borrador no tiene folio, y lo de la emisión va todo o nada.
             t.HasCheckConstraint(
                 "ck_facturas_emision_completa",
@@ -36,6 +41,7 @@ internal sealed class FacturaConfiguracion : IEntityTypeConfiguration<Factura>
         });
         e.Ignore(x => x.Cliente);
         e.Ignore(x => x.Documento);
+        e.Ignore(x => x.Global);
         e.Ignore(x => x.DescuentoDelTotal);
         e.Ignore(x => x.Emision);
         e.Ignore(x => x.EsperaAlPac);
@@ -51,6 +57,7 @@ internal sealed class FacturaConfiguracion : IEntityTypeConfiguration<Factura>
         e.Property(x => x.MetodoPago).HasMaxLength(3).IsFixedLength();
         e.Property(x => x.FormaPago).HasMaxLength(2).IsFixedLength();
         e.Property(x => x.Observaciones).HasMaxLength(CondicionesDeFactura.LongitudMaximaDeObservaciones);
+        e.Property(x => x.Periodicidad).HasConversion<string>().HasMaxLength(10);
         e.Property(x => x.OrigenModulo).HasMaxLength(50);
         e.Property(x => x.Subtotal).HasPrecision(18, 2);
         e.Property(x => x.TipoDeDescuento).HasConversion<string>().HasMaxLength(10);
@@ -73,6 +80,9 @@ internal sealed class FacturaConfiguracion : IEntityTypeConfiguration<Factura>
         e.HasMany(x => x.Partidas).WithOne().HasForeignKey(p => p.FacturaId).OnDelete(DeleteBehavior.Cascade);
         e.Navigation(x => x.Partidas).HasField("partidas").UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        e.HasMany(x => x.VentasApartadas).WithOne().HasForeignKey(v => v.FacturaId).OnDelete(DeleteBehavior.Cascade);
+        e.Navigation(x => x.VentasApartadas).HasField("ventas").UsePropertyAccessMode(PropertyAccessMode.Field);
+
         // El listado: por empresa (RLS) y de la más reciente a la más antigua.
         e.HasIndex(x => new { x.EmpresaId, x.Id });
         // Lo que el Worker tiene por preguntarle al PAC.
@@ -81,6 +91,19 @@ internal sealed class FacturaConfiguracion : IEntityTypeConfiguration<Factura>
         e.HasIndex(x => new { x.EmpresaId, x.Estado }).HasFilter("estado IN ('Rechazada', 'Vencida')");
         // Un folio no se repite, aunque fallara el foliador. Los borradores no tienen y no cuentan.
         e.HasIndex(x => new { x.EmpresaId, x.SerieId, x.Folio }).IsUnique();
+    }
+}
+
+internal sealed class VentaApartadaConfiguracion : IEntityTypeConfiguration<VentaApartada>
+{
+    public void Configure(EntityTypeBuilder<VentaApartada> e)
+    {
+        e.ToTable("ventas_apartadas");
+        // El id nace en el dominio: así EF sabe que una agregada a una factura guardada es nueva.
+        e.Property(x => x.Id).ValueGeneratedNever();
+        e.Property(x => x.Folio).HasMaxLength(VentaDeGlobal.LongitudMaximaDelFolio);
+        // RF-FAC-14: una venta está en una sola factura vigente, aunque dos personas capturen a la vez.
+        e.HasIndex(x => new { x.EmpresaId, x.SucursalId, x.Folio }).IsUnique();
     }
 }
 

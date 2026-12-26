@@ -30,8 +30,8 @@ public sealed class PreparacionDeFactura(
             ct);
 
         return ErrorDeValidacion.Unir(
-            RevisarSucursal(sucursal, guardada),
-            RevisarSerie(serie, sucursal, guardada),
+            LugarDeFactura.RevisarSucursal(sucursal, guardada),
+            LugarDeFactura.RevisarSerie(serie, sucursal, guardada),
             RevisarCliente(cliente, guardada),
             condiciones.Error,
             preparadas.Error) is { } error
@@ -47,28 +47,6 @@ public sealed class PreparacionDeFactura(
                 preparadas.Valor.Descuento);
     }
 
-    private static ErrorDeValidacion? RevisarSucursal(SucursalDeEmpresa? sucursal, Factura? guardada) =>
-        sucursal switch
-        {
-            null => ErrorDeValidacion.EnCampo("sucursalId", "Elige la sucursal que factura."),
-            { Activa: false } when guardada?.SucursalId != sucursal.Id =>
-                ErrorDeValidacion.EnCampo("sucursalId", $"{sucursal.Nombre} está desactivada. Elige otra sucursal."),
-            _ => null,
-        };
-
-    private static ErrorDeValidacion? RevisarSerie(SerieDeEmpresa? serie, SucursalDeEmpresa? sucursal, Factura? guardada) =>
-        serie switch
-        {
-            null => ErrorDeValidacion.EnCampo("serieId", "Elige la serie de folios."),
-            { TipoDocumento: not TipoDocumento.Factura } =>
-                ErrorDeValidacion.EnCampo("serieId", $"La serie {serie.Prefijo} no es de facturas. Elige otra serie."),
-            _ when sucursal is not null && serie.SucursalId != sucursal.Id =>
-                ErrorDeValidacion.EnCampo("serieId", $"La serie {serie.Prefijo} no es de {sucursal.Nombre}. Elige otra serie."),
-            { Activa: false } when guardada?.SerieId != serie.Id =>
-                ErrorDeValidacion.EnCampo("serieId", $"La serie {serie.Prefijo} está desactivada. Elige otra serie."),
-            _ => null,
-        };
-
     private static ErrorDeValidacion? RevisarCliente(ClienteDeEmpresa? cliente, Factura? guardada) =>
         cliente switch
         {
@@ -77,7 +55,7 @@ public sealed class PreparacionDeFactura(
                 ErrorDeValidacion.EnCampo("clienteId", $"{cliente.Nombre} está dado de baja. Elige otro cliente."),
             // S3, D8: van en la factura global.
             { DatosFiscales.Rfc: Rfc.PublicoEnGeneral } => ErrorDeValidacion.EnCampo(
-                "clienteId", "Las ventas al público en general van en la factura global, que todavía no se hace aquí."),
+                "clienteId", "Las ventas al público en general van en una factura global: hazla en Facturas › Factura global."),
             _ => null,
         };
 }

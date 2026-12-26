@@ -51,7 +51,8 @@ public sealed class PartidaDeFactura : EntidadDeEmpresa
     /// <summary>Su lugar en la factura, desde 0.</summary>
     public int Orden { get; private set; }
 
-    public Guid ProductoId { get; private set; }
+    /// <summary>null en una venta de la factura global.</summary>
+    public Guid? ProductoId { get; private set; }
 
     public string Descripcion { get; private set; }
 

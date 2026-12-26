@@ -49,6 +49,11 @@ public sealed class ModuloFacturacion : IModulo
         servicios.AddScoped<IFacturasRepositorio, FacturasRepositorioEf>();
         servicios.AddScoped<PreparacionDePartidas>();
         servicios.AddScoped<PreparacionDeFactura>();
+        servicios.AddScoped<PreparacionDeFacturaGlobal>();
+        servicios.AddScoped<GuardadoDeFactura>();
+        servicios.AddScoped<IManejador<CalcularFacturaGlobal, TotalesDto>, CalcularFacturaGlobalManejador>();
+        servicios.AddScoped<IManejador<CrearFacturaGlobal, FacturaDto>, CrearFacturaGlobalManejador>();
+        servicios.AddScoped<IManejador<EditarFacturaGlobal, FacturaDto>, EditarFacturaGlobalManejador>();
         servicios.AddScoped<PresentacionDeFactura>();
         servicios.AddScoped<IManejador<ListarFacturas, Pagina<FacturaDeListaDto>>, ListarFacturasManejador>();
         servicios.AddScoped<IManejador<ObtenerFactura, FacturaDto>, ObtenerFacturaManejador>();
@@ -99,6 +104,7 @@ public sealed class ModuloFacturacion : IModulo
     {
         rutas.MapearFacturas();
         rutas.MapearPac();
+        rutas.MapearFacturasGlobales();
         rutas.MapearTextosDelPdf();
     }
 }

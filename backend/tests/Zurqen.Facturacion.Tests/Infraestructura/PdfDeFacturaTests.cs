@@ -43,6 +43,16 @@ public sealed class PdfDeFacturaTests
         Assert.All(partes, parte => Assert.Contains(Junto(parte), texto));
 
     [Fact]
+    public void RF_FAC_14_la_factura_global_dice_su_periodo_y_las_demas_no()
+    {
+        using var global = Abrir(new(CfdiImpreso.Leer(Crear.Timbrado(Crear.GlobalEmitida())), Sat, null, null, false));
+        using var normal = Abrir(Factura());
+
+        Dice(Texto(global), "CLIENTE PUBLICO EN GENERAL", "Factura global: Mensual, diciembre de 2026", "Venta No. de identificación: T-1");
+        Assert.DoesNotContain("Facturaglobal", Texto(normal));
+    }
+
+    [Fact]
     public void Lleva_los_datos_del_comprobante_con_sus_descripciones()
     {
         var factura = Factura(
