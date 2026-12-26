@@ -118,7 +118,12 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - Facturas (RF-FAC-01): la factura guarda una copia de su cliente y de cada producto, con sus ids; un cambio posterior en Comercial
   no la toca, y guardar el borrador vuelve a copiarlos. Un borrador no tiene folio y es lo único que se elimina. Lo desactivado o dado
   de baja no se elige, pero el borrador que ya lo tenía se sigue editando. Lo que solo impide timbrar va en `avisos`, no como
-  error. Otro precio que el del catálogo exige `CambiarPrecios`. El público en general se rechaza (D8 del S3).
+  error. Otro precio que el del catálogo exige `CambiarPrecios`. El público en general va en la factura global.
+- Factura global (RF-FAC-14 y 15): es una `Factura` más, sin `ClienteId` y con `Global` (periodo) y `VentaDeGlobal` en vez de partidas de
+  productos; se emite, timbra, imprime y descarta igual. La venta se captura con su total **con IVA**, que solo parte
+  `ICalculadoraDeImpuestos.Desglosar`. `facturacion.ventas_apartadas` (índice único por empresa, sucursal y folio) impide que una venta esté en
+  dos: la aparta desde el borrador y la suelta al quitarla, eliminar el borrador o descartar la factura. `LeerVentasDeArchivo` lee y revisa
+  Excel o CSV sin guardar nada; sus errores van todos en `archivo`, como "Fila N: motivo". Máximo 2,000 ventas.
 - Emisión (RF-FAC-02, `EmitirFactura`): en una transacción bloquea la factura, revisa los avisos, toma el folio, genera el XML desde la
   copia guardada (`XmlDelCfdi`), lo sella con `ISelladorConCsd` (`Zurqen.Nucleo.Contratos`; la llave no sale del Núcleo), lo valida con el
   XSD y lo guarda en `facturacion.comprobantes`, donde `zurqen_app` solo inserta y lee. Emitida ya no se edita ni se elimina. Al PAC se le mandan

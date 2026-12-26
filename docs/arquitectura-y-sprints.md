@@ -155,7 +155,7 @@ tablas, por id y sin llave foránea.
 
 **Por resolver al diseñar cada módulo**
 
-- Con el despacho, antes de la factura global (que entra en la V1, con ventas capturadas o importadas): plazos y periodicidad, y qué hacer cuando un cliente pide factura de un ticket
+- Con el despacho, sobre la factura global (ya construida, con ventas capturadas o importadas): plazos y periodicidad, y qué hacer cuando un cliente pide factura de un ticket
   que ya está en una global.
 - Cómo descuenta Almacenes lo vendido si está activo, sin que Punto de venta lo exija: hoy todas las dependencias del
   manifiesto son obligatorias.
@@ -339,8 +339,8 @@ terminó ese mismo día, dos semanas antes de lo planeado, así que se construye
 | 29 dic | IVA de 8 % (RF-FIS-05): construido el 25 de diciembre | Nada |
 | 30 dic | Descuentos (RF-FAC-12), antes del S4, porque cambian el motor que usará la cotización: construido el 25 de diciembre | Nada |
 | 31 dic | Textos del PDF (RF-FAC-13): construido el 25 de diciembre | Los textos de la empresa, para probar |
-| 5 ene | Factura global con captura manual (RF-FAC-14 y 15) | Periodicidad y plazo, del despacho, a más tardar el 4 de enero |
-| 6 ene | Factura global importada de un archivo (RF-FAC-15) | Un archivo de ejemplo, a más tardar el 5 de enero |
+| 5 ene | Factura global con captura manual (RF-FAC-14 y 15): construida el 25 de diciembre | Periodicidad y plazo, del despacho, a más tardar el 4 de enero |
+| 6 ene | Factura global importada de un archivo (RF-FAC-15): construida el 25 de diciembre, con un formato propuesto | Un archivo de ejemplo, a más tardar el 5 de enero |
 | 7 ene | Pruebas con el PAC y ensayo de la demo del S3, el 8 de enero | La cuenta de pruebas de Facturama |
 
 Si algo no cabe, pasa al colchón antes del S4, en este orden: la importación del archivo y los textos del PDF. Las retenciones y los
