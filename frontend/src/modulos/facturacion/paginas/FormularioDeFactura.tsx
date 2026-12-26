@@ -17,8 +17,10 @@ import { type Cliente, type Producto, listarClientes, listarProductos } from '..
 import {
   type DatosDeFactura,
   type DatosPorCalcular,
+  type Descuento,
   type Factura,
   type SucursalParaFacturar,
+  type TipoDeDescuento,
   calcularFactura,
 } from '../api.ts'
 import { METODOS_DE_PAGO } from '../textos.ts'
@@ -38,18 +40,42 @@ const CAMPOS = [
   'metodoPago',
   'formaPago',
   'observaciones',
+  'descuento',
 ] as const
+const CAMPOS_DE_PARTIDA = ['productoId', 'cantidad', 'valorUnitario', 'descuento'] as const
 
 /** `producto` es solo para mostrarlo: se manda su id. */
-type ValoresDePartida = { productoId: string; producto: string; cantidad: string; valorUnitario: string }
+type ValoresDePartida = Record<(typeof CAMPOS_DE_PARTIDA)[number] | 'producto', string> & {
+  tipoDeDescuento: TipoDeDescuento
+}
 
 type Valores = Record<(typeof CAMPOS)[number], string> & {
   cliente: string
   partidas: ValoresDePartida[]
+  tipoDeDescuento: TipoDeDescuento
   quitarRetencionDeIsr: boolean
 }
 
-const PARTIDA_VACIA: ValoresDePartida = { productoId: '', producto: '', cantidad: '1', valorUnitario: '' }
+const TIPOS_DE_DESCUENTO: readonly [TipoDeDescuento, string][] = [
+  ['Porcentaje', '%'],
+  ['Importe', '$'],
+]
+
+const SIN_DESCUENTO = { descuento: '', tipoDeDescuento: 'Porcentaje' } as const
+
+const PARTIDA_VACIA: ValoresDePartida = {
+  productoId: '',
+  producto: '',
+  cantidad: '1',
+  valorUnitario: '',
+  ...SIN_DESCUENTO,
+}
+
+const valoresDelDescuento = (d: Descuento | null) =>
+  d ? { descuento: conComas(d.valor ?? ''), tipoDeDescuento: d.tipo } : SIN_DESCUENTO
+
+const capturarDescuento = (d: { descuento: string; tipoDeDescuento: TipoDeDescuento }): Descuento | null =>
+  d.descuento.trim() === '' ? null : { tipo: d.tipoDeDescuento, valor: d.descuento }
 
 const nombrarProducto = (p: Pick<Producto, 'descripcion' | 'numeroIdentificacion'>) =>
   [p.descripcion, p.numeroIdentificacion].filter(Boolean).join(' · ')
@@ -72,6 +98,7 @@ function valoresDe(factura: Factura | undefined, opciones: readonly SucursalPara
       observaciones: '',
       partidas: [PARTIDA_VACIA],
       quitarRetencionDeIsr: false,
+      ...SIN_DESCUENTO,
     }
   }
   return {
@@ -84,29 +111,38 @@ function valoresDe(factura: Factura | undefined, opciones: readonly SucursalPara
     formaPago: factura.formaPago,
     observaciones: factura.observaciones ?? '',
     quitarRetencionDeIsr: factura.retencionDeIsrQuitada,
+    ...valoresDelDescuento(factura.descuento),
     partidas: factura.partidas.map((p) => ({
       productoId: p.productoId,
       producto: nombrarProducto(p),
       cantidad: p.cantidad,
       valorUnitario: conComas(p.valorUnitario),
+      ...valoresDelDescuento(p.descuento),
     })),
   }
 }
 
-const capturar = ({ productoId, cantidad, valorUnitario }: ValoresDePartida) => ({ productoId, cantidad, valorUnitario })
+const capturar = (p: ValoresDePartida) => ({
+  productoId: p.productoId,
+  cantidad: p.cantidad,
+  valorUnitario: p.valorUnitario,
+  descuento: capturarDescuento(p),
+})
 
 /** Lo que se manda al guardar, para saber si algo cambió. */
-const huella = (v: Valores) => 
-  JSON.stringify([CAMPOS.map((c) => v[c]), v.partidas.map(capturar), v.quitarRetencionDeIsr])
+const huella = (v: Valores) =>
+  JSON.stringify([CAMPOS.map((c) => v[c]), v.partidas.map(capturar), v.quitarRetencionDeIsr, capturarDescuento(v)])
 
 const estaCompleta = (p: ValoresDePartida) => p.productoId !== '' && p.cantidad.trim() !== '' && p.valorUnitario.trim() !== ''
 
 /** Los importes de las partidas completas, que calcula el servidor cuando se deja de escribir. */
-function useCalculo(facturaId: string | null, { clienteId, partidas, quitarRetencionDeIsr }: Valores) {
+function useCalculo(facturaId: string | null, valores: Valores) {
+  const { clienteId, partidas, quitarRetencionDeIsr } = valores
   const porCalcular: DatosPorCalcular = {
     clienteId: clienteId || null,
     partidas: partidas.map(capturar),
     quitarRetencionDeIsr,
+    descuento: capturarDescuento(valores),
   }
   const actual = JSON.stringify(porCalcular)
   const retrasado = useRetrasado(actual)
@@ -156,7 +192,7 @@ export default function FormularioDeFactura(props: {
   const conFolio = Boolean(factura?.emision)
   const calculo = useCalculo(factura?.id ?? null, actuales)
   const erroresDelCalculo = calculo.error instanceof ApiError ? calculo.error.errores : {}
-  const hayErroresPorCampo = Object.keys(erroresDelCalculo).some((campo) => campo.startsWith('partidas.'))
+  const hayErroresPorCampo = Object.keys(erroresDelCalculo).some((campo) => campo === 'descuento' || campo.startsWith('partidas.'))
 
   const sucursal = opciones.find((s) => s.id === sucursalId)
   const series = conLaGuardada(
@@ -165,21 +201,21 @@ export default function FormularioDeFactura(props: {
   )
 
   const guardar = form.handleSubmit(async (valores) => {
-    const { cliente: _, ...datos } = valores
+    const { cliente: _, tipoDeDescuento: _tipo, ...datos } = valores
     setError(null)
     try {
-      await onGuardar({ ...datos, partidas: valores.partidas.map(capturar) })
+      await onGuardar({ ...datos, partidas: valores.partidas.map(capturar), descuento: capturarDescuento(valores) })
       setGuardados(huella(valores))
     } catch (e) {
       const deLasPartidas = valores.partidas.flatMap((_p, i) =>
-        (['productoId', 'cantidad', 'valorUnitario'] as const).map((campo) => `partidas.${i}.${campo}` as const),
+        CAMPOS_DE_PARTIDA.map((campo) => `partidas.${i}.${campo}` as const),
       )
       setError(mostrarErrores(e, [...CAMPOS, ...deLasPartidas], form.setError))
     }
   })
 
   /** Lo que dijo el servidor al guardar o, mientras se captura, al calcular. */
-  const errorDePartida = (i: number, campo: 'productoId' | 'cantidad' | 'valorUnitario') =>
+  const errorDePartida = (i: number, campo: (typeof CAMPOS_DE_PARTIDA)[number]) =>
     errors.partidas?.[i]?.[campo]?.message ?? erroresDelCalculo[`partidas.${i}.${campo}`]?.join(' ')
 
   function elegirCliente(elegido: Cliente | null) {
@@ -194,6 +230,45 @@ export default function FormularioDeFactura(props: {
     setValue(`partidas.${i}.productoId`, elegido?.id ?? '')
     setValue(`partidas.${i}.producto`, elegido ? nombrarProducto(elegido) : '')
     setValue(`partidas.${i}.valorUnitario`, elegido ? conComas(elegido.precioUnitario) : '')
+    setValue(`partidas.${i}.descuento`, '')
+  }
+
+  /** RF-FAC-12: cuánto y en qué. Lo da quien puede cambiar precios; los demás solo ven el que ya tenga. */
+  function campoDeDescuento(props: {
+    etiqueta: string
+    tipo: string
+    campos: readonly [
+      'descuento' | `partidas.${number}.descuento`,
+      'tipoDeDescuento' | `partidas.${number}.tipoDeDescuento`,
+    ]
+    error?: string
+    ayuda?: string
+  }) {
+    const [valor, tipo] = props.campos
+    const elegido = form.getValues(tipo)
+    return (
+      <Campo etiqueta={props.etiqueta} error={props.error} ayuda={props.ayuda}>
+        {(c) => (
+          <div className="descuento">
+            <input
+              {...c}
+              {...register(valor)}
+              inputMode="decimal"
+              maxLength={25}
+              autoComplete="off"
+              readOnly={isSubmitting || !cambiaPrecios}
+            />
+            <select aria-label={props.tipo} {...register(tipo)}>
+              {TIPOS_DE_DESCUENTO.map(([clave, signo]) => (
+                <option key={clave} value={clave} disabled={!cambiaPrecios && clave !== elegido}>
+                  {signo}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </Campo>
+    )
   }
 
   return (
@@ -385,6 +460,12 @@ export default function FormularioDeFactura(props: {
                   />
                 )}
               </Campo>
+              {campoDeDescuento({
+                etiqueta: 'Descuento',
+                tipo: `Tipo de descuento de la partida ${i + 1}`,
+                campos: [`partidas.${i}.descuento`, `partidas.${i}.tipoDeDescuento`],
+                error: errorDePartida(i, 'descuento'),
+              })}
               <p className="importe" aria-busy={!calculo.alDia}>
                 <span className="ayuda">Importe</span>
                 {calculo.calculada?.importes[i] ? enPesos(calculo.calculada.importes[i]) : '—'}
@@ -402,7 +483,7 @@ export default function FormularioDeFactura(props: {
           ))}
         </ol>
         {!cambiaPrecios && (
-          <p className="nota">Se usan los precios del catálogo. Para cambiarlos necesitas el permiso Cambiar precios.</p>
+          <p className="nota">Se usan los precios del catálogo. Para cambiarlos o dar descuentos necesitas el permiso Cambiar precios.</p>
         )}
         <button
           type="button"
@@ -413,6 +494,15 @@ export default function FormularioDeFactura(props: {
         >
           Agregar partida
         </button>
+        <div className="descuento-del-total">
+          {campoDeDescuento({
+            etiqueta: 'Descuento sobre el total (opcional)',
+            tipo: 'Tipo de descuento sobre el total',
+            campos: ['descuento', 'tipoDeDescuento'],
+            error: errors.descuento?.message ?? erroresDelCalculo.descuento?.join(' '),
+            ayuda: 'Se reparte entre las partidas, después del descuento de cada una.',
+          })}
+        </div>
         {calculo.error && !hayErroresPorCampo && (
           <p className="error" role="alert">
             {mensajeDeError(calculo.error)}

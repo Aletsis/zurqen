@@ -63,6 +63,39 @@ internal static class Crear
             documento);
     }
 
+    /// <summary>
+    /// RF-FAC-12: una laptop de $1,000 con 10 % y un libro exento de $100, con $50 de descuento sobre el total. A la laptop le
+    /// tocan $145 y al libro, $5.
+    /// </summary>
+    public static DatosDeFactura DatosConDescuentos(params ImpuestoDeProducto[] impuestosDeLaptop)
+    {
+        var copias = new[] { ProductoDeFactura.De(Producto("Laptop", 1000m, impuestosDeLaptop)), ProductoDeFactura.De(Producto("Libro", 100m, IvaExento)) };
+        var (diez, cincuenta) = (new DescuentoPorCalcular(TipoDeDescuento.Porcentaje, 10m), new DescuentoPorCalcular(TipoDeDescuento.Importe, 50m));
+        var documento = new CalculadoraDeImpuestos().Calcular(
+            [
+                new PartidaPorCalcular(1m, 1000m, "02", copias[0].Traslados, copias[0].Retenciones, diez),
+                new PartidaPorCalcular(1m, 100m, "02", copias[1].Traslados, copias[1].Retenciones),
+            ],
+            cincuenta).Valor;
+        return Datos() with
+        {
+            Partidas =
+            [
+                new DatosDePartida(copias[0], 1m, 1000m, documento.Partidas[0], diez),
+                new DatosDePartida(copias[1], 1m, 100m, documento.Partidas[1]),
+            ],
+            Documento = documento,
+            Descuento = cincuenta,
+        };
+    }
+
+    public static Factura EmitidaConDescuentos(params ImpuestoDeProducto[] impuestosDeLaptop)
+    {
+        var factura = Facturacion.Dominio.Facturas.Factura.Crear(DatosConDescuentos(impuestosDeLaptop));
+        factura.Emitir(Emision(), Guid.CreateVersion7(), Ahora);
+        return factura;
+    }
+
     public static Factura Factura(ClienteDeEmpresa? cliente = null, params ProductoDeEmpresa[] productos) =>
         Facturacion.Dominio.Facturas.Factura.Crear(Datos(cliente, productos));
 

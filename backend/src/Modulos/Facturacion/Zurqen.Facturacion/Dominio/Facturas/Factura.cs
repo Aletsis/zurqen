@@ -10,6 +10,7 @@ public sealed record OrigenDeFactura(string Modulo, Guid DocumentoId);
 /// <summary>Todo lo que se guarda de una factura, ya revisado.</summary>
 /// <param name="RetencionDeIsrQuitada">Le tocaba retención de ISR y quien factura la quitó (RF-FIS-03).</param>
 /// <param name="Documento">Lo que calculó el motor con esas mismas <paramref name="Partidas"/>, en el mismo orden.</param>
+/// <param name="Descuento">El que se capturó sobre el total, además de los de las partidas (RF-FAC-12).</param>
 public sealed record DatosDeFactura(
     Guid SucursalId,
     Guid SerieId,
@@ -17,7 +18,8 @@ public sealed record DatosDeFactura(
     CondicionesDeFactura Condiciones,
     IReadOnlyList<DatosDePartida> Partidas,
     DocumentoCalculado Documento,
-    bool RetencionDeIsrQuitada = false);
+    bool RetencionDeIsrQuitada = false,
+    DescuentoPorCalcular? Descuento = null);
 
 /// <summary>
 /// Una factura de ingreso en pesos (RF-FAC-01). Guarda su propia copia de los datos del cliente y de los productos, y los
@@ -68,7 +70,20 @@ public sealed partial class Factura : EntidadDeEmpresa, IConBusqueda
 
     public Guid? OrigenDocumentoId { get; private set; }
 
+    /// <summary>Antes de descuentos e impuestos.</summary>
     public decimal Subtotal { get; private set; }
+
+    /// <summary>Cómo se capturó el descuento sobre el total; null si no hay.</summary>
+    public TipoDeDescuento? TipoDeDescuento { get; private set; }
+
+    public decimal? ValorDeDescuento { get; private set; }
+
+    /// <summary>En pesos: todos los descuentos, los de las partidas y el del total (RF-FAC-12).</summary>
+    public decimal Descuento { get; private set; }
+
+    /// <summary>Solo el que se capturó sobre el total.</summary>
+    public DescuentoPorCalcular? DescuentoDelTotal =>
+        TipoDeDescuento is { } tipo ? new DescuentoPorCalcular(tipo, ValorDeDescuento!.Value) : null;
 
     public decimal TotalTrasladado { get; private set; }
 
@@ -132,7 +147,8 @@ public sealed partial class Factura : EntidadDeEmpresa, IConBusqueda
                 ],
                 TotalTrasladado,
                 TotalRetenido,
-                Total);
+                Total,
+                Descuento);
         }
     }
 
@@ -168,6 +184,8 @@ public sealed partial class Factura : EntidadDeEmpresa, IConBusqueda
         RetencionDeIsrQuitada = datos.RetencionDeIsrQuitada;
         (Subtotal, TotalTrasladado, TotalRetenido, Total) =
             (datos.Documento.Subtotal, datos.Documento.TotalTrasladado, datos.Documento.TotalRetenido, datos.Documento.Total);
+        (TipoDeDescuento, ValorDeDescuento) = (datos.Descuento?.Tipo, datos.Descuento?.Valor);
+        Descuento = datos.Documento.Descuento;
         partidas.Clear();
         partidas.AddRange(datos.Partidas.Select((p, orden) => new PartidaDeFactura(orden, p)));
         ActualizarBusqueda();

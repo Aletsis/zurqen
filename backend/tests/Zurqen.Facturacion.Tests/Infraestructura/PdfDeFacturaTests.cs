@@ -80,9 +80,21 @@ public sealed class PdfDeFacturaTests
             "Sello digital del SAT: U0lNVUxBRE8=",
             $"Cadena original del complemento de certificación digital del SAT: {factura.Cfdi.Timbre.CadenaOriginal}");
         Dice(texto, PdfDeFactura.Leyenda, "Factura F12 · Página 1 de 1");
+        Assert.DoesNotContain("Descuento", texto);
         Assert.DoesNotContain(Junto(PdfDeFactura.SinValidezFiscal), texto);
         Assert.Equal(("Factura F12", "ABC"), (pdf.Information.Title, pdf.Information.Author));
         Assert.Equal((612, 792), (pdf.GetPage(1).Width, pdf.GetPage(1).Height));
+    }
+
+    [Fact]
+    public void RF_FAC_12_muestra_el_descuento_de_cada_partida_y_el_de_la_factura()
+    {
+        using var pdf = Abrir(Factura() with { Cfdi = CfdiImpreso.Leer(Crear.Timbrado(Crear.EmitidaConDescuentos())) });
+
+        Dice(
+            Texto(pdf),
+            "Objeto de impuesto: 02 - Sí objeto Descuento: -$145.00 IVA 16 %: $136.80", "Descuento: -$5.00 IVA: Exento",
+            "Subtotal $1,100.00 Descuento -$150.00 IVA 16 % $136.80", "Total $1,086.80");
     }
 
     [Theory]

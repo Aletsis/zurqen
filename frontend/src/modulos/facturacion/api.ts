@@ -8,6 +8,9 @@ export type FacturaDeLista = components['schemas']['FacturaDeListaDto']
 export type PaginaDeFacturas = components['schemas']['PaginaOfFacturaDeListaDto']
 /** Lo que se captura de una factura; el servidor valida. */
 export type DatosDeFactura = components['schemas']['FacturaCapturada']
+/** RF-FAC-12: en porcentaje o en pesos. */
+export type Descuento = components['schemas']['DescuentoCapturado']
+export type TipoDeDescuento = components['schemas']['TipoDeDescuento']
 export type PartidaCapturada = components['schemas']['PartidaCapturada']
 export type FacturaCalculada = components['schemas']['FacturaCalculadaDto']
 export type Totales = components['schemas']['TotalesDto']
@@ -65,6 +68,7 @@ export type DatosPorCalcular = {
   clienteId: string | null
   partidas: PartidaCapturada[]
   quitarRetencionDeIsr: boolean
+  descuento: Descuento | null
 }
 
 /** Los importes de lo capturado, sin guardar. Con `facturaId`, admite los precios que ese borrador ya tenía. */

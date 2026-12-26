@@ -13,5 +13,9 @@ public interface ICalculadoraDeImpuestos
     /// lo ya redondeado: lo que se imprime siempre suma. Los errores van en el campo de su partida, "partidas.0.cantidad".
     /// Que las tasas existan en el catálogo del SAT lo revisa <c>IReglasDelCfdi</c>.
     /// </summary>
-    Resultado<DocumentoCalculado> Calcular(IReadOnlyList<PartidaPorCalcular> partidas);
+    /// <param name="descuento">
+    /// Sobre el total, después del de cada partida (RF-FAC-12). Se reparte entre las partidas en proporción a su importe, porque el
+    /// CFDI lo lleva en cada concepto, y lo repartido suma exactamente el descuento. Sus errores van en "descuento".
+    /// </param>
+    Resultado<DocumentoCalculado> Calcular(IReadOnlyList<PartidaPorCalcular> partidas, DescuentoPorCalcular? descuento = null);
 }

@@ -16,7 +16,11 @@ internal sealed class FacturaConfiguracion : IEntityTypeConfiguration<Factura>
             t.HasCheckConstraint(
                 "ck_facturas_receptor_completo", "num_nulls(rfc, nombre_fiscal, regimen_fiscal, codigo_postal) IN (0, 4)");
             t.HasCheckConstraint("ck_facturas_origen_completo", "num_nulls(origen_modulo, origen_documento_id) IN (0, 2)");
-            t.HasCheckConstraint("ck_facturas_total", "total = subtotal + total_trasladado - total_retenido");
+            t.HasCheckConstraint("ck_facturas_total", "total = subtotal - descuento + total_trasladado - total_retenido");
+            // RF-FAC-12
+            t.HasCheckConstraint(
+                "ck_facturas_descuento",
+                "descuento >= 0 AND (descuento = 0 OR descuento < subtotal) AND num_nulls(tipo_de_descuento, valor_de_descuento) IN (0, 2)");
             // RF-FAC-02: solo un borrador no tiene folio, y lo de la emisión va todo o nada.
             t.HasCheckConstraint(
                 "ck_facturas_emision_completa",
@@ -32,6 +36,7 @@ internal sealed class FacturaConfiguracion : IEntityTypeConfiguration<Factura>
         });
         e.Ignore(x => x.Cliente);
         e.Ignore(x => x.Documento);
+        e.Ignore(x => x.DescuentoDelTotal);
         e.Ignore(x => x.Emision);
         e.Ignore(x => x.EsperaAlPac);
         e.Ignore(x => x.SePuedeCambiar);
@@ -48,6 +53,9 @@ internal sealed class FacturaConfiguracion : IEntityTypeConfiguration<Factura>
         e.Property(x => x.Observaciones).HasMaxLength(CondicionesDeFactura.LongitudMaximaDeObservaciones);
         e.Property(x => x.OrigenModulo).HasMaxLength(50);
         e.Property(x => x.Subtotal).HasPrecision(18, 2);
+        e.Property(x => x.TipoDeDescuento).HasConversion<string>().HasMaxLength(10);
+        e.Property(x => x.ValorDeDescuento).HasPrecision(18, 6);
+        e.Property(x => x.Descuento).HasPrecision(18, 2);
         e.Property(x => x.TotalTrasladado).HasPrecision(18, 2);
         e.Property(x => x.TotalRetenido).HasPrecision(18, 2);
         e.Property(x => x.Total).HasPrecision(18, 2);
@@ -80,11 +88,18 @@ internal sealed class PartidaDeFacturaConfiguracion : IEntityTypeConfiguration<P
 {
     public void Configure(EntityTypeBuilder<PartidaDeFactura> e)
     {
-        e.ToTable("partidas_de_factura", t => t.HasCheckConstraint(
-            "ck_partidas_de_factura_positivas", "cantidad > 0 AND valor_unitario > 0 AND importe > 0"));
+        e.ToTable("partidas_de_factura", t =>
+        {
+            t.HasCheckConstraint("ck_partidas_de_factura_positivas", "cantidad > 0 AND valor_unitario > 0 AND importe > 0");
+            // RF-FAC-12: la base de los impuestos debe ser mayor que cero.
+            t.HasCheckConstraint(
+                "ck_partidas_de_factura_descuento",
+                "descuento >= 0 AND descuento < importe AND num_nulls(tipo_de_descuento, valor_de_descuento) IN (0, 2)");
+        });
         // El id nace en el dominio: así EF sabe que una partida agregada a una factura guardada es nueva.
         e.Property(x => x.Id).ValueGeneratedNever();
         e.Ignore(x => x.Producto);
+        e.Ignore(x => x.DescuentoPropio);
         e.Property(x => x.Descripcion).HasMaxLength(1000);
         e.Property(x => x.NumeroIdentificacion).HasMaxLength(100);
         e.Property(x => x.ClaveProdServ).HasMaxLength(8).IsFixedLength();
@@ -93,6 +108,9 @@ internal sealed class PartidaDeFacturaConfiguracion : IEntityTypeConfiguration<P
         e.Property(x => x.Cantidad).HasPrecision(18, 6);
         e.Property(x => x.ValorUnitario).HasPrecision(18, 6);
         e.Property(x => x.Importe).HasPrecision(18, 2);
+        e.Property(x => x.TipoDeDescuento).HasConversion<string>().HasMaxLength(10);
+        e.Property(x => x.ValorDeDescuento).HasPrecision(18, 6);
+        e.Property(x => x.Descuento).HasPrecision(18, 2);
 
         e.HasMany(x => x.Impuestos).WithOne().HasForeignKey(i => i.PartidaId).OnDelete(DeleteBehavior.Cascade);
         e.Navigation(x => x.Impuestos).HasField("impuestos").UsePropertyAccessMode(PropertyAccessMode.Field);

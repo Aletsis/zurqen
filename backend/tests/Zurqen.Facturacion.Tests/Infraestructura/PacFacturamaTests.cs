@@ -459,6 +459,18 @@ public sealed class PacFacturamaTests
     }
 
     [Fact]
+    public void RF_FAC_12_la_solicitud_lleva_el_descuento_de_cada_partida()
+    {
+        var partidas = JsonDocument.Parse(De(Crear.EmitidaConDescuentos()).Solicitud!).RootElement.GetProperty("Items");
+
+        Assert.Equal(
+            [(1000m, 145m, 991.80m), (100m, 5m, 95m)],
+            partidas.EnumerateArray().Select(p => (
+                p.GetProperty("Subtotal").GetDecimal(), p.GetProperty("Discount").GetDecimal(), p.GetProperty("Total").GetDecimal())));
+        Assert.Equal(855m, partidas[0].GetProperty("Taxes")[0].GetProperty("Base").GetDecimal());
+    }
+
+    [Fact]
     public void La_solicitud_dice_cada_impuesto_como_lo_llama_Facturama()
     {
         var sinImpuestos = Crear.Producto("Donativo", 10m) with { ObjetoImp = "01", Impuestos = [], NumeroIdentificacion = null };

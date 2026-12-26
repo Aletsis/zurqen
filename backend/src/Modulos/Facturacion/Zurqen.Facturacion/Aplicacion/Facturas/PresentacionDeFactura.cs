@@ -53,6 +53,7 @@ public sealed class PresentacionDeFactura(
             factura.Observaciones,
             factura.RetencionDeIsrQuitada,
             [.. factura.Partidas.Select(PartidaDto.De)],
+            DescuentoCapturado.De(factura.DescuentoDelTotal),
             TotalesDto.De(factura.Documento),
             cuenta is null ? null : new PacDeFacturaDto(NombreDelPac(cuenta), cuenta.Ambiente),
             factura.Estado == EstadoDeFactura.Timbrada ? await facturas.ObtenerTimbreAsync(factura.Id, ct) : null,

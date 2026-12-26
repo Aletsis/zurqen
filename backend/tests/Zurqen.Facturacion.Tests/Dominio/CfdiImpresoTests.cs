@@ -18,7 +18,8 @@ public sealed class CfdiImpresoTests
         Assert.Equal(("F12", new DateTime(2026, 12, 31, 23, 5, 9), "22000"), (cfdi.Folio, cfdi.Fecha, cfdi.LugarDeExpedicion));
         Assert.Equal(("MXN", "03", "PUE", "G03"), (cfdi.Moneda, cfdi.FormaPago, cfdi.MetodoPago, cfdi.UsoCfdi));
         Assert.Equal(("I", "01"), (cfdi.TipoDeComprobante, cfdi.Exportacion));
-        Assert.Equal((1334.57m, 1384.98m), (cfdi.Subtotal, cfdi.Total));
+        Assert.Equal((1334.57m, 0m, 1384.98m), (cfdi.Subtotal, cfdi.Descuento, cfdi.Total));
+        Assert.All(cfdi.Conceptos, c => Assert.Equal(0m, c.Descuento));
         Assert.Equal(("30001000000500003416", "U0VMTE8gREVMIENTRA+/8="), (cfdi.NumeroDeCertificado, cfdi.Sello));
         Assert.Equal(new ParteImpresa("ABC010101AB1", "ABC", "601", null), cfdi.Emisor);
         Assert.Equal(new ParteImpresa("XYZ010101AB1", "ACEROS DEL NORTE", "601", "64000"), cfdi.Receptor);
@@ -41,6 +42,15 @@ public sealed class CfdiImpresoTests
             cfdi.Traslados.OrderByDescending(t => t.Tasa));
         Assert.Equal(
             [new ImpuestoImpreso("001", null, 15.43m), new ImpuestoImpreso("002", null, 131.69m)], cfdi.Retenciones);
+    }
+
+    [Fact]
+    public void RF_FAC_12_lee_los_descuentos()
+    {
+        var cfdi = CfdiImpreso.Leer(Crear.Timbrado(Crear.EmitidaConDescuentos()));
+
+        Assert.Equal((1100m, 150m, 1086.80m), (cfdi.Subtotal, cfdi.Descuento, cfdi.Total));
+        Assert.Equal([145m, 5m], cfdi.Conceptos.Select(c => c.Descuento));
     }
 
     [Fact]

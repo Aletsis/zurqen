@@ -38,16 +38,34 @@ public sealed record ElegidaDto(Guid Id, string Nombre);
 
 public sealed record ClienteDeFacturaDto(Guid Id, string Nombre, string? Rfc, string? NombreFiscal);
 
+/// <summary>Un descuento, de una partida o sobre el total (RF-FAC-12).</summary>
+/// <param name="Valor">Como texto: "10" es 10 % o $10.00, según el tipo. Vacío es sin descuento.</param>
+public sealed record DescuentoCapturado(TipoDeDescuento Tipo, string? Valor)
+{
+    internal static DescuentoCapturado? De(DescuentoPorCalcular? d) => d is null
+        ? null
+        : new(
+            d.Tipo,
+            d.Tipo == TipoDeDescuento.Porcentaje
+                ? d.Valor.ToString("0.######", CultureInfo.InvariantCulture)
+                : MontoEnTexto.Escribir(d.Valor));
+}
+
 /// <param name="Descripcion">La copia guardada; puede diferir de la del catálogo.</param>
 /// <param name="Cantidad">Como texto, con hasta seis decimales.</param>
 /// <param name="ValorUnitario">En pesos, antes de impuestos, como texto.</param>
+/// <param name="Importe">Antes de descuentos.</param>
+/// <param name="Descuento">El que se capturó en ella; null si no tiene.</param>
+/// <param name="Descontado">En pesos: el suyo más lo que le toca del descuento sobre el total, como va en el CFDI.</param>
 public sealed record PartidaDto(
     Guid ProductoId,
     string Descripcion,
     string? NumeroIdentificacion,
     string Cantidad,
     string ValorUnitario,
-    string Importe)
+    string Importe,
+    DescuentoCapturado? Descuento,
+    string Descontado)
 {
     internal static PartidaDto De(PartidaDeFactura p) =>
         new(
@@ -56,7 +74,9 @@ public sealed record PartidaDto(
             p.NumeroIdentificacion,
             p.Cantidad.ToString("0.######", CultureInfo.InvariantCulture),
             MontoEnTexto.Escribir(p.ValorUnitario),
-            MontoEnTexto.Escribir(p.Importe));
+            MontoEnTexto.Escribir(p.Importe),
+            DescuentoCapturado.De(p.DescuentoPropio),
+            MontoEnTexto.Escribir(p.Descuento));
 }
 
 /// <summary>Lo trasladado de un impuesto a una tasa en toda la factura.</summary>
@@ -70,12 +90,19 @@ public sealed record TrasladoDto(string Impuesto, string Factor, string? Tasa, s
 public sealed record RetencionDto(string Impuesto, string Importe);
 
 /// <summary>Los totales, que solo calcula el servidor (RF-FIS-02). En pesos, como texto.</summary>
+/// <param name="Subtotal">Antes de descuentos.</param>
+/// <param name="Descuento">La suma de todos, "0.00" si no hay.</param>
 public sealed record TotalesDto(
-    string Subtotal, IReadOnlyList<TrasladoDto> Traslados, IReadOnlyList<RetencionDto> Retenciones, string Total)
+    string Subtotal,
+    string Descuento,
+    IReadOnlyList<TrasladoDto> Traslados,
+    IReadOnlyList<RetencionDto> Retenciones,
+    string Total)
 {
     internal static TotalesDto De(DocumentoCalculado d) =>
         new(
             MontoEnTexto.Escribir(d.Subtotal),
+            MontoEnTexto.Escribir(d.Descuento),
             [
                 .. d.Traslados.Select(t => new TrasladoDto(
                     t.Impuesto,
@@ -110,6 +137,7 @@ public sealed record SeguimientoDto(
 
 /// <param name="Emision">null si es borrador.</param>
 /// <param name="RetencionDeIsrQuitada">Le tocaba retención de ISR y quien factura la quitó (RF-FIS-03).</param>
+/// <param name="Descuento">El que se capturó sobre el total; null si no tiene.</param>
 /// <param name="Pac">Con el que se timbra o se timbraría; null si la empresa no ha configurado el suyo.</param>
 /// <param name="Timbre">Solo en una Timbrada.</param>
 /// <param name="Seguimiento">Solo en una PorTimbrar, Rechazada o Vencida.</param>
@@ -134,6 +162,7 @@ public sealed record FacturaDto(
     string? Observaciones,
     bool RetencionDeIsrQuitada,
     IReadOnlyList<PartidaDto> Partidas,
+    DescuentoCapturado? Descuento,
     TotalesDto Totales,
     PacDeFacturaDto? Pac,
     TimbreDto? Timbre,
@@ -147,13 +176,16 @@ public sealed record FacturaDto(
 /// <param name="ValorUnitario">
 /// En pesos, antes de impuestos, como texto: "1,234.50". Sin él se usa el del catálogo; otro distinto exige CambiarPrecios.
 /// </param>
-public sealed record PartidaCapturada(Guid? ProductoId, string? Cantidad, string? ValorUnitario);
+/// <param name="Descuento">También exige CambiarPrecios (RF-FAC-12).</param>
+public sealed record PartidaCapturada(
+    Guid? ProductoId, string? Cantidad, string? ValorUnitario, DescuentoCapturado? Descuento = null);
 
 /// <summary>Una factura como se captura.</summary>
 /// <param name="UsoCfdi">Su clave en <c>c_UsoCFDI</c>; se propone el del cliente.</param>
 /// <param name="MetodoPago">PUE o PPD.</param>
 /// <param name="FormaPago">Su clave en <c>c_FormaPago</c>; 99 si es PPD.</param>
 /// <param name="QuitarRetencionDeIsr">Sin la retención de ISR que se propone (RF-FIS-03); no cuenta si no le toca.</param>
+/// <param name="Descuento">Sobre el total, después de los de las partidas; también exige CambiarPrecios (RF-FAC-12).</param>
 public sealed record FacturaCapturada(
     Guid? SucursalId,
     Guid? SerieId,
@@ -163,7 +195,8 @@ public sealed record FacturaCapturada(
     string? FormaPago,
     string? Observaciones,
     IReadOnlyList<PartidaCapturada?>? Partidas,
-    bool QuitarRetencionDeIsr = false);
+    bool QuitarRetencionDeIsr = false,
+    DescuentoCapturado? Descuento = null);
 
 /// <summary>Una partida en la bitácora.</summary>
 public sealed record PartidaEnBitacora(
@@ -176,6 +209,8 @@ public sealed record PartidaEnBitacora(
     string Cantidad,
     string ValorUnitario,
     string Importe,
+    DescuentoCapturado? DescuentoPropio,
+    string Descuento,
     string Impuestos);
 
 /// <summary>La factura en la bitácora (RF-NUC-05), con todo lo que se guarda de ella.</summary>
@@ -197,6 +232,8 @@ public sealed record FacturaEnBitacora(
     string? Observaciones,
     bool RetencionDeIsrQuitada,
     string Subtotal,
+    DescuentoCapturado? DescuentoDelTotal,
+    string Descuento,
     string Total,
     IReadOnlyList<PartidaEnBitacora> Partidas)
 {
@@ -219,6 +256,8 @@ public sealed record FacturaEnBitacora(
             f.Observaciones,
             f.RetencionDeIsrQuitada,
             MontoEnTexto.Escribir(f.Subtotal),
+            DescuentoCapturado.De(f.DescuentoDelTotal),
+            MontoEnTexto.Escribir(f.Descuento),
             MontoEnTexto.Escribir(f.Total),
             [.. f.Partidas.Select(De)]);
 
@@ -230,6 +269,7 @@ public sealed record FacturaEnBitacora(
         && (NombreFiscal, RegimenFiscal, CodigoPostal) == (otra.NombreFiscal, otra.RegimenFiscal, otra.CodigoPostal)
         && (UsoCfdi, MetodoPago, FormaPago, Observaciones) == (otra.UsoCfdi, otra.MetodoPago, otra.FormaPago, otra.Observaciones)
         && (RetencionDeIsrQuitada, Subtotal, Total) == (otra.RetencionDeIsrQuitada, otra.Subtotal, otra.Total)
+        && (DescuentoDelTotal, Descuento) == (otra.DescuentoDelTotal, otra.Descuento)
         && Partidas.SequenceEqual(otra.Partidas);
 
     public override int GetHashCode() => (ClienteId, Total).GetHashCode();
@@ -245,6 +285,8 @@ public sealed record FacturaEnBitacora(
             MontoEnTexto.Escribir(p.Cantidad),
             MontoEnTexto.Escribir(p.ValorUnitario),
             MontoEnTexto.Escribir(p.Importe),
+            DescuentoCapturado.De(p.DescuentoPropio),
+            MontoEnTexto.Escribir(p.Descuento),
             string.Join(", ", p.Impuestos.Select(i =>
                 $"{i.Tipo} {i.Impuesto} {i.Factor} {i.Tasa?.ToString("0.000000", CultureInfo.InvariantCulture)}".TrimEnd())));
 }

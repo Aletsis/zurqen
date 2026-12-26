@@ -1114,7 +1114,7 @@ a.boton {
 
 .partidas > li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7rem 9rem 9rem auto;
+  grid-template-columns: minmax(0, 1fr) 5.5rem 8rem 9.5rem 7.5rem auto;
   gap: 0.75rem;
   align-items: start;
   padding: 0.75rem 0;
@@ -1128,6 +1128,17 @@ a.boton {
 
 .partidas input {
   width: 100%;
+}
+
+.descuento {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem;
+}
+
+.descuento-del-total {
+  margin: 1rem 0 0 auto;
+  width: min(100%, 22rem);
 }
 
 .partidas .importe {
