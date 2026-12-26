@@ -43,18 +43,14 @@ public sealed class PreparacionDeFacturaGlobal(
         var periodo = PeriodoGlobal.Crear(datos.Periodicidad, datos.Mes, datos.Anio);
         var condiciones = CondicionesDeFactura.Crear(
             SinEfectosFiscales, CondicionesDeFactura.Contado, datos.FormaPago, datos.Observaciones);
-        var ventas = PrepararVentas(datos.Ventas);
-        var repetidas = sucursal is null || ventas.Error is not null
-            ? null
-            : await RevisarQueNoEstenEnOtraAsync(sucursal.Id, ventas.Valor.Partidas, guardada, ct);
+        var ventas = await PrepararVentasAsync(datos.Ventas, sucursal?.Id, guardada?.Id, ct);
 
         return ErrorDeValidacion.Unir(
             LugarDeFactura.RevisarSucursal(sucursal, guardada),
             LugarDeFactura.RevisarSerie(serie, sucursal, guardada),
             periodo.Error,
             condiciones.Error,
-            ventas.Error,
-            repetidas) is { } error
+            ventas.Error) is { } error
             ? error
             : new DatosDeFactura(
                 sucursal!.Id,
@@ -64,6 +60,19 @@ public sealed class PreparacionDeFacturaGlobal(
                 ventas.Valor.Partidas,
                 ventas.Valor.Documento,
                 Global: periodo.Valor);
+    }
+
+    /// <summary>Lee las ventas, separa su IVA y revisa que no estén en otra factura global de la sucursal, si ya se sabe cuál es.</summary>
+    /// <param name="facturaId">La que se edita, si ya existe.</param>
+    public async Task<Resultado<(IReadOnlyList<DatosDePartida> Partidas, DocumentoCalculado Documento)>> PrepararVentasAsync(
+        IReadOnlyList<VentaCapturada?>? capturadas, Guid? sucursalId, Guid? facturaId, CancellationToken ct)
+    {
+        var ventas = PrepararVentas(capturadas);
+        return ventas.Error is null
+            && sucursalId is { } id
+            && await RevisarQueNoEstenEnOtraAsync(id, ventas.Valor.Partidas, facturaId, ct) is { } repetidas
+                ? repetidas
+                : ventas;
     }
 
     /// <summary>Lee las ventas y separa su IVA con el motor.</summary>
@@ -111,10 +120,10 @@ public sealed class PreparacionDeFacturaGlobal(
     }
 
     private async Task<ErrorDeValidacion?> RevisarQueNoEstenEnOtraAsync(
-        Guid sucursalId, IReadOnlyList<DatosDePartida> partidas, Factura? guardada, CancellationToken ct)
+        Guid sucursalId, IReadOnlyList<DatosDePartida> partidas, Guid? facturaId, CancellationToken ct)
     {
         var claves = partidas.Select(p => VentaDeGlobal.Clave(p.Producto.NumeroIdentificacion!)).ToList();
-        var enOtra = await facturas.BuscarVentasApartadasAsync(sucursalId, claves, guardada?.Id, ct);
+        var enOtra = await facturas.BuscarVentasApartadasAsync(sucursalId, claves, facturaId, ct);
         return ErrorDeValidacion.Unir(
         [
             .. partidas.Select((p, i) => !enOtra.TryGetValue(claves[i], out var factura)

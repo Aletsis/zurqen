@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Endpoints;
@@ -28,6 +29,30 @@ internal static class FacturasGlobalesEndpoints
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        g.MapPost("/leer-archivo", async (
+                IFormFile? archivo,
+                [FromForm] Guid? sucursalId,
+                [FromForm] Guid? facturaId,
+                IManejador<LeerVentasDeArchivo, VentasDeArchivoDto> manejador,
+                CancellationToken ct) =>
+            (await manejador.ManejarAsync(new LeerVentasDeArchivo(await archivo.LeerAsync(ct), sucursalId, facturaId), ct))
+                .AHttp(TypedResults.Ok))
+            .WithName("LeerVentasDeArchivo")
+            .WithSummary("Lee y revisa las ventas de un archivo de Excel o CSV, sin guardar nada.")
+            .WithDescription(
+                "multipart/form-data con el archivo en el campo archivo, de hasta 2 MB. Su primera fila lleva los encabezados Folio, Total "
+                + "(con IVA incluido) e IVA (16, 8, 0 o Exento). Si hay errores responde 400 con todos en archivo, cada uno con su fila. "
+                + "Con sucursalId también revisa que las ventas no estén en otra factura global; facturaId es la que se edita.")
+            // La cookie de sesión va protegida por el encabezado X-Zurqen (S1, D8), que un formulario ajeno no puede mandar.
+            .DisableAntiforgery()
+            // El doble: uno apenas pasado recibe el 400 que lo explica y uno enorme se corta sin leerlo completo.
+            .WithMetadata(new RequestSizeLimitAttribute(2 * LeerVentasDeArchivoManejador.BytesMaximos))
+            .Produces<VentasDeArchivoDto>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status413PayloadTooLarge);
 
         g.MapPost("/", async (
                 FacturaGlobalCapturada datos, IManejador<CrearFacturaGlobal, FacturaDto> manejador, HttpContext http, CancellationToken ct) =>

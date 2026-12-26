@@ -247,6 +247,44 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
     }
 
     [Fact]
+    public async Task RF_FAC_14_y_15_la_factura_global_se_importa_se_guarda_y_se_edita()
+    {
+        const string ruta = "/api/v1/facturacion/facturas-globales";
+        var (direccion, _, captura) = await ConFacturacion();
+        MultipartFormDataContent Archivo(string csv) => new()
+        {
+            { new ByteArrayContent(Encoding.UTF8.GetBytes(csv)), "archivo", "ventas.csv" },
+            { new StringContent(captura.SucursalId.ToString()!), "sucursalId" },
+        };
+
+        var leidas = await Leer<VentasDeArchivoDto>(
+            await direccion.PostAsync($"{ruta}/leer-archivo", Archivo("Folio,Total,IVA\nT-1,116,16\nT-2,50,Exento\n")));
+        Assert.Equal("166.00", leidas.Totales.Total);
+        var datos = new FacturaGlobalCapturada(
+            captura.SucursalId, captura.SerieId, Periodicidad.Mensual, 1, DateTime.Today.Year, "03", null,
+            [.. leidas.Ventas.Select(v => new VentaCapturada(v.Folio, v.Total, v.Iva))]);
+        Assert.Equal(
+            "166.00",
+            (await Leer<TotalesDto>(await direccion.PostAsJsonAsync($"{ruta}/calcular", new CalcularFacturaGlobal(datos.Ventas), Json))).Total);
+
+        var respuesta = await direccion.PostAsJsonAsync(ruta, datos, Json);
+        var creada = await Leer<FacturaDto>(respuesta, HttpStatusCode.Created);
+        Assert.Equal($"{Ruta}/{creada.Id}", respuesta.Headers.Location?.ToString());
+        Assert.Equal((Periodicidad.Mensual, 1), (creada.Global!.Periodicidad, creada.Global.Mes));
+        Assert.Equal([creada.Id], (await Listar(direccion, "?buscar=publico")).Select(f => f.Id));
+
+        var repetida = await Leer<ValidationProblemDetails>(
+            await direccion.PostAsync($"{ruta}/leer-archivo", Archivo("Folio,Total,IVA\nT-2,50,16\n")), HttpStatusCode.BadRequest);
+        Assert.Equal(["Fila 2: La venta T-2 ya está en otro borrador de factura global."], repetida.Errors["archivo"]);
+
+        var editada = await Leer<FacturaDto>(
+            await direccion.PutAsJsonAsync($"{ruta}/{creada.Id}", datos with { Ventas = [new("T-2", "60", IvaDeVenta.Tasa0)] }, Json));
+        Assert.Equal([new VentaDto("T-2", "60.00", IvaDeVenta.Tasa0)], editada.Global!.Ventas);
+        Exigir(await direccion.DeleteAsync($"{Ruta}/{creada.Id}"), HttpStatusCode.NoContent);
+        Exigir(await direccion.PostAsJsonAsync(ruta, datos, Json), HttpStatusCode.Created);
+    }
+
+    [Fact]
     public async Task Los_montos_viajan_como_texto_y_los_errores_en_su_partida()
     {
         var (direccion, _, captura) = await ConFacturacion();

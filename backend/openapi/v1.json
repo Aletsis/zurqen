@@ -5612,6 +5612,106 @@
         }
       }
     },
+    "/api/v1/facturacion/facturas-globales/leer-archivo": {
+      "post": {
+        "tags": [
+          "Facturas globales"
+        ],
+        "summary": "Lee y revisa las ventas de un archivo de Excel o CSV, sin guardar nada.",
+        "description": "multipart/form-data con el archivo en el campo archivo, de hasta 2 MB. Su primera fila lleva los encabezados Folio, Total (con IVA incluido) e IVA (16, 8, 0 o Exento). Si hay errores responde 400 con todos en archivo, cada uno con su fila. Con sucursalId también revisa que las ventas no estén en otra factura global; facturaId es la que se edita.",
+        "operationId": "LeerVentasDeArchivo",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "archivo": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "sucursalId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "facturaId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VentasDeArchivoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/facturacion/facturas-globales": {
       "post": {
         "tags": [
@@ -9371,6 +9471,24 @@
           },
           "iva": {
             "$ref": "#/components/schemas/IvaDeVenta"
+          }
+        }
+      },
+      "VentasDeArchivoDto": {
+        "required": [
+          "ventas",
+          "totales"
+        ],
+        "type": "object",
+        "properties": {
+          "ventas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VentaDto"
+            }
+          },
+          "totales": {
+            "$ref": "#/components/schemas/TotalesDto"
           }
         }
       },

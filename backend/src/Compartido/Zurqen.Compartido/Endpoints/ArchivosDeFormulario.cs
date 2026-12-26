@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Http;
 
-namespace Zurqen.Nucleo.Endpoints;
+namespace Zurqen.Compartido.Endpoints;
 
-internal static class ArchivosDeFormulario
+public static class ArchivosDeFormulario
 {
     /// <summary>El contenido del archivo; vacío si no se mandó, para que el caso de uso diga cuál falta.</summary>
     public static async Task<byte[]> LeerAsync(this IFormFile? archivo, CancellationToken ct)

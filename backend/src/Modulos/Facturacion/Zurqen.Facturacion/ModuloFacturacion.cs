@@ -51,6 +51,8 @@ public sealed class ModuloFacturacion : IModulo
         servicios.AddScoped<PreparacionDeFactura>();
         servicios.AddScoped<PreparacionDeFacturaGlobal>();
         servicios.AddScoped<GuardadoDeFactura>();
+        servicios.AddSingleton<ILectorDeHojas, LectorDeHojas>();
+        servicios.AddScoped<IManejador<LeerVentasDeArchivo, VentasDeArchivoDto>, LeerVentasDeArchivoManejador>();
         servicios.AddScoped<IManejador<CalcularFacturaGlobal, TotalesDto>, CalcularFacturaGlobalManejador>();
         servicios.AddScoped<IManejador<CrearFacturaGlobal, FacturaDto>, CrearFacturaGlobalManejador>();
         servicios.AddScoped<IManejador<EditarFacturaGlobal, FacturaDto>, EditarFacturaGlobalManejador>();
