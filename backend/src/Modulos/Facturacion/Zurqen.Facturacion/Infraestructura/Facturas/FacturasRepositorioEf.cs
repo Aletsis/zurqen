@@ -38,7 +38,8 @@ public sealed class FacturasRepositorioEf(FacturacionDbContext db) : IFacturasRe
          join c in db.Comprobantes on t.ComprobanteId equals c.Id
          join p in db.CuentasDePac on f.CuentaDePacId equals p.Id
          select new FacturaTimbrada(
-             f.PrefijoDeSerie! + f.Folio, f.FechaDeExpedicion!.Value, t.Uuid, t.Xml, f.Observaciones, p.Ambiente, c.Logotipo))
+             f.PrefijoDeSerie! + f.Folio, f.FechaDeExpedicion!.Value, t.Uuid, t.Xml,
+             c.ConObservaciones ? f.Observaciones : null, p.Ambiente, c.Logotipo, c.Textos))
         .SingleOrDefaultAsync(ct);
 
     public void Agregar(Factura factura) => db.Facturas.Add(factura);

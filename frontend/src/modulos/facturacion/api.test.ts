@@ -8,12 +8,14 @@ import {
   editarFactura,
   eliminarFactura,
   guardarPac,
+  guardarTextosDelPdf,
   listarFacturas,
   obtenerArchivo,
   obtenerAvisos,
   obtenerFactura,
   obtenerOpciones,
   obtenerPac,
+  obtenerTextosDelPdf,
   probarPac,
   reintentarTimbrado,
   timbrarFactura,
@@ -21,6 +23,13 @@ import {
 
 const RUTA = '/api/v1/facturacion/facturas'
 const RUTA_DEL_PAC = '/api/v1/facturacion/pac'
+const RUTA_DE_TEXTOS = '/api/v1/facturacion/textos-del-pdf'
+const textos = {
+  mostrarObservaciones: true,
+  fijo: { mostrar: true, texto: 'Gracias' },
+  deContado: { mostrar: false, texto: null },
+  deCredito: { mostrar: false, texto: null },
+}
 const pac: DatosDePac = { proveedor: 'Simulado', ambiente: 'Pruebas', acceso: 'Token', usuario: null, secreto: 'x' }
 const partidas = [{ productoId: 'p1', cantidad: '1', valorUnitario: '10' }]
 const datos: DatosDeFactura = {
@@ -75,6 +84,7 @@ describe('API de facturas (RF-FAC-01)', () => {
     ['lee las sucursales y series', () => obtenerOpciones(), `${RUTA}/opciones`],
     ['lee los avisos', () => obtenerAvisos(), `${RUTA}/avisos`],
     ['lee el PAC', () => obtenerPac(), RUTA_DEL_PAC],
+    ['lee los textos del PDF', () => obtenerTextosDelPdf(), RUTA_DE_TEXTOS],
   ])('%s', async (_, llamar, ruta) => {
     await expect(llamar()).resolves.toEqual({ id: 'x1' })
 
@@ -87,6 +97,7 @@ describe('API de facturas (RF-FAC-01)', () => {
     ['calcula', () => calcularFactura('x1', porCalcular), 'POST', `${RUTA}/calcular`, { facturaId: 'x1', ...porCalcular }],
     ['descarta', () => descartarFactura('x1', 'Ya no.'), 'POST', `${RUTA}/x1/descartar`, { motivo: 'Ya no.' }],
     ['guarda el PAC', () => guardarPac(pac), 'PUT', RUTA_DEL_PAC, pac],
+    ['guarda los textos del PDF', () => guardarTextosDelPdf(textos), 'PUT', RUTA_DE_TEXTOS, textos],
   ])('%s con los datos en el cuerpo', async (_, llamar, metodo, ruta, cuerpo) => {
     await expect(llamar()).resolves.toEqual({ id: 'x1' })
 

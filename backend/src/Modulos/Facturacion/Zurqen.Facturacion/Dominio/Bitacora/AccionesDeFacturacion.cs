@@ -22,4 +22,8 @@ public static class AccionesDeFacturacion
     public const string PacDetenido = "pac.detenido";
     public const string PacReanudado = "pac.reanudado";
     public const string CredencialesOlvidadas = "pac.credenciales-borradas";
+
+    public const string EntidadTextosDelPdf = "textos-del-pdf";
+
+    public const string TextosCambiados = "textos-del-pdf.cambiados";
 }

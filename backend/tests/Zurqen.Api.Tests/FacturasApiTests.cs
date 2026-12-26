@@ -21,6 +21,7 @@ using Zurqen.Compartido.Infraestructura;
 using Zurqen.Facturacion.Aplicacion.Cfdi;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Aplicacion.Pac;
+using Zurqen.Facturacion.Aplicacion.Textos;
 using Zurqen.Facturacion.Aplicacion.Timbrado;
 using Zurqen.Facturacion.Contratos.Permisos;
 using Zurqen.Facturacion.Dominio.Facturas;
@@ -451,6 +452,24 @@ public sealed class FacturasApiTests(FabricaDeFacturas fabrica) : IClassFixture<
             await direccion.GetAsync("/api/v1/nucleo/bitacora?accion=factura.timbrada"));
         Assert.Equal(
             timbrada.Timbre.Uuid, Assert.Single(registros.Elementos).Despues!.Value.GetProperty("uuid").GetGuid());
+    }
+
+    [Fact]
+    public async Task RF_FAC_13_los_textos_del_PDF_los_cambia_quien_tiene_el_permiso()
+    {
+        const string ruta = "/api/v1/facturacion/textos-del-pdf";
+        var (direccion, empresaId, _) = await ConFacturacion();
+        var textos = await Leer<TextosDelPdfDto>(await direccion.GetAsync(ruta));
+        Assert.Equal((true, false, null), (textos.MostrarObservaciones, textos.Fijo.Mostrar, textos.Fijo.Texto));
+
+        var nuevos = textos with { Fijo = new(true, "Gracias") };
+        Assert.Equal(nuevos, await Leer<TextosDelPdfDto>(await direccion.PutAsJsonAsync(ruta, nuevos, Json)));
+        Assert.Equal(nuevos, await Leer<TextosDelPdfDto>(await direccion.GetAsync(ruta)));
+        Exigir(await direccion.PutAsJsonAsync(ruta, nuevos with { Fijo = new(true, null) }, Json), HttpStatusCode.BadRequest);
+
+        var sinPermiso = await Administracion(empresaId, Permiso.De(PermisoDeFacturacion.ConfigurarTextosDelPdf));
+        Exigir(await sinPermiso.GetAsync(ruta), HttpStatusCode.Forbidden);
+        Exigir(await sinPermiso.PutAsJsonAsync(ruta, nuevos, Json), HttpStatusCode.Forbidden);
     }
 
     [Fact]

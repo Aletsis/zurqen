@@ -11,6 +11,7 @@ public class DeclaracionesDeFacturacionTests
     [InlineData("VerFacturas", "Ver facturas")]
     [InlineData("Timbrar", "Timbrar facturas")]
     [InlineData("Cancelar", "Cancelar facturas")]
+    [InlineData("ConfigurarTextosDelPdf", "Configurar textos del PDF")]
     public void Solo_Administracion_los_tiene_por_omision(string permiso, string nombre)
     {
         var declaracion = Assert.Single(DeclaracionesDeFacturacion.Todas, d => d.Permiso.ToString() == permiso);

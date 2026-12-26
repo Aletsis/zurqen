@@ -11,9 +11,11 @@ namespace Zurqen.Facturacion.Aplicacion.Archivos;
 /// <summary>Lo que hace falta para entregar una factura timbrada.</summary>
 /// <param name="Fecha">La de expedición.</param>
 /// <param name="Xml">El documento legal, como lo regresó el PAC.</param>
+/// <param name="Observaciones">null si no tiene o la empresa no las mostraba al emitir.</param>
 /// <param name="Logotipo">Su clave en el almacén; null si la empresa no tenía al emitir.</param>
 public sealed record FacturaTimbrada(
-    string Folio, DateTime Fecha, Guid Uuid, byte[] Xml, string? Observaciones, AmbienteDelPac Ambiente, string? Logotipo)
+    string Folio, DateTime Fecha, Guid Uuid, byte[] Xml, string? Observaciones, AmbienteDelPac Ambiente, string? Logotipo,
+    string? Textos = null)
 {
     /// <summary>Como se descarga, sin extensión: "F12_2382712D-A6D0-024C-1DCA-09B5FCB5B8EB".</summary>
     public string Nombre => $"{Folio}_{Uuid.ToString().ToUpperInvariant()}";
@@ -50,7 +52,8 @@ public sealed class ArchivosDeFactura(
             await DescripcionesAsync(cfdi, ct),
             factura.Observaciones,
             factura.Logotipo is { } logotipo ? await archivos.LeerAsync(logotipo, ct) : null,
-            factura.Ambiente != AmbienteDelPac.Produccion));
+            factura.Ambiente != AmbienteDelPac.Produccion,
+            factura.Textos));
         await archivos.GuardarAsync(factura.Clave("pdf"), contenido, ct);
         return contenido;
     }

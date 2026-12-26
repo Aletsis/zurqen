@@ -5,9 +5,11 @@ using Zurqen.Compartido.Aplicacion;
 using Zurqen.Compartido.Dominio;
 using Zurqen.Facturacion.Aplicacion.Cfdi;
 using Zurqen.Facturacion.Aplicacion.Pac;
+using Zurqen.Facturacion.Aplicacion.Textos;
 using Zurqen.Facturacion.Dominio.Bitacora;
 using Zurqen.Facturacion.Dominio.Cfdi;
 using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Facturacion.Dominio.Textos;
 using Zurqen.Fiscal.Contratos.Cfdi;
 using Zurqen.Nucleo.Contratos.Bitacora;
 using Zurqen.Nucleo.Contratos.Certificados;
@@ -38,6 +40,7 @@ public sealed class EmitirFacturaManejador(
     ISelladorConCsd sellador,
     IReglasDelXml reglas,
     IAlmacenArchivos archivos,
+    ITextosDelPdfRepositorio textos,
     IBitacora bitacora,
     IUnidadDeTrabajo unidadDeTrabajo,
     TimeProvider reloj)
@@ -82,7 +85,7 @@ public sealed class EmitirFacturaManejador(
             ?? throw new InvalidOperationException($"El código postal {lugar} no está en el catálogo, aunque las reglas lo admitieron.");
 
         // Antes del folio, que nadie más puede tomar mientras tanto.
-        var logotipo = await CopiarLogotipoAsync(ct);
+        var impresion = await ImpresionAsync(factura, ct);
         var (serie, folio) = (anterior?.Serie, anterior?.Folio ?? 0);
         if (serie is null)
         {
@@ -100,8 +103,8 @@ public sealed class EmitirFacturaManejador(
         factura.Emitir(new EmisionDeFactura(serie, folio, fecha, lugar, clave), cuenta!.Id, reloj.GetUtcNow());
         var cfdi = XmlDelCfdi.Generar(factura, new EmisorDeFactura(emisor.Rfc, emisor.RazonSocial, emisor.RegimenFiscal));
         var comprobante = proveedores.Buscar(cuenta.Proveedor, cuenta.Ambiente) is IProveedorQueSella proveedor
-            ? Comprobante.SinSello(factura.Id, factura.Sellados, Bytes(cfdi), proveedor.Solicitud(cfdi), logotipo)
-            : await SelladoAsync(factura, cfdi, logotipo, ct);
+            ? Comprobante.SinSello(factura.Id, factura.Sellados, Bytes(cfdi), proveedor.Solicitud(cfdi), impresion)
+            : await SelladoAsync(factura, cfdi, impresion, ct);
         if (comprobante.Error is { } sinSello)
         {
             return sinSello;
@@ -128,7 +131,7 @@ public sealed class EmitirFacturaManejador(
 
     /// <summary>Le agrega el certificado y el sello. El número del certificado va antes, porque también se firma.</summary>
     private async Task<Resultado<Comprobante>> SelladoAsync(
-        Factura factura, XDocument cfdi, string? logotipo, CancellationToken ct)
+        Factura factura, XDocument cfdi, ImpresionDelComprobante impresion, CancellationToken ct)
     {
         var comprobante = cfdi.Root!;
         var sello = await sellador.SellarAsync(
@@ -145,7 +148,15 @@ public sealed class EmitirFacturaManejador(
 
         comprobante.SetAttributeValue("Certificado", sello.Valor.Certificado);
         comprobante.SetAttributeValue("Sello", sello.Valor.Sello);
-        return Comprobante.Crear(factura.Id, factura.Sellados, sello.Valor.NumeroDeCertificado, Bytes(cfdi), logotipo);
+        return Comprobante.Crear(factura.Id, factura.Sellados, sello.Valor.NumeroDeCertificado, Bytes(cfdi), impresion);
+    }
+
+    /// <summary>Lo de hoy: cambiarlo después no altera el PDF de esta (RF-FAC-13).</summary>
+    private async Task<ImpresionDelComprobante> ImpresionAsync(Factura factura, CancellationToken ct)
+    {
+        var configurados = await textos.ObtenerAsync(ct) ?? TextosDelPdf.Crear();
+        return new ImpresionDelComprobante(
+            await CopiarLogotipoAsync(ct), configurados.MostrarObservaciones, configurados.Para(factura.MetodoPago));
     }
 
     /// <summary>

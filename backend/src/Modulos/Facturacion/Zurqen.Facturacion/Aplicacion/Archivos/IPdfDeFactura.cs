@@ -14,8 +14,10 @@ public sealed class DescripcionesDelSat(IReadOnlyDictionary<(CatalogoSat Catalog
 /// <param name="Observaciones">Las de la factura: el CFDI no las lleva.</param>
 /// <param name="Logotipo">El que tenía la empresa al emitir; null si no tenía.</param>
 /// <param name="SinValidez">Se timbró en el ambiente de pruebas.</param>
+/// <param name="Textos">Los de la empresa al emitir (RF-FAC-13); null si no lleva.</param>
 public sealed record FacturaPorImprimir(
-    CfdiImpreso Cfdi, DescripcionesDelSat Descripciones, string? Observaciones, byte[]? Logotipo, bool SinValidez);
+    CfdiImpreso Cfdi, DescripcionesDelSat Descripciones, string? Observaciones, byte[]? Logotipo, bool SinValidez,
+    string? Textos = null);
 
 /// <summary>La representación impresa de un CFDI (RF-FAC-06).</summary>
 public interface IPdfDeFactura

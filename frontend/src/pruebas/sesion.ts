@@ -19,6 +19,7 @@ export const sesionDePrueba = (cambios: Partial<Sesion> = {}): Sesion => ({
     'Timbrar',
     'Cancelar',
     'ConfigurarPac',
+    'ConfigurarTextosDelPdf',
   ],
   modulos: ['nucleo'],
   debeCambiarContrasena: false,

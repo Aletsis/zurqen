@@ -28,7 +28,8 @@ public sealed class ArchivosDeFacturaTests
             Crear.Timbrado(factura),
             "Urgente",
             AmbienteDelPac.Pruebas,
-            "facturas/logotipos/a.png");
+            "facturas/logotipos/a.png",
+            "Gracias.");
         facturas.Agregar(factura);
         facturas.Timbradas[factura.Id] = timbrada;
         almacen.Guardados["facturas/logotipos/a.png"] = [7];
@@ -50,7 +51,8 @@ public sealed class ArchivosDeFacturaTests
         Assert.Equal(timbrada.Xml, almacen.Guardados[$"{ClaveSinExtension}.xml"]);
         Assert.Equal([1], almacen.Guardados[$"{ClaveSinExtension}.pdf"]);
         var pedido = Assert.Single(pdf.Pedidos);
-        Assert.Equal(("F12", "Urgente", true), (pedido.Cfdi.Folio, pedido.Observaciones, pedido.SinValidez));
+        Assert.Equal(
+            ("F12", "Urgente", "Gracias.", true), (pedido.Cfdi.Folio, pedido.Observaciones, pedido.Textos, pedido.SinValidez));
         Assert.Equal([7], pedido.Logotipo!);
     }
 

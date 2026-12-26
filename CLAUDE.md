@@ -132,6 +132,8 @@ Patrones del Núcleo, a seguir en los demás módulos (las clases base están en
 - PDF y XML (RF-FAC-06, `ArchivosDeFactura`): el PDF se arma solo con el XML timbrado (`CfdiImpreso`) y la copia del logotipo que se guarda al
   emitir, nunca con los datos actuales de la empresa o del cliente. Se guardan después de confirmar el timbre y una falla ahí no lo afecta: el
   XML se descarga siempre de la base y el PDF que falte se genera otra vez.
+- Textos del PDF (RF-FAC-13): `TextosDelPdf`, uno por empresa; sin él solo se muestran las observaciones. Lo que lleva el PDF y no el CFDI
+  (`ImpresionDelComprobante`) se copia al `Comprobante` al emitir: un dato nuevo del PDF va ahí, nunca leído de la configuración actual.
 - PAC (RF-FAC-10): uno por empresa en `facturacion.cuentas_de_pac`; la factura guarda con qué cuenta se emitió y termina con ella aunque la
   empresa cambie de PAC. Otro PAC es otra implementación de `IProveedorTimbrado`, registrada en el módulo. `Zurqen:Pac:Produccion` habilita ese
   ambiente en el servidor (apagado hasta el S6). El PAC simulado solo existe en Development.

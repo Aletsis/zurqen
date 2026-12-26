@@ -5549,6 +5549,118 @@
           }
         }
       }
+    },
+    "/api/v1/facturacion/textos-del-pdf": {
+      "get": {
+        "tags": [
+          "Textos del PDF"
+        ],
+        "summary": "Qué textos llevan los PDF de las facturas de la empresa.",
+        "description": "Sin configurar, solo se muestran las observaciones de cada factura.",
+        "operationId": "ObtenerTextosDelPdf",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextosDelPdfDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Textos del PDF"
+        ],
+        "summary": "Guarda qué textos se muestran y qué dicen.",
+        "description": "Vale para las facturas que se emitan desde ahora: cada una guarda una copia al emitirse. Un texto que no se muestra se conserva. Queda en la bitácora.",
+        "operationId": "GuardarTextosDelPdf",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextosDelPdfDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextosDelPdfDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7850,7 +7962,8 @@
           "VerFacturas",
           "Timbrar",
           "Cancelar",
-          "ConfigurarPac"
+          "ConfigurarPac",
+          "ConfigurarTextosDelPdf"
         ],
         "type": "string"
       },
@@ -8548,6 +8661,47 @@
           }
         }
       },
+      "TextoDelPdfDto": {
+        "required": [
+          "mostrar",
+          "texto"
+        ],
+        "type": "object",
+        "properties": {
+          "mostrar": {
+            "type": "boolean"
+          },
+          "texto": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "TextosDelPdfDto": {
+        "required": [
+          "mostrarObservaciones",
+          "fijo",
+          "deContado",
+          "deCredito"
+        ],
+        "type": "object",
+        "properties": {
+          "mostrarObservaciones": {
+            "type": "boolean"
+          },
+          "fijo": {
+            "$ref": "#/components/schemas/TextoDelPdfDto"
+          },
+          "deContado": {
+            "$ref": "#/components/schemas/TextoDelPdfDto"
+          },
+          "deCredito": {
+            "$ref": "#/components/schemas/TextoDelPdfDto"
+          }
+        }
+      },
       "TimbreDto": {
         "required": [
           "uuid",
@@ -8845,6 +8999,9 @@
     },
     {
       "name": "PAC"
+    },
+    {
+      "name": "Textos del PDF"
     }
   ]
 }

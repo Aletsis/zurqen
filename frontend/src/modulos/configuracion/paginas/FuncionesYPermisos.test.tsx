@@ -70,6 +70,7 @@ describe('FuncionesYPermisos (RF-NUC-03)', () => {
       'nombre-Timbrar',
       'nombre-Cancelar',
       'nombre-ConfigurarPac',
+      'nombre-ConfigurarTextosDelPdf',
     ])
     expect(casilla('Timbrar facturas')).toHaveAccessibleDescription('Enviar al PAC.')
     expect(casilla('Timbrar facturas').checked).toBe(false)
@@ -186,7 +187,7 @@ describe('FuncionesYPermisos (RF-NUC-03)', () => {
       { funcionId: FUNCIONES.Ventas.id, permisos: ['VerFacturas'], segundoFactorObligatorio: true },
       {
         funcionId: FUNCIONES.Administracion.id,
-        permisos: ['VerBitacora', 'AdministrarSeries', 'VerFacturas', 'Timbrar', 'Cancelar'],
+        permisos: ['VerBitacora', 'AdministrarSeries', 'VerFacturas', 'Timbrar', 'Cancelar', 'ConfigurarTextosDelPdf'],
         segundoFactorObligatorio: true,
       },
     ])
@@ -215,7 +216,7 @@ describe('FuncionesYPermisos (RF-NUC-03)', () => {
       expect(cambiar).toHaveBeenCalledWith([
         {
           funcionId: FUNCIONES.Administracion.id,
-          permisos: ['VerBitacora', 'AdministrarSeries', 'VerFacturas', 'Cancelar'],
+          permisos: ['VerBitacora', 'AdministrarSeries', 'VerFacturas', 'Cancelar', 'ConfigurarTextosDelPdf'],
           segundoFactorObligatorio: false,
         },
       ]),

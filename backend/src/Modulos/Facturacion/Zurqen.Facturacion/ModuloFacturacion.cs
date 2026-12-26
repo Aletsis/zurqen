@@ -9,6 +9,7 @@ using Zurqen.Facturacion.Aplicacion.Archivos;
 using Zurqen.Facturacion.Aplicacion.Cfdi;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Aplicacion.Pac;
+using Zurqen.Facturacion.Aplicacion.Textos;
 using Zurqen.Facturacion.Aplicacion.Timbrado;
 using Zurqen.Facturacion.Dominio.Permisos;
 using Zurqen.Facturacion.Endpoints;
@@ -19,6 +20,7 @@ using Zurqen.Facturacion.Infraestructura.Facturas;
 using Zurqen.Facturacion.Infraestructura.Pac;
 using Zurqen.Facturacion.Infraestructura.Pac.Facturama;
 using Zurqen.Facturacion.Infraestructura.Pac.SwSapien;
+using Zurqen.Facturacion.Infraestructura.Textos;
 using Zurqen.Facturacion.Infraestructura.Timbrado;
 using Zurqen.Nucleo.Contratos.Modulos;
 using Zurqen.Nucleo.Contratos.Tareas;
@@ -78,6 +80,11 @@ public sealed class ModuloFacturacion : IModulo
         servicios.AddScoped<IManejador<GuardarPac, CuentaDePacDto>, GuardarPacManejador>();
         servicios.AddScoped<IManejador<ProbarPac, PruebaDePacDto>, ProbarPacManejador>();
 
+        // RF-FAC-13.
+        servicios.AddScoped<ITextosDelPdfRepositorio, TextosDelPdfRepositorioEf>();
+        servicios.AddScoped<IManejador<ObtenerTextosDelPdf, TextosDelPdfDto>, ObtenerTextosDelPdfManejador>();
+        servicios.AddScoped<IManejador<GuardarTextosDelPdf, TextosDelPdfDto>, GuardarTextosDelPdfManejador>();
+
         // RF-FAC-03 y RF-FAC-04: solo el Worker la ejecuta.
         servicios.AddScoped<ITimbradoRepositorio, TimbradoRepositorioEf>();
         servicios.AddScoped<IManejador<ReintentarTimbrado, FacturaDto>, ReintentarTimbradoManejador>();
@@ -92,5 +99,6 @@ public sealed class ModuloFacturacion : IModulo
     {
         rutas.MapearFacturas();
         rutas.MapearPac();
+        rutas.MapearTextosDelPdf();
     }
 }

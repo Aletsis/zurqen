@@ -20,6 +20,8 @@ export type AvisosDeTimbrado = components['schemas']['AvisosDeTimbradoDto']
 export type Pac = components['schemas']['PacDto']
 export type CuentaDePac = components['schemas']['CuentaDePacDto']
 export type DatosDePac = components['schemas']['PacCapturado']
+/** Qué dicen los PDF de las facturas (RF-FAC-13). */
+export type TextosDelPdf = components['schemas']['TextosDelPdfDto']
 /** Una sucursal activa con sus series de facturas. */
 export type SucursalParaFacturar = components['schemas']['SucursalParaFacturarDto']
 
@@ -117,3 +119,10 @@ export const guardarPac = (datos: DatosDePac): Promise<CuentaDePac> =>
 /** Comprueba las credenciales sin guardarlas ni timbrar; regresa por qué no sirven, o null. */
 export const probarPac = async (datos: DatosDePac): Promise<string | null> =>
   (await exigir(api.POST('/api/v1/facturacion/pac/probar', { body: datos }))).problema
+
+/** Exige ConfigurarTextosDelPdf, como guardarlos. */
+export const obtenerTextosDelPdf = (signal?: AbortSignal): Promise<TextosDelPdf> =>
+  exigir(api.GET('/api/v1/facturacion/textos-del-pdf', { signal }))
+
+export const guardarTextosDelPdf = (textos: TextosDelPdf): Promise<TextosDelPdf> =>
+  exigir(api.PUT('/api/v1/facturacion/textos-del-pdf', { body: textos }))

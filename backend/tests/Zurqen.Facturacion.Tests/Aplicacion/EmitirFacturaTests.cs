@@ -4,6 +4,7 @@ using Zurqen.Compartido.Dominio;
 using Zurqen.Facturacion.Aplicacion.Facturas;
 using Zurqen.Facturacion.Dominio.Bitacora;
 using Zurqen.Facturacion.Dominio.Facturas;
+using Zurqen.Facturacion.Dominio.Textos;
 using Zurqen.Facturacion.Tests.Soporte;
 using Zurqen.Nucleo.Contratos.Empresas;
 
@@ -80,6 +81,22 @@ public sealed class EmitirFacturaTests
         Assert.EndsWith(".jpg", claves[2]);
         Assert.Equal("uno", Encoding.UTF8.GetString(e.Archivos.Guardados[claves[0]]));
         Assert.Equal("dos", Encoding.UTF8.GetString(e.Archivos.Guardados[claves[2]]));
+    }
+
+    [Fact]
+    public async Task RF_FAC_13_guarda_una_copia_de_los_textos_de_ese_dia()
+    {
+        await e.EmitirAsync(await Borrador());
+        var (contado, credito) = (new TextoDelPdf(true, "De contado"), new TextoDelPdf(true, "A crédito"));
+        e.Textos.Guardados = TextosDelPdf.Crear();
+        e.Textos.Guardados.Cambiar(false, new TextoDelPdf(true, "Gracias"), contado, credito);
+        await e.EmitirAsync(await Borrador(), "clave-2");
+        var aCredito = await e.CrearAsync(e.Captura() with { MetodoPago = "PPD", FormaPago = "99" });
+        await e.EmitirAsync(aCredito.Valor.Id, "clave-3");
+
+        Assert.Equal(
+            [(true, null), (false, "De contado\n\nGracias"), (false, "A crédito\n\nGracias")],
+            e.Facturas.Comprobantes.Select(c => (c.ConObservaciones, c.Textos)));
     }
 
     [Fact]
