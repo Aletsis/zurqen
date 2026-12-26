@@ -107,7 +107,9 @@ Cada historia tiene un ID que el SRS usa para rastrear sus requisitos. El sprint
 
 ## Criterios de lanzamiento y preguntas abiertas
 
-La V1 se considera lista cuando la empresa deja de usar el portal del SAT para facturar.
+La V1 se considera lista cuando la empresa deja de usar el portal del SAT para facturar. La facturación con validez fiscal se habilita en
+cuanto esté lista, sin esperar al S6, para tener un mes completo (ver
+[qué hace falta](arquitectura-y-sprints.md#producción-en-cuanto-esté-lista)).
 
 **La V1 está lista cuando**
 
@@ -136,6 +138,14 @@ cobrará por paquetes con cierta cantidad de módulos, más módulos adicionales
   sirva a cualquier ramo. Las reglas y su fundamento están en [Diseño](diseno.md#retenciones-al-facturar).
 - El IVA de 8 % se valida antes de timbrar.
 - La factura global entra en la V1. Sus ventas se capturan a mano o se importan de un archivo.
+- Dar descuentos tiene su propio permiso, «Dar descuentos», de entrada en las mismas funciones que «Cambiar precios».
+- Los textos fijos del PDF los cambian Dirección y Administración.
+- Cada venta de la factura global lleva serie, folio y fecha. Un folio puede repetirse con otra serie, y cada empresa configura si sus
+  folios se reinician: nunca, por día, por mes o por año.
+- La cotización lleva descuentos, muestra las retenciones si el cliente tiene datos fiscales, y tiene sus propios textos configurables. Su
+  vigencia la define cada empresa (de entrada, 15 días) y se puede cambiar en cada una. Se convierte completa a un borrador editable.
+- Registrar cobros tiene su propio permiso, de entrada en Administración y Dirección.
+- La facturación real se habilita en cuanto esté lista, no hasta el S6.
 
 **Preguntas abiertas** (se resuelven antes del sprint indicado)
 
@@ -144,8 +154,7 @@ cobrará por paquetes con cierta cantidad de módulos, más módulos adicionales
   verdad a personas morales.
 - [ ] Factura global: con el despacho, periodicidad, plazo y qué hacer cuando alguien pide factura de una venta que ya está en una
   global; también la forma de pago cuando hubo varias y si puede llevar IVA de 8 %. Con Dirección, si el archivo de ventas que ya usan sirve con
-  las columnas Folio, Total e IVA. A más tardar el 4 de enero.
-- [ ] Descuentos: ¿la cotización también los lleva? Antes del S4.
+  las columnas Serie, Folio, Fecha, Total e IVA. A más tardar el 4 de enero.
 - [ ] Retenciones cuando factura alguien de otro régimen: investigar antes de vender como SaaS.
 - [ ] Gastos sin factura: ¿se registran gastos que no tienen XML? Define la alerta de gastos sin XML. Antes de S5.
 - [ ] Servidor propio: ¿quién se encarga de los respaldos y qué equipo se usará? Antes de S6.
