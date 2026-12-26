@@ -46,7 +46,7 @@ Del S2: fusionar los PRs 38 y 39, y subir en pantalla un CSD de prueba (pasos 4 
 | D5 | Quién sella | El Núcleo, con `ISelladorConCsd` en sus Contratos: recibe la cadena original y regresa sello, certificado y su número. Revisa vigencia y RFC. La llave privada no sale del módulo |
 | D6 | Redondeo | Importes e impuestos de cada partida a 2 decimales, y los totales como suma de lo ya redondeado: lo que se imprime siempre suma. Cumple los límites de la matriz del SAT con cualquier cantidad y precio |
 | D7 | Retenciones | El motor las calcula desde el inicio. Propuesta para confirmar con el despacho: ISR de 1.25 % cuando emite una persona física en RESICO (626) y recibe una persona moral; IVA solo en los productos que lo indiquen. Quien factura las ve antes de timbrar. **Investigada el 25 de diciembre**: la ley confirma el 1.25 %, también en productos; se propone sola y se puede quitar ([reglas](../diseno.md#retenciones-al-facturar)). Se construye después del S3 y falta que el despacho la valide |
-| D8 | Facturas a público en general (`XAXX010101000`) | No en el S3: van en la factura global, que entró a la V1 el 25 de diciembre (RF-FAC-14 y 15) y se construye del 4 al 6 de enero |
+| D8 | Facturas a público en general (`XAXX010101000`) | No en el S3: van en la factura global, que entró a la V1 el 25 de diciembre (RF-FAC-14 y 15) y se construyó ese mismo día, después del S3 |
 | D9 | Outbox de eventos | **No se construye en el S3.** Todavía no existe, y el primer consumidor de `CfdiTimbrado` es Impuestos, en el S6. Se construye con él, y lo ya timbrado se le entrega por consulta al activarse |
 | D10 | Credenciales del PAC | **De cada empresa**, capturadas en pantalla por quien tiene «Configurar PAC» (de entrada, solo Dirección) y cifradas con la llave maestra, como el CSD. La empresa elige el ambiente; Producción solo se ofrece si el servidor la habilita (`Zurqen:Pac:Produccion`), que queda apagada hasta el S6 |
 | D11 | PDF | **QuestPDF**: se escribe en C#, sin navegador en el servidor. Es gratis con ingresos anuales menores a 1 millón de dólares; arriba de eso, desde 999 dólares. El logotipo y los datos salen de una copia guardada al emitir |
@@ -249,6 +249,13 @@ Sigue **sin confirmar en una fuente oficial**:
 - [ ] Contenido obligatorio de la representación impresa y parámetros del QR. La dirección y el orden de los parámetros salen de
   [un tercero](https://cryptosys.net/firmasat/qrcode-for-cfdi.html), que se contradice en el formato del total. Faltan también el
   tamaño mínimo del QR y el orden de la cadena original del timbre. Se comprueba al leer el QR de una factura real en el S6.
+- [ ] De la factura global (RF-FAC-14), con la guía de llenado del SAT, que no respondió el 25 de diciembre, o con el despacho:
+  - la clave `01010101`, la unidad `ACT`, la descripción "Venta" y que el año pueda ser el anterior. Lo demás (`S01`, 616,
+    `PUBLICO EN GENERAL`, periodicidades 01 a 04) sale de la [documentación de Facturama](https://facturama.mx/docs/en/cfdi40/global-invoice.md);
+  - la forma de pago: la de la venta de mayor importe, según fuentes de terceros que no coinciden entre sí;
+  - el plazo para emitirla: ZURQEN no lo exige;
+  - el IVA de 8 %: el catálogo dice que `01010101` no admite el estímulo fronterizo, así que ZURQEN no deja timbrarla;
+  - cómo la recibe Facturama: `GlobalInformation` solo se probó con el servidor simulado.
 - [ ] Qué licencia de QuestPDF toca en una instalación dedicada: sus
   [términos](https://questpdf.com/license/) cuentan los ingresos de quien recibe el beneficio principal, que puede ser el cliente.
 - [x] Que .NET ejecute el XSLT del SAT sin cambios: sí. El sitio del SAT respondió el 23 de diciembre y la copia quedó en el repositorio.

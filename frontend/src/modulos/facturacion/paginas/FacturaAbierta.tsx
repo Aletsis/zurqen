@@ -2,12 +2,21 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { mensajeDeError } from '../../../compartido/api/errores.ts'
-import { type Factura, crearFactura, editarFactura, obtenerFactura, obtenerOpciones } from '../api.ts'
+import {
+  type Factura,
+  crearFactura,
+  crearFacturaGlobal,
+  editarFactura,
+  editarFacturaGlobal,
+  obtenerFactura,
+  obtenerOpciones,
+} from '../api.ts'
 import { FACTURAS } from '../consultas.ts'
 import { RUTA_FACTURAS } from '../textos.ts'
 import Descargas from './Descargas.tsx'
 import DetalleDeFactura from './DetalleDeFactura.tsx'
 import FormularioDeFactura from './FormularioDeFactura.tsx'
+import FormularioDeFacturaGlobal from './FormularioDeFacturaGlobal.tsx'
 import { ConfirmarDescarte, ConfirmarTimbrado, SeguimientoDelTimbrado } from './Timbrado.tsx'
 
 const GUARDADO = 'Borrador guardado.'
@@ -52,6 +61,33 @@ export function FacturaNueva() {
           opciones={opciones}
           onGuardar={async (datos) => {
             const { id } = await crearFactura(datos)
+            await navegar(`${RUTA_FACTURAS}/${id}`, { replace: true, state: { aviso: GUARDADO } })
+          }}
+        />
+      ) : (
+        !error && <Cargando />
+      )}
+    </>
+  )
+}
+
+/** RF-FAC-14: las ventas de un periodo a quien no pidió factura. */
+export function FacturaGlobalNueva() {
+  const navegar = useNavigate()
+  const { data: opciones, error } = useOpciones(true)
+  return (
+    <>
+      <Volver />
+      <h1>Nueva factura global</h1>
+      <p className="subtitle">
+        Una sola factura al público en general por las ventas que nadie pidió facturar. Se guarda como borrador.
+      </p>
+      {error && <Falla error={error} />}
+      {opciones ? (
+        <FormularioDeFacturaGlobal
+          opciones={opciones}
+          onGuardar={async (datos) => {
+            const { id } = await crearFacturaGlobal(datos)
             await navegar(`${RUTA_FACTURAS}/${id}`, { replace: true, state: { aviso: GUARDADO } })
           }}
         />
@@ -153,6 +189,11 @@ function Abierta({ id, captura }: { id: string; captura: boolean }) {
     setDialogo(null)
   }
 
+  function trasGuardar(guardada: Factura) {
+    // Con folio, lo dice el seguimiento.
+    mostrar(guardada, corregible ? null : GUARDADO, corregible)
+  }
+
   const abrir = (cual: DialogoAbierto) => {
     setAviso(null)
     setDialogo(cual)
@@ -161,7 +202,7 @@ function Abierta({ id, captura }: { id: string; captura: boolean }) {
   return (
     <>
       <Volver />
-      <h1>{['Factura', data?.emision?.folio, data && `de ${data.cliente.nombre}`].filter(Boolean).join(' ')}</h1>
+      <h1>{[data?.global ? 'Factura global' : 'Factura', data?.emision?.folio, data && !data.global && `de ${data.cliente.nombre}`].filter(Boolean).join(' ')}</h1>
       {data && <p className="subtitle">{queEs(data)}</p>}
       {aviso && (
         <p className="aviso" role="status">
@@ -210,16 +251,24 @@ function Abierta({ id, captura }: { id: string; captura: boolean }) {
               {editable && sinGuardar && <span className="ayuda">Guarda los cambios para poder timbrarla.</span>}
             </div>
           )}
-          {editable && opciones ? (
+          {editable && opciones && data.global ? (
+            <FormularioDeFacturaGlobal
+              factura={data}
+              opciones={opciones}
+              onCambio={setSinGuardar}
+              onGuardar={async (datos) => {
+                setAviso(null)
+                trasGuardar(await editarFacturaGlobal(id, datos))
+              }}
+            />
+          ) : editable && opciones ? (
             <FormularioDeFactura
               factura={data}
               opciones={opciones}
               onCambio={setSinGuardar}
               onGuardar={async (datos) => {
                 setAviso(null)
-                const guardada = await editarFactura(id, datos)
-                // Con folio, lo dice el seguimiento.
-                mostrar(guardada, corregible ? null : GUARDADO, corregible)
+                trasGuardar(await editarFactura(id, datos))
               }}
             />
           ) : (

@@ -7,8 +7,9 @@ namespace Zurqen.Facturacion.Dominio.Facturas;
 /// Un producto como estaba al guardar la factura, sin su precio, que se captura en la partida. Si después cambia en el
 /// catálogo, la factura no.
 /// </summary>
+/// <param name="Id">null en una venta de la factura global, que no es de un producto del catálogo.</param>
 public sealed record ProductoDeFactura(
-    Guid Id,
+    Guid? Id,
     string Descripcion,
     string? NumeroIdentificacion,
     string ClaveProdServ,

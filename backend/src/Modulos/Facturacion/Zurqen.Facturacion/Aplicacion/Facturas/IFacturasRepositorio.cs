@@ -31,6 +31,15 @@ public interface IFacturasRepositorio
     /// <summary>Lo que hace falta para entregarla, con su XML; null si no existe o no está timbrada.</summary>
     Task<FacturaTimbrada?> ObtenerTimbradaAsync(Guid facturaId, CancellationToken ct);
 
+    /// <summary>
+    /// De los <paramref name="folios"/>, los que ya aparta otra factura global de la sucursal, con el folio de esa factura (null si
+    /// es un borrador).
+    /// </summary>
+    /// <param name="folios">Como los compara <see cref="VentaDeGlobal.Clave"/>.</param>
+    /// <param name="excepto">La factura que se edita.</param>
+    Task<IReadOnlyDictionary<string, string?>> BuscarVentasApartadasAsync(
+        Guid sucursalId, IReadOnlyCollection<string> folios, Guid? excepto, CancellationToken ct);
+
     void Agregar(Factura factura);
 
     void Agregar(Comprobante comprobante);

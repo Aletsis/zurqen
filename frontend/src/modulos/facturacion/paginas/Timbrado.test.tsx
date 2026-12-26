@@ -52,6 +52,7 @@ const BORRADOR: Factura = {
   formaPago: '99',
   observaciones: null,
   retencionDeIsrQuitada: false,
+  global: null,
   descuento: null,
   partidas: [
     {

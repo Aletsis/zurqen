@@ -36,7 +36,8 @@ public sealed record FacturaDeListaDto(
 /// <summary>La sucursal o la serie elegida, aunque ya esté desactivada.</summary>
 public sealed record ElegidaDto(Guid Id, string Nombre);
 
-public sealed record ClienteDeFacturaDto(Guid Id, string Nombre, string? Rfc, string? NombreFiscal);
+/// <param name="Id">null en una factura global.</param>
+public sealed record ClienteDeFacturaDto(Guid? Id, string Nombre, string? Rfc, string? NombreFiscal);
 
 /// <summary>Un descuento, de una partida o sobre el total (RF-FAC-12).</summary>
 /// <param name="Valor">Como texto: "10" es 10 % o $10.00, según el tipo. Vacío es sin descuento.</param>
@@ -69,7 +70,7 @@ public sealed record PartidaDto(
 {
     internal static PartidaDto De(PartidaDeFactura p) =>
         new(
-            p.ProductoId,
+            p.ProductoId!.Value,
             p.Descripcion,
             p.NumeroIdentificacion,
             p.Cantidad.ToString("0.######", CultureInfo.InvariantCulture),
@@ -78,6 +79,18 @@ public sealed record PartidaDto(
             DescuentoCapturado.De(p.DescuentoPropio),
             MontoEnTexto.Escribir(p.Descuento));
 }
+
+/// <summary>Una venta de la factura global (RF-FAC-14).</summary>
+/// <param name="Total">En pesos, con su IVA incluido, como texto.</param>
+public sealed record VentaDto(string Folio, string Total, IvaDeVenta Iva)
+{
+    internal static VentaDto De(PartidaDeFactura p) =>
+        new(p.NumeroIdentificacion!, MontoEnTexto.Escribir(p.Importe + p.Impuestos.Sum(i => i.Importe ?? 0m)), VentaDeGlobal.Iva(p));
+}
+
+/// <summary>Lo que solo lleva la factura global: el periodo y sus ventas (RF-FAC-14).</summary>
+/// <param name="Mes">De 1 a 12.</param>
+public sealed record GlobalDto(Periodicidad Periodicidad, int Mes, int Anio, IReadOnlyList<VentaDto> Ventas);
 
 /// <summary>Lo trasladado de un impuesto a una tasa en toda la factura.</summary>
 /// <param name="Impuesto">Su clave en <c>c_Impuesto</c>; el IVA es 002.</param>
@@ -137,6 +150,8 @@ public sealed record SeguimientoDto(
 
 /// <param name="Emision">null si es borrador.</param>
 /// <param name="RetencionDeIsrQuitada">Le tocaba retención de ISR y quien factura la quitó (RF-FIS-03).</param>
+/// <param name="Global">Solo en una factura global; null en las demás.</param>
+/// <param name="Partidas">Vacía en una factura global, que en su lugar lleva ventas.</param>
 /// <param name="Descuento">El que se capturó sobre el total; null si no tiene.</param>
 /// <param name="Pac">Con el que se timbra o se timbraría; null si la empresa no ha configurado el suyo.</param>
 /// <param name="Timbre">Solo en una Timbrada.</param>
@@ -161,6 +176,7 @@ public sealed record FacturaDto(
     string FormaPago,
     string? Observaciones,
     bool RetencionDeIsrQuitada,
+    GlobalDto? Global,
     IReadOnlyList<PartidaDto> Partidas,
     DescuentoCapturado? Descuento,
     TotalesDto Totales,
@@ -200,7 +216,7 @@ public sealed record FacturaCapturada(
 
 /// <summary>Una partida en la bitácora.</summary>
 public sealed record PartidaEnBitacora(
-    Guid ProductoId,
+    Guid? ProductoId,
     string Descripcion,
     string? NumeroIdentificacion,
     string ClaveProdServ,
@@ -220,7 +236,7 @@ public sealed record FacturaEnBitacora(
     DateTime? FechaDeExpedicion,
     Guid SucursalId,
     Guid SerieId,
-    Guid ClienteId,
+    Guid? ClienteId,
     string Cliente,
     string? Rfc,
     string? NombreFiscal,
@@ -231,6 +247,7 @@ public sealed record FacturaEnBitacora(
     string FormaPago,
     string? Observaciones,
     bool RetencionDeIsrQuitada,
+    string? PeriodoGlobal,
     string Subtotal,
     DescuentoCapturado? DescuentoDelTotal,
     string Descuento,
@@ -255,6 +272,7 @@ public sealed record FacturaEnBitacora(
             f.FormaPago,
             f.Observaciones,
             f.RetencionDeIsrQuitada,
+            f.Global is { } g ? $"{g.Periodicidad} {g.Anio}-{g.ClaveDeMes}" : null,
             MontoEnTexto.Escribir(f.Subtotal),
             DescuentoCapturado.De(f.DescuentoDelTotal),
             MontoEnTexto.Escribir(f.Descuento),
@@ -269,6 +287,7 @@ public sealed record FacturaEnBitacora(
         && (NombreFiscal, RegimenFiscal, CodigoPostal) == (otra.NombreFiscal, otra.RegimenFiscal, otra.CodigoPostal)
         && (UsoCfdi, MetodoPago, FormaPago, Observaciones) == (otra.UsoCfdi, otra.MetodoPago, otra.FormaPago, otra.Observaciones)
         && (RetencionDeIsrQuitada, Subtotal, Total) == (otra.RetencionDeIsrQuitada, otra.Subtotal, otra.Total)
+        && PeriodoGlobal == otra.PeriodoGlobal
         && (DescuentoDelTotal, Descuento) == (otra.DescuentoDelTotal, otra.Descuento)
         && Partidas.SequenceEqual(otra.Partidas);
 

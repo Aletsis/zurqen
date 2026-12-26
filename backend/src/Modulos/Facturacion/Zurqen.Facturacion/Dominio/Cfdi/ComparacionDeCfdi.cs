@@ -21,6 +21,7 @@ internal static class ComparacionDeCfdi
     private static List<(string Que, string Valor)> Resumen(XElement cfdi)
     {
         var emisor = cfdi.Element(Cfdi + "Emisor");
+        var global = cfdi.Element(Cfdi + "InformacionGlobal");
         var receptor = cfdi.Element(Cfdi + "Receptor");
         return
         [
@@ -32,6 +33,7 @@ internal static class ComparacionDeCfdi
             ("RFC del cliente", Texto(receptor, "Rfc")),
             ("uso del CFDI", Texto(receptor, "UsoCFDI")),
             ("forma y método de pago", Texto(cfdi, "FormaPago") + "|" + Texto(cfdi, "MetodoPago")),
+            ("periodo", Texto(global, "Periodicidad") + "|" + Texto(global, "Meses") + "|" + Texto(global, "Año")),
             ("moneda", Texto(cfdi, "Moneda")),
             ("partidas", string.Join('\n', cfdi.Elements(Cfdi + "Conceptos").Elements(Cfdi + "Concepto").Select(Partida))),
             ("impuestos", Impuestos(cfdi)),

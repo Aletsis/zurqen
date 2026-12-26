@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
+import { Controller, FormProvider, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { ApiError, mensajeDeError } from '../../../compartido/api/errores.ts'
 import type { ClaveSat } from '../../../compartido/catalogos/api.ts'
 import SelectorDeCatalogo from '../../../compartido/catalogos/SelectorDeCatalogo.tsx'
@@ -24,7 +24,9 @@ import {
   calcularFactura,
 } from '../api.ts'
 import { METODOS_DE_PAGO } from '../textos.ts'
+import { seriePropuesta } from '../series.ts'
 import ResumenDeTotales from './ResumenDeTotales.tsx'
+import SucursalYSerie from './SucursalYSerie.tsx'
 
 /** "Por definir": la única forma de una factura a crédito; la real va en cada cobro. */
 const POR_DEFINIR = '99'
@@ -82,8 +84,6 @@ const nombrarProducto = (p: Pick<Producto, 'descripcion' | 'numeroIdentificacion
 
 const nombrarCliente = (nombre: string, rfc?: string | null) => `${nombre} · ${rfc ?? 'sin datos fiscales'}`
 
-const seriePropuesta = (sucursal?: SucursalParaFacturar) => sucursal?.series.find((s) => s.predeterminada)?.id ?? ''
-
 function valoresDe(factura: Factura | undefined, opciones: readonly SucursalParaFacturar[]): Valores {
   if (!factura) {
     const [primera] = opciones
@@ -104,7 +104,7 @@ function valoresDe(factura: Factura | undefined, opciones: readonly SucursalPara
   return {
     sucursalId: factura.sucursal.id,
     serieId: factura.serie.id,
-    clienteId: factura.cliente.id,
+    clienteId: factura.cliente.id ?? '',
     cliente: nombrarCliente(factura.cliente.nombre, factura.cliente.rfc),
     usoCfdi: factura.usoCfdi,
     metodoPago: factura.metodoPago,
@@ -157,12 +157,6 @@ function useCalculo(facturaId: string | null, valores: Valores) {
   return { calculada: completas ? data : undefined, error: alDia ? error : null, alDia: alDia && !error }
 }
 
-/** Una sucursal o serie que la factura ya tenía y hoy no se puede elegir: se muestra para no cambiarla sin avisar. */
-const conLaGuardada = (visibles: readonly { id: string; nombre: string }[], guardada?: { id: string; nombre: string }) =>
-  guardada && !visibles.some((o) => o.id === guardada.id)
-    ? [...visibles, { id: guardada.id, nombre: `${guardada.nombre} (desactivada)` }]
-    : visibles
-
 /**
  * Captura de una factura (RF-FAC-01). Solo se eligen clientes y productos de los catálogos; los importes los calcula el
  * servidor y los errores van en su campo. El precio lo cambia quien tiene CambiarPrecios.
@@ -184,7 +178,7 @@ export default function FormularioDeFactura(props: {
   const { errors, isSubmitting } = form.formState
   const { fields, append, remove } = useFieldArray({ control, name: 'partidas' })
   const actuales = useWatch({ control }) as Valores
-  const { sucursalId, metodoPago, cliente, partidas, quitarRetencionDeIsr } = actuales
+  const { metodoPago, cliente, partidas, quitarRetencionDeIsr } = actuales
   const [guardados, setGuardados] = useState(() => huella(form.getValues()))
   const sinGuardar = huella(actuales) !== guardados
   useEffect(() => onCambio?.(sinGuardar), [onCambio, sinGuardar])
@@ -193,12 +187,6 @@ export default function FormularioDeFactura(props: {
   const calculo = useCalculo(factura?.id ?? null, actuales)
   const erroresDelCalculo = calculo.error instanceof ApiError ? calculo.error.errores : {}
   const hayErroresPorCampo = Object.keys(erroresDelCalculo).some((campo) => campo === 'descuento' || campo.startsWith('partidas.'))
-
-  const sucursal = opciones.find((s) => s.id === sucursalId)
-  const series = conLaGuardada(
-    (sucursal?.series ?? []).map((s) => ({ id: s.id, nombre: s.prefijo })),
-    factura?.sucursal.id === sucursalId ? factura?.serie : undefined,
-  )
 
   const guardar = form.handleSubmit(async (valores) => {
     const { cliente: _, tipoDeDescuento: _tipo, ...datos } = valores
@@ -272,6 +260,7 @@ export default function FormularioDeFactura(props: {
   }
 
   return (
+    <FormProvider {...form}>
     <form className="factura" aria-label="Factura" onSubmit={(e) => void guardar(e)}>
       <SalirSinGuardar activo={sinGuardar && !isSubmitting} />
       <section className="card">
@@ -321,58 +310,7 @@ export default function FormularioDeFactura(props: {
           />
         </div>
         <div className="renglon">
-          <Campo
-            etiqueta="Sucursal"
-            error={errors.sucursalId?.message}
-            ayuda={conFolio && 'Ya tiene folio: conserva su sucursal y su serie.'}
-          >
-            {(c) => (
-              <select
-                {...c}
-                {...register('sucursalId', {
-                  onChange: (e) => setValue('serieId', seriePropuesta(opciones.find((s) => s.id === e.target.value))),
-                })}
-                required
-              >
-                {conLaGuardada(opciones, factura?.sucursal).map((s) => (
-                  // Un select deshabilitado no se envía: se deja solo la opción que ya tiene.
-                  <option key={s.id} value={s.id} disabled={conFolio && s.id !== factura?.sucursal.id}>
-                    {s.nombre}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Campo>
-          <Campo
-            etiqueta="Serie"
-            error={errors.serieId?.message}
-            ayuda={
-              series.length === 0
-                ? 'Esta sucursal no tiene series de facturas. Agrégalas en Configuración › Series de folios.'
-                : factura?.emision
-                  ? `Conserva su folio: ${factura.emision.folio}.`
-                  : 'El folio se toma al timbrar.'
-            }
-          >
-            {(c) => (
-              <Controller
-                control={control}
-                name="serieId"
-                render={({ field }) => (
-                  <select {...c} {...field} required>
-                    <option value="" disabled={conFolio}>
-                      Elige una serie
-                    </option>
-                    {series.map((s) => (
-                      <option key={s.id} value={s.id} disabled={conFolio && s.id !== factura?.serie.id}>
-                        {s.nombre}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              />
-            )}
-          </Campo>
+          <SucursalYSerie factura={factura} opciones={opciones} />
           <Campo etiqueta="Pago" error={errors.metodoPago?.message}>
             {(c) => (
               <select
@@ -546,5 +484,6 @@ export default function FormularioDeFactura(props: {
         </button>
       </div>
     </form>
+    </FormProvider>
   )
 }

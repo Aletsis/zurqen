@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
+using Zurqen.Facturacion.Dominio.Facturas;
 
 namespace Zurqen.Facturacion.Dominio.Cfdi;
 
@@ -35,6 +36,7 @@ public sealed record TimbreImpreso(
 /// </summary>
 /// <param name="Folio">Con su serie: "F12".</param>
 /// <param name="Fecha">La hora del lugar de expedición.</param>
+/// <param name="Global">El periodo de una factura global (RF-FAC-14); null en las demás.</param>
 /// <param name="Verificacion">La dirección del SAT que va en el código QR.</param>
 public sealed record CfdiImpreso(
     string Folio,
@@ -57,7 +59,8 @@ public sealed record CfdiImpreso(
     IReadOnlyList<ImpuestoImpreso> Traslados,
     IReadOnlyList<ImpuestoImpreso> Retenciones,
     TimbreImpreso Timbre,
-    string Verificacion)
+    string Verificacion,
+    PeriodoGlobal? Global = null)
 {
     private const string ServicioDeVerificacion = "https://verificacfdi.facturaelectronica.sat.gob.mx/default.aspx";
 
@@ -106,8 +109,14 @@ public sealed record CfdiImpreso(
                 Texto(timbre, "SelloSAT"),
                 Texto(timbre, "NoCertificadoSAT"),
                 CadenaOriginal(timbre)),
-            Direccion(Texto(timbre, "UUID"), Texto(emisor, "Rfc"), Texto(receptor, "Rfc"), Texto(c, "Total"), sello));
+            Direccion(Texto(timbre, "UUID"), Texto(emisor, "Rfc"), Texto(receptor, "Rfc"), Texto(c, "Total"), sello),
+            Periodo(c.Element(Cfdi + "InformacionGlobal")));
     }
+
+    private static PeriodoGlobal? Periodo(XElement? global) => global is null
+        ? null
+        : PeriodoGlobal.Reconstituir(
+            (Periodicidad)Entero(global, "Periodicidad"), Entero(global, "Meses"), Entero(global, "Año"));
 
     private static ConceptoImpreso Concepto(XElement c) =>
         new(
@@ -163,6 +172,8 @@ public sealed record CfdiImpreso(
 
     private static decimal Numero(XElement nodo, string atributo) =>
         decimal.Parse(Texto(nodo, atributo), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
+
+    private static int Entero(XElement nodo, string atributo) => int.Parse(Texto(nodo, atributo), CultureInfo.InvariantCulture);
 
     private static decimal? NumeroOpcional(XElement nodo, string atributo) =>
         Opcional(nodo, atributo) is null ? null : Numero(nodo, atributo);

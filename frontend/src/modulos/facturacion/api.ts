@@ -22,6 +22,11 @@ export type CuentaDePac = components['schemas']['CuentaDePacDto']
 export type DatosDePac = components['schemas']['PacCapturado']
 /** Qué dicen los PDF de las facturas (RF-FAC-13). */
 export type TextosDelPdf = components['schemas']['TextosDelPdfDto']
+/** Lo que se captura de una factura global (RF-FAC-14); el servidor valida. */
+export type DatosDeFacturaGlobal = components['schemas']['FacturaGlobalCapturada']
+/** Una venta de la factura global: su total ya incluye el IVA. */
+export type Venta = components['schemas']['VentaDto']
+export type VentasDeArchivo = components['schemas']['VentasDeArchivoDto']
 /** Una sucursal activa con sus series de facturas. */
 export type SucursalParaFacturar = components['schemas']['SucursalParaFacturarDto']
 
@@ -86,6 +91,38 @@ export const crearFactura = (datos: DatosDeFactura): Promise<Factura> =>
 
 export const editarFactura = (id: string, datos: DatosDeFactura): Promise<Factura> =>
   exigir(api.PUT('/api/v1/facturacion/facturas/{id}', { params: { path: { id } }, body: datos }))
+
+/** Los totales de unas ventas, sin guardar. */
+export const calcularFacturaGlobal = (ventas: Venta[], signal?: AbortSignal): Promise<Totales> =>
+  exigir(api.POST('/api/v1/facturacion/facturas-globales/calcular', { body: { ventas }, signal }))
+
+/**
+ * Las ventas de un archivo de Excel o CSV, revisadas y sin guardar (RF-FAC-15). Si algo está mal, el error dice en qué filas. Con la
+ * sucursal también revisa que no estén en otra factura global; `facturaId` es la que se edita.
+ */
+export const leerVentasDeArchivo = (
+  archivo: File,
+  sucursalId: string | null,
+  facturaId: string | null,
+): Promise<VentasDeArchivo> =>
+  exigir(
+    api.POST('/api/v1/facturacion/facturas-globales/leer-archivo', {
+      body: {},
+      bodySerializer: () => {
+        const formulario = new FormData()
+        formulario.append('archivo', archivo)
+        if (sucursalId) formulario.append('sucursalId', sucursalId)
+        if (facturaId) formulario.append('facturaId', facturaId)
+        return formulario
+      },
+    }),
+  )
+
+export const crearFacturaGlobal = (datos: DatosDeFacturaGlobal): Promise<Factura> =>
+  exigir(api.POST('/api/v1/facturacion/facturas-globales', { body: datos }))
+
+export const editarFacturaGlobal = (id: string, datos: DatosDeFacturaGlobal): Promise<Factura> =>
+  exigir(api.PUT('/api/v1/facturacion/facturas-globales/{id}', { params: { path: { id } }, body: datos }))
 
 /** Solo un borrador, que no tiene folio ni validez fiscal. */
 export const eliminarFactura = (id: string): Promise<void> =>

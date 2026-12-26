@@ -110,7 +110,7 @@ public sealed class ReglasDelCfdi(IConsultaDeCatalogos consulta) : IReglasDelCfd
         || ReglasDeEstimuloFronterizo.AdmiteProducto((await catalogos.ObtenerAsync(CatalogoSat.ClaveProdServ, partida.ClaveProdServ))!)
             ? null
             : ErrorDeValidacion.EnCampo(
-                "claveProdServ", $"El SAT no admite IVA de 8 % con la clave {partida.ClaveProdServ}. Cambia el IVA del producto.");
+                "claveProdServ", $"El SAT no admite IVA de 8 % con la clave {partida.ClaveProdServ}. Usa otra tasa de IVA.");
 
     private static ErrorDeValidacion? RevisarTasas(
         IReadOnlyList<ImpuestoPorCalcular> impuestos, Func<ImpuestoPorCalcular, bool> admite, string campo, string uso) =>

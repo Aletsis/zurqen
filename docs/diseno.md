@@ -161,6 +161,17 @@ ZURQEN genera el XML del CFDI 4.0, lo sella con el CSD de la empresa y lo timbra
 
 El egreso (notas de crédito) queda para después de la V2: el negocio casi nunca corrige facturas, y cuando lo hace cancela y vuelve a emitir.
 
+**Factura global** (RF-FAC-14 y 15)
+
+- Una por sucursal y periodo: diaria, semanal, quincenal o mensual, con su mes y año. Siempre de contado (PUE).
+- Cada venta es un concepto, con el folio de su ticket o nota. Se captura el total que pagó el cliente, con el IVA incluido, y ZURQEN separa
+  la base y el impuesto. Un ticket con productos de distinto IVA se captura una vez por cada IVA, con el mismo folio.
+- Una venta está en una sola factura global vigente de su sucursal, contando los borradores. Se libera al quitarla, al eliminar el borrador
+  o al descartar la factura.
+- El archivo puede ser Excel (.xlsx o .xls) o CSV, con las columnas Folio, Total e IVA (16, 8, 0 o Exento), en cualquier orden, de hasta
+  2 MB. Si una fila está mal no se agrega ninguna, y se dicen todas las filas con error (hasta 50).
+- Hasta 2,000 ventas por factura. La periodicidad bimestral no está.
+
 **Flujo de emisión**
 
 1. Validar datos del receptor (RFC, nombre, régimen y código postal) contra lo capturado; el SAT rechaza si no coinciden con su padrón.
@@ -278,6 +289,7 @@ Toda tabla de negocio lleva `empresa_id`, llaves UUID v7, campos de auditoría (
 | Producto / Servicio | Comercial | Clave SAT, clave de unidad, precio, objeto de impuesto, impuestos por defecto |
 | Cotización + Partida | Comercial | Folio, cliente, fecha, totales; cantidad, precio e impuestos por partida |
 | CFDI + Concepto + Impuesto | Facturación | Tipo, serie/folio, UUID, estatus SAT, forma y método de pago, XML, PDF, cotización de origen |
+| Venta de la factura global | Facturación | Factura, folio del ticket, total con IVA, IVA; el folio no se repite entre las facturas globales vigentes de una sucursal |
 | Pago + Documento pagado | Facturación | Fecha, monto, forma de pago, parcialidad, saldo anterior e insoluto |
 | CFDI recibido | Facturación | UUID, emisor, fecha, total, IVA, XML, fecha de pago |
 | Obligación fiscal | Impuestos | Tipo, periodo, fecha límite, estado (pendiente, pagada) |
@@ -358,7 +370,7 @@ nuevos, en el orden que pida el mercado. El detalle por sprint está en [Arquite
 - [x] Facturación (25 de diciembre de 2026): descuentos por partida y sobre el total, textos configurables en el PDF, retención de ISR
   propuesta y editable, retención de IVA por producto, validación del IVA de 8 % y factura global en la V1.
 - [ ] [Retenciones](#retenciones-al-facturar): que el despacho valide las reglas y clasifique los servicios de la empresa.
-- [ ] Factura global: periodicidad, plazo y formato del archivo. Antes del 4 de enero.
+- [ ] Factura global: ya construida; el despacho valida periodicidad, plazo, forma de pago e IVA de 8 % a más tardar el 4 de enero.
 - [ ] Responsable y equipo del servidor propio y sus respaldos: antes del S6.
 - [ ] Papel del despacho externo en ZURQEN: antes del S7.
 - [ ] Migración: ¿se importan clientes y catálogo desde las hojas de cálculo actuales?

@@ -143,9 +143,14 @@ export default function ListaDeFacturas({ captura }: { captura: boolean }) {
           )}
         </Campo>
         {captura && (
-          <Link className="boton" to={`${RUTA_FACTURAS}/nueva`}>
-            Nueva factura
-          </Link>
+          <>
+            <Link className="boton" to={`${RUTA_FACTURAS}/nueva`}>
+              Nueva factura
+            </Link>
+            <Link className="boton-secundario" to={`${RUTA_FACTURAS}/nueva-global`}>
+              Factura global
+            </Link>
+          </>
         )}
       </div>
 

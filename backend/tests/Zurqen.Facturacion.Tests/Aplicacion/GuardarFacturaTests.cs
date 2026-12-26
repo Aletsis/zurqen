@@ -147,7 +147,7 @@ public sealed class GuardarFacturaTests
         var errores = Errores(await e.CrearAsync(e.Captura() with { ClienteId = publico.Id }));
 
         Assert.Equal(
-            ["Las ventas al público en general van en la factura global, que todavía no se hace aquí."], errores["clienteId"]);
+            ["Las ventas al público en general van en una factura global: hazla en Facturas › Factura global."], errores["clienteId"]);
     }
 
     [Fact]

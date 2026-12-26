@@ -168,6 +168,10 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<int?>("AnioDeVentas")
+                        .HasColumnType("integer")
+                        .HasColumnName("anio_de_ventas");
+
                     b.Property<string>("Busqueda")
                         .IsRequired()
                         .HasColumnType("text")
@@ -178,7 +182,7 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasColumnType("character varying(100)")
                         .HasColumnName("clave_de_emision");
 
-                    b.Property<Guid>("ClienteId")
+                    b.Property<Guid?>("ClienteId")
                         .HasColumnType("uuid")
                         .HasColumnName("cliente_id");
 
@@ -250,6 +254,10 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("mensaje_del_pac");
 
+                    b.Property<int?>("MesDeVentas")
+                        .HasColumnType("integer")
+                        .HasColumnName("mes_de_ventas");
+
                     b.Property<string>("MetodoPago")
                         .IsRequired()
                         .HasMaxLength(3)
@@ -286,6 +294,11 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("origen_modulo");
+
+                    b.Property<string>("Periodicidad")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("periodicidad");
 
                     b.Property<string>("PrefijoDeSerie")
                         .HasMaxLength(25)
@@ -393,6 +406,8 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                             t.HasCheckConstraint("ck_facturas_emision_completa", "num_nulls(prefijo_de_serie, folio, fecha_de_expedicion, lugar_de_expedicion, clave_de_emision) = CASE WHEN estado = 'Borrador' THEN 5 ELSE 0 END");
 
                             t.HasCheckConstraint("ck_facturas_en_turno", "CASE WHEN proximo_intento_en IS NULL THEN intento_en_curso_hasta IS NULL ELSE estado IN ('PorTimbrar', 'Vencida') AND cuenta_de_pac_id IS NOT NULL AND vence_en IS NOT NULL END");
+
+                            t.HasCheckConstraint("ck_facturas_global", "num_nulls(periodicidad, mes_de_ventas, anio_de_ventas) = CASE WHEN cliente_id IS NULL THEN 0 ELSE 3 END AND (mes_de_ventas BETWEEN 1 AND 12 OR mes_de_ventas IS NULL)");
 
                             t.HasCheckConstraint("ck_facturas_origen_completo", "num_nulls(origen_modulo, origen_documento_id) IN (0, 2)");
 
@@ -541,7 +556,7 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasColumnType("integer")
                         .HasColumnName("orden");
 
-                    b.Property<Guid>("ProductoId")
+                    b.Property<Guid?>("ProductoId")
                         .HasColumnType("uuid")
                         .HasColumnName("producto_id");
 
@@ -575,6 +590,47 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
 
                             t.HasCheckConstraint("ck_partidas_de_factura_positivas", "cantidad > 0 AND valor_unitario > 0 AND importe > 0");
                         });
+                });
+
+            modelBuilder.Entity("Zurqen.Facturacion.Dominio.Facturas.VentaApartada", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreadoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creado_en");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<Guid>("FacturaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("factura_id");
+
+                    b.Property<string>("Folio")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("folio");
+
+                    b.Property<Guid>("SucursalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sucursal_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ventas_apartadas");
+
+                    b.HasIndex("FacturaId")
+                        .HasDatabaseName("ix_ventas_apartadas_factura_id");
+
+                    b.HasIndex("EmpresaId", "SucursalId", "Folio")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ventas_apartadas_empresa_id_sucursal_id_folio");
+
+                    b.ToTable("ventas_apartadas", "facturacion");
                 });
 
             modelBuilder.Entity("Zurqen.Facturacion.Dominio.Pac.CuentaDePac", b =>
@@ -776,6 +832,16 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
                         .HasConstraintName("fk_partidas_de_factura_facturas_factura_id");
                 });
 
+            modelBuilder.Entity("Zurqen.Facturacion.Dominio.Facturas.VentaApartada", b =>
+                {
+                    b.HasOne("Zurqen.Facturacion.Dominio.Facturas.Factura", null)
+                        .WithMany("VentasApartadas")
+                        .HasForeignKey("FacturaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ventas_apartadas_facturas_factura_id");
+                });
+
             modelBuilder.Entity("Zurqen.Facturacion.Dominio.Pac.CuentaDePac", b =>
                 {
                     b.OwnsOne("Zurqen.Compartido.Dominio.SecretoCifrado", "Secreto", b1 =>
@@ -808,6 +874,8 @@ namespace Zurqen.Facturacion.Infraestructura.Datos.Migraciones
             modelBuilder.Entity("Zurqen.Facturacion.Dominio.Facturas.Factura", b =>
                 {
                     b.Navigation("Partidas");
+
+                    b.Navigation("VentasApartadas");
                 });
 
             modelBuilder.Entity("Zurqen.Facturacion.Dominio.Facturas.PartidaDeFactura", b =>

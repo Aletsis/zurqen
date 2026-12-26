@@ -53,6 +53,7 @@ public static class XmlDelCfdi
             new XAttribute("Exportacion", SinExportacion),
             new XAttribute("MetodoPago", factura.MetodoPago),
             new XAttribute("LugarExpedicion", emision.LugarDeExpedicion),
+            InformacionGlobal(factura.Global),
             new XElement(
                 Cfdi + "Emisor",
                 new XAttribute("Rfc", emisor.Rfc.Valor),
@@ -68,6 +69,15 @@ public static class XmlDelCfdi
             new XElement(Cfdi + "Conceptos", factura.Partidas.Select(Concepto)),
             Impuestos(documento)));
     }
+
+    /// <summary>RF-FAC-14.</summary>
+    private static XElement? InformacionGlobal(PeriodoGlobal? periodo) => periodo is null
+        ? null
+        : new XElement(
+            Cfdi + "InformacionGlobal",
+            new XAttribute("Periodicidad", periodo.ClaveDePeriodicidad),
+            new XAttribute("Meses", periodo.ClaveDeMes),
+            new XAttribute("Año", periodo.Anio.ToString(CultureInfo.InvariantCulture)));
 
     private static XElement Concepto(PartidaDeFactura partida)
     {

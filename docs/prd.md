@@ -143,7 +143,8 @@ cobrará por paquetes con cierta cantidad de módulos, más módulos adicionales
   empresa son comerciales y cuáles profesionales, y si el SAT la tiene marcada como no obligada a que le retengan ISR. Antes de facturar de
   verdad a personas morales.
 - [ ] Factura global: con el despacho, periodicidad, plazo y qué hacer cuando alguien pide factura de una venta que ya está en una
-  global. Con Dirección, el formato del archivo que se importa. Antes de construirla.
+  global; también la forma de pago cuando hubo varias y si puede llevar IVA de 8 %. Con Dirección, si el archivo de ventas que ya usan sirve con
+  las columnas Folio, Total e IVA. A más tardar el 4 de enero.
 - [ ] Descuentos: ¿la cotización también los lleva? Antes del S4.
 - [ ] Retenciones cuando factura alguien de otro régimen: investigar antes de vender como SaaS.
 - [ ] Gastos sin factura: ¿se registran gastos que no tienen XML? Define la alerta de gastos sin XML. Antes de S5.

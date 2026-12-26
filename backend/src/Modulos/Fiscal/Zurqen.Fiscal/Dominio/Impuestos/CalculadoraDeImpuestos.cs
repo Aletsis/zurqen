@@ -42,6 +42,23 @@ public sealed class CalculadoraDeImpuestos : ICalculadoraDeImpuestos
 
         var repartido = Repartir(delDocumento, netos);
         var calculadas = partidas.Select((p, i) => Calcular(p, DescuentoPropio(p) + repartido[i])).ToList();
+        return Totalizar(calculadas, "partidas", "El total es demasiado grande. Revisa las cantidades y los precios.");
+    }
+
+    public Resultado<DocumentoCalculado> Desglosar(IReadOnlyList<VentaPorDesglosar> ventas)
+    {
+        if (ventas.Count == 0)
+        {
+            return ErrorDeValidacion.EnCampo("ventas", "Agrega al menos una venta.");
+        }
+
+        return ErrorDeValidacion.Unir([.. ventas.Select((v, i) => Revisar(v)?.Dentro($"ventas.{i}"))]) is { } error
+            ? error
+            : Totalizar([.. ventas.Select(Desglosar)], "ventas", "El total es demasiado grande. Revisa los importes.");
+    }
+
+    private static Resultado<DocumentoCalculado> Totalizar(IReadOnlyList<PartidaCalculada> calculadas, string campo, string demasiado)
+    {
         var traslados = calculadas
             .SelectMany(p => p.Traslados)
             .GroupBy(t => (t.Impuesto, t.Factor, t.Tasa))
@@ -63,10 +80,33 @@ public sealed class CalculadoraDeImpuestos : ICalculadoraDeImpuestos
         var retenido = retenciones.Sum(r => r.Importe);
 
         return subtotal + trasladado > ImporteMaximo
-            ? ErrorDeValidacion.EnCampo("partidas", "El total es demasiado grande. Revisa las cantidades y los precios.")
+            ? ErrorDeValidacion.EnCampo(campo, demasiado)
             : new DocumentoCalculado(
                 calculadas, subtotal, traslados, retenciones, trasladado, retenido, subtotal - descontado + trasladado - retenido, descontado);
     }
+
+    /// <summary>
+    /// El impuesto queda a menos de un centavo de la base por la tasa, dentro de los límites que admite el SAT.
+    /// </summary>
+    private static PartidaCalculada Desglosar(VentaPorDesglosar venta)
+    {
+        var (total, impuesto) = venta;
+        var gravado = Redondear(total / (1m + (impuesto.Tasa ?? 0m)));
+        return new PartidaCalculada(
+            gravado,
+            [
+                new ImpuestoCalculado(
+                    impuesto.Impuesto, impuesto.Factor, impuesto.Tasa, gravado, impuesto.Tasa is null ? null : total - gravado),
+            ],
+            []);
+    }
+
+    private static ErrorDeValidacion? Revisar(VentaPorDesglosar venta) =>
+        ErrorDeValidacion.Unir(
+            venta.Total is <= 0m or > DatoMaximo || Redondear(venta.Total) != venta.Total
+                ? ErrorDeValidacion.EnCampo("total", "El total debe ser mayor que cero, con hasta 12 enteros y 2 decimales.")
+                : null,
+            RevisarImpuestos([venta.Traslado], "iva", EsTrasladoValido));
 
     private static decimal Importe(PartidaPorCalcular partida) => Redondear(partida.Cantidad * partida.ValorUnitario);
 

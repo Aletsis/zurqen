@@ -50,6 +50,15 @@ public sealed class ReglasDelCfdiTests
     }
 
     [Fact]
+    public async Task RF_FAC_14_admite_la_factura_global_al_publico_en_general() =>
+        Assert.Null(await Revisar(Correctos with
+        {
+            Receptor = new(Rfc.Reconstituir(Rfc.PublicoEnGeneral), "616", "64000", "S01"),
+            FormaPago = "01",
+            Partidas = [new ClavesDePartida("01010101", "ACT", "02", [Iva16], [])],
+        }));
+
+    [Fact]
     public async Task Las_claves_se_buscan_en_la_fecha_del_cfdi_y_una_sola_vez()
     {
         var catalogos = new CatalogosDePrueba();
@@ -222,7 +231,7 @@ public sealed class ReglasDelCfdiTests
         Assert.Null(await Revisar(software));
 
         Assert.Equal(
-            ("partidas.1.claveProdServ", "El SAT no admite IVA de 8 % con la clave 43232110. Cambia el IVA del producto."),
+            ("partidas.1.claveProdServ", "El SAT no admite IVA de 8 % con la clave 43232110. Usa otra tasa de IVA."),
             await ErrorUnico(ConPartida(p => p with { ClaveProdServ = "43232110", Traslados = [Iva8] }) with { Emisor = Fronterizo }));
         Assert.Equal(
             ("partidas.1.claveProdServ", "La clave de producto o servicio 00000000 no está vigente en el catálogo del SAT."),
@@ -242,16 +251,20 @@ public sealed class ReglasDelCfdiTests
             Clave(CatalogoSat.RegimenFiscal, "626", "RESICO", ("fisica", "true"), ("moral", "false")),
             Clave(CatalogoSat.UsoCfdi, "G03", "Gastos en general",
                 ("fisica", "true"), ("moral", "true"), ("regimenesReceptor", "601,612,626")),
+            Clave(CatalogoSat.UsoCfdi, "S01", "Sin efectos fiscales", ("fisica", "true"), ("moral", "true"), ("regimenesReceptor", "601,616")),
             Clave(CatalogoSat.CodigoPostal, "64000", "Nuevo León", ("estimuloFranjaFronteriza", "0")),
             Clave(CatalogoSat.CodigoPostal, "32000", "Chihuahua", ("estimuloFranjaFronteriza", "1")),
             Clave(CatalogoSat.CodigoPostal, "77000", "Quintana Roo", ("estimuloFranjaFronteriza", "2")),
             Clave(CatalogoSat.CodigoPostal, "06600", "Ciudad de México"),
             Clave(CatalogoSat.MetodoPago, "PUE", "Pago en una sola exhibición"),
             Clave(CatalogoSat.MetodoPago, "PPD", "Pago en parcialidades o diferido"),
+            Clave(CatalogoSat.FormaPago, "01", "Efectivo"),
             Clave(CatalogoSat.FormaPago, "03", "Transferencia"),
             Clave(CatalogoSat.FormaPago, "99", "Por definir"),
             Clave(CatalogoSat.ClaveProdServ, "43211503", "Computadores notebook", ("estimuloFranjaFronteriza", "1")),
             Clave(CatalogoSat.ClaveProdServ, "43232110", "Software de hoja de cálculo", ("estimuloFranjaFronteriza", "0")),
+            Clave(CatalogoSat.ClaveProdServ, "01010101", "No existe en el catálogo", ("estimuloFranjaFronteriza", "0")),
+            Clave(CatalogoSat.ClaveUnidad, "ACT", "Actividad"),
             Clave(CatalogoSat.ClaveUnidad, "H87", "Pieza"),
             ClaveDeCatalogo.Crear(
                 CatalogoSat.ClaveUnidad, Leida("VIEJA", "Retirada", hasta: new DateOnly(2023, 12, 31)), DateTimeOffset.UnixEpoch),

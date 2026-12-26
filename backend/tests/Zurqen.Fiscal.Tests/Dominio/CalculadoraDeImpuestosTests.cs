@@ -31,6 +31,59 @@ public sealed class CalculadoraDeImpuestosTests
     }
 
     [Fact]
+    public void RF_FAC_14_desglosar_suma_siempre_lo_cobrado_dentro_de_lo_que_admite_el_SAT()
+    {
+        foreach (var tasa in new[] { 0.16m, 0.08m, 0m })
+        {
+            var totales = Enumerable.Range(1, 3000).Select(centavos => centavos / 100m).ToList();
+            var documento = new CalculadoraDeImpuestos().Desglosar([.. totales.Select(t => new VentaPorDesglosar(t, Iva(tasa)))]).Valor;
+
+            Assert.Equal(totales.Sum(), documento.Total);
+            Assert.Equal((0m, 0m), (documento.Descuento, documento.TotalRetenido));
+            Assert.All(documento.Partidas.Zip(totales), par =>
+            {
+                var iva = Assert.Single(par.First.Traslados);
+                Assert.Equal(par.Second, par.First.Importe + iva.Importe);
+                Assert.Equal(par.First.Importe, iva.Base);
+                // El SAT admite desde truncar hasta redondear hacia arriba, con medio centavo de margen en la base.
+                Assert.InRange(
+                    iva.Importe!.Value,
+                    decimal.Floor((iva.Base - 0.005m) * tasa * 100m) / 100m,
+                    decimal.Ceiling((iva.Base + 0.005m) * tasa * 100m) / 100m);
+            });
+        }
+    }
+
+    [Fact]
+    public void RF_FAC_14_desglosar_resume_por_tasa_y_un_exento_no_lleva_impuesto()
+    {
+        var documento = new CalculadoraDeImpuestos().Desglosar(
+            [new(100m, Iva(0.16m)), new(20m, IvaExento), new(100m, Iva(0.16m))]).Valor;
+
+        Assert.Equal(
+            [new ImpuestoCalculado("002", "Tasa", 0.16m, 172.42m, 27.58m), new ImpuestoCalculado("002", "Exento", null, 20m, null)],
+            documento.Traslados);
+        Assert.Equal((192.42m, 27.58m, 220m), (documento.Subtotal, documento.TotalTrasladado, documento.Total));
+    }
+
+    [Fact]
+    public void RF_FAC_14_desglosar_dice_que_venta_no_se_puede_calcular()
+    {
+        static IEnumerable<(string, string)> Errores(params VentaPorDesglosar[] ventas) =>
+            Assert.IsType<ErrorDeValidacion>(new CalculadoraDeImpuestos().Desglosar(ventas).Error).Errores
+                .Select(e => (e.Key, Assert.Single(e.Value)));
+
+        const string total = "El total debe ser mayor que cero, con hasta 12 enteros y 2 decimales.";
+        Assert.Equal([("ventas", "Agrega al menos una venta.")], Errores());
+        Assert.Equal(
+            [("ventas.1.total", total), ("ventas.2.total", total), ("ventas.3.iva", "Hay un impuesto, un factor o una tasa que no se admite aquí.")],
+            Errores(new(1m, Iva(0.16m)), new(0m, Iva(0.16m)), new(1.005m, Iva(0.16m)), new(1m, Isr(0.1m))));
+        Assert.Equal(
+            [("ventas", "El total es demasiado grande. Revisa los importes.")],
+            Errores([.. Enumerable.Repeat(new VentaPorDesglosar(999_999_999_999m, Iva(0m)), 10_001)]));
+    }
+
+    [Fact]
     public void Una_partida_con_iva_de_16()
     {
         var documento = Calcular(Partida(3m, 149.99m)).Valor;

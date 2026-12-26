@@ -20,6 +20,8 @@ public sealed class FacturacionDbContext(
 
     public DbSet<Factura> Facturas => Set<Factura>();
 
+    public DbSet<VentaApartada> VentasApartadas => Set<VentaApartada>();
+
     public DbSet<Comprobante> Comprobantes => Set<Comprobante>();
 
     public DbSet<Timbre> Timbres => Set<Timbre>();

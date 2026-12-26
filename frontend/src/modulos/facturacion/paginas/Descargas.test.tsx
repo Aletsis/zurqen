@@ -28,6 +28,7 @@ const TIMBRADA: Factura = {
   formaPago: '03',
   observaciones: null,
   retencionDeIsrQuitada: false,
+  global: null,
   descuento: null,
   partidas: [],
   totales: { subtotal: '1000.00', descuento: '0.00', traslados: [], retenciones: [], total: '1160.00' },

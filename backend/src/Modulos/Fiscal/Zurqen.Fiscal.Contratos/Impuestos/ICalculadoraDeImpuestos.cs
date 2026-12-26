@@ -18,4 +18,10 @@ public interface ICalculadoraDeImpuestos
     /// CFDI lo lleva en cada concepto, y lo repartido suma exactamente el descuento. Sus errores van en "descuento".
     /// </param>
     Resultado<DocumentoCalculado> Calcular(IReadOnlyList<PartidaPorCalcular> partidas, DescuentoPorCalcular? descuento = null);
+
+    /// <summary>
+    /// Separa el impuesto de ventas que ya lo incluyen (RF-FAC-14). La base se redondea a centavos y el impuesto es lo que falta para
+    /// el total: así cada venta suma exactamente lo que se cobró. Los errores van en el campo de su venta, "ventas.0.total".
+    /// </summary>
+    Resultado<DocumentoCalculado> Desglosar(IReadOnlyList<VentaPorDesglosar> ventas);
 }
