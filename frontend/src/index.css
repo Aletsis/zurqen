@@ -1130,6 +1130,20 @@ a.boton {
   width: 100%;
 }
 
+.captura-de-venta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9rem 9rem auto;
+  gap: 0.75rem;
+  align-items: end;
+  margin-bottom: 0.75rem;
+}
+
+@media (max-width: 40rem) {
+  .captura-de-venta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .descuento {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

@@ -84,6 +84,7 @@ const FACTURA: Factura = {
   formaPago: '03',
   observaciones: 'En bodega',
   retencionDeIsrQuitada: false,
+  global: null,
   descuento: null,
   partidas: [
     {

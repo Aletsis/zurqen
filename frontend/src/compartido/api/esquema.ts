@@ -1217,6 +1217,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/facturacion/facturas-globales/calcular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Separa el IVA de unas ventas y las suma, sin guardar nada.
+         * @description Con las mismas reglas que al guardar; los errores van en su venta (ventas.0.total).
+         */
+        post: operations["CalcularFacturaGlobal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facturacion/facturas-globales/leer-archivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lee y revisa las ventas de un archivo de Excel o CSV, sin guardar nada.
+         * @description multipart/form-data con el archivo en el campo archivo, de hasta 2 MB. Su primera fila lleva los encabezados Folio, Total (con IVA incluido) e IVA (16, 8, 0 o Exento). Si hay errores responde 400 con todos en archivo, cada uno con su fila. Con sucursalId también revisa que las ventas no estén en otra factura global; facturaId es la que se edita.
+         */
+        post: operations["LeerVentasDeArchivo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facturacion/facturas-globales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Guarda un borrador de factura global, con las ventas de un periodo a quien no pidió factura.
+         * @description Cada venta lleva su folio y su total con IVA incluido. Desde que se guarda queda apartada: no puede ir en otra factura global de la misma sucursal, salvo que esta se elimine o se descarte. No toma folio. Queda en la bitácora.
+         */
+        post: operations["CrearFacturaGlobal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facturacion/facturas-globales/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reemplaza una factura global sin timbrar con lo capturado.
+         * @description Admite un borrador, una rechazada o una vencida que el PAC no timbró, que conserva su folio, su sucursal y su serie. Si cambia, queda en la bitácora con antes y después.
+         */
+        put: operations["EditarFacturaGlobal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/facturacion/textos-del-pdf": {
         parameters: {
             query?: never;
@@ -1271,6 +1351,9 @@ export interface components {
             /** @default false */
             quitarRetencionDeIsr: boolean;
             descuento?: null | components["schemas"]["DescuentoCapturado"];
+        };
+        CalcularFacturaGlobal: {
+            ventas: null | components["schemas"]["VentaCapturada"][];
         };
         CambiarContrasena: {
             contrasenaActual: null | string;
@@ -1344,7 +1427,7 @@ export interface components {
         };
         ClienteDeFacturaDto: {
             /** Format: uuid */
-            id: string;
+            id: null | string;
             nombre: string;
             rfc: null | string;
             nombreFiscal: null | string;
@@ -1555,6 +1638,7 @@ export interface components {
             formaPago: string;
             observaciones: null | string;
             retencionDeIsrQuitada: boolean;
+            global: null | components["schemas"]["GlobalDto"];
             partidas: components["schemas"]["PartidaDto"][];
             descuento: null | components["schemas"]["DescuentoCapturado"];
             totales: components["schemas"]["TotalesDto"];
@@ -1564,6 +1648,20 @@ export interface components {
             motivoDeDescarte: null | string;
             puedeCorregirse: boolean;
             avisos: string[];
+        };
+        FacturaGlobalCapturada: {
+            /** Format: uuid */
+            sucursalId: null | string;
+            /** Format: uuid */
+            serieId: null | string;
+            periodicidad: null | components["schemas"]["Periodicidad"];
+            /** Format: int32 */
+            mes: null | number | string;
+            /** Format: int32 */
+            anio: null | number | string;
+            formaPago: null | string;
+            observaciones: null | string;
+            ventas: null | components["schemas"]["VentaCapturada"][];
         };
         FiltrosDeBitacoraDto: {
             personas: components["schemas"]["PersonaDeBitacoraDto"][];
@@ -1595,6 +1693,14 @@ export interface components {
             id: string;
             nombre: string;
         };
+        GlobalDto: {
+            periodicidad: components["schemas"]["Periodicidad"];
+            /** Format: int32 */
+            mes: number | string;
+            /** Format: int32 */
+            anio: number | string;
+            ventas: components["schemas"]["VentaDto"][];
+        };
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -1618,6 +1724,8 @@ export interface components {
         InstalacionDto: {
             aceptaNombreDeUsuario: boolean;
         };
+        /** @enum {unknown} */
+        IvaDeVenta: "Tasa16" | "Tasa8" | "Tasa0" | "Exento";
         /** @enum {unknown} */
         IvaPorDefecto: "Tasa16" | "Tasa8" | "Tasa0" | "Exento" | null;
         JsonElement: unknown;
@@ -1715,6 +1823,8 @@ export interface components {
             /** Format: date-time */
             desde: string;
         };
+        /** @enum {unknown} */
+        Periodicidad: "Diaria" | "Semanal" | "Quincenal" | "Mensual";
         /** @enum {string} */
         Permiso: "ConfigurarEmpresa" | "ConfigurarCertificados" | "AdministrarModulos" | "AdministrarUsuarios" | "EditarDatosDePersonas" | "ConfigurarPermisos" | "VerBitacora" | "AdministrarSeries" | "VerCatalogosSat" | "VerClientes" | "AdministrarClientes" | "VerProductos" | "AdministrarProductos" | "CambiarPrecios" | "VerFacturas" | "Timbrar" | "Cancelar" | "ConfigurarPac" | "ConfigurarTextosDelPdf";
         PermisoDeFuncionDto: {
@@ -1940,6 +2050,20 @@ export interface components {
             id: string;
             correo: string;
             nombre: string;
+        };
+        VentaCapturada: {
+            folio: null | string;
+            total: null | string;
+            iva: null | components["schemas"]["IvaDeVenta"];
+        };
+        VentaDto: {
+            folio: string;
+            total: string;
+            iva: components["schemas"]["IvaDeVenta"];
+        };
+        VentasDeArchivoDto: {
+            ventas: components["schemas"]["VentaDto"][];
+            totales: components["schemas"]["TotalesDto"];
         };
         VerificarSegundoFactor: {
             codigo: null | string;
@@ -6324,6 +6448,256 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CalcularFacturaGlobal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalcularFacturaGlobal"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotalesDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    LeerVentasDeArchivo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    archivo?: components["schemas"]["IFormFile"];
+                } & {
+                    /** Format: uuid */
+                    sucursalId?: string;
+                } & {
+                    /** Format: uuid */
+                    facturaId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VentasDeArchivoDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CrearFacturaGlobal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FacturaGlobalCapturada"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacturaDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EditarFacturaGlobal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FacturaGlobalCapturada"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacturaDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

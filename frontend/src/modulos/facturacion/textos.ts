@@ -1,4 +1,4 @@
-import type { CuentaDePac, Factura } from './api.ts'
+import type { CuentaDePac, Factura, Venta } from './api.ts'
 
 export const FACTURACION = {
   ruta: '/facturacion',
@@ -28,6 +28,27 @@ export const ACCESOS: Readonly<Record<CuentaDePac['acceso'], string>> = {
   Token: 'Token',
   UsuarioYContrasena: 'Usuario y contraseña',
 }
+
+export type Periodicidad = NonNullable<Factura['global']>['periodicidad']
+
+export const PERIODICIDADES: Readonly<Record<Periodicidad, string>> = {
+  Diaria: 'Diaria',
+  Semanal: 'Semanal',
+  Quincenal: 'Quincenal',
+  Mensual: 'Mensual',
+}
+
+export const IVAS_DE_VENTA: Readonly<Record<Venta['iva'], string>> = {
+  Tasa16: '16 %',
+  Tasa8: '8 % (frontera)',
+  Tasa0: '0 %',
+  Exento: 'Exento',
+}
+
+const NOMBRE_DEL_MES = new Intl.DateTimeFormat('es-MX', { month: 'long' })
+
+/** De enero a diciembre. */
+export const MESES: readonly string[] = Array.from({ length: 12 }, (_, mes) => NOMBRE_DEL_MES.format(new Date(2026, mes)))
 
 const IMPUESTOS: Readonly<Record<string, string>> = { '001': 'ISR', '002': 'IVA', '003': 'IEPS' }
 

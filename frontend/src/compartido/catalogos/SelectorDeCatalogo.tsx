@@ -13,6 +13,8 @@ export default function SelectorDeCatalogo(props: {
   valor: string
   aplica?: (clave: ClaveSat) => boolean
   error?: string
+  /** Cómo elegirla; si el catálogo no se puede leer, se dice eso. */
+  ayuda?: string
   ref?: Ref<HTMLSelectElement>
   onCambio: (clave: string) => void
 }) {
@@ -26,7 +28,7 @@ export default function SelectorDeCatalogo(props: {
     ? `No se pudo leer el catálogo del SAT: ${falla.message}`
     : claves?.length === 0
       ? 'El catálogo del SAT está vacío: hay que importarlo en el servidor.'
-      : undefined
+      : props.ayuda
 
   return (
     <Campo etiqueta={etiqueta} error={error} ayuda={ayuda}>

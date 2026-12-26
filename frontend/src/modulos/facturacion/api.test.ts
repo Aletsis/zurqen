@@ -1,11 +1,15 @@
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type DatosDeFactura,
+  type DatosDeFacturaGlobal,
   type DatosDePac,
   calcularFactura,
+  calcularFacturaGlobal,
   crearFactura,
+  crearFacturaGlobal,
   descartarFactura,
   editarFactura,
+  editarFacturaGlobal,
   eliminarFactura,
   guardarPac,
   guardarTextosDelPdf,
@@ -42,6 +46,18 @@ const datos: DatosDeFactura = {
   observaciones: '',
   partidas,
   quitarRetencionDeIsr: false, descuento: null,
+}
+const RUTA_GLOBAL = '/api/v1/facturacion/facturas-globales'
+const ventas = [{ folio: 'T-1', total: '116', iva: 'Tasa16' as const }]
+const global: DatosDeFacturaGlobal = {
+  sucursalId: 's1',
+  serieId: 'f1',
+  periodicidad: 'Mensual',
+  mes: 12,
+  anio: 2026,
+  formaPago: '01',
+  observaciones: '',
+  ventas,
 }
 const porCalcular = { clienteId: 'c1', partidas, quitarRetencionDeIsr: true, descuento: null }
 
@@ -95,6 +111,9 @@ describe('API de facturas (RF-FAC-01)', () => {
     ['crea', () => crearFactura(datos), 'POST', RUTA, datos],
     ['edita', () => editarFactura('x1', datos), 'PUT', `${RUTA}/x1`, datos],
     ['calcula', () => calcularFactura('x1', porCalcular), 'POST', `${RUTA}/calcular`, { facturaId: 'x1', ...porCalcular }],
+    ['crea la global', () => crearFacturaGlobal(global), 'POST', RUTA_GLOBAL, global],
+    ['edita la global', () => editarFacturaGlobal('x1', global), 'PUT', `${RUTA_GLOBAL}/x1`, global],
+    ['calcula la global', () => calcularFacturaGlobal(ventas), 'POST', `${RUTA_GLOBAL}/calcular`, { ventas }],
     ['descarta', () => descartarFactura('x1', 'Ya no.'), 'POST', `${RUTA}/x1/descartar`, { motivo: 'Ya no.' }],
     ['guarda el PAC', () => guardarPac(pac), 'PUT', RUTA_DEL_PAC, pac],
     ['guarda los textos del PDF', () => guardarTextosDelPdf(textos), 'PUT', RUTA_DE_TEXTOS, textos],
