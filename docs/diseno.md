@@ -331,7 +331,7 @@ ZURQEN usa una sola base de datos con aislamiento por fila: cada registro lleva 
 
 - Conservar XML, pólizas y soporte al menos 5 años (Código Fiscal de la Federación, art. 30).
 - Aviso de privacidad y manejo de datos personales conforme a la ley mexicana de protección de datos en posesión de particulares.
-- Separación de ambientes: pruebas del PAC en desarrollo y staging; producción solo con CSD reales.
+- Separación de ambientes: pruebas del PAC en desarrollo y staging; producción solo con CSD reales, y [en cuanto esté lista](arquitectura-y-sprints.md#producción-en-cuanto-esté-lista).
 
 ## Roadmap por fases
 

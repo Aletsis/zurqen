@@ -1,6 +1,6 @@
 # S4 · Crédito y cotización — plan de trabajo
 
-> **Propuesta del 25 de diciembre de 2026, sin aprobar.** Del lunes 8 al viernes 19 de febrero de 2027 (10 días hábiles), o antes si
+> **Propuesta del 25 de diciembre de 2026, sin aprobar; las preguntas para Dirección ya se respondieron.** Del lunes 8 al viernes 19 de febrero de 2027 (10 días hábiles), o antes si
 > Dirección decide usar el colchón. Donde falta una respuesta se trabaja con la propuesta de este documento.
 > Índice: [docs/](../README.md) · Sprint anterior: [S3](s3-primera-factura.md) ·
 > Plan general: [Arquitectura y sprints](../arquitectura-y-sprints.md#calendario).
@@ -35,19 +35,28 @@ bancos.
 
 ## Preguntas
 
-Para Dirección, antes de empezar:
+Para Dirección, respondidas el 25 de diciembre de 2026:
 
-- [ ] ¿La cotización lleva descuentos, como la factura? Propuesta: sí, con el mismo motor y el mismo permiso.
-- [ ] ¿Cuántos días vale una cotización? Propuesta: 15, que se pueden cambiar en cada una.
-- [ ] ¿Qué textos lleva su PDF? Propuesta: observaciones de cada una y un texto fijo de la empresa, como en las facturas.
-- [ ] ¿Se le muestran al cliente las retenciones en la cotización? Propuesta: sí, si tiene datos fiscales; así ve lo que pagará.
-- [ ] ¿Quién registra cobros? Propuesta: un permiso nuevo, de entrada en Administración y Dirección.
-- [ ] ¿Se puede convertir solo una parte de la cotización, o facturarla en varias? Propuesta: completa; el borrador se puede editar.
+- [x] ¿La cotización lleva descuentos? Sí, igual que la factura, con el permiso «Dar descuentos».
+- [x] ¿Cuántos días vale? Los que defina cada empresa, de entrada 15, y se puede cambiar en cada cotización.
+- [x] ¿Qué textos lleva su PDF? Los suyos: observaciones y un texto fijo para cotizaciones, configurables como los de la factura.
+- [x] ¿Muestra las retenciones? Sí, si el cliente tiene datos fiscales.
+- [x] ¿Quién registra cobros? Un permiso nuevo, «Registrar cobros», de entrada en Administración y Dirección.
+- [x] ¿Se factura por partes? No: se convierte completa a un borrador editable, y avisa si ya se había facturado.
 
 Para el despacho:
 
 - [ ] Plazo para emitir el complemento desde que se recibe el pago, para avisar antes de que venza.
 - [ ] Un ejemplo numérico de un pago parcial de una factura con retenciones, para probar los impuestos y el redondeo.
+
+## Antes de empezar
+
+Cambios a lo ya construido que salieron de las respuestas del 25 de diciembre, en el colchón:
+
+- [ ] Permiso «Dar descuentos», aparte de «Cambiar precios» (RF-FAC-12).
+- [ ] Administración configura de entrada los textos del PDF (RF-FAC-13).
+- [ ] Serie y fecha en cada venta de la factura global, a mano y en el archivo, y la regla de reinicio de folios de la empresa (RF-FAC-14
+  y 15). La fecha también sirve para revisar que la venta sea del periodo.
 
 ## Plan día por día
 
@@ -76,13 +85,13 @@ Sin colchón adentro. Si algo no cabe, primero sale el PDF propio del complement
 
 ### PR 2 · PDF y conversión — RF-COM-05, RF-COM-06
 
-- PDF con logotipo, vigencia y textos. Lo que comparte con el de la factura pasa a `Zurqen.Compartido`.
+- PDF con logotipo, vigencia, retenciones y textos propios. Lo que comparte con el de la factura pasa a `Zurqen.Compartido`.
 - `IConsultaCotizaciones` en `Zurqen.Comercial.Contratos`. Si al cliente le faltan datos fiscales, se piden antes de convertir.
 - La cotización muestra sus facturas, y avisa antes de convertirla otra vez.
 
 ### PR 3 · Cobros — RF-FAC-07
 
-- Tablas `facturacion.cobros` y `facturacion.facturas_cobradas`. Solo facturas PPD timbradas y con saldo. Exige `Idempotency-Key`.
+- Tablas `facturacion.cobros` y `facturacion.facturas_cobradas`. Solo facturas PPD timbradas y con saldo. Exige «Registrar cobros» e `Idempotency-Key`.
 - Fecha, forma de pago y monto; reparto entre las facturas del cliente. El servidor calcula parcialidad y saldos.
 - Listado de facturas por cobrar y saldo en cada factura.
 

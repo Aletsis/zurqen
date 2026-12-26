@@ -346,6 +346,19 @@ terminó ese mismo día, dos semanas antes de lo planeado, así que se construye
 Si algo no cabe, pasa al colchón antes del S4, en este orden: la importación del archivo y los textos del PDF. Las retenciones y los
 descuentos no se mueven.
 
+### Producción en cuanto esté lista
+
+Decisión del 25 de diciembre de 2026: la facturación con validez fiscal no espera al S6. Se habilita cuando se cumpla todo esto:
+
+- [ ] El despacho validó las retenciones y la factura global.
+- [ ] Las facturas se timbraron sin errores en el ambiente de pruebas del PAC elegido.
+- [ ] El servidor propio está publicado con HTTPS, sin acceso externo a la base, con la llave maestra protegida y con respaldos que ya se
+  probaron restaurando. Esto se adelanta del S6.
+- [ ] Hay cómo cancelar: desde ZURQEN (S5) o, mientras tanto, en el portal del SAT o del PAC.
+- [ ] Antes de facturar de verdad a crédito, funcionan los cobros y su complemento de pagos (S4).
+
+La fecha depende de cuándo respondan el despacho y los PAC y de cuándo exista el servidor. La V1 sigue terminando con el S6.
+
 ## Sprints
 
 Cada sprint cita las historias (HU) y los requisitos (RF) que entrega. El S0 (base técnica, RLS multiempresa, API e interfaz) se terminó en diciembre de 2026.
