@@ -241,6 +241,8 @@ export default function FormularioDeFacturaGlobal(props: {
     try {
       await onGuardar({ ...valores, mes: Number(mes), anio: Number(anio) || null, ventas })
       setGuardados(huella(form.getValues(), ventas))
+      // Lo que decía del archivo ya no es cierto: sus ventas se guardaron.
+      lectura.reset()
     } catch (e) {
       const errores = Object.entries(erroresDe(e))
       const deVentas = errores.filter(([campo]) => esDeUnaVenta(campo))

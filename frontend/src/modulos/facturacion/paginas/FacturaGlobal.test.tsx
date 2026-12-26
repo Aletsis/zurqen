@@ -438,6 +438,7 @@ describe('Factura global: ya guardada (RF-FAC-14)', () => {
       expect.objectContaining({ mes: 11, anio: 2026, ventas: [venta('T-1'), venta('A-1'), venta('A-2')] }),
     )
     await waitFor(() => expect(boton('Timbrar')).toBeEnabled())
+    expect(screen.queryByText(/Todavía no se guardan/)).not.toBeInTheDocument()
   })
 
   it('la rechazada se corrige conservando su folio', async () => {
